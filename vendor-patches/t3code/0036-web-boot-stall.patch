@@ -51,6 +51,27 @@ index bf5b76f0dd1b7a4dd698ea943eaa0cc0520c2b82..75e671b24598801c5623c19aad69926f
  export const APP_STAGE_LABEL =
    injectedDesktopAppBranding?.stageLabel ??
    resolveWebAppStageLabel({
+diff --git a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
+index 5d1dc6a2611d74c9177864979017998e65d59af9..d15719c83a64cd25e9e7b511bd6c5f07106a4f74 100644
+--- a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
++++ b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
+@@ -73,6 +73,7 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
+   }),
+ }));
+ 
++import { APP_BASE_NAME } from "~/branding";
+ import { McpAppFrame } from "./McpAppFrame";
+ 
+ const nextInitializedFrom = () =>
+@@ -179,7 +180,7 @@ describe("McpAppFrame", () => {
+     await expect
+       .element(
+         screen.getByText(
+-          "The Demo app needs a newer T3 Code server on this environment. Update the server to use it.",
++          `The Demo app needs a newer ${APP_BASE_NAME} server on this environment. Update the server to use it.`,
+         ),
+       )
+       .toBeInTheDocument();
 diff --git a/apps/web/src/lib/bootError.test.ts b/apps/web/src/lib/bootError.test.ts
 index 60d655cccadc0e9bbe61fcfca9aaa26423de2f65..75709d4a878131f421150185f678bb53cc3e107d 100644
 --- a/apps/web/src/lib/bootError.test.ts
