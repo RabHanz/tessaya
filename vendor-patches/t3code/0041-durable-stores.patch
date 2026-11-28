@@ -97,7 +97,7 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..6f565bec7479a263684b976895888201
      ),
    );
 diff --git a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
-index c394cf9c08d2c7b6352af7b770ca8acc7905931d..a291cba707e50a950a2f8146d05896f2d911591e 100644
+index c394cf9c08d2c7b6352af7b770ca8acc7905931d..3dc93da4cbd59f3ddc36e0e8374e0765f7912798 100644
 --- a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
 +++ b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
 @@ -14,11 +14,13 @@ import {
@@ -122,35 +122,16 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..a291cba707e50a950a2f8146d05896f2
  import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
  import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
  import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-@@ -220,6 +223,27 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
+@@ -220,6 +223,8 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
      ),
    );
  
 +const backupPathOf = (catalogPath: string) => `${catalogPath}.bak`;
 +
-+// Keeps one last good copy; a catalog that does not decode never overwrites it.
-+const backUpCatalog = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
-+  readDocument(fileSystem, catalogPath).pipe(
-+    Effect.flatMap(
-+      Option.match({
-+        onNone: () => Effect.void,
-+        onSome: (document) =>
-+          encodeEncryptedConnectionCatalogDocumentJson(document).pipe(
-+            Effect.flatMap((encoded) =>
-+              writeFileSynced(fileSystem, backupPathOf(catalogPath), `${encoded}\n`),
-+            ),
-+          ),
-+      }),
-+    ),
-+    Effect.catch((error) =>
-+      Effect.logWarning("Could not back up the connection catalog.", { catalogPath, error }),
-+    ),
-+  );
-+
  const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(function* (input: {
    readonly fileSystem: FileSystem.FileSystem;
    readonly path: Path.Path;
-@@ -240,7 +264,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -240,7 +245,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
      ),
    );
    yield* Effect.gen(function* () {
@@ -159,15 +140,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..a291cba707e50a950a2f8146d05896f2
        Effect.mapError(
          (cause) =>
            new DesktopConnectionCatalogStoreWriteError({
-@@ -250,6 +274,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
-           }),
-       ),
-     );
-+    yield* backUpCatalog(input.fileSystem, input.catalogPath);
-     yield* input.fileSystem.rename(tempPath, input.catalogPath).pipe(
-       Effect.mapError(
-         (cause) =>
-@@ -260,6 +285,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -260,6 +265,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
            }),
        ),
      );
@@ -175,7 +148,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..a291cba707e50a950a2f8146d05896f2
    }).pipe(
      Effect.ensuring(
        input.fileSystem.remove(tempPath, { force: true }).pipe(
-@@ -377,6 +403,7 @@ export const make = Effect.gen(function* () {
+@@ -377,6 +383,7 @@ export const make = Effect.gen(function* () {
    const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
    const random = yield* SecureRandom.SecureRandom;
    const savedEnvironments = yield* DesktopSavedEnvironments.DesktopSavedEnvironments;
@@ -183,7 +156,31 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..a291cba707e50a950a2f8146d05896f2
    const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
    const encryptionAvailable = safeStorage.isEncryptionAvailable.pipe(
      Effect.mapError(
-@@ -557,9 +584,70 @@ export const make = Effect.gen(function* () {
+@@ -516,6 +523,23 @@ export const make = Effect.gen(function* () {
+     }),
+   );
+ 
++  // Keeps one last good copy: only a catalog this key still decrypts replaces it.
++  const backUpGoodCatalog = readDocument(fileSystem, catalogPath).pipe(
++    Effect.flatMap(
++      Option.match({
++        onNone: () => Effect.void,
++        onSome: ({ document, raw }) =>
++          decodeSecretBytes(catalogPath, document.encryptedCatalog).pipe(
++            Effect.flatMap((bytes) => safeStorage.decryptString(bytes)),
++            Effect.flatMap(() => writeFileSynced(fileSystem, backupPathOf(catalogPath), raw)),
++          ),
++      }),
++    ),
++    Effect.catch((error) =>
++      Effect.logDebug("Connection catalog not backed up.", { catalogPath, error }),
++    ),
++  );
++
+   const migrateLegacyCatalog = Effect.gen(function* () {
+     if (!(yield* encryptionAvailable)) {
+       return Option.none<string>();
+@@ -557,9 +581,66 @@ export const make = Effect.gen(function* () {
      return Option.some(encoded);
    });
  
@@ -204,17 +201,13 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..a291cba707e50a950a2f8146d05896f2
 +        Effect.catch(() => Effect.succeedNone),
 +      );
 +      if (Option.isSome(backup)) {
-+        const suffix = (yield* random.uuidV4()).replace(/-/g, "");
-+        yield* encodeEncryptedConnectionCatalogDocumentJson(backup.value).pipe(
-+          Effect.flatMap((encoded) =>
-+            writeDocument({
-+              fileSystem,
-+              path,
-+              catalogPath,
-+              contents: `${encoded}\n`,
-+              suffix,
-+            }),
-+          ),
++        yield* writeDocument({
++          fileSystem,
++          path,
++          catalogPath,
++          contents: backup.value.raw,
++          suffix: (yield* random.uuidV4()).replace(/-/g, ""),
++        }).pipe(
 +          Effect.catch((cause) =>
 +            Effect.logWarning("Could not restore the connection catalog from its backup.", {
 +              catalogPath,
@@ -255,6 +248,14 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..a291cba707e50a950a2f8146d05896f2
        if (Option.isNone(document)) {
          return yield* migrateLegacyCatalog;
        }
+@@ -573,6 +654,7 @@ export const make = Effect.gen(function* () {
+         return false;
+       }
+       yield* keepUnreadableCatalog;
++      yield* backUpGoodCatalog;
+       yield* writeCatalog(catalog);
+       return true;
+     }),
 diff --git a/apps/desktop/src/settings/DesktopAppSettings.ts b/apps/desktop/src/settings/DesktopAppSettings.ts
 index e81da706606481dc9e86b924a81d247ac9cb9763..3d4cc1568b33df67f497437170df1089d6dd1abd 100644
 --- a/apps/desktop/src/settings/DesktopAppSettings.ts

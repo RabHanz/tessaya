@@ -225,25 +225,6 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
 
 const backupPathOf = (catalogPath: string) => `${catalogPath}.bak`;
 
-// Keeps one last good copy; a catalog that does not decode never overwrites it.
-const backUpCatalog = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
-  readDocument(fileSystem, catalogPath).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.void,
-        onSome: (document) =>
-          encodeEncryptedConnectionCatalogDocumentJson(document).pipe(
-            Effect.flatMap((encoded) =>
-              writeFileSynced(fileSystem, backupPathOf(catalogPath), `${encoded}\n`),
-            ),
-          ),
-      }),
-    ),
-    Effect.catch((error) =>
-      Effect.logWarning("Could not back up the connection catalog.", { catalogPath, error }),
-    ),
-  );
-
 const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(function* (input: {
   readonly fileSystem: FileSystem.FileSystem;
   readonly path: Path.Path;
@@ -274,7 +255,6 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
           }),
       ),
     );
-    yield* backUpCatalog(input.fileSystem, input.catalogPath);
     yield* input.fileSystem.rename(tempPath, input.catalogPath).pipe(
       Effect.mapError(
         (cause) =>
@@ -543,6 +523,23 @@ export const make = Effect.gen(function* () {
     }),
   );
 
+  // Keeps one last good copy: only a catalog this key still decrypts replaces it.
+  const backUpGoodCatalog = readDocument(fileSystem, catalogPath).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.void,
+        onSome: ({ document, raw }) =>
+          decodeSecretBytes(catalogPath, document.encryptedCatalog).pipe(
+            Effect.flatMap((bytes) => safeStorage.decryptString(bytes)),
+            Effect.flatMap(() => writeFileSynced(fileSystem, backupPathOf(catalogPath), raw)),
+          ),
+      }),
+    ),
+    Effect.catch((error) =>
+      Effect.logDebug("Connection catalog not backed up.", { catalogPath, error }),
+    ),
+  );
+
   const migrateLegacyCatalog = Effect.gen(function* () {
     if (!(yield* encryptionAvailable)) {
       return Option.none<string>();
@@ -601,17 +598,13 @@ export const make = Effect.gen(function* () {
         Effect.catch(() => Effect.succeedNone),
       );
       if (Option.isSome(backup)) {
-        const suffix = (yield* random.uuidV4()).replace(/-/g, "");
-        yield* encodeEncryptedConnectionCatalogDocumentJson(backup.value).pipe(
-          Effect.flatMap((encoded) =>
-            writeDocument({
-              fileSystem,
-              path,
-              catalogPath,
-              contents: `${encoded}\n`,
-              suffix,
-            }),
-          ),
+        yield* writeDocument({
+          fileSystem,
+          path,
+          catalogPath,
+          contents: backup.value.raw,
+          suffix: (yield* random.uuidV4()).replace(/-/g, ""),
+        }).pipe(
           Effect.catch((cause) =>
             Effect.logWarning("Could not restore the connection catalog from its backup.", {
               catalogPath,
@@ -661,6 +654,7 @@ export const make = Effect.gen(function* () {
         return false;
       }
       yield* keepUnreadableCatalog;
+      yield* backUpGoodCatalog;
       yield* writeCatalog(catalog);
       return true;
     }),
