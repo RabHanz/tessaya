@@ -1,16 +1,19 @@
 {
-  "at": "2026-11-27T22:55:03.669Z",
+  "at": "2026-11-28T22:35:43.840Z",
   "result": "conflict",
   "ok": false,
   "pin": "bc0f04da94f64b5e487c598761a43b4cf06b2ac9",
-  "target": "b70db32d72f53dcbb8f8603b24283cbf0eeff8ee",
-  "behindCommits": 376,
-  "oldestUnsyncedDays": 1,
+  "target": "fa02e0d78135e4b06892ac35f62213f0e592aac7",
+  "behindCommits": 772,
+  "oldestUnsyncedDays": 2,
   "conflictingPatches": [
     "0001-build.patch",
     "0002-server-hooks.patch",
     "0006-web-sidebar.patch",
+    "0007-desktop.patch",
+    "0008-claude-account-limits.patch",
     "0009-threads-media.patch",
+    "0011-baton-cloud-approve-scope.patch",
     "0014-provider-change-guard.patch",
     "0016-accounts-settings.patch",
     "0036-web-boot-stall.patch",
@@ -20,16 +23,21 @@
   "conflictingFiles": [
     "apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts",
     "apps/desktop/src/app/DesktopConnectionCatalogStore.ts",
+    "apps/desktop/src/window/DesktopWindow.ts",
     "apps/mobile/package.json",
     "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
     "apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts",
     "apps/server/src/provider/agentContextBudget.json",
     "apps/web/src/components/chat/MessagesTimeline.logic.test.ts",
     "apps/web/src/components/chat/ModelPickerSidebar.tsx",
+    "apps/web/src/components/chat/ThreadDetailsUsage.tsx",
     "apps/web/src/components/settings/settingsSearch.test.ts",
+    "apps/web/src/components/sidebar/SidebarThreadRow.tsx",
     "apps/web/vite.config.ts",
+    "evals/mcp-tool-use/cases/orchestration.ndjson",
     "packages/client-runtime/package.json",
-    "packages/client-runtime/src/work-log/presentation.test.ts"
+    "packages/client-runtime/src/work-log/presentation.test.ts",
+    "packages/contracts/src/clientRpcPermissions.ts"
   ],
   "touching": {
     "apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts": [
@@ -37,6 +45,10 @@
     ],
     "apps/desktop/src/app/DesktopConnectionCatalogStore.ts": [
       "65f1ec8c79 fix(desktop): recover connection catalogs after safeStorage key loss (#23476)"
+    ],
+    "apps/desktop/src/window/DesktopWindow.ts": [
+      "eeac156179 fix(desktop): spellcheck follows your OS languages on Windows and Linux (#44857)",
+      "9ceb8bfbec fix(desktop): browser tabs keep their own zoom across navigations and sibling tabs (#43323)"
     ],
     "apps/mobile/package.json": [
       "c959fac84c feat(mobile): configurable text and monospace fonts, SF by default on iOS (#43840)"
@@ -47,38 +59,57 @@
       "d20571f9b9 fix(server): switching Codex accounts releases the old account's writer (#30647)"
     ],
     "apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts": [
-      "0c8b397b81 fix(server): show the context handoff when an imported session's first send switches provider (#44332)",
-      "d7ea20f3d9 fix(server): /compact no longer runs on a session that lacks the thread's history (#44295)",
-      "d01ce6da1d fix(server): an Antigravity turn whose native session is gone recovers instead of failing (#44172)"
+      "5beea72eba fix(server): delegated task completions after a scheduled fresh run wake the thread's own session (#44637)",
+      "531af2d027 perf(server): pull request sweeps share one thread read (#44369)",
+      "0c8b397b81 fix(server): show the context handoff when an imported session's first send switches provider (#44332)"
     ],
     "apps/server/src/provider/agentContextBudget.json": [
-      "dcac7cfed6 feat(issues): choose internal note or customer reply on Jira Service Management (#39942)",
-      "3de7e376c6 fix(server): built-in browser asks for HTTP Basic Auth credentials (#35046)"
+      "fa5f73697f fix(server): keep browser automation available without a tab (#30062)",
+      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)",
+      "999b9ad3ac fix(mcp): advertise model options as an object map (#44605)"
     ],
     "apps/web/src/components/chat/MessagesTimeline.logic.test.ts": [
+      "ac0ea0f7e1 fix(web): a lone file read shows its path relative to the workspace (#45085)",
       "a0ad0c6c79 fix(web): timeline rows update their spacing and setup collapse when only those change (#44037)"
     ],
     "apps/web/src/components/chat/ModelPickerSidebar.tsx": [
       "6c5e9e3ee6 perf(web): memoize model picker provider rows (#44338)"
     ],
+    "apps/web/src/components/chat/ThreadDetailsUsage.tsx": [
+      "9f887c5a39 feat(web): thread details can show the machine's CPU, memory and disk (#44714)",
+      "7fd04118be feat: ask before reading each agent's usage history and sign-in (#43948)",
+      "e19b84de74 fix(web): hub-backed usage rows draw the pace tick (#44160)"
+    ],
     "apps/web/src/components/settings/settingsSearch.test.ts": [
-      "18d0019964 fix(web): settings search finds the worktree cleanup row by its title (#44432)",
-      "a86ac01b0a fix(web): settings search finds the Your dictionary row by its displayed title (#44033)",
-      "3c72b4e781 fix(web): settings search matches the localized navigation label (#43987)"
+      "88c457d3fe fix(web): All projects settings show the machine-wide Actions again (#44743)",
+      "e0b50e2775 fix(web): settings search finds the Diagnostics and notices headings (#44678)",
+      "e8fd54a4f6 fix(web): settings search finds the project Pin switch (#44595)"
+    ],
+    "apps/web/src/components/sidebar/SidebarThreadRow.tsx": [
+      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)",
+      "d4b5a16af3 fix(client): show reconnecting instead of stale working status (#25471)",
+      "9b0459269a fix(web): sidebar cards can be pinned from the card, not only unpinned (#40958)"
     ],
     "apps/web/vite.config.ts": [
       "f22ff0003b feat(epub): add captions and read-along narration (#44015)",
       "0404f700e8 feat(files): unlock password-protected previews (#44008)",
       "0e08cf3404 fix(web): preserve EPUB styling in file previews (#43960)"
     ],
+    "evals/mcp-tool-use/cases/orchestration.ndjson": [
+      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)"
+    ],
     "packages/client-runtime/package.json": [
       "0404f700e8 feat(files): unlock password-protected previews (#44008)"
     ],
     "packages/client-runtime/src/work-log/presentation.test.ts": [
+      "a2332bc105 fix(client-runtime): an approved step no longer reads \"and used 1 tool\" (#45074)",
       "c53d40ff83 fix(client-runtime): the read summary counts a file read in chunks once (#44115)"
+    ],
+    "packages/contracts/src/clientRpcPermissions.ts": [
+      "2551da47d2 fix(server): checking a secret source needs provider management (#43541)"
     ]
   },
   "pr": null,
-  "log": "/home/dev/.t3/baton-autosync/20261127T223608Z.log",
+  "log": "/home/dev/.t3/baton-autosync/20261128T223420Z.log",
   "hint": "A patch no longer applies. Resolve the files below on a branch from main, run patches.sh refresh and verify, open the PR."
 }
