@@ -2256,6 +2256,23 @@ index 4a5acffafa9eb96c644a01e1baa43a3838262393..e12fe4fd620b8013c442eba0a7b05bab
          case "project-settings": {
            const project = projects.find(
              (candidate) =>
+diff --git a/apps/web/test/browserSetup.ts b/apps/web/test/browserSetup.ts
+index ad22fcfd24b6d3f54b5125fdfa54471b4da1e6e1..84ae08a25886e287186566ad2baee7b3bf0d8fa4 100644
+--- a/apps/web/test/browserSetup.ts
++++ b/apps/web/test/browserSetup.ts
+@@ -22,5 +22,12 @@ beforeEach(async () => {
+   await commands.resetPointer();
+ });
+ 
++// Tessaya's composer image backup lives in IndexedDB, which outlives each file: without this, one file's
++// image-only drafts come back as extra sidebar rows in the next (0009-threads-media).
++await new Promise<void>((resolve) => {
++  const request = indexedDB.deleteDatabase("t3code:composer-images");
++  request.onsuccess = request.onerror = request.onblocked = () => resolve();
++});
++
+ // The app initializes GT at startup; components using its hooks need the same here.
+ initializeI18n(() => {});
 diff --git a/docs/user/thread-sidebar.md b/docs/user/thread-sidebar.md
 index af437e4a3bb8eb7f83aa05325d4300bc13af8e56..7541aaf9a30ea8feaefb2e1e15732300d9d261fe 100644
 --- a/docs/user/thread-sidebar.md
