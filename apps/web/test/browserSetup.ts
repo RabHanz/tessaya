@@ -22,8 +22,10 @@ beforeEach(async () => {
   await commands.resetPointer();
 });
 
-// Tessaya's composer image backup lives in IndexedDB, which outlives each file: without this, one file's
-// image-only drafts come back as extra sidebar rows in the next (0009-threads-media).
+// Every file shares one origin's storage, so one file's unsent drafts (and Tessaya's IndexedDB image backups of
+// them) came back as extra sidebar rows in the next. Not imported: the draft store would hydrate first.
+localStorage.removeItem("t3code:composer-drafts:v1");
+localStorage.removeItem("t3code:composer-image-tombstones");
 await new Promise<void>((resolve) => {
   const request = indexedDB.deleteDatabase("t3code:composer-images");
   request.onsuccess = request.onerror = request.onblocked = () => resolve();
