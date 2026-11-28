@@ -209,7 +209,7 @@ index 9294cc1a12ba7b4f84940632177d42110fc3231c..a2d09c88b5b7c6c0ab8b0d95c04223eb
 +    ),
    );
 diff --git a/packages/client-runtime/src/state/commandPermissions.test.ts b/packages/client-runtime/src/state/commandPermissions.test.ts
-index a3b1861ca035162c603a6358e594031627e41542..f5122dfecb3b3c5738116deeeb0666d7098b1dc8 100644
+index 225922ccca137c190017116bde61e4400e0b7057..02e1b48305e09661be80d68fe1509c994494850b 100644
 --- a/packages/client-runtime/src/state/commandPermissions.test.ts
 +++ b/packages/client-runtime/src/state/commandPermissions.test.ts
 @@ -129,6 +129,53 @@ describe("command permissions", () => {
@@ -616,7 +616,7 @@ index f995c27fb6a94bcc3fa1b2e9ce9d432006ade0a1..bb0196b2978b2d8a43e7b0fb7b50df44
  
  const MCP_APPROVAL_CODE_PATTERN = new RegExp(
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index 7d68cb5114c068035d8a83efbb55feff552ebc0a..8d119b55a09a8e982d569688840a8ef1e56d0009 100644
+index 4fee4fceb90b0f7608550d4093a4ca8835d396b3..69bfb02c465c9eb25442d922314231a298041416 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
 @@ -1,7 +1,9 @@
@@ -655,9 +655,9 @@ index 7d68cb5114c068035d8a83efbb55feff552ebc0a..8d119b55a09a8e982d569688840a8ef1
  export function clientRpcRequiredScopes(
    method: string,
    input: unknown,
-@@ -137,6 +158,31 @@ export function clientRpcRequiredScopes(
-   if (method === WS_METHODS.guestShareCreate) {
-     return [AuthAccessWriteScope, AuthOrchestrationReadScope];
+@@ -141,6 +162,31 @@ export function clientRpcRequiredScopes(
+   if (method === WS_METHODS.serverCheckSecretSource) {
+     return [AuthSettingsWriteScope, AuthProvidersManageScope];
    }
 +  // Its kind sets the scope, as the server's missingTessayaScope does: owner is the camera, reboot and pictures.
 +  if (method === DEVICES_CALL) {

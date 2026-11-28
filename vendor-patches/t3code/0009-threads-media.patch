@@ -35,11 +35,11 @@ index 2550f965087299c5f7d2e6fb74b298dc4261542b..dfb491ca01480e9b813808509f2cc5f2
                m,
              ),
 diff --git a/apps/mobile/src/features/home/HomeScreen.tsx b/apps/mobile/src/features/home/HomeScreen.tsx
-index e5b23a2627d9c65542f62164e2677ee7f629ecf4..77ffe124f0ab19ded72b8081890d602f3632d342 100644
+index 59c5e63646604ac9e82fc378e74409c4c395f8b6..7f7e09372be52cfabb1f57b053de753e5719ae18 100644
 --- a/apps/mobile/src/features/home/HomeScreen.tsx
 +++ b/apps/mobile/src/features/home/HomeScreen.tsx
-@@ -104,6 +104,12 @@ import { holdLaunchSplashForHomeRows, settleLaunchSplashHomeRows } from "./home-
- import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+@@ -105,6 +105,12 @@ import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+ import { HostPressureBanner } from "./HostPressureBanner";
  import { ThreadListFilters } from "./ThreadListFilters";
  import { deriveHomeEmptyState } from "./home-empty-state";
 +import {
@@ -51,7 +51,7 @@ index e5b23a2627d9c65542f62164e2677ee7f629ecf4..77ffe124f0ab19ded72b8081890d602f
  
  interface HomeScreenProps {
    /** Whether this list is the one on screen; see `useHomeRouteVisible`. */
-@@ -413,13 +419,15 @@ export function HomeScreen(props: HomeScreenProps) {
+@@ -414,13 +420,15 @@ export function HomeScreen(props: HomeScreenProps) {
    } = listEnvironments;
    const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
    const pendingOrder = usePendingThreadOrder();
@@ -68,7 +68,7 @@ index e5b23a2627d9c65542f62164e2677ee7f629ecf4..77ffe124f0ab19ded72b8081890d602f
      pendingTasks: props.pendingTasks,
      environmentId: props.selectedEnvironmentId,
      projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
-@@ -530,6 +538,7 @@ export function HomeScreen(props: HomeScreenProps) {
+@@ -531,6 +539,7 @@ export function HomeScreen(props: HomeScreenProps) {
      const thread = item.item.thread;
      return (
        <ThreadListV2Row
@@ -213,10 +213,10 @@ index 34d44a309800fae2f211b50e14572a06c16939bf..c03c1eda1f36f4d3a58b20f958fe97ea
                  {question.options.map((option) => {
                    const optionValue = option.value ?? option.label.trim();
 diff --git a/apps/mobile/src/features/threads/ThreadFeed.tsx b/apps/mobile/src/features/threads/ThreadFeed.tsx
-index 992ba4779f34df37bf50fa21cb72cb898e27f5ff..b55a896edde0090d15e2479b241ac5d66e2c2b0e 100644
+index eb4f2c92a9516c6caea9a2f46cd55231297c723c..dd1115290deee31a5df4806f95f9e84e58f53e75 100644
 --- a/apps/mobile/src/features/threads/ThreadFeed.tsx
 +++ b/apps/mobile/src/features/threads/ThreadFeed.tsx
-@@ -3938,22 +3938,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+@@ -3994,22 +3994,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
      }
      return new Set(terminalIdsByTurn.values());
    })();
@@ -313,18 +313,18 @@ index 681f5d3c6fa0a7b3dd81980e357999208385ef87..388d2cb4f51f52508ef85755b5ac267d
            messages,
          ),
 diff --git a/apps/mobile/src/features/threads/thread-list-v2-items.tsx b/apps/mobile/src/features/threads/thread-list-v2-items.tsx
-index c6b0f0d5352116ac7afca636024e4808c656bc7f..971f27e3225f1eb5ed9bb8308a6031f5ff2e1079 100644
+index 3f998492d1c20e5363e4614311245b9093c14613..ff7e3f7eb30432ae32e0a7b675c60b6a13f33bd6 100644
 --- a/apps/mobile/src/features/threads/thread-list-v2-items.tsx
 +++ b/apps/mobile/src/features/threads/thread-list-v2-items.tsx
-@@ -46,6 +46,7 @@ import type { ThreadListProvider } from "../../state/thread-list-environments";
+@@ -45,6 +45,7 @@ import type { ThreadListProvider } from "../../state/thread-list-environments";
  import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
  import { AppText as Text } from "../../components/ui/AppText";
  import { Menu } from "../../components/ui/Menu";
 +import { TessayaLiveTag } from "./TessayaLiveTag";
  import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
  import { ProjectFavicon } from "../../components/ProjectFavicon";
- import {
-@@ -747,6 +748,8 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
+ import { ProviderInstanceIcon, providerInstanceNameLabel } from "../../components/ProviderIcon";
+@@ -759,6 +760,8 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
  
  export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
    readonly thread: EnvironmentThreadShell;
@@ -333,7 +333,7 @@ index c6b0f0d5352116ac7afca636024e4808c656bc7f..971f27e3225f1eb5ed9bb8308a6031f5
    readonly variant: "card" | "slim";
    readonly hasQueuedMessages?: boolean;
    readonly snoozed?: boolean;
-@@ -1518,21 +1521,25 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
+@@ -1538,21 +1541,25 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
        ) : null}
        <View className="mt-1 flex-row items-center gap-2" style={{ paddingLeft: titleTextInset }}>
          {(rawStatus === "failed" || rawStatus === "limited") && thread.runtime?.lastError ? (
@@ -372,7 +372,7 @@ index c6b0f0d5352116ac7afca636024e4808c656bc7f..971f27e3225f1eb5ed9bb8308a6031f5
              {props.environmentMachine ? (
                <EnvironmentMachineSymbol
                  kind={props.environmentMachine}
-@@ -1557,7 +1564,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
+@@ -1577,7 +1584,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
              </Text>
            </View>
          ) : (
@@ -768,7 +768,7 @@ index 0688cdfe2b2ad029fdd2c7e94a7c12f9536ef561..3c9a57c2e9f08519d55fc9d2734d760b
        open={modelPickerOpen}
        instanceIndicatorBackground={
 diff --git a/apps/web/src/components/chat/ComposerPendingUserInputPanel.tsx b/apps/web/src/components/chat/ComposerPendingUserInputPanel.tsx
-index a83b57e6cc258f05213bba773a78a4cf13691e5e..e7cc2203a57842727a51b36f5d85b3d4206b87c8 100644
+index a720459cac76a545126c4324b06d7e0c5dd35c30..b6ac6b5ca875f6ca03dd99234f830cbf3aa0e75c 100644
 --- a/apps/web/src/components/chat/ComposerPendingUserInputPanel.tsx
 +++ b/apps/web/src/components/chat/ComposerPendingUserInputPanel.tsx
 @@ -1,6 +1,6 @@
@@ -779,7 +779,7 @@ index a83b57e6cc258f05213bba773a78a4cf13691e5e..e7cc2203a57842727a51b36f5d85b3d4
  import { memo, use, useEffect, useEffectEvent, useRef, useState } from "react";
  import { BackgroundThreadContext } from "./backgroundThread";
  import { useStableCallback } from "~/hooks/useStableCallback";
-@@ -105,6 +105,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
+@@ -106,6 +106,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
        !customAnswerActive && progress.selectedOptionValues.includes(option.value ?? option.label),
    );
    const isCollapsed = collapsedQuestionId !== null && collapsedQuestionId === activeQuestion?.id;
@@ -788,7 +788,7 @@ index a83b57e6cc258f05213bba773a78a4cf13691e5e..e7cc2203a57842727a51b36f5d85b3d4
  
    if (
      optimisticSingleSelect &&
-@@ -274,6 +276,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
+@@ -272,6 +274,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                lineBreaks
                className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
              />
@@ -825,7 +825,7 @@ index d05bbdcf325570f29e2770b35ab3f46e9f37a56d..372133d5aee8aa69a80b2732d2f8d999
        expect(live?.groupId).toBe("work-group:work-entry-0");
        const details = rows.filter((row) => row.kind === "work");
 diff --git a/apps/web/src/components/chat/MessagesTimeline.logic.test.ts b/apps/web/src/components/chat/MessagesTimeline.logic.test.ts
-index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2cdd07afca 100644
+index 20836067c110a9fc4b0904672de3e8e9c7c85012..ec762b55df0c1c808cfc1fe6b6374ab1edd1b996 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.logic.test.ts
 +++ b/apps/web/src/components/chat/MessagesTimeline.logic.test.ts
 @@ -25,6 +25,11 @@ import {
@@ -1001,7 +1001,7 @@ index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2c
  });
  
  describe("v2 run and attempt history", () => {
-@@ -4049,6 +4180,9 @@ describe("streaming v2 row projection", () => {
+@@ -4081,6 +4212,9 @@ describe("streaming v2 row projection", () => {
          for (const [index, row] of previous.rows.entries()) {
            const holdsItem =
              row.id === source.streamingItemId ||
@@ -1011,7 +1011,7 @@ index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2c
              ((row.kind === "work" || row.kind === "work-live") &&
                row.groupedEntries.some((entry) => entry.id === source.streamingItemId));
            if (!holdsItem) expect(projection.rows[index]).toBe(row);
-@@ -4205,8 +4339,10 @@ describe("streaming v2 row projection", () => {
+@@ -4237,8 +4371,10 @@ describe("streaming v2 row projection", () => {
        if (!running) continue;
        for (const [index, row] of previous.rows.entries()) {
          const holdsItem =
@@ -1024,7 +1024,7 @@ index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2c
          if (!holdsItem) expect(projection.rows[index]).toBe(row);
        }
      }
-@@ -4956,6 +5092,7 @@ describe("live subagents after their parent turn settles", () => {
+@@ -4988,6 +5124,7 @@ describe("live subagents after their parent turn settles", () => {
        expect(rows.map((row) => row.id)).toEqual([
          "user",
          `turn-fold:${runId}`,
@@ -1032,7 +1032,7 @@ index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2c
          "child",
          "assistant",
        ]);
-@@ -4964,7 +5101,13 @@ describe("live subagents after their parent turn settles", () => {
+@@ -4996,7 +5133,13 @@ describe("live subagents after their parent turn settles", () => {
  
    it("keeps a launch batch visible while any member is still running", () => {
      const rows = rowsFor([child("done", 3, "completed"), child("live", 4, "running")]);
@@ -1047,7 +1047,7 @@ index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2c
      expect(rows.find((row) => row.id === "done")).toMatchObject({
        subagents: [{ item: { id: "done" } }, { item: { id: "live" } }],
      });
-@@ -5235,6 +5378,7 @@ describe("subagent continued by a later turn", () => {
+@@ -5267,6 +5410,7 @@ describe("subagent continued by a later turn", () => {
        "answer-1",
        "prompt-2",
        `turn-fold:${run2}`,
@@ -1055,9 +1055,9 @@ index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2c
        "closing-2",
      ]);
    });
-@@ -5261,3 +5405,47 @@ describe("workEntryReadOutput", () => {
-     ).toBe("/workspace/t3code/src/app.ts\n~/.claude/CLAUDE.md\n~/.gitconfig");
-   });
+@@ -5332,3 +5476,47 @@ it("updates cached rows whose spacing or setup handoff changed without new conte
+   );
+   expect(next.result).toEqual([{ ...setup, embedded: true }, settledWorking]);
  });
 +
 +describe("Worked groups stay as the reader left them", () => {
@@ -1104,10 +1104,10 @@ index fc7a5e07e3a747f650c93dd27c83a59d565d3c1b..17cba188040f4b34c118b19564633a2c
 +  });
 +});
 diff --git a/apps/web/src/components/chat/MessagesTimeline.logic.ts b/apps/web/src/components/chat/MessagesTimeline.logic.ts
-index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211af89c160d 100644
+index d66b5237a046d7d926ef5f04c41e89c6e5bba53c..79e8be21762d63502e9d664ba72d56dabaa9795a 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.logic.ts
 +++ b/apps/web/src/components/chat/MessagesTimeline.logic.ts
-@@ -556,6 +556,14 @@ type MessagesTimelineRowContent =
+@@ -578,6 +578,14 @@ type MessagesTimelineRowContent =
        /** A running compaction owns the working row, so its divider appears only once it ends. */
        compacting?: true;
      }
@@ -1122,7 +1122,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
    | {
        kind: "thinking";
        id: string;
-@@ -578,6 +586,8 @@ type MessagesTimelineRowContent =
+@@ -600,6 +608,8 @@ type MessagesTimelineRowContent =
        toolSurface?: WorkLogEntry["toolSurface"];
        toolIcon?: WorkLogEntry["toolIcon"];
        hasFailure: boolean;
@@ -1131,7 +1131,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
      }
    | {
        /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
-@@ -1618,6 +1628,11 @@ export function deriveMessagesTimelineRows(
+@@ -1640,6 +1650,11 @@ export function deriveMessagesTimelineRows(
      expandedRunIds?: ReadonlySet<RunId>;
      expandedAttemptIds?: ReadonlySet<RunAttemptId>;
      expandedWorkGroupIds?: ReadonlySet<string>;
@@ -1143,7 +1143,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
      isWorking: boolean;
      /** Native subagent work has no app run; runless entries form the live response. */
      runlessWorkActive?: boolean;
-@@ -1698,7 +1713,10 @@ export function deriveMessagesTimelineRows(
+@@ -1720,7 +1735,10 @@ export function deriveMessagesTimelineRows(
    const collapsedEntryIds = new Set<string>();
    const collapsedFoldMemberIds = new Set<string>();
    for (const fold of foldsByAnchorEntryId.values()) {
@@ -1155,7 +1155,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
        for (const entryId of fold.hiddenEntryIds) {
          collapsedEntryIds.add(entryId);
        }
-@@ -1905,16 +1923,49 @@ export function deriveMessagesTimelineRows(
+@@ -1927,16 +1945,49 @@ export function deriveMessagesTimelineRows(
    let hasActivityRow = false;
    const hasActiveCompaction =
      activeCompactionEntry !== undefined || (activeRunIsCompaction && !compactionRunFinished);
@@ -1207,7 +1207,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
          ),
        );
      }
-@@ -1922,7 +1973,7 @@ export function deriveMessagesTimelineRows(
+@@ -1944,7 +1995,7 @@ export function deriveMessagesTimelineRows(
        ...viewedImagesRows(
          activeWorkRow.groupId,
          activeWorkRow.createdAt,
@@ -1216,7 +1216,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
        ),
      );
    };
-@@ -1975,6 +2026,10 @@ export function deriveMessagesTimelineRows(
+@@ -1997,6 +2048,10 @@ export function deriveMessagesTimelineRows(
      }
  
      if (collapsedEntryIds.has(timelineEntry.id)) {
@@ -1227,7 +1227,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
        continue;
      }
  
-@@ -2103,9 +2158,11 @@ export function deriveMessagesTimelineRows(
+@@ -2125,9 +2180,11 @@ export function deriveMessagesTimelineRows(
          groupedEntries.push(nextEntry.entry);
          cursor += 1;
        }
@@ -1240,7 +1240,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
        if (visibleGroupedEntries.length > 0) {
          const activeInProgressToolEntries = visibleGroupedEntries.filter(workEntryIsInActiveRun);
          if (activeInProgressToolEntries.length > 0) {
-@@ -2185,6 +2242,9 @@ export function deriveMessagesTimelineRows(
+@@ -2208,6 +2265,9 @@ export function deriveMessagesTimelineRows(
              hasFailure:
                latestToolEntry !== undefined &&
                workEntryDisplayIndicatesToolFailure(latestToolEntry),
@@ -1250,7 +1250,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
            });
            if (expanded) {
              nextRows.push(
-@@ -2673,7 +2733,13 @@ function replaceStreamingMessageRows(
+@@ -2696,7 +2756,13 @@ function replaceStreamingMessageRows(
      }
      if (row.kind === "work-live") {
        const groupedEntries = patchGroup(row.groupedEntries);
@@ -1265,7 +1265,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
        for (const entry of groupedEntries) {
          if (thoughts.has(entry.id)) patchedLiveThoughtIds.add(entry.id);
        }
-@@ -2688,6 +2754,14 @@ function replaceStreamingMessageRows(
+@@ -2711,6 +2777,14 @@ function replaceStreamingMessageRows(
        const groupedEntries = patchGroup(row.groupedEntries);
        return groupedEntries === row.groupedEntries ? row : { ...row, groupedEntries };
      }
@@ -1280,7 +1280,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
      if (row.kind !== "message" && row.kind !== "assistant-meta") return row;
      const entry = replacements.get(row.message);
      return entry
-@@ -2774,6 +2848,10 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
+@@ -2797,6 +2871,10 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
        return (
          a.createdAt === (b as typeof a).createdAt && a.compacting === (b as typeof a).compacting
        );
@@ -1291,7 +1291,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
      case "thinking": {
        const bt = b as typeof a;
        return (
-@@ -2898,7 +2976,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
+@@ -2923,7 +3001,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
          a.summaryKind === bw.summaryKind &&
          a.toolSurface === bw.toolSurface &&
          Equal.equals(a.toolIcon, bw.toolIcon) &&
@@ -1301,7 +1301,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
        );
      }
  
-@@ -2944,3 +3023,37 @@ export function sameRowsInput(
+@@ -2969,3 +3048,37 @@ export function sameRowsInput(
    }
    return Object.keys(left).length === Object.keys(right).length;
  }
@@ -1340,7 +1340,7 @@ index 90b324598ba72817969302d328af49cd4a87a496..15516767761d69f2f2239ead0027211a
 +  return next;
 +}
 diff --git a/apps/web/src/components/chat/MessagesTimeline.tsx b/apps/web/src/components/chat/MessagesTimeline.tsx
-index 07e42d0a6542e480a996fcc21b277ea871c1f356..51fa547e3402b4eb9ae0e1149772dd1adf5976e5 100644
+index 381b7d3f09eb108561c27551129188ac96b021ed..5790b0a24bc19ba6547771b5e1e46f6423d377e0 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.tsx
 +++ b/apps/web/src/components/chat/MessagesTimeline.tsx
 @@ -90,11 +90,14 @@ import {
@@ -1357,7 +1357,7 @@ index 07e42d0a6542e480a996fcc21b277ea871c1f356..51fa547e3402b4eb9ae0e1149772dd1a
 +import { useKeepWorkExpanded, useWorkGroupCommand } from "./workGroupPreference";
  import { type ThreadFindMatch } from "./threadFind";
  import { useThreadFindNavigation } from "./useThreadFindNavigation";
- import { TooltipScrollDismissArea } from "../ui/tooltip";
+ import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 @@ -121,6 +124,7 @@ import {
    WorkGroupSection,
    WorkingTimelineRow,
@@ -1484,7 +1484,7 @@ index 07e42d0a6542e480a996fcc21b277ea871c1f356..51fa547e3402b4eb9ae0e1149772dd1a
      isWorking,
      runlessWorkActive,
      activeTurnStartedAt,
-@@ -1164,6 +1223,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
+@@ -1170,6 +1229,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
      onToggleTurnFold,
      onToggleAttemptFold,
      onToggleWorkGroup,
@@ -1492,7 +1492,7 @@ index 07e42d0a6542e480a996fcc21b277ea871c1f356..51fa547e3402b4eb9ae0e1149772dd1a
      onToggleWorkEntry: (anchorKey, collapsed, entryId) =>
        preserveDisclosurePosition(anchorKey, collapsed ? undefined : { entryId }),
      onWorkEntryContentReady: (anchorKey, entryId) => {
-@@ -1732,6 +1792,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
+@@ -1738,6 +1798,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
            {row.kind === "thinking" ? <ThinkingTimelineRow row={row} /> : null}
          </WorkLogBlock>
        ) : null}
@@ -1795,10 +1795,10 @@ index ff62eebe2b37bc6e898d5b7e969002215af28e6a..4658d764c640830391a7b790205cb5f0
      if (
        !supportsProviderSwitchingViaHandoff &&
 diff --git a/apps/web/src/components/chat/useComposerSend.ts b/apps/web/src/components/chat/useComposerSend.ts
-index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e4c607cac 100644
+index e4d140c1931ad2ab053ccac41c09ce6e0fc0eae8..b2cd84e2aa5e887145f668412422d3a60bf784ae 100644
 --- a/apps/web/src/components/chat/useComposerSend.ts
 +++ b/apps/web/src/components/chat/useComposerSend.ts
-@@ -143,6 +143,7 @@ import {
+@@ -145,6 +145,7 @@ import {
    prepareTurnAttachments,
    restoreComposerDraft,
  } from "./chatViewSend";
@@ -1806,7 +1806,7 @@ index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e
  import type {
    EnvironmentProject,
    EnvironmentThreadShell,
-@@ -808,6 +809,7 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -813,6 +814,7 @@ export function useComposerSend(input: ComposerSendInput) {
        selectedProviderModels: ctxSelectedProviderModels,
        selectedPromptEffort: ctxSelectedPromptEffort,
        selectedModelSelection: ctxSelectedModelSelection,
@@ -1814,7 +1814,7 @@ index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e
      } = sendCtx;
      const { images: composerImages, previewAnnotations: composerPreviewAnnotations } =
        mergeDirectPreviewAnnotation({
-@@ -866,9 +868,11 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -871,9 +873,11 @@ export function useComposerSend(input: ComposerSendInput) {
        sendableTerminalContexts: sendableComposerTerminalContexts,
        expiredTerminalContextCount,
        hasSendableContent,
@@ -1826,7 +1826,7 @@ index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e
        terminalContexts: composerTerminalContexts,
        elementContextCount:
          composerPreviewAnnotations.length +
-@@ -876,6 +880,24 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -881,6 +885,24 @@ export function useComposerSend(input: ComposerSendInput) {
          composerThreadContexts.length +
          composerEnvironmentContexts.length,
      });
@@ -1851,7 +1851,7 @@ index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e
      const feedbackCommand =
        ctxSelectedProvider === "codex" &&
        composerImages.length === 0 &&
-@@ -1524,6 +1546,7 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -1532,6 +1554,7 @@ export function useComposerSend(input: ComposerSendInput) {
              idleCompaction: "onReturn",
            },
            modelSelection: ctxSelectedModelSelection,
@@ -1859,7 +1859,7 @@ index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e
            runtimeMode,
            interactionMode: DEFAULT_INTERACTION_MODE,
          },
-@@ -1594,6 +1617,7 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -1602,6 +1625,7 @@ export function useComposerSend(input: ComposerSendInput) {
              }),
            },
            modelSelection: ctxSelectedModelSelection,
@@ -1867,7 +1867,7 @@ index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e
            titleSeed: title,
            runtimeMode,
            interactionMode: DEFAULT_INTERACTION_MODE,
-@@ -1637,6 +1661,11 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -1655,6 +1679,11 @@ export function useComposerSend(input: ComposerSendInput) {
              checkoutPullRequestUrl,
            );
          }
@@ -1880,7 +1880,7 @@ index 2993f9ff3b61ff2c5a7d4dd410b9800a5a410180..09cc52ba1ba965580356a238649eca5e
          if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
          clearUsageLimitsFor(routeThreadKey);
 diff --git a/apps/web/src/components/threadActionMenu.logic.ts b/apps/web/src/components/threadActionMenu.logic.ts
-index 211e812c671f786e3310f0d8d6723c2d91734452..ebce8e00cf6e5fe136118e252c666ec7d32114f5 100644
+index de3a8bc76d03ec0cac4949943f13c6c1fd629afc..bd68c7bef0492d4ca33b58872a8718651e937237 100644
 --- a/apps/web/src/components/threadActionMenu.logic.ts
 +++ b/apps/web/src/components/threadActionMenu.logic.ts
 @@ -6,6 +6,9 @@ import { m, type MessageResolver } from "../i18n/messages";
@@ -1912,7 +1912,7 @@ index 211e812c671f786e3310f0d8d6723c2d91734452..ebce8e00cf6e5fe136118e252c666ec7
      "new-thread-on-branch",
      "project-settings",
      "mark-unread",
-@@ -163,6 +171,27 @@ export function buildThreadActionMenuItems(
+@@ -173,6 +181,27 @@ export function buildThreadActionMenuItems(
      ...(state.canFind
        ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
        : []),
@@ -1941,7 +1941,7 @@ index 211e812c671f786e3310f0d8d6723c2d91734452..ebce8e00cf6e5fe136118e252c666ec7
        ? [
            {
 diff --git a/apps/web/src/composerDraftStore.test.ts b/apps/web/src/composerDraftStore.test.ts
-index f23a9b00e06d4ac69ed43ea446583059877a896d..4174d91c068bacc6a140ba004943074364e72802 100644
+index 458d317cbf91624e9f08475a645904078dcfd7c8..d468ec30a9c76d65af92a36cfc363b57a4fb5499 100644
 --- a/apps/web/src/composerDraftStore.test.ts
 +++ b/apps/web/src/composerDraftStore.test.ts
 @@ -94,6 +94,7 @@ import {
@@ -1952,7 +1952,7 @@ index f23a9b00e06d4ac69ed43ea446583059877a896d..4174d91c068bacc6a140ba0049430743
    useComposerDraftStore,
    DraftId,
  } from "./composerDraftStore";
-@@ -419,6 +420,81 @@ describe("composerDraftStore file attachments", () => {
+@@ -453,6 +454,81 @@ describe("composerDraftStore file attachments", () => {
      ]);
    });
  
@@ -2035,7 +2035,7 @@ index f23a9b00e06d4ac69ed43ea446583059877a896d..4174d91c068bacc6a140ba0049430743
      const store = useComposerDraftStore.getState();
      store.addFiles(threadRef, [makeFile("file-pending")]);
 diff --git a/apps/web/src/composerDraftStore.ts b/apps/web/src/composerDraftStore.ts
-index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30ddb9aac06d 100644
+index 8fca35ff4552a7dcc67c03ec5ebefc0a5cbcb593..f4dc6fc4d0448843aa21e38b2013845b680a0345 100644
 --- a/apps/web/src/composerDraftStore.ts
 +++ b/apps/web/src/composerDraftStore.ts
 @@ -93,6 +93,7 @@ import {
@@ -2085,7 +2085,7 @@ index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30dd
    files: Schema.optionalKey(Schema.Array(PersistedComposerDraftFileAttachment)),
    terminalContexts: Schema.optionalKey(Schema.Array(PersistedTerminalContextDraft)),
    previewAnnotations: Schema.optionalKey(Schema.Array(PreviewAnnotationPayloadSchema)),
-@@ -2170,6 +2175,9 @@ function normalizePersistedDraftsByThreadId(
+@@ -2172,6 +2177,9 @@ function normalizePersistedDraftsByThreadId(
            return normalized ? [normalized] : [];
          })
        : [];
@@ -2095,7 +2095,7 @@ index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30dd
      const files = Array.isArray(draftCandidate.files)
        ? draftCandidate.files.filter(isPersistedComposerDraftFileAttachment)
        : [];
-@@ -2300,6 +2308,7 @@ function normalizePersistedDraftsByThreadId(
+@@ -2302,6 +2310,7 @@ function normalizePersistedDraftsByThreadId(
      if (
        promptCandidate.length === 0 &&
        attachments.length === 0 &&
@@ -2103,7 +2103,7 @@ index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30dd
        files.length === 0 &&
        terminalContexts.length === 0 &&
        previewAnnotations.length === 0 &&
-@@ -2328,6 +2337,7 @@ function normalizePersistedDraftsByThreadId(
+@@ -2330,6 +2339,7 @@ function normalizePersistedDraftsByThreadId(
      nextDraftsByThreadKey[normalizedThreadKey] = {
        prompt,
        attachments,
@@ -2111,7 +2111,7 @@ index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30dd
        ...(files.length > 0 ? { files } : {}),
        ...(terminalContexts.length > 0 ? { terminalContexts } : {}),
        ...(previewAnnotations.length > 0 ? { previewAnnotations } : {}),
-@@ -2434,6 +2444,7 @@ export function partializeComposerDraftStoreState(
+@@ -2436,6 +2446,7 @@ export function partializeComposerDraftStoreState(
      if (
        draft.prompt.length === 0 &&
        draft.persistedAttachments.length === 0 &&
@@ -2119,7 +2119,7 @@ index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30dd
        draft.files.length === 0 &&
        draft.terminalContexts.length === 0 &&
        draft.previewAnnotations.length === 0 &&
-@@ -2450,6 +2461,9 @@ export function partializeComposerDraftStoreState(
+@@ -2452,6 +2463,9 @@ export function partializeComposerDraftStoreState(
      const persistedDraft: DeepMutable<PersistedComposerThreadDraftState> = {
        prompt: draft.prompt,
        attachments: draft.persistedAttachments,
@@ -2129,7 +2129,7 @@ index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30dd
        ...(draft.files.length > 0
          ? {
              files: draft.files.map((file) => ({
-@@ -4597,6 +4611,57 @@ composerDraftLoadedState = partializeComposerDraftStoreState(composerDraftStore.
+@@ -4634,6 +4648,57 @@ composerDraftLoadedState = partializeComposerDraftStoreState(composerDraftStore.
  
  export const useComposerDraftStore = composerDraftStore;
  
@@ -2188,10 +2188,10 @@ index 50c116b2f8056d750b1c35c49c36efe4ee7809e6..762c11a9d12acb7740054d15d2fd30dd
    readonly registry: AtomRegistry.AtomRegistry;
    readonly threadRefsAtom: Atom.Atom<ReadonlyArray<ScopedThreadRef>>;
 diff --git a/apps/web/src/hooks/useThreadActionMenu.ts b/apps/web/src/hooks/useThreadActionMenu.ts
-index 9c3bda0413ea2a9eafbe7d089588986989fecced..1e12fd0734d69d93399a788cf3be16f2380dfd51 100644
+index 4a5acffafa9eb96c644a01e1baa43a3838262393..e12fe4fd620b8013c442eba0a7b05bab4307f918 100644
 --- a/apps/web/src/hooks/useThreadActionMenu.ts
 +++ b/apps/web/src/hooks/useThreadActionMenu.ts
-@@ -51,6 +51,11 @@ import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
+@@ -52,6 +52,11 @@ import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
  import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
  import { useCopyToClipboard } from "./useCopyToClipboard";
  import { useNewThreadHandler } from "./useHandleNewThread";
@@ -2203,7 +2203,7 @@ index 9c3bda0413ea2a9eafbe7d089588986989fecced..1e12fd0734d69d93399a788cf3be16f2
  import { useClientSettings } from "./useSettings";
  import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
  
-@@ -138,6 +143,7 @@ export function useThreadActionMenu(input: {
+@@ -139,6 +144,7 @@ export function useThreadActionMenu(input: {
        canTriage: threadTriagePermitted(threadRef.environmentId),
        canFind: onFind !== undefined,
        canRename: onStartRename !== undefined,
@@ -2211,7 +2211,7 @@ index 9c3bda0413ea2a9eafbe7d089588986989fecced..1e12fd0734d69d93399a788cf3be16f2
        branch: thread.branch ?? null,
        projectFilter: null,
        isPinned: thread.pinnedAt != null,
-@@ -198,6 +204,13 @@ export function useThreadActionMenu(input: {
+@@ -199,6 +205,13 @@ export function useThreadActionMenu(input: {
          case "find":
            onFind?.(threadRef);
            return;
@@ -2226,7 +2226,7 @@ index 9c3bda0413ea2a9eafbe7d089588986989fecced..1e12fd0734d69d93399a788cf3be16f2
            const project = projects.find(
              (candidate) =>
 diff --git a/docs/user/thread-sidebar.md b/docs/user/thread-sidebar.md
-index b739242ea5c422388429b1325c7024a5ff170d34..f204c9d6a26e3d58f961ca71695f94157dcef57f 100644
+index af437e4a3bb8eb7f83aa05325d4300bc13af8e56..7541aaf9a30ea8feaefb2e1e15732300d9d261fe 100644
 --- a/docs/user/thread-sidebar.md
 +++ b/docs/user/thread-sidebar.md
 @@ -94,3 +94,11 @@ Ask a quick side question about a thread without polluting its history. A side c
@@ -2242,11 +2242,11 @@ index b739242ea5c422388429b1325c7024a5ff170d34..f204c9d6a26e3d58f961ca71695f9415
 +
 +When a Claude Code session mirrored from a terminal stops on a question, an approval or a multi-question form, the thread shows the question and its choices, and answering there presses the same keys in the terminal: pick a choice, type your own answer, and on the last screen of a form choose Submit answers, Cancel or Go back. A message that is not an answer waits in order and sends when the session is ready. The web and desktop apps show the question as a card; the official phone app shows T3's own question prompt where it supports one, and otherwise you answer from the web or desktop app.
 diff --git a/packages/client-runtime/src/work-log/presentation.test.ts b/packages/client-runtime/src/work-log/presentation.test.ts
-index 76a95dc8c3c7f2411f550643eee329e1b89bf05f..ffb02b02b4df4df31e9744a37b7a14ba1710ebc2 100644
+index efc9c7bf726893c48f373c0447aa0ea1f2c3ef46..c878ef18612fc310098e394e5443c31c52785157 100644
 --- a/packages/client-runtime/src/work-log/presentation.test.ts
 +++ b/packages/client-runtime/src/work-log/presentation.test.ts
-@@ -315,3 +315,12 @@ describe("workEntriesViewedImages", () => {
-     ).toEqual(["/repo/a.png", "/repo/b.png"]);
+@@ -388,3 +388,12 @@ describe("summarizeToolGroup approvals", () => {
+     expect(summarizeToolGroup([approval]).summary).toBe("Used 1 tool");
    });
  });
 +
@@ -2259,10 +2259,10 @@ index 76a95dc8c3c7f2411f550643eee329e1b89bf05f..ffb02b02b4df4df31e9744a37b7a14ba
 +  });
 +});
 diff --git a/packages/client-runtime/src/work-log/presentation.ts b/packages/client-runtime/src/work-log/presentation.ts
-index 848a3735e5cfa21a64f29483d3e333402663934a..c144a6342d315f75a5d2a9781e0a6cd26394098b 100644
+index 0361f1d998d61d8bb6ed3fcb90fbbde3faa1a065..a54d3baeda9020b654baa207f5ccf09722e02651 100644
 --- a/packages/client-runtime/src/work-log/presentation.ts
 +++ b/packages/client-runtime/src/work-log/presentation.ts
-@@ -885,8 +885,9 @@ export function toolGroupSummaryKind(
+@@ -905,8 +905,9 @@ export function toolGroupSummaryKind(
    return fallbackKinds.size === 1 ? fallbackKinds.values().next().value! : "mixed";
  }
  
@@ -2274,7 +2274,7 @@ index 848a3735e5cfa21a64f29483d3e333402663934a..c144a6342d315f75a5d2a9781e0a6cd2
    const text = (heading ?? markdown)
      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
      .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, "")
-@@ -894,7 +895,7 @@ export function liveThoughtLine(markdown: string): string {
+@@ -914,7 +915,7 @@ export function liveThoughtLine(markdown: string): string {
      .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?![\w*])/g, "$1$2")
      .replace(/\s+/g, " ")
      .trim();
@@ -2284,10 +2284,10 @@ index 848a3735e5cfa21a64f29483d3e333402663934a..c144a6342d315f75a5d2a9781e0a6cd2
    const end = /[.?!]["'”’)]?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
    return end ? text.slice(0, end.index + end[0].length) : text;
 diff --git a/packages/contracts/src/orchestrationV2.ts b/packages/contracts/src/orchestrationV2.ts
-index ded60ba899b37e849112706a394e761dba35a9f0..0be697344ed12defdfe1cf2734de380936077ec2 100644
+index 33a4e033ddd8d0b9604df31a1faeb183ed313dd2..4a5945eaa361b6510f3d871f7ac053e472d51bcd 100644
 --- a/packages/contracts/src/orchestrationV2.ts
 +++ b/packages/contracts/src/orchestrationV2.ts
-@@ -1589,6 +1589,8 @@ export const OrchestrationV2UserInputQuestion = Schema.Struct({
+@@ -1596,6 +1596,8 @@ export const OrchestrationV2UserInputQuestion = Schema.Struct({
    allowCustomAnswer: Schema.optional(Schema.Boolean),
    initialAnswer: Schema.optional(Schema.String),
    required: Schema.optional(Schema.Boolean),
@@ -2296,7 +2296,7 @@ index ded60ba899b37e849112706a394e761dba35a9f0..0be697344ed12defdfe1cf2734de3809
  });
  export type OrchestrationV2UserInputQuestion = typeof OrchestrationV2UserInputQuestion.Type;
  
-@@ -3602,7 +3604,9 @@ export const OrchestrationV2Command = Schema.Union([
+@@ -3614,7 +3616,9 @@ export const OrchestrationV2Command = Schema.Union([
      type: Schema.Literal("thread.model-selection.set"),
      commandId: CommandId,
      threadId: ThreadId,
@@ -2307,7 +2307,7 @@ index ded60ba899b37e849112706a394e761dba35a9f0..0be697344ed12defdfe1cf2734de3809
    }),
    Schema.Struct({
      type: Schema.Literal("provider-session.detach"),
-@@ -3633,6 +3637,8 @@ export const OrchestrationV2Command = Schema.Union([
+@@ -3645,6 +3649,8 @@ export const OrchestrationV2Command = Schema.Union([
      attachments: Schema.Array(ChatAttachment),
      titleSeed: Schema.optional(TrimmedNonEmptyString),
      modelSelection: Schema.optional(ModelSelection),
@@ -2316,7 +2316,7 @@ index ded60ba899b37e849112706a394e761dba35a9f0..0be697344ed12defdfe1cf2734de3809
      sourcePlanRef: Schema.optional(Schema.Struct({ threadId: ThreadId, planId: PlanId })),
      restartContinuationOfRunId: Schema.optional(RunId),
      usageLimitContinuationOfRunId: Schema.optional(RunId),
-@@ -3844,7 +3850,9 @@ export const OrchestrationV2Command = Schema.Union([
+@@ -3856,7 +3862,9 @@ export const OrchestrationV2Command = Schema.Union([
      type: Schema.Literal("provider.switch"),
      commandId: CommandId,
      threadId: ThreadId,
@@ -2327,7 +2327,7 @@ index ded60ba899b37e849112706a394e761dba35a9f0..0be697344ed12defdfe1cf2734de3809
    }),
  ]);
  export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
-@@ -4244,6 +4252,11 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
+@@ -4256,6 +4264,11 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
     * `getOlderSettledThreads`. Send only to servers that advertise `shellOlderSettled`.
     */
    omitOlderSettled: Schema.optionalKey(Schema.Boolean),
@@ -2340,10 +2340,10 @@ index ded60ba899b37e849112706a394e761dba35a9f0..0be697344ed12defdfe1cf2734de3809
  export type OrchestrationV2SubscribeShellInput = typeof OrchestrationV2SubscribeShellInput.Type;
  
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 123da46863a99311e0cd7ee6a6aebd6aef3355d2..909d589b3e7f39d1c4defaae92afeb46b8d365d6 100644
+index 074ebee7cd49e74ade68d53a2fc53c50725275ac..084b9c39b45086fda376e5cebdaa817a50814d34 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -359,6 +359,14 @@
+@@ -363,6 +363,14 @@
        "types": "./src/previewViewport.ts",
        "import": "./src/previewViewport.ts"
      },

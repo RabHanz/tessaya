@@ -61,10 +61,10 @@ index c9ffde0ecda999c1e5da327d9762d9587dc169c4..2d0f43909f214c3fdf1b68ce1b130a96
                  }),
            };
 diff --git a/apps/server/src/mcp/McpHttpServer.test.ts b/apps/server/src/mcp/McpHttpServer.test.ts
-index 3ad87a19806e51578305d9f5918d03a0d7df978a..f928004b618eb5435fe581b687b27870559aa8a8 100644
+index 520af5a0b443e25971b002a7ae789e79602449c3..381a146141a834d8a581086d9d2006399d9b8d79 100644
 --- a/apps/server/src/mcp/McpHttpServer.test.ts
 +++ b/apps/server/src/mcp/McpHttpServer.test.ts
-@@ -608,6 +608,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
+@@ -639,6 +639,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
    }).pipe(Effect.provide(layerTest)),
  );
  
@@ -105,7 +105,7 @@ index 3ad87a19806e51578305d9f5918d03a0d7df978a..f928004b618eb5435fe581b687b27870
    Effect.gen(function* () {
      const server = yield* McpServer.McpServer;
 diff --git a/apps/server/src/mcp/McpInvocationContext.ts b/apps/server/src/mcp/McpInvocationContext.ts
-index 9bd2f08f374455e778d7e68439727a9cbde37282..8e156707dc5cb170811059839f51554426da0bb9 100644
+index 2e71ca4a97813487d98703c888d7098c7e5cefa4..0ecfa0fa78047a84a88e28fa3ec743a8dd744576 100644
 --- a/apps/server/src/mcp/McpInvocationContext.ts
 +++ b/apps/server/src/mcp/McpInvocationContext.ts
 @@ -1,6 +1,7 @@
@@ -116,7 +116,7 @@ index 9bd2f08f374455e778d7e68439727a9cbde37282..8e156707dc5cb170811059839f515544
    type EnvironmentId,
    McpCapabilityUnavailableError,
    OrchestratorMcpFailure,
-@@ -93,15 +94,15 @@ const runtimeModeRank: Record<RuntimeMode, number> = {
+@@ -94,15 +95,15 @@ const runtimeModeRank: Record<RuntimeMode, number> = {
  const interactionModeRank: Record<ProviderInteractionMode, number> = { plan: 0, default: 1 };
  
  /**
@@ -152,17 +152,6 @@ index 17ef4f233f82156170558e1e0e88d4992c14a3b8..af52b5ddb756c423d308e74a18b7663d
      return yield* new OrchestratorMcpFailure({
        code: "runtime_mode_escalation_denied",
        message: `Linked environment "${label}" was linked with ${access} access, so work there cannot run in ${requested}. Omit runtimeMode to run it at a mode up to ${access}, or link it again with broader access.`,
-diff --git a/apps/server/src/provider/agentContextBudget.json b/apps/server/src/provider/agentContextBudget.json
-index 129e0ce294babe43f1e502ac91dc10f0d409425c..f89e868efcbca8ec59e1b6cebefd0d22940e88a2 100644
---- a/apps/server/src/provider/agentContextBudget.json
-+++ b/apps/server/src/provider/agentContextBudget.json
-@@ -1,5 +1,5 @@
- {
-   "claudeSystemAppendBytes": 6245,
-   "codexAdditionalContextBytes": 7814,
--  "mcpToolListJsonBytes": 62140
-+  "mcpToolListJsonBytes": 62152
- }
 diff --git a/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts b/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts
 index a7a0a05602d4cd70b8c9fada0b7d440eb7c4fee2..eb3a1258b246a10a6618889d0a68329299a8e7b2 100644
 --- a/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts
@@ -359,7 +348,7 @@ index 95741d7a12a174567a3aa63744f654fb0083dfab..4b98c7bc7df3627811e5ab2ebf33ce0d
        </Select>
        <p className="text-xs text-muted-foreground">
 diff --git a/docs/user/outside-agents.md b/docs/user/outside-agents.md
-index 40807925171960ea6cd0ccd76bc4b44c91e78c9c..be36f7112bbd21370c83d7f2c5304cead046d469 100644
+index 613dedd4ceec9d53266ac0d4492bf0c0777bd933..4fea4ab5e45756ce42a62858f0a9f070d90e6abf 100644
 --- a/docs/user/outside-agents.md
 +++ b/docs/user/outside-agents.md
 @@ -30,6 +30,7 @@ The first time an outside agent connects, approve its sign-in page (via your T3

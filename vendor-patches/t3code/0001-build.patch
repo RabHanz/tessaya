@@ -17,7 +17,7 @@ index 1637f475fbbd0718954fe0f6981e71bb616b6bbd..67ffeca1059fde23fc660f3b851ed5ac
 +# An internal build stages an owner-only persona layer here; it is never committed.
 +apps/desktop/persona-layers/
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index 92a67f29471e23b1adeb764060f7874df2efd15f..59663f2ee3809daf9a323db7262ead8499ab5d34 100644
+index 0a3285108ce9be0140efc2e6f3e8345886d49dc9..c17ec3e5606018af437330269e9880ac7e76bbae 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -21,6 +21,9 @@
@@ -39,10 +39,10 @@ index 92a67f29471e23b1adeb764060f7874df2efd15f..59663f2ee3809daf9a323db7262ead84
      "react-grab": "^0.1.32",
      "tldts": "catalog:"
 diff --git a/apps/desktop/resources/installer.nsh b/apps/desktop/resources/installer.nsh
-index 7f277fdcbf9c294049c9b981bd4de697ee3bc353..06c264c558f3b638ef723cc68a82f78afba301d2 100644
+index bff93bf0597d354d31f28c8476cb0d20a506c0ec..23c2c5a88c3b758de95f81de16275bf2db428379 100644
 --- a/apps/desktop/resources/installer.nsh
 +++ b/apps/desktop/resources/installer.nsh
-@@ -31,6 +31,17 @@
+@@ -35,6 +35,17 @@
  !macroend
  
  !macro customInstall
@@ -101,7 +101,7 @@ index 4866dd32d08f9c244ec848d6d4751162a89ff78c..d5aaa2bbe52fd33eba6669b8a86e2a7f
    test: {
      // The Windows lane runs workspace suites concurrently; filesystem-heavy
 diff --git a/apps/mobile/package.json b/apps/mobile/package.json
-index 8bef7492c5b0f84e6b8f4fe81f8b6b6ffb0b5aa8..276d0094ef9a642a1df2055359c4d5b0b41b8204 100644
+index 01a10bdbea5bbb2f002ec3cee9e4ef118c3a9749..6e9548512787026521082ef3ec0acb7cd5b283e1 100644
 --- a/apps/mobile/package.json
 +++ b/apps/mobile/package.json
 @@ -79,6 +79,8 @@
@@ -145,7 +145,7 @@ index 8bef7492c5b0f84e6b8f4fe81f8b6b6ffb0b5aa8..276d0094ef9a642a1df2055359c4d5b0
      "react-dom": "catalog:",
      "react-native": "0.88.1",
 +    "react-native-ble-plx": "3.5.1",
-     "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-t3.19-3757a449.tgz",
+     "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-t3.19-9a8bc858.tgz",
      "react-native-gesture-handler": "~3.5.0",
      "react-native-image-viewing": "^0.2.2",
      "react-native-keyboard-controller": "1.23.0",
@@ -154,10 +154,10 @@ index 8bef7492c5b0f84e6b8f4fe81f8b6b6ffb0b5aa8..276d0094ef9a642a1df2055359c4d5b0
      "react-native-pdf-jsi": "6.1.0",
      "react-native-reanimated": "4.8.0",
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 033a4e5dd726ab0014d36030f366d45d4458da8e..49ff10e8da60755f2ac7939c42332e84f2c32e05 100644
+index 9d205a2d81bfaa091b315528ac90a843b86ccf7d..b1c99548d0e03f6fd00b3f3736f32fd840ecb36e 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
-@@ -62,17 +62,21 @@
+@@ -63,18 +63,22 @@
      "@t3tools/source-control-github": "workspace:*",
      "@t3tools/source-control-gitlab": "workspace:*",
      "@t3tools/source-control-tanstack-source": "workspace:*",
@@ -165,6 +165,7 @@ index 033a4e5dd726ab0014d36030f366d45d4458da8e..49ff10e8da60755f2ac7939c42332e84
 +    "@t3tools/tessaya-shared": "workspace:*",
 +    "@t3tools/tessaya-voice": "workspace:*",
      "character-entities": "2.0.2",
+     "character-entities-legacy": "3.0.0",
      "diff": "8.0.3",
      "effect": "catalog:",
      "ffi-rs": "1.3.2",
@@ -181,7 +182,7 @@ index 033a4e5dd726ab0014d36030f366d45d4458da8e..49ff10e8da60755f2ac7939c42332e84
      "yaml": "catalog:",
      "yauzl": "^3.4.0",
 diff --git a/apps/server/vite.config.ts b/apps/server/vite.config.ts
-index 2bec8830d86c51b2fff6883b2e8d232741fa8800..a34dcdac4c95ad76f272610ad2f7e91a44e69336 100644
+index f8969481c3b200a37768b65e97909b0480e60782..13e6dae99951e35d57a3e322ccd7c793932dfb19 100644
 --- a/apps/server/vite.config.ts
 +++ b/apps/server/vite.config.ts
 @@ -1,4 +1,6 @@
@@ -218,10 +219,10 @@ index 2bec8830d86c51b2fff6883b2e8d232741fa8800..a34dcdac4c95ad76f272610ad2f7e91a
          __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
          __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index b659755c899bd98db4c6d532d5c9ff902abb8932..80332c295b1e3a6cac136bc954cd928e8e99cec0 100644
+index c237f9fce5a295b3da5b55408b7c971ce65c27a8..c7c6b73fdcd22a6d358b43b62ec3676aad540fdd 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
-@@ -35,12 +35,16 @@
+@@ -36,12 +36,16 @@
      "@pierre/diffs": "catalog:",
      "@pierre/trees": "catalog:",
      "@pierre/words": "file:deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz",
@@ -238,7 +239,7 @@ index b659755c899bd98db4c6d532d5c9ff902abb8932..80332c295b1e3a6cac136bc954cd928e
      "@tanstack/react-pacer": "^0.19.4",
      "@tanstack/react-router": "^1.160.2",
      "@tiptap/core": "^3.31.3",
-@@ -83,6 +87,8 @@
+@@ -85,6 +89,8 @@
      "saxes": "6.0.0",
      "sql.js": "1.15.0",
      "tailwind-merge": "^3.4.0",
@@ -247,7 +248,7 @@ index b659755c899bd98db4c6d532d5c9ff902abb8932..80332c295b1e3a6cac136bc954cd928e
      "tiff": "7.1.3",
      "use-sync-external-store": "^1.6.0",
      "zustand": "^5.0.11"
-@@ -99,6 +105,7 @@
+@@ -101,6 +107,7 @@
      "@types/react": "catalog:",
      "@types/react-dom": "catalog:",
      "@types/sql.js": "1.4.11",
@@ -330,7 +331,7 @@ index 21f022a680466bb95e149436f070cafd284207e8..24813624d2ebb92a2950209b50756170
    "dependencies": {
      "@effect/platform-node": "catalog:",
 diff --git a/knip.jsonc b/knip.jsonc
-index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd7090854a 100644
+index 421f1b2a549dcee73519a7344472d8213db50c35..b8493d520642318abe7af2d637ea29840bf7b05d 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
 @@ -45,6 +45,9 @@
@@ -343,9 +344,9 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
        ],
        "ignoreDependencies": ["esbuild"],
        // The `t3` npm package's files: copied into the package, never imported.
-@@ -59,36 +62,56 @@
+@@ -58,36 +61,56 @@
+         "src/bin.ts!",
          "src/claude-history-worker.ts!",
-         "src/process-launcher.ts!",
          "scripts/cli.ts",
 +        // Baton's proofs run by hand against a live server.
 +        "scripts/baton-*.ts",
@@ -401,7 +402,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
          "src/boot.ts!",
          "src/compileCache.ts!",
          "src/serverCompileCache.ts!",
-@@ -101,7 +124,8 @@
+@@ -100,7 +123,8 @@
        ],
        // The injected runtime resolves Playwright by string; release tooling runs
        // electron-builder from this workspace, outside its package scripts.
@@ -411,7 +412,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
      },
      "apps/web": {
        // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
-@@ -110,13 +134,27 @@
+@@ -109,13 +133,27 @@
        // UI component modules are copied and adapted as cohesive sets. Keep their
        // named subcomponents even before they have callers; the file audit still
        // reports an entire component module when nothing imports it.
@@ -440,7 +441,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
        // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
        "entry": [
          "index.ts!",
-@@ -125,6 +163,8 @@
+@@ -124,6 +162,8 @@
          "scripts/generate-device-stream.mts",
          "src/features/devices/device-stream.browser.ts!",
          "src/features/browser/preview-stream.browser.ts!",
@@ -449,7 +450,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
        ],
        // Fonts are configured as asset paths; Expo autolinks the native packages.
        "ignoreDependencies": [
-@@ -162,6 +202,19 @@
+@@ -161,6 +201,19 @@
        // These workspace packages are private to this monorepo.
        "includeEntryExports": true,
      },
@@ -470,7 +471,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
        "includeEntryExports": true,
        "entry": ["test/fixtures/*.ts"],
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index 38b1e6bf2b72c8f5cdd46246562ada3417b83443..aa748253691f4c0488607380a36d7f95d549ffa1 100644
+index f2f63928ee2f30d2ad4035f02f2e40887852c6e6..1ca925fbe901ab02d78c84be2c30f3d9686e40d9 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
 @@ -693,6 +693,7 @@
@@ -478,9 +479,9 @@ index 38b1e6bf2b72c8f5cdd46246562ada3417b83443..aa748253691f4c0488607380a36d7f95
      "@t3tools/source-control-core": "workspace:*",
      "@t3tools/source-control-definitions": "workspace:*",
 +    "@t3tools/tessaya-contracts": "workspace:*",
+     "@zip.js/zip.js": "2.25.0",
      "effect": "catalog:",
      "gt-i18n": "1.0.40",
-     "jszip": "3.10.1",
 diff --git a/packages/shared/src/t3ProjectFile.ts b/packages/shared/src/t3ProjectFile.ts
 index 910e78420f46d1656291fd35d726c14381c46582..65144e632ca6ef44c4a15b2e3194b62c8eab6cf3 100644
 --- a/packages/shared/src/t3ProjectFile.ts
@@ -494,7 +495,7 @@ index 910e78420f46d1656291fd35d726c14381c46582..65144e632ca6ef44c4a15b2e3194b62c
    const document = Schema.toJsonSchemaDocument(T3ProjectFile, { onExcessProperty: "error" });
    const jsonSchema: Record<string, unknown> = {
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index eca09cf47a865dc17c3288180263f6f6192d728f..b38a1d3309e076abff542860a08e5b0919664c1d 100644
+index 16262bcb9394bb4daecde61177328925fd1c4859..28d0e76fffa5f2f6853a9cd433b4fbc473dec27c 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
 @@ -21,6 +21,8 @@ allowBuilds:
@@ -505,16 +506,16 @@ index eca09cf47a865dc17c3288180263f6f6192d728f..b38a1d3309e076abff542860a08e5b09
 +  onnxruntime-node: false
    # Ships N-API prebuilds; its install script only rebuilds from source.
    objc-js: false
-   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.19-3757a449.tgz": true
-@@ -111,6 +113,7 @@ overrides:
+   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.19-9a8bc858.tgz": true
+@@ -113,6 +115,7 @@ overrides:
    mdast-util-to-hast: 13.2.1
    alchemy: "catalog:"
    expo-audio: 58.0.12
 +  onnxruntime-react-native: 1.24.3
    expo-network: 58.0.5
    "@clerk/expo-native-components": 0.4.8
-   "@cursor/sdk": 1.5.0
-@@ -241,9 +244,12 @@ patchedDependencies:
+   "@cursor/sdk": 1.5.2
+@@ -245,9 +248,12 @@ patchedDependencies:
    micromark@4.0.2: patches/micromark@4.0.2.patch
    mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
    expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
@@ -525,7 +526,7 @@ index eca09cf47a865dc17c3288180263f6f6192d728f..b38a1d3309e076abff542860a08e5b09
    "@clerk/expo-native-components@0.4.8": patches/@clerk__expo-native-components@0.4.8.patch
 +  "@clerk/electron@0.1.20": patches/clerk-electron-webview-guest.patch
    "@alchemy.run/test@2.0.0-beta.85": patches/@alchemy.run__test@2.0.0-beta.85.patch
-   "@effect/vitest@4.1.5": patches/@effect__vitest@4.1.5.patch
+   "@effect/vitest@4.1.6": patches/@effect__vitest@4.1.6.patch
    expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
 diff --git a/scripts/build-cli-archive.ts b/scripts/build-cli-archive.ts
 index d55d8799f6c95a615324b914646b27d78ee755c3..75a20fc13d24c8d041cfa506e012d4aa02dfffc4 100644
@@ -1520,7 +1521,7 @@ index 61307d2992e025a13693a423d81907bc2d645487..3552cff95908c0faefda81e458c9fb80
 +  "exclude": ["tessaya/**"]
  }
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 3f5ed2ff2c4de8646ee8914184d98d8d4847df3c..98ea6ff428c57af31a513743c4e3ee5711e39c4f 100644
+index 527dfb6666baf03156f24cf249c1890ba6e84840..4909350052723fe0f76ffb3db71fe4849d570e5b 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
 @@ -256,6 +256,30 @@

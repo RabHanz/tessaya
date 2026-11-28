@@ -234,7 +234,7 @@ index d2852e2d70efb48f88fb15ecefa8915ea93a99d6..5c28330e94cc85fe0d8b901c54b00a61
        element("div", { id: "boot-error-command" }, [command, copyCommand]),
      ]),
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd6e696de1 100644
+index 1c441cde829b98c5b3fef6a182b10375c1d12db4..7a1fe65d34aaea3534b09228edced16619fca179 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
 @@ -18,7 +18,12 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
@@ -251,7 +251,7 @@ index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd
  
  const repoEnv = loadRepoEnv();
  Object.assign(process.env, repoEnv);
-@@ -260,7 +265,7 @@ function bootstrapTitlePlugin(): Plugin {
+@@ -267,7 +272,7 @@ function bootstrapTitlePlugin(): Plugin {
          hostedAppChannel: configuredHostedAppChannel,
          development,
        });
@@ -260,7 +260,7 @@ index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd
        return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
      },
    };
-@@ -295,6 +300,7 @@ export default defineConfig(({ command }) => {
+@@ -302,6 +307,7 @@ export default defineConfig(({ command }) => {
      plugins: [
        bootstrapTitlePlugin(),
        devCompressionPlugin(),
@@ -268,13 +268,15 @@ index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd
        chunkCycleGuardPlugin(),
        builtDev
          ? undefined
-@@ -406,7 +412,26 @@ export default defineConfig(({ command }) => {
+@@ -414,8 +420,27 @@ export default defineConfig(({ command }) => {
        sourcemap: buildSourcemap,
        ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
        rolldownOptions: {
+-        input: ["index.html", "epub-preview.html"],
 +        // The light body as a fixed-name script, for owner-only layer pages that load only same-origin scripts.
 +        input: {
 +          index: new URL("./index.html", import.meta.url).pathname,
++          "epub-preview": new URL("./epub-preview.html", import.meta.url).pathname,
 +          "tessaya-body": new URL("./src/body/entry.ts", import.meta.url).pathname,
 +          "tessaya-playground": new URL("./src/body/playground.ts", import.meta.url).pathname,
 +        },

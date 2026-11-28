@@ -1,5 +1,5 @@
 diff --git a/SECURITY.md b/SECURITY.md
-index 9c6391316930549358545438ba3808592559437e..37a140a177e72938cbe96d155e73d427c161dfc1 100644
+index 965f9744e09e9991ca4711d93c43a8c55121fbe4..3b7d7d17c8c46a25daf3e27c7e0e8a4f39c91d81 100644
 --- a/SECURITY.md
 +++ b/SECURITY.md
 @@ -102,6 +102,10 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
@@ -458,10 +458,10 @@ index e7299edd171adf57327fd27d6cc1cac6bd9bec33..366edbed7a56295959d3a78cd0f7f9a2
      const first = mergeLearnedRoutes({
        entry: relayOnly,
 diff --git a/packages/client-runtime/src/connection/routes.ts b/packages/client-runtime/src/connection/routes.ts
-index 0a2c38445b1b632d542d3cca864b33892e01adf2..01eae16fb8c6691ec98182a905b67bc7d9f5a156 100644
+index f91ba493a481b71e34f5f55f81219377dd221b66..f41c331e2a600070a09d779ddd61d6952279ec77 100644
 --- a/packages/client-runtime/src/connection/routes.ts
 +++ b/packages/client-runtime/src/connection/routes.ts
-@@ -140,16 +140,27 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
+@@ -159,16 +159,27 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
    relay: 5,
  };
  

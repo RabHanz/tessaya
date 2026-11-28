@@ -1082,7 +1082,7 @@ index 2a6c0dc43d50c83126e71d74f489a833538615cc..133c9fe0042028f7c5b9eac109968371
      // Public catalog; carries no credential and no audio.
      HttpApiEndpoint.get("cloudModels", "/api/voice/cloud/openrouter/models", {
 diff --git a/packages/contracts/src/speech.ts b/packages/contracts/src/speech.ts
-index 0784c92be4ab64fbd497e34528adc02ebbd1183e..952b86560fefed1b21cc1bcb113f531a810c2046 100644
+index 72de59ddd81134211a1dbda6ca8d57f1692f51ca..81682e1fde3de1bbe620f05dbb03ede6058f0e6b 100644
 --- a/packages/contracts/src/speech.ts
 +++ b/packages/contracts/src/speech.ts
 @@ -364,3 +364,24 @@ export const SpeechStreamEvent = Schema.Union([

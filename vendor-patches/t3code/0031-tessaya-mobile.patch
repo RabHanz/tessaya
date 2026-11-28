@@ -677,7 +677,7 @@ index c5f5b1d64f9971cf2f61235eff046f877c2b2658..68b37837c3c2c481db4d9d2aa04533d0
 +  }
 +});
 diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
-index d1dab03ae4da6c6285737cf66f4917c733a13eb0..cb9cd0863ebdc2e343b38950b1c6363478a67e43 100644
+index 5479ff920d445915dfa001184cd30b92b5367180..3c4c57faeb209e63e31bf5a413c211251a0fe0ac 100644
 --- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 +++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 @@ -24,8 +24,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
@@ -1327,7 +1327,7 @@ index a830583b3742c3efccb54ee3a10a38913d82b1fa..fcda10013c7e3d6cebc8ce41935c10e2
          <Pressable
            accessibilityLabel={gt("Version {version}", { version: versionLabel })}
 diff --git a/apps/mobile/src/features/settings/settings-environment-filter.tsx b/apps/mobile/src/features/settings/settings-environment-filter.tsx
-index 957c8f37a3152300628345d3f029a51e8930e9b5..ce526e87c4aa559c30a6cb85b24dca295c43b314 100644
+index 5d23079de1c46e4844d1ea4fc4985d5c4f1080b7..94771b4a9d93de3a01697f4c1686b8d81b8ebe88 100644
 --- a/apps/mobile/src/features/settings/settings-environment-filter.tsx
 +++ b/apps/mobile/src/features/settings/settings-environment-filter.tsx
 @@ -30,7 +30,7 @@ const groupsCache = new WeakMap<
@@ -1526,7 +1526,7 @@ index f8495bd3c3888bbb1d38084f6aeb2ddcd8c4452d..65d770b8f6e0612c0ad82b16a2aaa3aa
        m(msg("Remove from this device?")),
        m(
 diff --git a/apps/mobile/src/widgets/AgentActivity.tsx b/apps/mobile/src/widgets/AgentActivity.tsx
-index 2def7e7e75f20bd2abe6bbfc774083645ebacffd..9e899dd5107eccab34f97828865401bccadae9e1 100644
+index 4752f41c96391f5bdc21fbc724ab215c969c60ab..ab41bcbb5ba833e1cd505e8a49ab61cd0e292905 100644
 --- a/apps/mobile/src/widgets/AgentActivity.tsx
 +++ b/apps/mobile/src/widgets/AgentActivity.tsx
 @@ -70,6 +70,13 @@ export interface AgentActivityProps {

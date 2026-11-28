@@ -2,7 +2,7 @@ Tessaya: lists that re-render on every streamed update reuse what has not change
 keybindings config, and saved pull-request summaries per thread link (B-041).
 
 diff --git a/apps/web/src/keybindings.test.ts b/apps/web/src/keybindings.test.ts
-index 728797735e74176f9d68914ca5dfa7aa46ba7c15..2e630073cb5a0291ed5b668194e842b3b884d3ee 100644
+index 4ca6eda5de18fd4506a8e0231bd90e2d61846fbd..2f6ecb88549e9ca32d060f791cd3e95dac18b4fa 100644
 --- a/apps/web/src/keybindings.test.ts
 +++ b/apps/web/src/keybindings.test.ts
 @@ -313,6 +313,19 @@ describe("shortcutLabelForCommand", () => {

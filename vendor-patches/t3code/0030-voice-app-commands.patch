@@ -21,10 +21,10 @@ index d8a748b8797bb597e9ac1c9af0f927c3f50a87e0..ccdd9fc93a4f18af02f55e343414a82d
    }, [keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
  
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index b0b042f3a6cbbcb9c4dd7259fe121682a9f758c4..2e0ac7575fa108edf85385650197dcfd5eafae68 100644
+index 9f71f9003758e64d208bf1cce152218093d687c2..e0ac13e29a90950565f235d288804b05f8fd3204 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -285,6 +285,7 @@ import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindin
+@@ -286,6 +286,7 @@ import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindin
  import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
  import { Button } from "./ui/button";
  import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -32,7 +32,7 @@ index b0b042f3a6cbbcb9c4dd7259fe121682a9f758c4..2e0ac7575fa108edf85385650197dcfd
  import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
  import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
  import type { ChatComposerHandle } from "./chat/ChatComposer";
-@@ -1593,32 +1594,13 @@ function OpenCommandPaletteDialog(props: {
+@@ -1651,32 +1652,13 @@ function OpenCommandPaletteDialog(props: {
        searchTerms: ["restart", "reset", "reload", "agent", "session", "skills", "plugins", "mcp"],
        title: gt("Restart agent session"),
        icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
@@ -114,10 +114,10 @@ index 115aec44c5ab3c3bbee35edd1d04997321cf85a7..70b87dc31a27ce58a32a1fa3986440b9
  
    it("focuses the address bar each time the focus-url shortcut fires", async () => {
 diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
-index 00fd1f05441be9432e389b99e8438f80717619f0..e5fad4d17ddfb1b7fe48ee1d1529d4bdcc3bd602 100644
+index cd4c14b34cd3ff482e1bcb02bac2c06faa9b28bc..ead15d722ff1e3d52620f88355b50a2387cfd8f4 100644
 --- a/apps/web/src/components/preview/PreviewView.tsx
 +++ b/apps/web/src/components/preview/PreviewView.tsx
-@@ -113,6 +113,7 @@ import {
+@@ -114,6 +114,7 @@ import {
  import { stackedThreadToast, toastManager } from "~/components/ui/toast";
  import { observeResize } from "~/lib/observeResize";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -125,7 +125,7 @@ index 00fd1f05441be9432e389b99e8438f80717619f0..e5fad4d17ddfb1b7fe48ee1d1529d4bd
  
  interface Props {
    threadRef: ScopedThreadRef;
-@@ -983,16 +984,18 @@ export function PreviewView({
+@@ -979,16 +980,18 @@ export function PreviewView({
      const unsubscribeAction = subscribePreviewAction((action) => onPreviewAction(action));
      // A focused page swallows its own keydowns, so the desktop forwards these
      // shortcuts from the guest as menu actions instead.

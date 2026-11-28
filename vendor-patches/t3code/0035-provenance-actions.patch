@@ -3,18 +3,18 @@ action log. McpHttpServer wraps each tool in `traced`; RpcInstrumentation expose
 per-socket `rpcActionLayer` can add the record around the same metrics and span.
 
 diff --git a/apps/server/src/mcp/McpHttpServer.ts b/apps/server/src/mcp/McpHttpServer.ts
-index 92b8468b14edd3f6b7762128a38f426341e74c4e..6ccb3fc78eef148931d9269b0918d32284eae34c 100644
+index 23c9979950bb0577b21ae92ab72d379c4937e23d..a2c01bb8e532fce487cda6089f6f4afce6bd8f43 100644
 --- a/apps/server/src/mcp/McpHttpServer.ts
 +++ b/apps/server/src/mcp/McpHttpServer.ts
-@@ -63,6 +63,7 @@ import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
- import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
- import { MCP_TOOL_EXPOSURE_HEADER } from "@t3tools/provider-core/server/mcpSession";
+@@ -72,6 +72,7 @@ import {
+   parseMcpToolExposureMode,
+ } from "@t3tools/provider-core/server/mcpSession";
  import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 +import { traced } from "../provenance/ActionLog.ts";
  import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
  import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
  import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
-@@ -1307,7 +1308,27 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
+@@ -1367,7 +1368,27 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
                  "mcp.tool.name": name,
                },
              },
@@ -43,7 +43,7 @@ index 92b8468b14edd3f6b7762128a38f426341e74c4e..6ccb3fc78eef148931d9269b0918d322
            ),
        });
      }),
-@@ -1533,6 +1554,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
+@@ -1593,6 +1614,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
    { global: true },
  ).pipe(Layer.provideMerge(McpServer.McpServer.layer));
  
@@ -71,7 +71,7 @@ index 92b8468b14edd3f6b7762128a38f426341e74c4e..6ccb3fc78eef148931d9269b0918d322
  export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
    McpServer.layerHttp({
      name: "T3 Code",
-@@ -1540,7 +1582,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
+@@ -1600,7 +1642,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
      path: MCP_HTTP_PATH,
      protocols: mcpProtocols,
      allowSessionTermination: true,

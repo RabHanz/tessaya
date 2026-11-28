@@ -158,6 +158,10 @@ export function clientRpcRequiredScopes(
   if (method === WS_METHODS.guestShareCreate) {
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];
   }
+  // Checking a secret source resolves a caller-named reference and applies it to providers.
+  if (method === WS_METHODS.serverCheckSecretSource) {
+    return [AuthSettingsWriteScope, AuthProvidersManageScope];
+  }
   // Its kind sets the scope, as the server's missingTessayaScope does: owner is the camera, reboot and pictures.
   if (method === DEVICES_CALL) {
     const kind = (input as { kind?: unknown } | undefined)?.kind;

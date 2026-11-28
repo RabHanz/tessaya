@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/Stack.tsx b/apps/mobile/src/Stack.tsx
-index 38eba55e812ed3b9463183acfb7c81e1181a69a0..4c5f66c737eb5a0e23161b8826ff878ff05da059 100644
+index 264d6fb9270bd4887fa1a8f83f8cde4ff17d9a4c..6559ced95d7f8e4841e4902b953013c670294eb4 100644
 --- a/apps/mobile/src/Stack.tsx
 +++ b/apps/mobile/src/Stack.tsx
 @@ -102,6 +102,20 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
@@ -132,7 +132,7 @@ index 38eba55e812ed3b9463183acfb7c81e1181a69a0..4c5f66c737eb5a0e23161b8826ff878f
      NotFound: createNativeStackScreen({
        screen: NotFoundScreen,
 diff --git a/apps/mobile/src/components/ui/AppSymbol.android.tsx b/apps/mobile/src/components/ui/AppSymbol.android.tsx
-index 5333af3ea577abda416b1a386bdd77b393e6066a..50d96919343e4be74495dbf7f8ad10599fab9f6b 100644
+index 9aa12ba987e5f7eae98ec7770f810119f84ad55d..d2b9ed0c97814510948b17fdf5bcbb3972eb87e1 100644
 --- a/apps/mobile/src/components/ui/AppSymbol.android.tsx
 +++ b/apps/mobile/src/components/ui/AppSymbol.android.tsx
 @@ -30,6 +30,7 @@ import IconBrain from "@tabler/icons-react-native/IconBrain";
@@ -143,7 +143,7 @@ index 5333af3ea577abda416b1a386bdd77b393e6066a..50d96919343e4be74495dbf7f8ad1059
  import IconCheck from "@tabler/icons-react-native/IconCheck";
  import IconCloud from "@tabler/icons-react-native/IconCloud";
  import IconChevronDown from "@tabler/icons-react-native/IconChevronDown";
-@@ -182,6 +183,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
+@@ -183,6 +184,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
    camera: IconCamera,
    car: IconCar,
    "chart.bar.xaxis": IconChartBar,

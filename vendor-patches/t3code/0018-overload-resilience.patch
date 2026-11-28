@@ -3,10 +3,10 @@ Overload resilience (laptop incident, 2026-11-11): a Windows backend notices its
 refreshing query does not cancel and re-send a read still in flight on its interval.
 
 diff --git a/apps/server/integration/transferBudgetV2.integration.test.ts b/apps/server/integration/transferBudgetV2.integration.test.ts
-index 4aaac3b9e30e9a599c438b8a37bb00e8a3cff6e5..ec2e83a2446db1cb090cf024120b0260fefa0c86 100644
+index 8188d4a55db2879ac94950e50342d007756a2990..463918bc62babf45b4c403abeec4ccb8fe413b01 100644
 --- a/apps/server/integration/transferBudgetV2.integration.test.ts
 +++ b/apps/server/integration/transferBudgetV2.integration.test.ts
-@@ -123,6 +123,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
+@@ -124,6 +124,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
    requestCompletionMarker: true,
    omitIdleSubagents: true,
    omitOlderSettled: true,
@@ -103,7 +103,7 @@ index fc2479e2e297abca72d63815250ae1da5dc02f7d..b16a71cebd629d68684084fad6beef8d
        : Effect.logWarning("desktop launcher is gone; shutting down the backend", {
            launcherPid,
 diff --git a/apps/server/src/orchestration-v2/ShellStream.test.ts b/apps/server/src/orchestration-v2/ShellStream.test.ts
-index fbc610235dd01d5f9441f6afcac9aab644ab2d9a..5ae2be2f878951a53e645fb4510719156dc718db 100644
+index f83645d91f01a0ed278aebf368531897665b3d7b..fa9569cd7e1045c11244bfffac4325f9118437da 100644
 --- a/apps/server/src/orchestration-v2/ShellStream.test.ts
 +++ b/apps/server/src/orchestration-v2/ShellStream.test.ts
 @@ -23,6 +23,7 @@ import {
@@ -114,7 +114,7 @@ index fbc610235dd01d5f9441f6afcac9aab644ab2d9a..5ae2be2f878951a53e645fb451071915
    shellStreamItemFromEnrichmentRefresh,
    shellStreamItemsFromInitialSnapshot,
    shouldPublishShellApplicationEvent,
-@@ -684,6 +685,94 @@ describe("skipUnchangedThreadShells", () => {
+@@ -699,6 +700,94 @@ describe("skipUnchangedThreadShells", () => {
        Effect.map((items) => Array.from(items, (item) => ("sequence" in item ? item.sequence : -1))),
      );
  

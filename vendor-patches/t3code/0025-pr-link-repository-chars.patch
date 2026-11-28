@@ -1,10 +1,10 @@
 A pull request URL whose repository GitHub cannot address (a redacted or mangled name) is not linked to a thread.
 
 diff --git a/packages/source-control-github/src/shared/definition.test.ts b/packages/source-control-github/src/shared/definition.test.ts
-index d43580a11e0292e901767b189b08abdfd6b04d96..f478240a376612dbc510bd3791b2593945667d99 100644
+index b290b1428efde742e42736b7c6818b4663fefa3e..15a65850e74d7b7b8f923318ba11f6f8425cf33d 100644
 --- a/packages/source-control-github/src/shared/definition.test.ts
 +++ b/packages/source-control-github/src/shared/definition.test.ts
-@@ -29,6 +29,8 @@ describe("GitHub change request URLs", () => {
+@@ -32,6 +32,8 @@ describe("GitHub change request URLs", () => {
        "https://github.com/t3tools/t3code/pull/0",
        "https://github.com/group/sub/repo/pull/1",
        "ftp://github.com/t3tools/t3code/pull/1",

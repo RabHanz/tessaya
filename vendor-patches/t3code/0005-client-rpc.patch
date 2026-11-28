@@ -24,7 +24,7 @@ index d86da6082dc2961126f9be672f0fb32d9034b053..75ced83e3bd9ba63215518ea4523bccc
    | typeof WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes
    | typeof WS_METHODS.subscribeVcsStatus
 diff --git a/packages/client-runtime/src/rpc/protocol.ts b/packages/client-runtime/src/rpc/protocol.ts
-index e8aea66d3d897d19cbc5a8a5dbb79c5642602eeb..68fa2d3b012d29ba2e4a4d6eb0322e7d878bfe2f 100644
+index 32c93d048319958ca9c860b75c6fd15935bfdf49..4a824b77a0bd43cba060cd55440c4f1bda469cc4 100644
 --- a/packages/client-runtime/src/rpc/protocol.ts
 +++ b/packages/client-runtime/src/rpc/protocol.ts
 @@ -1,8 +1,10 @@
