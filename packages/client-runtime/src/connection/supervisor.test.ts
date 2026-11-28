@@ -2863,10 +2863,11 @@ describe("EnvironmentSupervisor routes", () => {
                 profile: Option.some(
                   new BearerConnectionProfile({
                     ...Option.getOrThrow(LAN_ROUTE.profile),
+                    // Plain http: Tessaya ranks a learned public https origin ahead of Tailscale (0033-public-host).
                     ...(discovery === "withdrawn-upgrade"
                       ? {
-                          httpBaseUrl: "https://old.example.test/",
-                          wsBaseUrl: "wss://old.example.test/",
+                          httpBaseUrl: "http://old.example.test/",
+                          wsBaseUrl: "ws://old.example.test/",
                         }
                       : {}),
                     learned: true,

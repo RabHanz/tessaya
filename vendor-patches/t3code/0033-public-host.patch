@@ -491,3 +491,21 @@ index f91ba493a481b71e34f5f55f81219377dd221b66..f41c331e2a600070a09d779ddd61d695
    });
    return index === -1
      ? [...routes, route]
+diff --git a/packages/client-runtime/src/connection/supervisor.test.ts b/packages/client-runtime/src/connection/supervisor.test.ts
+index 0c8c29fee863ea53fdcfe91631faab712550e0f6..59bffd0f616e2cb87c9fe1aebdf52532cd72e3b3 100644
+--- a/packages/client-runtime/src/connection/supervisor.test.ts
++++ b/packages/client-runtime/src/connection/supervisor.test.ts
+@@ -2863,10 +2863,11 @@ describe("EnvironmentSupervisor routes", () => {
+                 profile: Option.some(
+                   new BearerConnectionProfile({
+                     ...Option.getOrThrow(LAN_ROUTE.profile),
++                    // Plain http: Tessaya ranks a learned public https origin ahead of Tailscale (0033-public-host).
+                     ...(discovery === "withdrawn-upgrade"
+                       ? {
+-                          httpBaseUrl: "https://old.example.test/",
+-                          wsBaseUrl: "wss://old.example.test/",
++                          httpBaseUrl: "http://old.example.test/",
++                          wsBaseUrl: "ws://old.example.test/",
+                         }
+                       : {}),
+                     learned: true,
