@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off
+// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off
 /**
  * Voice ID on his real Tumble turns through today's session rules: counts only, never audio. Her echo is left out.
  *   node voiceid-replay.ts <metrics.log> [turncap dir or jsonl] [--list]
