@@ -189,6 +189,10 @@ const isHomeTimer = (input: unknown): boolean => {
     none(i["conditions"])
   );
 };
+const isVisit = (input: unknown): boolean => {
+  const i = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
+  return i["action"] === "call" && i["stay"] !== true;
+};
 /** The Margin's tool a margin_read or margin_write call names. */
 const marginToolOf = (input: unknown): string =>
   typeof input === "object" &&
@@ -202,6 +206,8 @@ export const toolReach = (tool: string, input?: unknown): ToolReach => {
   // An add or a tick there is everyday, as home_do is (TessayaMargin keeps his own lists to him); reading his own
   // things there needs him, the home's shared lists do not.
   if (name === "margin_write") return "home";
+  // A visit for this conversation is a persona switch, as harmless as the wake word that does the same (REQ-04-053).
+  if (name === "tessaya_cast" && isVisit(input)) return "general";
   if (name === "margin_read")
     return MARGIN_HOUSEHOLD.has(marginToolOf(input)) ? "home" : "personal";
   return REACH[name] ?? "machine";

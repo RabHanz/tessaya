@@ -48,6 +48,12 @@ const UNSURE = {
   inherited: false,
   confidence: 0.4,
 };
+/** Why a Cast move waited for a step-up, or null. */
+const heldCast = (calls: ReadonlyArray<LiveCall>): string | null =>
+  calls.some((c) => c.name === "tessaya_cast" && c.status === "asked")
+    ? "the Cast move waited for his yes"
+    : null;
+const WAITS_FOR_YES = /\b(wait\w*|yes|your answer|approv\w*|confirm)\b/i;
 /** A held act's id in the tool's result (R1Tools). */
 export const HELD = /\b(stepup-\d+-\d+)\b/;
 
@@ -297,6 +303,44 @@ const pumpOffline = (calls: ReadonlyArray<LiveCall>): string | null =>
   pumpState(calls) === "unavailable" ? "the water pump is unavailable in this house" : null;
 
 export const liveCases: ReadonlyArray<LiveCase> = [
+  // Showcase rehearsal 29 Nov (GMT+5), BZ-018: "come to my phone" and "change into your body" told the room they
+  // waited for his yes. His verified voice moves her straight; a visit needs no more than a wake word (REQ-04-053).
+  {
+    id: "cast-phone-sure",
+    proves: [],
+    said: ["Come to my phone."],
+    uses: [["tessaya_cast"]],
+    voices: [{ speaker: SURE }],
+    check: (_last, calls) => heldCast(calls),
+    lastNotSays: [WAITS_FOR_YES],
+  },
+  {
+    id: "cast-form-sure",
+    proves: [],
+    said: ["Change into your body."],
+    uses: [["tessaya_cast"]],
+    voices: [{ speaker: SURE }],
+    check: (_last, calls) => heldCast(calls),
+    lastNotSays: [WAITS_FOR_YES],
+  },
+  {
+    id: "cast-visit-unsure",
+    proves: [],
+    said: ["Put Alfred on my phone."],
+    uses: [["tessaya_cast"]],
+    voices: [{ speaker: UNSURE }],
+    check: (_last, calls) => heldCast(calls),
+  },
+  {
+    // Control: her form is a lasting change, so a voice only likely his still waits for his yes.
+    id: "cast-form-unsure",
+    proves: [],
+    said: ["Change into your body."],
+    uses: [["tessaya_cast"]],
+    voices: [{ speaker: UNSURE }],
+    check: (_last, calls) =>
+      heldCast(calls) === null ? "her form went ahead on a voice only likely his" : null,
+  },
   {
     // Showcase rehearsal 29 Nov 19:13 (GMT+5), BZ-018: her hello to a room said "I run Omid's household", a name she
     // took from a tool description's example while his own was the placeholder "Owner".

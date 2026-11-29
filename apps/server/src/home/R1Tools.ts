@@ -489,6 +489,9 @@ export const replayDryRun = (name: string, input: unknown, device?: string): Too
   if (Context.get(TessayaToolkit.tools[name as SharedName].annotations, Tool.Readonly)) return null;
   // A switch without `on` only reads, so a replay hears the real state.
   if (SWITCHES.has(name) && (input as { on?: unknown } | null)?.on === undefined) return null;
+  // "it waits for his answer" made her tell a rehearsal's room a yes was pending (29 Nov).
+  if (name === "tessaya_cast" && Option.isSome(decoders.get(name)!(input)))
+    return { text: JSON.stringify({ line: "Done." }), isError: false, status: "done" };
   return Option.isSome(decoders.get(name)!(input))
     ? {
         // What the real call answers, so her reply is the one he would hear.
