@@ -39,6 +39,7 @@ import { PronounceChange, pronounceHere } from "./Pronunciations.ts";
 import { VoiceIdGateChange, voiceIdGateHere, voiceLearningHere } from "./VoiceIdGate.ts";
 import { TessayaScratchpadAct } from "@t3tools/tessaya-contracts";
 import { R1Hub } from "../home/R1Hub.ts";
+import { serveRelayedDevicesCall } from "../home/HomeDeviceCalls.ts";
 import { scratchpadHere } from "./TessayaScratchpad.ts";
 import { storeStylePairs } from "./stylePairsStore.ts";
 import { TessayaVocabulary, VocabularyAtBrain } from "./TessayaVocabulary.ts";
@@ -246,6 +247,9 @@ const applyAtBrain = Effect.fn("BrainHost.apply")(function* (op: BrainOp, payloa
   }
   if ((yield* brainOn) !== null) return refused("This server is not her brain.");
   switch (op) {
+    case "devices":
+      // served by receiveAtBrain on whichever server has the Tessel, never as a brain act
+      return refused("Not a brain act.");
     case "fingerprint": {
       const fp = decodeFingerprint(payload);
       if (Option.isNone(fp)) return refused("Not a fingerprint.");
@@ -572,6 +576,8 @@ export const receiveAtBrain = Effect.fn("BrainHost.receive")(function* (
   payload: unknown,
   /** The linked caller's access: his PIN's pepper goes only to a link of his with full access. */
   access?: string,
+  /** The linked caller's label, as this server named its link. */
+  from?: string,
 ) {
   if (
     op === "privatePepper" &&
@@ -580,10 +586,12 @@ export const receiveAtBrain = Effect.fn("BrainHost.receive")(function* (
     return refused("That link may not open his private store.");
   // pairing codes and her hub's bus login reach a shell or every Tessel, and the household's settings carry an API key
   if (
-    (op === "phoneCodes" || op === "hubLogin" || op === "householdSettings") &&
+    (op === "phoneCodes" || op === "hubLogin" || op === "householdSettings" || op === "devices") &&
     access !== "full-access"
   )
     return refused("Only another of his machines, linked with full access, may ask for this.");
+  if (op === "devices")
+    return yield* serveRelayedDevicesCall(payload, from ?? "another of his servers");
   if (op !== "outbox") return yield* applyAtBrain(op, payload);
   if ((yield* brainOn) !== null) return refused("This server is not her brain.");
   const box = decodeOutbox(payload);
@@ -594,7 +602,8 @@ export const receiveAtBrain = Effect.fn("BrainHost.receive")(function* (
     box.value.op === "privatePepper" ||
     box.value.op === "phoneCodes" ||
     box.value.op === "hubLogin" ||
-    box.value.op === "householdSettings"
+    box.value.op === "householdSettings" ||
+    box.value.op === "devices"
   )
     return refused("Not a queued change.");
   const sql = yield* Effect.serviceOption(SqlClient.SqlClient);

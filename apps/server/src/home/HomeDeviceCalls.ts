@@ -23,9 +23,12 @@ import {
   R1_MOODS,
   TessayaPreferenceKey,
   type R1KeySlot,
-  type TessayaDevicesCallInput,
-  type TessayaDevicesCallResult,
+  TessayaDevicesCallInput,
+  type DevicesOverview,
+  type DeviceView,
+  TessayaDevicesCallResult,
 } from "@t3tools/tessaya-contracts";
+import type { PeerLinkSummary } from "@t3tools/contracts";
 import { itemsView, readView } from "@t3tools/tessaya-shared/deviceItems";
 import { HERE_ITEM, HERE_SIGNALS } from "@t3tools/tessaya-shared/phoneDevice";
 import type { R1UpdatesView } from "@t3tools/tessaya-shared/r1Firmware";
@@ -47,6 +50,11 @@ import { R1Loop } from "./R1Loop.ts";
 import { R1Updates } from "./R1Updates.ts";
 import { VesselBodies } from "./VesselBodies.ts";
 import { DEVICE } from "@t3tools/tessaya-shared/productNames";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import { causeNow, traced, withCause } from "../provenance/ActionLog.ts";
+import { BRAIN_TOOL } from "../tessaya/BrainHost.ts";
 
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Id = Text(60);
@@ -489,3 +497,154 @@ export const devicesActorOf = (input: TessayaDevicesCallInput): DeviceActor => {
       }
     : { who: "the Director", surface: "settings" };
 };
+
+/**
+ * The linked server whose hub has this Tessel now (R1Reach's current hub, REQ-26-154), when it is another of his with
+ * full access; null when she is here or no such link is known.
+ */
+const holderOf = Effect.fn("DeviceCalls.holderOf")(function* (id: string) {
+  const reach = yield* Effect.serviceOption(R1Reach);
+  const env = yield* Effect.serviceOption(ServerEnvironment.ServerEnvironment);
+  const links = yield* Effect.serviceOption(PeerLinks.PeerLinks);
+  if (Option.isNone(reach) || Option.isNone(env) || Option.isNone(links)) return null;
+  const self = yield* env.value.getEnvironmentId;
+  const on = (yield* reach.value.hubs(id)).find((h) => h.current);
+  if (on === undefined || on.id === self) return null;
+  const all = yield* links.value.list.pipe(Effect.orElseSucceed(() => []));
+  return (
+    all.find(
+      (l) => l.environmentId === on.id && l.status !== "expired" && l.access === "full-access",
+    ) ?? null
+  );
+});
+
+const decodeResult = Schema.decodeUnknownOption(TessayaDevicesCallResult);
+
+/** One Settings call done on the server that has the Tessel (tessaya_brain `devices`); null when it did not answer. */
+const relay = Effect.fn("DeviceCalls.relay")(function* (
+  link: PeerLinkSummary,
+  input: TessayaDevicesCallInput,
+) {
+  const mcp = yield* Effect.serviceOption(PeerMcpClient.PeerMcpClient);
+  if (Option.isNone(mcp)) return null;
+  const cause = yield* causeNow;
+  const answer = yield* mcp.value
+    .call({
+      environmentId: link.environmentId,
+      tool: BRAIN_TOOL,
+      arguments: { op: "devices", payload: { input, cause } },
+      limits: { runtimeMode: "approval-required", interactionMode: "default" },
+      success: Schema.Unknown,
+    })
+    .pipe(
+      Effect.timeout("8 seconds"),
+      Effect.option,
+      Effect.catchCause(() => Effect.succeedNone),
+    );
+  if (Option.isNone(answer)) return null;
+  const a = answer.value as {
+    readonly ok?: unknown;
+    readonly value?: unknown;
+    readonly line?: unknown;
+  };
+  if (a?.ok !== true)
+    return {
+      ok: false,
+      error: typeof a?.line === "string" ? a.line : `${link.label} refused it.`,
+    } satisfies TessayaDevicesCallResult;
+  return Option.getOrNull(decodeResult(a.value));
+});
+
+/** His Settings list, with each Tessel another server has shown as that server sees her. */
+const withHeldElsewhere = Effect.fn("DeviceCalls.heldElsewhere")(function* (
+  here: TessayaDevicesCallResult,
+) {
+  if (!here.ok) return here;
+  const view = here.value as DevicesOverview;
+  const asks = new Map<string, { link: PeerLinkSummary; ids: Set<string> }>();
+  for (const d of view.devices) {
+    if (d.online === true) continue;
+    const link = yield* holderOf(d.id);
+    if (link === null) continue;
+    const ask = asks.get(link.environmentId) ?? { link, ids: new Set<string>() };
+    ask.ids.add(d.id);
+    asks.set(link.environmentId, ask);
+  }
+  const theirs = new Map<string, DeviceView>();
+  for (const { link, ids } of asks.values()) {
+    const got = yield* relay(link, { kind: "read", op: "list", args: {} });
+    if (got?.ok !== true) continue;
+    for (const d of (got.value as DevicesOverview).devices)
+      if (ids.has(d.id) && d.online === true) theirs.set(d.id, d);
+  }
+  return theirs.size === 0
+    ? here
+    : { ...here, value: { ...view, devices: view.devices.map((d) => theirs.get(d.id) ?? d) } };
+});
+
+/**
+ * His Settings, from a phone or desktop paired with any one of his servers: a Tessel on another server's hub shows as
+ * that server sees her, and every act on her (Wi-Fi add, order and forget included) is done there, where she hears it.
+ */
+export const serveSettingsDevicesCall = Effect.fn("DeviceCalls.settings")(function* (
+  input: TessayaDevicesCallInput,
+  by: DeviceActor,
+) {
+  const here = serveDevicesCall(input, by);
+  if (by.surface !== "settings" || input.kind === "vessel") return yield* here;
+  if (input.kind === "read" && input.op === "list") return yield* withHeldElsewhere(yield* here);
+  const id = input.args?.["id"];
+  const link = typeof id === "string" ? yield* holderOf(id) : null;
+  if (link === null) return yield* here;
+  const there = relay(link, input).pipe(
+    Effect.map(
+      (answer): TessayaDevicesCallResult =>
+        answer ?? { ok: false, error: `${link.label} didn't answer, so nothing reached it.` },
+    ),
+  );
+  if (input.kind === "read") return yield* there;
+  // the act is recorded here and, as caused by this one, on the server that did it; its arguments never are
+  return yield* there.pipe(
+    traced(
+      {
+        kind: "device.cmd",
+        actor: { kind: "owner", id: by.who, certainty: 0.95 },
+        subject: `${input.op} on ${String(id)}`,
+        evidence: [{ kind: "device", ref: String(id) }],
+        data: { surface: "settings", relayedTo: link.label },
+      },
+      (exit) =>
+        exit._tag === "Success" && !(exit.value as TessayaDevicesCallResult).ok
+          ? "fail"
+          : undefined,
+    ),
+  );
+});
+
+const RelayedCall = Schema.Struct({
+  input: TessayaDevicesCallInput,
+  cause: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isMaxLength(80)))),
+});
+const decodeRelayed = Schema.decodeUnknownOption(RelayedCall);
+
+/**
+ * The hosting end: a Settings call another of his servers relayed (its link's full access is checked by the caller,
+ * tessaya_brain). Done as his Settings here, never relayed again, and caused by the act on the server that sent it.
+ */
+export const serveRelayedDevicesCall = Effect.fn("DeviceCalls.relayed")(function* (
+  payload: unknown,
+  from: string,
+) {
+  const call = decodeRelayed(payload);
+  if (Option.isNone(call) || call.value.input.kind === "vessel")
+    return { ok: false as const, line: "Not a device call." };
+  const served = serveDevicesCall(call.value.input, {
+    who: `the Director via ${from}`.slice(0, 60),
+    surface: "settings",
+  });
+  const cause = call.value.cause?.[0];
+  return {
+    ok: true as const,
+    value: yield* cause === undefined ? served : served.pipe(withCause(cause)),
+  };
+});

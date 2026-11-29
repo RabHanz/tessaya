@@ -81,6 +81,9 @@ export const BrainOp = Schema.Literals([
   "householdSettings",
   // a device's own memories from before it joined (identity I-7): held on her brain until its owner claims them
   "deviceHold",
+  // his Settings on another of his servers, for a Tessel on this server's hub: full access only, never queued; served on
+  // whichever server has her, brain or not
+  "devices",
 ]);
 export type BrainOp = typeof BrainOp.Type;
 
