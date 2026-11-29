@@ -27,6 +27,12 @@ import { Consent } from "./consent.ts";
 import { TessayaCast } from "./TessayaCast.ts";
 import { TessayaExpression } from "./TessayaExpression.ts";
 import { TessayaMood } from "./TessayaMood.ts";
+import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
+import {
+  layer as memoryLayer,
+  MemoryViewer,
+  TessayaMemoryService,
+} from "./TessayaMemoryService.ts";
 import * as TessayaVoiceLibrary from "./TessayaVoiceLibrary.ts";
 import { writeWav } from "./voiceClip.ts";
 
@@ -308,6 +314,49 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           assert.isFalse((yield* touch({ ...stroke, kind: "slap" })).ok);
           assert.isFalse((yield* touch({ ...stroke, pressure: 3 })).ok);
         }),
+      ),
+  );
+
+  it.effect(
+    "a touch on the desk body or the phone through the one touch op is a memory of the soul wearing it, recalled in her later turn (REQ-05-115)",
+    () =>
+      withLibrary(() =>
+        Effect.gen(function* () {
+          const memory = yield* TessayaMemoryService;
+          const cast = {
+            wearing: (body: string) => Effect.succeed(body === "desktop" ? "nova" : null),
+            form: () => Effect.succeed("human" as const),
+          } as unknown as TessayaCast["Service"];
+          // the desk body names no soul: the one wearing it keeps it; the phone names hers
+          yield* call("act", "touch", { part: "head", kind: "stroke", pressure: 0.3 }).pipe(
+            Effect.provideService(TessayaCast, cast),
+          );
+          yield* call("act", "touch", {
+            part: "arm",
+            kind: "pat",
+            device: "phone-9",
+            persona: "iris",
+          });
+          // a later turn, as DeskTurn reads memory: her own touch is there, not another soul's
+          const recall = (agent: string) =>
+            memory
+              .related({ text: "do you remember when I stroked your head?", agent })
+              .pipe(Effect.provideService(MemoryViewer, "desktop"));
+          expect((yield* recall("nova")).map((i) => i.text)).toContainEqual(
+            expect.stringMatching(/on his desktop: he stroked your head/),
+          );
+          expect((yield* recall("iris")).map((i) => i.text)).not.toContainEqual(
+            expect.stringMatching(/stroked your head/),
+          );
+          const phone = yield* memory
+            .list({ kinds: ["episode"], admin: true })
+            .pipe(Effect.provideService(MemoryViewer, "server"));
+          expect(phone.find((i) => i.persona === "iris")).toMatchObject({
+            source: "felt",
+            surface: "phone-9",
+            text: expect.stringMatching(/on phone-9: he patted your arm/),
+          });
+        }).pipe(Effect.provide(memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)))),
       ),
   );
 
