@@ -22,7 +22,8 @@ export type MemoryKind = (typeof MEMORY_KINDS)[number];
 /** Kinds read only by asking for them: never a sentence's recall, a default list, or the meaning index. */
 export const ASKED_FOR_ONLY: ReadonlyArray<MemoryKind> = ["skill", "understanding"];
 
-export const MEMORY_SOURCES = ["user", "thread", "job", "import", "sync"] as const;
+/** "felt": a moment her body felt (REQ-05-115), its `sourceRef` the `body.felt` event. */
+export const MEMORY_SOURCES = ["user", "thread", "job", "import", "sync", "felt"] as const;
 export type MemorySource = (typeof MEMORY_SOURCES)[number];
 
 export const MEMORY_SCOPES = ["global", "project", "person"] as const;
@@ -605,6 +606,7 @@ const WHERE: Record<MemorySource, string> = {
   job: "I learned this from a finished job",
   import: "This was imported from a file",
   sync: "This came from another of your computers",
+  felt: "I felt this in my body",
 };
 
 /** The plain answer to "why do you remember this", from what the item itself records. */

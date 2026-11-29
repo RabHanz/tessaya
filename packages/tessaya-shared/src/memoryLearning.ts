@@ -407,3 +407,31 @@ export const episodeText = (
     year: "numeric",
     timeZone: timeZone ?? "UTC",
   })}, ${title}: ${summary.trim().replace(/\s+/g, " ")}`.slice(0, MEMORY_TEXT_MAX);
+
+/**
+ * A felt moment as an episode (REQ-05-115): the day and its part in his zone, then where and what was done to her, so
+ * "do you remember when I held you this morning?" finds it by its words.
+ */
+export const feltEpisodeText = (
+  atMs: number,
+  where: string,
+  what: string,
+  timeZone?: string,
+): string => {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric",
+      hourCycle: "h23",
+      timeZone: timeZone ?? "UTC",
+    }).format(atMs),
+  );
+  const part =
+    hour >= 5 && hour < 12
+      ? "in the morning"
+      : hour >= 12 && hour < 17
+        ? "in the afternoon"
+        : hour >= 17 && hour < 21
+          ? "in the evening"
+          : "at night";
+  return episodeText(atMs, `${part} ${where}`, what, timeZone);
+};
