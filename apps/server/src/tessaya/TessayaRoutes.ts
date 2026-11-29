@@ -1021,7 +1021,10 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
       run(
         self === true
           ? Effect.asVoid(feel({ vessel: "desktop", ...touch, self }))
-          : Effect.asVoid(serveVoiceCall({ kind: "act", op: "touch", args: touch })),
+          : // the layer has no way to say her line yet, so it asks for none
+            Effect.asVoid(
+              serveVoiceCall({ kind: "act", op: "touch", args: { ...touch, words: false } }),
+            ),
       ),
     bodyForm: () => run(webBodyForm()),
     capabilities: async () => ({

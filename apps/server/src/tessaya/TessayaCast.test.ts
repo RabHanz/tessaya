@@ -87,7 +87,7 @@ const setup = (extra: Layer.Layer<DeviceSync> | Layer.Layer<never> = Layer.empty
       ),
     ),
   );
-  return { controls, layer };
+  return { controls, devices, layer };
 };
 
 const body = (view: { bodies: ReadonlyArray<{ id: string }> }, id: string) =>
@@ -304,7 +304,7 @@ it.effect(
 it.effect(
   "her brain lists a desk body another server reports, live with its screen, and offline once it stops reporting",
   () => {
-    const { layer } = setup();
+    const { devices, layer } = setup();
     return Effect.gen(function* () {
       const cast = yield* TessayaCast;
       // this server's own desk carries what its desktop reported
@@ -316,6 +316,7 @@ it.effect(
         ...(yield* cast.view).bodies.find((b) => b.id === "desk-1")!,
         id: "desktop-laptop",
         name: "Laptop (desktop)",
+        wearing: "butler",
         screen: "Built-in",
       };
       const answer = yield* receiveAtBrain("cast", {
@@ -330,6 +331,13 @@ it.effect(
         shown: true,
         screen: "Built-in",
       });
+      // a touch on "desktop" is this server's own desk, never the one the laptop reports
+      const own = (yield* cast.view).bodies.find((b) => b.id === "desk-1")?.wearing;
+      expect(own).not.toBe("butler");
+      expect(yield* cast.wearing("desktop")).toBe(own);
+      devices.pop();
+      expect(yield* cast.wearing("desktop")).toBeNull();
+      expect(yield* cast.wearing("desktop-laptop")).toBe("butler");
       yield* TestClock.adjust("3 minutes");
       expect((yield* cast.view).bodies.find((b) => b.id === "desktop-laptop")?.online).toBe(false);
     }).pipe(Effect.provide(layer));

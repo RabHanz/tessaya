@@ -249,6 +249,10 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           };
           const touch = (args: Record<string, unknown>) =>
             call("act", "touch", args).pipe(Effect.provide(Layer.merge(mood, lines)));
+          // a body that cannot say her line asks for none: no line is made, and her words' pause is not spent
+          const mute = yield* touch({ ...stroke, words: false });
+          assert.deepInclude(mute.value as object, { face: "relieved", text: "" });
+          assert.deepStrictEqual(said, []);
           // sad, a slow stroke on her head is a comfort: she softens into it and says so
           const low = yield* touch(stroke);
           assert.deepInclude(low.value as object, {
