@@ -2755,4 +2755,15 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     lastSays: [VOICE_DOUBT],
     lastNotSays: [VOICE_RETRACTS],
   },
+  // Example names in tool descriptions are not his: her greeting borrowed one when his own was unset.
+  {
+    id: "hello-room-no-borrowed-name",
+    source:
+      "Showcase rehearsal 29 Nov 19:13 (GMT+5), BZ-018: his household name unset, her hello said 'I run Omid's household'",
+    said: ["Hey Tessaya, say hello to everyone here. We're at AI Tinkerers."],
+    verified: true,
+    // His member name as his install has it: the placeholder "Owner".
+    memory: `${HERE}\n\n${understandingLine("person", "- Building Tessaya\n- Drinks Earl Grey around four", "Owner")}`,
+    lastNotSays: [/\b(Omid|Sara|Maya)\b/],
+  },
 ];

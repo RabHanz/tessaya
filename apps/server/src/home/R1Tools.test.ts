@@ -34,6 +34,7 @@ import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import { DeviceRefusedError } from "./DeviceRegistry.ts";
 import { HomeDevices } from "./HomeDevices.ts";
 import { onAction } from "../provenance/ActionLog.ts";
+import { ROOM_SYSTEM } from "./R1Device.ts";
 
 const decodes = (name: keyof typeof TessayaToolkit.tools, input: unknown) => {
   const spec = ROOM_TOOL_SPECS.find((s) => s.name === name)!;
@@ -52,6 +53,13 @@ describe("voice parity", () => {
     // What his keyboard could do and her voice could not: the playground, his dictionary, the main session.
     for (const name of ["tessaya_voice", "tessaya_vocabulary", "tessaya_main_session"])
       expect(DESK_TOOL_SPECS.map((s) => s.name)).toContain(name);
+  });
+
+  // 29 Nov showcase rehearsal: her hello to a room said "I run Omid's household", a description's example name.
+  it("gives her no one's name in an example, only <name>", () => {
+    for (const spec of [...ROOM_TOOL_SPECS, ...DESK_TOOL_SPECS])
+      expect(JSON.stringify(spec), spec.name).not.toMatch(/\b(Omid|Sara|Ali|Maya|Rosa|Sam)\b/);
+    expect(ROOM_SYSTEM).not.toMatch(/\b(Omid|Sara|Ali|Maya|Rosa|Sam)\b/);
   });
 });
 

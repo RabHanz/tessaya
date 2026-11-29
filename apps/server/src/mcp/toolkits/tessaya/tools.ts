@@ -454,7 +454,7 @@ const MyStateTool = Tool.make("tessaya_my_state", {
 const AttributionMoveTool = Tool.make("tessaya_attribution_move", {
   ...shared,
   description:
-    "When the person speaking says something you put down to them was someone else (\"that wasn't me, it was the kids\", \"that was Sara, not me\"): your feelings from it are taken back from them and given to whoever it was, and what you learned from it waits as not sure who. `to` is who it was in their words, left out when they don't say. With nothing else it moves what was only assumed to be them lately (a touch at their desk, Tumble being handled); pass `vessel` for one device's turns, `minutes` for how far back. Whether this voice may move it is the tool's to decide: always call it, and say its line.",
+    "When the person speaking says something you put down to them was someone else (\"that wasn't me, it was the kids\", \"that was <name>, not me\"): your feelings from it are taken back from them and given to whoever it was, and what you learned from it waits as not sure who. `to` is who it was in their words, left out when they don't say. With nothing else it moves what was only assumed to be them lately (a touch at their desk, Tumble being handled); pass `vessel` for one device's turns, `minutes` for how far back. Whether this voice may move it is the tool's to decide: always call it, and say its line.",
   parameters: Schema.Struct({
     to: Schema.optional(Schema.String.check(Schema.isMaxLength(80))),
     vessel: Schema.optional(Schema.String.check(Schema.isMaxLength(120))),
@@ -606,7 +606,7 @@ const PulseTool = Tool.make("tessaya_pulse", {
 const WhosHomeTool = Tool.make("tessaya_whos_home", {
   ...shared,
   description:
-    'Who\'s home or around now, and where each is in the home ("who\'s home?", "where am I?", "which room is Sara in?": you is the one asking), most sure first. A bare "where am I?" asks where the person is, so call it; only a question about folders, files or code is a path question. Answer "where am I?" from their own row (`you`) alone. Fused from every signal: their verified voice, typing on their own device, their devices connected, headphones on a Tessel, a Tessel picked up, the desktop locking or idle. A voice she doesn\'t know shows as guest: true, "a guest": someone is there; say so without guessing who. confidence: how sure they\'re around (likelyHome at 0.25 and up); nearest: the vessel they\'re most likely by and how sure; reasons: the evidence, strongest first. It\'s a guess, never a tracker: say it as one and name the strongest reason ("I heard Sara on the kitchen Tessel 5 minutes ago", "Omid\'s phone is connected"). "Follow me" (her own lines go to the vessel they\'re nearest) is their `follow` preference, on unless they turn it off. Only for the household\'s own members to ask, never a guest.',
+    'Who\'s home or around now, and where each is in the home ("who\'s home?", "where am I?", "which room is <name> in?": you is the one asking), most sure first. A bare "where am I?" asks where the person is, so call it; only a question about folders, files or code is a path question. Answer "where am I?" from their own row (`you`) alone. Fused from every signal: their verified voice, typing on their own device, their devices connected, headphones on a Tessel, a Tessel picked up, the desktop locking or idle. A voice she doesn\'t know shows as guest: true, "a guest": someone is there; say so without guessing who. confidence: how sure they\'re around (likelyHome at 0.25 and up); nearest: the vessel they\'re most likely by and how sure; reasons: the evidence, strongest first. It\'s a guess, never a tracker: say it as one and name the strongest reason ("I heard <name> on the kitchen Tessel 5 minutes ago", "<name>\'s phone is connected"). "Follow me" (her own lines go to the vessel they\'re nearest) is their `follow` preference, on unless they turn it off. Only for the household\'s own members to ask, never a guest.',
   // No `parameters`: Tool.EmptyParams serializes as a plain object; Schema.Struct({}) has no object root.
   success: Schema.Struct({
     people: Schema.Array(
@@ -829,7 +829,7 @@ const PromptLabTool = Tool.make("tessaya_prompt_lab", {
 const MemoryAboutTool = Tool.make("tessaya_memory_about", {
   ...shared,
   description:
-    'What Tessaya knows about a person, project, place or thing ("what do you know about Sara?"): the closest memories by meaning, best first, each with whether it is his own words and when it changed. Walled projects\' memories are never shown here.',
+    'What Tessaya knows about a person, project, place or thing ("what do you know about <name>?"): the closest memories by meaning, best first, each with whether it is his own words and when it changed. Walled projects\' memories are never shown here.',
   parameters: Schema.Struct({
     subject: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
   }),

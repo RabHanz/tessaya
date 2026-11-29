@@ -23,12 +23,12 @@ const Name = Schema.String.check(Schema.isMaxLength(60));
 const WhoTool = Tool.make("people_who", {
   ...shared,
   description:
-    'Who someone is and how he knows them ("who is Ali?", "how do I know her?", "what do you know about Sara?", "what did Sara and I talk about last time?"), who was at an event ("who was at the party?"), who was heard on a day, or, with nothing, who the voice just heard was ("who was that?"). Say its line; it already leaves out what this person may not hear.',
+    'Who someone is and how he knows them ("who is <name>?", "how do I know her?", "what do you know about <name>?", "what did <name> and I talk about last time?"), who was at an event ("who was at the party?"), who was heard on a day, or, with nothing, who the voice just heard was ("who was that?"). Say its line; it already leaves out what this person may not hear.',
   parameters: Schema.Struct({
     name: Schema.optionalKey(Name),
     event: Schema.optionalKey(
       Schema.String.check(Schema.isMaxLength(120)).annotate({
-        description: '"the party", "Sara\'s wedding".',
+        description: '"the party", "<name>\'s wedding".',
       }),
     ),
     day: Schema.optionalKey(
@@ -43,7 +43,7 @@ const WhoTool = Tool.make("people_who", {
 const IntroduceTool = Tool.make("people_introduce", {
   ...shared,
   description:
-    'The person speaking tells you their name ("I\'m Ali", "call me Sara"), or answers when you asked. Binds the name to their voice, and she remembers them from then on. Say its line.',
+    'The person speaking tells you their name ("I\'m <name>", "call me <name>"), or answers when you asked. Binds the name to their voice, and she remembers them from then on. Say its line.',
   parameters: Schema.Struct({
     name: Name.annotate({ description: "Their name, as they said it." }),
   }),
@@ -74,7 +74,7 @@ const ListTool = Tool.make("people_list", {
 const ManageTool = Tool.make("people_manage", {
   ...shared,
   description:
-    'The owner\'s changes to people. name: "remember that\'s my cousin Ali" (id "last" is the voice just heard; `relation` is how he knows them; saves them). merge (owner only): `id` is the same person as `into`. split: one voice was two people. notSame: `id` and `into` are different people. notPerson: a TV or radio. setStatus member (with `member`, their household id) or guest. save / unsave: keep an unnamed voice, or let it go at the expiry. retention (`days`, no `id`): forget unnamed voices after that many days; 0 keeps them (everyone named is always kept). ask: whether she may ask a new voice\'s name (`on`; no `id` for everyone). forget (owner only): "forget her", never "forget it" or "never mind"; first without `confirmed`, which says back what would go; only after his clear yes again with `confirmed` true; it goes to Recently forgotten. restore: bring back someone from Recently forgotten. appearance (owner only): how someone looks, for telling them apart on a camera; save his own description at once, without asking; one you made from a camera picture only after his yes; `id`, or `name` alone (adds them if new); empty clears it. Take ids from people_list. Say its line.',
+    'The owner\'s changes to people. name: "remember that\'s my cousin <name>" (id "last" is the voice just heard; `relation` is how he knows them; saves them). merge (owner only): `id` is the same person as `into`. split: one voice was two people. notSame: `id` and `into` are different people. notPerson: a TV or radio. setStatus member (with `member`, their household id) or guest. save / unsave: keep an unnamed voice, or let it go at the expiry. retention (`days`, no `id`): forget unnamed voices after that many days; 0 keeps them (everyone named is always kept). ask: whether she may ask a new voice\'s name (`on`; no `id` for everyone). forget (owner only): "forget her", never "forget it" or "never mind"; first without `confirmed`, which says back what would go; only after his clear yes again with `confirmed` true; it goes to Recently forgotten. restore: bring back someone from Recently forgotten. appearance (owner only): how someone looks, for telling them apart on a camera; save his own description at once, without asking; one you made from a camera picture only after his yes; `id`, or `name` alone (adds them if new); empty clears it. Take ids from people_list. Say its line.',
   parameters: Schema.Struct({
     action: Schema.Literals([
       "name",

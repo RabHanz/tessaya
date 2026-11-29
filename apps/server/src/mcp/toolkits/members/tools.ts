@@ -51,7 +51,7 @@ const InviteTool = Tool.make("member_invite", {
     until: Schema.optionalKey(
       Schema.String.check(Schema.isMaxLength(10)).annotate({
         description:
-          'A guest pass\'s last day, YYYY-MM-DD ("Ali is staying till Sunday"): role guest only; the pass ends after it.',
+          'A guest pass\'s last day, YYYY-MM-DD ("<name> is staying till Sunday"): role guest only; the pass ends after it.',
       }),
     ),
   }),
@@ -172,7 +172,7 @@ const PreferenceSetTool = Tool.make("member_preference_set", {
 const VesselTool = Tool.make("member_vessel", {
   ...shared,
   description:
-    'Say whose a Tessel is ("the kitchen Tessel is Sara\'s"), so the headphones on it and someone picking it up count for that member; null gives it back to the whole home. The owner or an admin only. `vessel` is the device id from device_registry.',
+    'Say whose a Tessel is ("the kitchen Tessel is <name>\'s"), so the headphones on it and someone picking it up count for that member; null gives it back to the whole home. The owner or an admin only. `vessel` is the device id from device_registry.',
   parameters: Schema.Struct({
     vessel: Schema.String.check(Schema.isMaxLength(128)),
     id: Schema.NullOr(Id),
