@@ -380,6 +380,21 @@ describe("who is asking narrows Trust (identity I-2)", () => {
     ["guest", 0, tool("home_do", { action: "turn on the lamp" }), "ask"],
     ["guest", 0, tool("tessaya_memory_search"), "deny"],
     ["guest", 0, tool("settings_get"), "base"],
+    // Wiring audit 29 Nov: a visit "here" is a wake word's switch; a persona put onto his phone or desktop is not.
+    ["guest", 0, tool("tessaya_cast", { action: "call", persona: "butler" }), "base"],
+    ["guest", 0, tool("tessaya_cast", { action: "call", persona: "butler", body: "here" }), "base"],
+    [
+      "guest",
+      0,
+      tool("tessaya_cast", { action: "call", persona: "butler", body: "phone" }),
+      "deny",
+    ],
+    [
+      "child",
+      2,
+      tool("tessaya_cast", { action: "call", persona: "butler", body: "desktop" }),
+      "deny",
+    ],
     // An adult reaches this computer only with the owner's machine grant.
     ["adult", 2, { tool: "Bash", input: { command: "ls" } }, "deny"],
     // Their own things need A2: a listen-level voice is refused, not asked of someone else.
@@ -403,6 +418,13 @@ describe("who is asking narrows Trust (identity I-2)", () => {
     ).toBe("deny");
     expect(
       decideTrust({ call: tool("tessaya_memory_search"), context: ctx, principal: quiet }).verdict,
+    ).toBe("deny");
+    expect(
+      decideTrust({
+        call: tool("tessaya_cast", { action: "call", persona: "butler", body: "phone" }),
+        context: ctx,
+        principal: quiet,
+      }).verdict,
     ).toBe("deny");
     expect(decideTrust({ call: tool("member_whoami"), context: ctx, principal: quiet })).toEqual(
       decideTrust({ call: tool("member_whoami"), context: ctx }),

@@ -416,22 +416,33 @@ describe("the room voice loop", () => {
     expect(t.brainCalls).toHaveLength(1);
   });
 
-  it("answers the request after her name alone at a guest's reach, never drops it (28 Nov, 09:06 GMT+5)", async () => {
-    // His request over her "Go on, I'm listening." scored as a guest: it was dropped, not even answered as a guest.
+  it("asks again after her name alone when Voice ID hears a guest, and never answers it past the gate (28 Nov, 09:06 GMT+5)", async () => {
+    // His request over her "Go on, I'm listening." scored as a guest and was dropped in silence. With guests off she
+    // asks once to hear it again and does nothing: answering it would give a stranger a guest's reach (audit, 29 Nov).
     const guest: SpeakerIdentity = { ...UNVERIFIED(0), kind: "guest", confidence: 0.08 };
     const replay: SpeakerIdentity = { ...guest, replay: "heard" };
     const asked = async (who: SpeakerIdentity, byName: boolean) => {
-      const t = setup({ speaker: async () => who });
+      const logs: string[] = [];
+      const t = setup({ speaker: async () => who, log: (l) => logs.push(l) });
       if (byName) t.room.woken(DEV, "Freya");
       t.s2();
-      await t.feed(true, 20);
-      await t.feed(false, 30);
-      return t.brainCalls.map((c) => c.tessaya.speaker?.kind);
+      for (let i = 1; i <= 2; i += 1) {
+        await t.feed(true, 20);
+        await t.feed(false, 30);
+        await vi.waitFor(() =>
+          expect(logs.some((l) => l.includes(`turn ${i}: a guest`))).toBe(true),
+        );
+      }
+      return {
+        brain: t.brainCalls.length,
+        again: logs.filter((l) => l.includes("asked again")).length,
+        dropped: logs.filter((l) => l.includes("a guest voice; not answered")).length,
+      };
     };
-    expect(await asked(guest, true)).toEqual(["guest"]);
-    // A loudspeaker saying her name is still kept out, and S2 alone keeps the gate's rule.
-    expect(await asked(replay, true)).toEqual([]);
-    expect(await asked(guest, false)).toEqual([]);
+    expect(await asked(guest, true)).toEqual({ brain: 0, again: 1, dropped: 1 });
+    // A loudspeaker saying her name is kept out, and S2 alone keeps the gate's rule.
+    expect(await asked(replay, true)).toEqual({ brain: 0, again: 0, dropped: 2 });
+    expect(await asked(guest, false)).toEqual({ brain: 0, again: 0, dropped: 2 });
   });
 
   it("keeps answering his soft voice after his turn verified at the anchor bar, and a saved person ends it", async () => {

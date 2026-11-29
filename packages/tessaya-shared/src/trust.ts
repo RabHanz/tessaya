@@ -189,9 +189,11 @@ const isHomeTimer = (input: unknown): boolean => {
     none(i["conditions"])
   );
 };
+/** A visit to the body being spoken to; a persona put onto another body (his desktop, his phone) is not one. */
 const isVisit = (input: unknown): boolean => {
   const i = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
-  return i["action"] === "call" && i["stay"] !== true;
+  const body = typeof i["body"] === "string" ? i["body"].trim().toLowerCase() : "";
+  return i["action"] === "call" && i["stay"] !== true && (body === "" || body === "here");
 };
 /** The Margin's tool a margin_read or margin_write call names. */
 const marginToolOf = (input: unknown): string =>

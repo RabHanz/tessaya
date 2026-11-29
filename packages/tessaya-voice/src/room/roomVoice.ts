@@ -1071,6 +1071,8 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     const presumedHis = () => hisSession() || continuing;
     /** For keeping unsure turns as data only: she was called by name, no other enrolled voice here, one voice throughout. */
     let namedWake = false;
+    /** She asked the one who called her to say it again: once a session. */
+    let askedAgain = false;
     let otherHere = false;
     const cluster: Array<Float32Array> = [];
     let clusterSplit = false;
@@ -1920,12 +1922,9 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     ) => {
       const turn = (turnNo += 1);
       const decidedAt = deps.now();
-      // The request after her name alone is never dropped for its voice: at worst a guest's reach. His own, said over her
-      // "Yes?", scored as a guest and went unanswered (26 Nov 20:10, 21:26; 28 Nov 09:06 GMT+5). A replay never is.
+      // The request after her name alone is never dropped in silence: his own, said over her "Yes?", scored as a guest
+      // and went unanswered (26 Nov 20:10, 21:26; 28 Nov 09:06 GMT+5). The gate still decides who is answered.
       const calledFirst = namedWake && heard === undefined && startedAt <= firstUntil;
-      const lets = (who: SpeakerIdentity) =>
-        admits(who, gateNow(), "turn") ||
-        (calledFirst && who.kind === "guest" && who.replay !== "heard");
       // Begun while her voice was still in the room (before a cut-in or her reply's end moves that on).
       const tainted = given === undefined && beganOverHer(startedAt, playback());
       // Begun while she was still playing (the mic open over her): only a stop, a dismissal or her name counts.
@@ -2069,7 +2068,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         const speaker = await speakerP;
         const affect = affectNow;
         const identity = speaker ?? UNVERIFIED(deps.now());
-        if (!lets(identity)) return null;
+        if (!admits(identity, gateNow(), "turn")) return null;
         const who = personas.find((p) => p.name === called) ?? persona;
         const tessaya = envelope(
           words,
@@ -2528,7 +2527,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       let refused = false;
       const judged = sides.then(([late]) => {
         if (late === undefined || known !== null || someoneAdmitted) return true;
-        const ok = lets(late) && (!unjudged || speakerPath(late) === "his");
+        const ok = admits(late, gateNow(), "turn") && (!unjudged || speakerPath(late) === "his");
         if (ok) return true;
         refused = true;
         // Logged apart from a stop or a lost claim, which all read "cut off" (09:28:06, 15 Nov).
@@ -2555,10 +2554,24 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           identity.inherited !== true &&
           (identity.confidence ?? 0) >= ANCHOR_BAR) ||
           (continuing && (identity.kind === "owner" || identity.kind === "unverified")));
-      if (!lets(identity) && !someoneAdmitted) {
+      if (!admits(identity, gateNow(), "turn") && !someoneAdmitted) {
         kept?.control.abort();
-        dropped(turn, `a ${identity.kind} voice`, text);
         unheard = { text, at: deps.now() };
+        // She asks once to hear it again, with nothing done: the gate's "ignored" never becomes a guest's reach.
+        if (
+          calledFirst &&
+          identity.kind === "guest" &&
+          identity.replay !== "heard" &&
+          !askedAgain
+        ) {
+          askedAgain = true;
+          deps.log(
+            `[${id}] turn ${turn}: a guest voice after her name; asked again (${heldBack(text)})`,
+          );
+          speakNow(`${own("id.unsure", NOT_SURE_YET)} Say it again?`);
+          return;
+        }
+        dropped(turn, `a ${identity.kind} voice`, text);
         return;
       }
       // Each person's words recognised from their own span alone: no one's words carry another's voice.
