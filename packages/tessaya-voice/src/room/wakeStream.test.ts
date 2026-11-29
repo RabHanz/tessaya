@@ -564,13 +564,13 @@ describe("waking her by name with no session open", () => {
 describe("her name through the loop's own wake path, with the real models", () => {
   const models = new URL("../../../../native/baton-dictation/models/", import.meta.url);
   const model = (file: string) => new URL(file, models).pathname;
-  /** The voice/wake segment the R1 sent at 09:44:59, 13 Nov, captured at the broker (her name, 2.3 s). */
+  /** Her name in a synthetic voice (edge-tts en-GB-SoniaNeural), 16 kHz s16 like an R1 segment; never a real recording. */
   const segment = NodeFS.readFileSync(
-    new URL("../../test/fixtures/r1-wake-tessaya.pcm", import.meta.url),
+    new URL("../../test/fixtures/wake-tessaya-synthetic.pcm", import.meta.url),
   );
   const words = [{ word: "Tessaya", threshold: 0.99 }];
 
-  it("wakes on the R1's real segment, sent as its 60 ms frames, and again on the next segment", async () => {
+  it("wakes on her name, sent as the R1's 60 ms frames, and again on the next segment", async () => {
     const woken: string[] = [];
     const logs: string[] = [];
     const stream = createWakeStream({
