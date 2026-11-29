@@ -257,6 +257,8 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
             tone: "pleasant",
           });
           assert.strictEqual((low.value as { text: string }).text, "That helps.");
+          // words came, so no sound of her own as well
+          assert.strictEqual((low.value as { sound: string }).sound, "");
           assert.deepStrictEqual(said, ["moment.petted"]);
           // her nerves' tone reached her affect, and his hand counts as him being with her
           assert.deepInclude(notes, { kind: "touched", tone: "pleasant" });
@@ -265,6 +267,11 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           label = "happy";
           const glad = yield* touch(stroke);
           assert.deepInclude(glad.value as object, { face: "happy", gesture: "leanIn", text: "" });
+          // no words: her own sound instead (a giggle, a hum), in the soul's voice, then none again within the gap
+          const giggle = glad.value as { sound: string; persona: string };
+          assert.notStrictEqual(giggle.sound, "");
+          assert.strictEqual(giggle.persona, "butler");
+          assert.strictEqual(((yield* touch(stroke)).value as { sound: string }).sound, "");
           assert.deepStrictEqual(said, ["moment.petted"]);
           // a finger on her body on the phone takes the same path, felt as that phone's
           const felt: Array<unknown> = [];

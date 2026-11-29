@@ -89,6 +89,7 @@ import { connectMqtt } from "@t3tools/tessaya-shared/mqtt";
 import { expressOr } from "../tessaya/TessayaExpression.ts";
 import { feel, interruptBody, noteTesselHandled } from "../tessaya/TessayaBody.ts";
 import { AffectCause } from "../tessaya/AffectCause.ts";
+import { touchSoundNow } from "../tessaya/TessayaVoiceLibrary.ts";
 import { CurrentPersona } from "../tessaya/CurrentPersona.ts";
 import { TessayaCast } from "../tessaya/TessayaCast.ts";
 import { LINE_EVENTS, sayPayload, type LineEvent } from "@t3tools/tessaya-shared/expression";
@@ -1790,7 +1791,7 @@ const make = Effect.gen(function* () {
       mood._tag === "Some" ? yield* mood.value.atDevice(id, persona ?? undefined, undefined) : null;
     const member =
       face === null || face.faceFor === "room" || face.faceFor === "general" ? null : face.faceFor;
-    yield* feel({
+    const felt = yield* feel({
       vessel: id,
       part: "head",
       kind: TUMBLE_FELT[gesture],
@@ -1800,6 +1801,11 @@ const make = Effect.gen(function* () {
     }).pipe(
       Effect.provideService(AffectCause, { ref: `touch-${id}-${now}`, vessel: id, assumed: true }),
     );
+    // her own sound for it, only into a conversation already open here (a sound never opens one); the room loop says it
+    // only while neither of them is speaking
+    if (motionSeen.get(id)?.live !== true || (yield* quietNow(now))) return;
+    const sound = touchSoundNow(persona ?? "", felt.tone, face?.label ?? "neutral", now);
+    if (sound !== null) yield* publish(id, "voice/say", { text: sound, ifFree: true });
   });
   const moved = Effect.fn("HomeDevices.moved")(function* (
     id: string,
