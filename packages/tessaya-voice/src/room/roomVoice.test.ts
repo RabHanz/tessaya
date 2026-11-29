@@ -416,6 +416,24 @@ describe("the room voice loop", () => {
     expect(t.brainCalls).toHaveLength(1);
   });
 
+  it("answers the request after her name alone at a guest's reach, never drops it (28 Nov, 09:06 GMT+5)", async () => {
+    // His request over her "Go on, I'm listening." scored as a guest: it was dropped, not even answered as a guest.
+    const guest: SpeakerIdentity = { ...UNVERIFIED(0), kind: "guest", confidence: 0.08 };
+    const replay: SpeakerIdentity = { ...guest, replay: "heard" };
+    const asked = async (who: SpeakerIdentity, byName: boolean) => {
+      const t = setup({ speaker: async () => who });
+      if (byName) t.room.woken(DEV, "Freya");
+      t.s2();
+      await t.feed(true, 20);
+      await t.feed(false, 30);
+      return t.brainCalls.map((c) => c.tessaya.speaker?.kind);
+    };
+    expect(await asked(guest, true)).toEqual(["guest"]);
+    // A loudspeaker saying her name is still kept out, and S2 alone keeps the gate's rule.
+    expect(await asked(replay, true)).toEqual([]);
+    expect(await asked(guest, false)).toEqual([]);
+  });
+
   it("keeps answering his soft voice after his turn verified at the anchor bar, and a saved person ends it", async () => {
     const at = { ...UNVERIFIED(0), name: null, inherited: false, verified: false } as const;
     const his: SpeakerIdentity = {
