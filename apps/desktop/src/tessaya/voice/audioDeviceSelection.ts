@@ -65,7 +65,7 @@ const wantsOf = (preference: DevicePreference): ReadonlyArray<string> => [
   ...(preference.micOrder ?? []),
 ];
 
-const findWanted = (
+export const findWanted = (
   candidates: ReadonlyArray<AudioInputDevice>,
   label: string,
 ): AudioInputDevice | undefined => {

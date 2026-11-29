@@ -25,7 +25,8 @@ import {
   createVoiceRouter,
   DEFAULT_TIMINGS,
   type TessayaVoiceCore,
-  type EchoGuard,
+  createCleanEar,
+  type CleanEar,
   type OpenWakeWordPaths,
   type OpenWakeWordScorer,
   type RouteOutcome,
@@ -353,8 +354,8 @@ export const createDesktopVoiceCore = async (input: {
   readonly tts?: TtsProvider | null;
   /** Everything the core reports, for the cue after a wake word. */
   readonly onEvent?: (event: VoiceCoreEvent) => void;
-  /** Hears him over Baton's own voice through the speakers. */
-  readonly echo?: EchoGuard;
+  /** Talk-over on speakers: called with the echo-cancelled ear (its own speech detector) the core hears him through. */
+  readonly ear?: (ear: CleanEar) => void;
   /** Voice ID: whose voice each turn and each cut-in is (speakerIdentity.ts). */
   readonly speaker?: Parameters<typeof createVoiceCore>[0]["speaker"];
   readonly speakerMode?: () => "speakers" | "headphones";
@@ -403,6 +404,17 @@ export const createDesktopVoiceCore = async (input: {
     undefined,
     input.scorers === undefined ? undefined : hosted(input.scorers.vad),
   );
+  const ear =
+    input.ear === undefined
+      ? undefined
+      : createCleanEar(
+          await createSileroVad(
+            at("silero_vad.onnx"),
+            undefined,
+            input.scorers === undefined ? undefined : hosted(input.scorers.vad),
+          ),
+        );
+  if (ear !== undefined) input.ear?.(ear);
   const core = createVoiceCore({
     wake,
     vad,
@@ -428,7 +440,7 @@ export const createDesktopVoiceCore = async (input: {
     ...(input.trustWake === undefined ? {} : { trustWake: input.trustWake }),
     ...(input.claim === undefined ? {} : { claim: input.claim }),
     ...(input.recording === undefined ? {} : { recording: input.recording }),
-    ...(input.echo === undefined ? {} : { echo: input.echo }),
+    ...(ear === undefined ? {} : { echo: ear }),
     ...(input.speakerMode === undefined ? {} : { speakerMode: input.speakerMode }),
     ...(input.speaker === undefined ? {} : { speaker: input.speaker }),
   });

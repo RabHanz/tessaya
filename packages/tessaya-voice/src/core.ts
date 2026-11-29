@@ -114,7 +114,7 @@ export type VoiceCoreEvent =
   /** A segment went to speech recognition. */
   /** Someone is cutting in over Baton's own voice (a wake word, or his voice heard through the echo). */
   | { readonly type: "barge_in" }
-  /** Probably him over it: lower the voice now; `on: false` when it turned out not to be. */
+  /** Probably him over it: pause the voice now; `on: false` when it turned out not to be. */
   | { readonly type: "barge_duck"; readonly on: boolean }
   | { readonly type: "thinking" }
   /** Speech recognition came back with nothing usable. */
@@ -1175,7 +1175,10 @@ export const createVoiceCore = (input: {
   let judging: { readonly from: number; readonly ms: number; asked: boolean } | null = null;
   const judgeBarge = (j: NonNullable<typeof judging>) => {
     j.asked = true;
-    const pcm = joined(recent.filter((r) => r.end > j.from).map((r) => r.frame));
+    // Her voice taken out where the echo guard has it (REQ-09-060): Voice ID then hears only him.
+    const pcm =
+      input.echo?.since?.(Date.now() - ((samples - j.from) * 1000) / VOICE_SAMPLE_RATE) ??
+      joined(recent.filter((r) => r.end > j.from).map((r) => r.frame));
     void (input.speaker?.hear(pcm, "barge") ?? Promise.resolve(null))
       .catch(() => null)
       .then((identity) => {

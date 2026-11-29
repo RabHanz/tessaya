@@ -1,6 +1,7 @@
 export * from "./types.ts";
 export * from "./modeMachine.ts";
 export * from "./echoGuard.ts";
+export * from "./cleanEar.ts";
 export * from "./router.ts";
 export * from "./core.ts";
 export * from "./providers/speech.ts";
