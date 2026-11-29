@@ -11,6 +11,7 @@ import { TextInput, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { SettingsSection } from "./components/SettingsSection";
+import { wifiHeldOn } from "./wifiSection.logic";
 
 const INPUT_CLASS = "rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground";
 
@@ -77,14 +78,16 @@ export function WifiSection(props: {
   readonly busy: boolean;
   readonly run: Run;
   readonly prefix: string;
+  /** This server: a Tessel on another server's hub tells only that server its saved networks. */
+  readonly environmentId: string;
 }) {
   const d = props.device;
   const off = props.busy || d.online !== true;
+  const heldOn = wifiHeldOn(d, props.environmentId);
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
   const [hotspot, setHotspot] = useState(false);
   const [backup, setBackup] = useState(false);
-  if (d.wifi === undefined && d.hubs === undefined) return null;
   const wifi = (args: Record<string, unknown>) => props.run("act", "wifi", { id: d.id, ...args });
   const add = async () => {
     await wifi({ action: "add", ssid: ssid.trim(), password, hotspot, backup });
@@ -93,7 +96,18 @@ export function WifiSection(props: {
   };
   return (
     <SettingsSection title={`${props.prefix}Wi-Fi and servers · ${d.id}`}>
-      {d.wifi === undefined ? null : (
+      {d.wifi === undefined ? (
+        <View className="gap-0.5 px-4 py-3">
+          <Text textRole="body" className="text-foreground">
+            Wi-Fi order
+          </Text>
+          <Text textRole="footnote" className="text-foreground-muted">
+            {heldOn === null
+              ? "Its saved networks show here once it is online on this server."
+              : `It is on ${heldOn} now, which holds its Wi-Fi list. The list shows here once ${heldOn} answers.`}
+          </Text>
+        </View>
+      ) : (
         <>
           <View className="gap-0.5 px-4 py-3">
             <Text textRole="body" className="text-foreground">

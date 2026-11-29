@@ -876,9 +876,19 @@ function DeviceControls({
           />
         )}
       </Disclosure>
-      <Disclosure title="Advanced" summary="Wi-Fi, buttons, NFC tags, camera and diagnostics.">
-        <WifiSection device={d} busy={busy} run={run} prefix={prefix} />
-
+      <Disclosure
+        title="Wi-Fi"
+        summary="Add a network, like your phone's hotspot, and set their order."
+      >
+        <WifiSection
+          device={d}
+          busy={busy}
+          run={run}
+          prefix={prefix}
+          environmentId={environmentId}
+        />
+      </Disclosure>
+      <Disclosure title="Advanced" summary="Buttons, NFC tags, camera and diagnostics.">
         <TagsSection device={d} tags={tags} busy={busy} run={run} prefix={prefix} />
 
         <KeysSection
