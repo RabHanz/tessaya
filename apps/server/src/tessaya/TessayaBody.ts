@@ -898,7 +898,7 @@ const remember = Effect.fn("TessayaBody.remember")(function* (
   // strong: once per part of the day and place; ordinary: the day's first of its kind
   const key = strong ? `${soul}|${f.kind}|${f.part}|${f.vessel}` : `${soul}|${f.kind}`;
   // the text opens with the day ("Sunday, 29 November 2026"), then its part and the place
-  const stamp = strong ? text.slice(0, text.indexOf(": ")) : /^.*?\d{4}/.exec(text)?.[0];
+  const stamp = strong ? text.slice(0, text.indexOf(": ")) : (/^.*?\d{4}/.exec(text)?.[0] ?? text);
   if (kept.get(key) === stamp) return;
   const item = yield* memory.value
     .add({
