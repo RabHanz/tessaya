@@ -163,7 +163,7 @@ import { ProblemReports } from "./ProblemReports.ts";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { VoiceArbiter } from "../home/VoiceArbiter.ts";
 import { DeviceTriggers } from "../home/DeviceTriggers.ts";
-import { devicesActorOf, serveDevicesCall } from "../home/HomeDeviceCalls.ts";
+import { devicesActorOf, serveSettingsDevicesCall } from "../home/HomeDeviceCalls.ts";
 import { TessayaVocabulary } from "./TessayaVocabulary.ts";
 import { TessayaVoiceLibrary, serveVoiceCall } from "./TessayaVoiceLibrary.ts";
 import { serveLearnCall } from "./TessayaLearn.ts";
@@ -721,7 +721,8 @@ export const makeHandlers = Effect.gen(function* () {
     [BATON_CLOUD_WS_METHODS.approve]: (input) =>
       run(Effect.flatMap(TessayaCloudService, (cloud) => cloud.call(input, "approve"))),
     [BATON_HOME_WS_METHODS.call]: (input) => run(serveHomeCall(input, homeActorOf(input))),
-    [BATON_DEVICES_WS_METHODS.call]: (input) => run(serveDevicesCall(input, devicesActorOf(input))),
+    [BATON_DEVICES_WS_METHODS.call]: (input) =>
+      run(serveSettingsDevicesCall(input, devicesActorOf(input))),
     [BATON_VOICE_WS_METHODS.call]: (input) => run(serveVoiceCall(input)),
     [BATON_LEARN_WS_METHODS.call]: (input) => run(serveLearnCall(input)),
     [BATON_PERSONA_OPS_WS_METHODS.call]: (input) =>

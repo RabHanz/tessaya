@@ -411,9 +411,12 @@ export const layer = McpToolAccess.toLayer(
             const scope = yield* McpInvocationContext.McpInvocationContext;
             if (scope.client?.linked !== true || runtime === null)
               return { ok: false, line: "Only another of his servers sends here." };
-            return yield* receiveAtBrain(input.op, input.payload, scope.client.access).pipe(
-              Effect.provideContext(runtime),
-            );
+            return yield* receiveAtBrain(
+              input.op,
+              input.payload,
+              scope.client.access,
+              scope.client.label,
+            ).pipe(Effect.provideContext(runtime));
           }),
         { linkedCallers: "allowed" },
       ),
