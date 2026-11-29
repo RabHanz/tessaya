@@ -307,8 +307,9 @@ export const layer = Layer.effect(
     const sync = Effect.fn("R1Reach.sync")(function* (id: string) {
       const device = r1ById(yield* home.devices, id);
       if (device === null || device.mqttUrl !== null || !online.has(id)) return;
-      // She is on this hub now: every one of his servers, and every tool that asks one, reads the same hub (REQ-26-154).
-      if (Option.isSome(devices))
+      // She is logged in to this hub now: every one of his servers, and every tool that asks one, reads the same hub
+      // (REQ-26-154). Her online flag alone is not that: the room loop's bridge copies it onto the brain's hub too.
+      if (Option.isSome(devices) && hub.connected(id))
         yield* devices.value.put(id, ON_HUB, devices.value.self, "changed");
       const { endpoints } = yield* compose(id);
       if (endpoints.broker.length === 0 || reportMatches(reported.get(id), endpoints)) return;
