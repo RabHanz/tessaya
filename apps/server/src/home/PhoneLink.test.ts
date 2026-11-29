@@ -1,6 +1,15 @@
 import { assert, it } from "@effect/vitest";
+import { phoneDeviceId } from "@t3tools/tessaya-shared/phoneDevice";
+import * as Effect from "effect/Effect";
+import * as Socket from "effect/socket/Socket";
 
-import { makeMicBuffer, makePhoneVessel, nearBy, parsePhoneText } from "./PhoneLink.ts";
+import {
+  makeMicBuffer,
+  makePhoneVessel,
+  nearBy,
+  parsePhoneText,
+  runPhoneSocket,
+} from "./PhoneLink.ts";
 
 it("is near only on the R1's own network", () => {
   const cases: Array<[string | null, string | null, string | null, boolean]> = [
@@ -130,3 +139,30 @@ it("is a vessel of its own with no Tessel near: a talk opens a session, its mic 
     "listen:false",
   ]);
 });
+
+it.effect("binds the phone as the body its manifest registers, however its link spells it", () =>
+  Effect.gen(function* () {
+    const bound: Array<string> = [];
+    const socket = Socket.make({
+      reader: Effect.succeed({ pull: Effect.never, upgrade: () => Effect.void }),
+      writer: Effect.succeed({ write: () => Effect.void, writeAll: () => Effect.void }),
+    });
+    yield* runPhoneSocket(socket, {
+      r1: null,
+      phoneId: "iPhone13iPhone",
+      name: "iPhone",
+      remote: null,
+      r1Remote: () => null,
+      changed: () => Effect.void,
+      talk: () => Effect.void,
+      bindVessel: (id) => {
+        bound.push(id);
+        return { publish: () => undefined, close: () => undefined };
+      },
+      vesselTalk: () => Effect.void,
+    }).pipe(Effect.forkChild);
+    yield* Effect.yieldNow;
+    assert.deepStrictEqual(bound, [phoneDeviceId("iPhone13iPhone")]);
+    assert.deepStrictEqual(bound, ["phone-iphone13iphone"]);
+  }),
+);
