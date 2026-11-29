@@ -454,6 +454,8 @@ export const DeviceItem = Schema.Struct({
   description: Schema.optionalKey(Short(300)),
   /** Camera, microphone, biometrics, location: his consent and a visible live light before any use. */
   privacy: Schema.optionalKey(Schema.Boolean),
+  /** How long a reading stays current once heard; older, it is said as last known, never as now. */
+  maxAgeMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
 });
 export type DeviceItem = typeof DeviceItem.Type;
 

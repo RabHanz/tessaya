@@ -20,7 +20,7 @@ import {
   type DeviceSafety,
   type RegisteredDevice,
 } from "@t3tools/tessaya-contracts";
-import { accessOf, groupItems, valueText } from "@t3tools/tessaya-shared/deviceItems";
+import { accessOf, groupItems, isOld, valueText } from "@t3tools/tessaya-shared/deviceItems";
 import type { R1UpdatesView } from "@t3tools/tessaya-shared/r1Firmware";
 import {
   DISPLAY_CHOICES,
@@ -1931,7 +1931,7 @@ function ManifestDevice({
             access.read || access.event
               ? reported === undefined
                 ? "Not reported yet."
-                : `${valueText(item, reported.value)}, ${clock(reported.at)}.`
+                : `${valueText(item, reported.value)}, ${isOld(item, reported.at, Date.now()) ? "last known " : ""}${clock(reported.at)}.`
               : null;
           return (
             <SettingsRow

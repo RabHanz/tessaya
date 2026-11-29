@@ -333,7 +333,11 @@ const make = Effect.gen(function* () {
       if (text.length > MAX_VALUE_CHARS || itemId.length > 80) continue;
       const before = d.values.get(itemId);
       const event = d.items.find((i) => i.id === itemId)?.type === "event";
-      if (before !== undefined && !event && same(before.value, value)) continue;
+      if (before !== undefined && !event && same(before.value, value)) {
+        // Said again while she is on: current now (REQ-26-153). Kept in memory; after a restart it reads older, never newer.
+        if (d.via !== "mqtt" || d.online === true) before.at = now;
+        continue;
+      }
       if (before === undefined && d.values.size >= MAX_ITEMS) continue;
       d.values.set(itemId, { value, at: now });
       yield* sql`
