@@ -33,6 +33,8 @@ const AWAY_SECRET = "r1-away";
 const OFFERED_SECRET = "r1-away-offered";
 /** The tunnel's hostname, remembered: cloudflared reports it only while connected, and a restart must not drop it. */
 const TUNNEL_SECRET = "r1-tunnel-host";
+/** The device record's field naming the environment whose hub she last connected to. */
+const ON_HUB = "on";
 /** The same list is not sent again sooner than this when the R1 does not take it (an older firmware). */
 const RESEND_MS = 10 * 60_000;
 
@@ -305,6 +307,9 @@ export const layer = Layer.effect(
     const sync = Effect.fn("R1Reach.sync")(function* (id: string) {
       const device = r1ById(yield* home.devices, id);
       if (device === null || device.mqttUrl !== null || !online.has(id)) return;
+      // She is on this hub now: every one of his servers, and every tool that asks one, reads the same hub (REQ-26-154).
+      if (Option.isSome(devices))
+        yield* devices.value.put(id, ON_HUB, devices.value.self, "changed");
       const { endpoints } = yield* compose(id);
       if (endpoints.broker.length === 0 || reportMatches(reported.get(id), endpoints)) return;
       const json = yield* encodeJson(endpoints).pipe(Effect.orDie);
@@ -372,9 +377,15 @@ export const layer = Layer.effect(
       hubs: Effect.fn("R1Reach.hubs")(function* (id: string) {
         const { hubs } = yield* compose(id);
         const current = reportedOf(id).current;
+        // The hub that last had her connect, as every server holds it; her own word only where none is known yet.
+        const on = Option.isSome(devices) ? (yield* devices.value.get(id))[ON_HUB]?.v : undefined;
         return hubs.length < 2
           ? []
-          : hubs.map((h) => ({ ...h, urls: [...h.urls], current: h.urls.includes(current) }));
+          : hubs.map((h) => ({
+              ...h,
+              urls: [...h.urls],
+              current: typeof on === "string" ? h.id === on : h.urls.includes(current),
+            }));
       }),
       setHubs: Effect.fn("R1Reach.setHubs")(function* (id: string, order: ReadonlyArray<string>) {
         if (Option.isNone(devices)) return;
