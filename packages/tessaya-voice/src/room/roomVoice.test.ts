@@ -396,6 +396,34 @@ describe("the room voice loop", () => {
     }
   });
 
+  it("scores Voice ID on what the mic caught after her voice, when a second of it is there (barge-in, 28 Nov)", async () => {
+    // Frames the R1 sent over her voice carry hers too: his barge-ins scored 0.04-0.29 on the whole turn.
+    const scored = async (cleanFrames: number) => {
+      const heard: Array<Int16Array> = [];
+      const t = setup({
+        speaker: async (pcm) => {
+          heard.push(pcm);
+          return UNVERIFIED(0);
+        },
+      });
+      t.s2();
+      for (let i = 0; i < 10; i += 1) {
+        t.room.message(
+          `freya/r1/${DEV}/voice/up/tainted`,
+          toBytes(new Int16Array(960).fill(2_500)),
+        );
+        t.advance(60);
+        await t.room.session(DEV)!.drained();
+      }
+      await t.feed(true, cleanFrames);
+      await t.feed(false, 30);
+      return heard.map((pcm) => ({ second: pcm.length >= 16_000, hers: pcm.includes(2_500) }));
+    };
+    expect(await scored(20)).toEqual([{ second: true, hers: false }]);
+    // Under a second after her: the whole turn, as before.
+    expect((await scored(8)).map((h) => h.hers)).toEqual([true]);
+  });
+
   it("does not answer a voice the gate keeps out", async () => {
     const guest: SpeakerIdentity = { ...UNVERIFIED(0), kind: "guest", confidence: 0.05 };
     const t = setup({ speaker: async () => guest });
