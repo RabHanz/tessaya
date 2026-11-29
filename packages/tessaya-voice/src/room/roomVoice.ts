@@ -1920,6 +1920,12 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     ) => {
       const turn = (turnNo += 1);
       const decidedAt = deps.now();
+      // The request after her name alone is never dropped for its voice: at worst a guest's reach. His own, said over her
+      // "Yes?", scored as a guest and went unanswered (26 Nov 20:10, 21:26; 28 Nov 09:06 GMT+5). A replay never is.
+      const calledFirst = namedWake && heard === undefined && startedAt <= firstUntil;
+      const lets = (who: SpeakerIdentity) =>
+        admits(who, gateNow(), "turn") ||
+        (calledFirst && who.kind === "guest" && who.replay !== "heard");
       // Begun while her voice was still in the room (before a cut-in or her reply's end moves that on).
       const tainted = given === undefined && beganOverHer(startedAt, playback());
       // Begun while she was still playing (the mic open over her): only a stop, a dismissal or her name counts.
@@ -2063,7 +2069,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         const speaker = await speakerP;
         const affect = affectNow;
         const identity = speaker ?? UNVERIFIED(deps.now());
-        if (!admits(identity, gateNow(), "turn")) return null;
+        if (!lets(identity)) return null;
         const who = personas.find((p) => p.name === called) ?? persona;
         const tessaya = envelope(
           words,
@@ -2522,7 +2528,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       let refused = false;
       const judged = sides.then(([late]) => {
         if (late === undefined || known !== null || someoneAdmitted) return true;
-        const ok = admits(late, gateNow(), "turn") && (!unjudged || speakerPath(late) === "his");
+        const ok = lets(late) && (!unjudged || speakerPath(late) === "his");
         if (ok) return true;
         refused = true;
         // Logged apart from a stop or a lost claim, which all read "cut off" (09:28:06, 15 Nov).
@@ -2549,7 +2555,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           identity.inherited !== true &&
           (identity.confidence ?? 0) >= ANCHOR_BAR) ||
           (continuing && (identity.kind === "owner" || identity.kind === "unverified")));
-      if (!admits(identity, gateNow(), "turn") && !someoneAdmitted) {
+      if (!lets(identity) && !someoneAdmitted) {
         kept?.control.abort();
         dropped(turn, `a ${identity.kind} voice`, text);
         unheard = { text, at: deps.now() };
