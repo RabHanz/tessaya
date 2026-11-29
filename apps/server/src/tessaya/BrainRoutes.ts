@@ -116,7 +116,7 @@ export const failoverDir = (
 };
 
 /**
- * A pool read spawns cswap (0.2 s on hetzner), and it stood in front of every spoken turn's first word (29 Nov): a read
+ * A pool read spawns cswap (about 0.2 s), and it stood in front of every spoken turn's first word (29 Nov): a read
  * serves the turns after it, refreshed behind them once it is `POOL_FRESH_MS` old; past `POOL_STALE_MS` (a quiet
  * hour, when a login may have reached its limit) the turn waits for a new one.
  */
