@@ -10,7 +10,8 @@ import * as Socket from "effect/socket/Socket";
 
 import { BT_KINDS, type BtKind } from "@t3tools/tessaya-contracts";
 import { renderHaptic, type HapticHardware } from "@t3tools/tessaya-shared/haptics";
-import { isFlush, PHONE, PHONE_VESSEL, type PhoneLink } from "./HomeDevices.ts";
+import { phoneDeviceId } from "@t3tools/tessaya-shared/phoneDevice";
+import { isFlush, PHONE, type PhoneLink } from "./HomeDevices.ts";
 
 export const PHONE_LINK_PATH = "/api/tessel/phone";
 
@@ -217,7 +218,7 @@ export const runPhoneSocket = Effect.fn("PhoneLink.runSocket")(function* (
     readonly changed: (link: PhoneLink, open: boolean) => Effect.Effect<void>;
     /** Its headset's button was pressed near its Tessel. */
     readonly talk: (link: PhoneLink) => Effect.Effect<void>;
-    /** Binds `phone-<phone>` on the hub (R1Hub `vessel`). */
+    /** Binds the phone's device id (`phoneDeviceId`) on the hub (R1Hub `vessel`). */
     readonly bindVessel: (
       id: string,
       deliver: (tail: string, payload: Buffer) => void,
@@ -235,7 +236,8 @@ export const runPhoneSocket = Effect.fn("PhoneLink.runSocket")(function* (
   /** Half-second ticks since the R1's last mic frame asked for the phone's. */
   let idleTicks = 0;
   const say = (msg: object) => void Queue.offerUnsafe(out, JSON.stringify(msg));
-  const vesselId = `${PHONE_VESSEL}${input.phoneId}`;
+  // the id its manifest registers, so its motion and its touch land on one body
+  const vesselId = phoneDeviceId(input.phoneId);
   const vessel = makePhoneVessel({
     bind: (deliver) => input.bindVessel(vesselId, deliver),
     play: (pcm) => void Queue.offerUnsafe(out, new Uint8Array(pcm)),
