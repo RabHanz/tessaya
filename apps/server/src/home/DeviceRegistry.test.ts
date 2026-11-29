@@ -285,3 +285,27 @@ it.effect(
       assert.isUndefined((yield* registry.get("tumble"))!.asleep);
     }).pipe(Effect.provide(layer)),
 );
+
+it.effect(
+  "dates a reading she says again while online by when it was last heard (REQ-26-153), never her retained copy after she left",
+  () =>
+    Effect.gen(function* () {
+      const r = yield* DeviceRegistry;
+      const tessel = { ...manifest, deviceId: "r1-t", kind: "r1" };
+      yield* r.publish("mqtt", tessel);
+      yield* r.seen("r1-t", true);
+      yield* r.report("mqtt", "r1-t", [{ itemId: "power.on_battery", value: false }]);
+      const heardAt = Effect.map(r.get("r1-t"), (d) => d!.values[0]!.at);
+      const first = yield* heardAt;
+      yield* TestClock.adjust("10 minutes");
+      yield* r.report("mqtt", "r1-t", [{ itemId: "power.on_battery", value: false }]);
+      const again = yield* heardAt;
+      assert.isAbove(Date.parse(again), Date.parse(first));
+      // Gone, the hub's retained copy served again is not her saying it.
+      yield* r.seen("r1-t", false);
+      yield* TestClock.adjust("10 minutes");
+      yield* r.report("mqtt", "r1-t", [{ itemId: "power.on_battery", value: false }]);
+      yield* r.seen("r1-t", true);
+      assert.strictEqual(yield* heardAt, again);
+    }).pipe(Effect.provide(layer)),
+);

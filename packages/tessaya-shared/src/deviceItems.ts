@@ -102,6 +102,26 @@ export const valueText = (item: Pick<DeviceItem, "type" | "unit">, value: unknow
   return JSON.stringify(value).slice(0, 120);
 };
 
+/**
+ * A reading's shelf life: the item's own, else a power or network reading's (21 Nov: "charging, 99%" was 18.6 h old
+ * while she was online). A setting he can change keeps its value until it changes; null: no limit.
+ */
+export const maxAgeOf = (item: Pick<DeviceItem, "id" | "access" | "maxAgeMs">): number | null =>
+  item.maxAgeMs ??
+  (!accessOf(item).write && /^(power|net)\./.test(item.id) ? READING_MAX_AGE_MS : null);
+/** Twice the Tessel's 10-minute resend of its power readings. */
+const READING_MAX_AGE_MS = 20 * 60_000;
+
+/** Whether a reading heard at `at` (ISO) is past its shelf life at `now`. */
+export const isOld = (
+  item: Pick<DeviceItem, "id" | "access" | "maxAgeMs">,
+  at: string,
+  now: number,
+): boolean => {
+  const max = maxAgeOf(item);
+  return max !== null && now - Date.parse(at) > max;
+};
+
 /** Items by their manifest group, in manifest order. */
 export const groupItems = <A>(items: ReadonlyArray<DeviceItem>, f: (item: DeviceItem) => A) => {
   const out: Record<string, Array<A>> = {};
@@ -162,7 +182,12 @@ export const readView = (
               item: i.id,
               label: i.label,
               value: v?.value ?? null,
-              said: v === undefined ? "not reported yet" : valueText(i, v.value),
+              said:
+                v === undefined
+                  ? "not reported yet"
+                  : isOld(i, v.at, now)
+                    ? `${valueText(i, v.value)}, last known at ${v.at}; not current`
+                    : valueText(i, v.value),
               ageSeconds:
                 v === undefined ? null : Math.max(0, Math.round((now - Date.parse(v.at)) / 1000)),
             },

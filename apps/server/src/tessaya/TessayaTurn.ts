@@ -4,6 +4,7 @@
  * desktop, a desk device, the phone and the mascot are vessels. Each sends the same envelope, gets the same memory
  * for the same words and persona, and every addressed turn it carries is learned from the same way.
  */
+import { isOld } from "@t3tools/tessaya-shared/deviceItems";
 import { alsoLine, bodyLine, type BodyNow } from "@t3tools/tessaya-shared/embodiment";
 import { SAME_CONVERSATION_MS, sinceLine } from "@t3tools/tessaya-shared/agentPrompt";
 import {
@@ -462,7 +463,11 @@ export const hereLine = (
       .filter((i) => volume === undefined || i.id !== "audio.volume")
       .toSorted((a, b) => hereRank(a.id) - hereRank(b.id));
     // He said the battery is irrelevant while it charges (16 Nov), so it is not there to be said.
-    const charging = valueOf("power.charging")?.value === true;
+    const chargingItem = device.items.find((i) => i.id === "power.charging");
+    const chargingNow = valueOf("power.charging");
+    const charging =
+      chargingNow?.value === true &&
+      (chargingItem === undefined || !isOld(chargingItem, chargingNow.at, now));
     const read = open
       .filter((i) => !(charging && i.id === "power.battery_pct"))
       .flatMap((i) => {
@@ -476,7 +481,7 @@ export const hereLine = (
           return [];
         const age = now - Date.parse(v.at);
         return [
-          `${i.label} ${String(v.value)}${i.unit === undefined ? "" : i.unit}${age > HERE_FRESH_MS ? ` (as of ${agoWords(age)})` : ""}`,
+          `${i.label} ${String(v.value)}${i.unit === undefined ? "" : i.unit}${isOld(i, v.at, now) ? ` (last known ${agoWords(age)}, not current)` : age > HERE_FRESH_MS ? ` (as of ${agoWords(age)})` : ""}`,
         ];
       });
     if (read.length > 0) parts.push(`Last reported: ${read.slice(0, 6).join(", ")}.`);

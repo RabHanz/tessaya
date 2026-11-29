@@ -20,7 +20,7 @@ import {
   type DeviceSafety,
   type RegisteredDevice,
 } from "@t3tools/tessaya-contracts";
-import { accessOf, groupItems, valueText } from "@t3tools/tessaya-shared/deviceItems";
+import { accessOf, groupItems, isOld, valueText } from "@t3tools/tessaya-shared/deviceItems";
 import type { R1UpdatesView } from "@t3tools/tessaya-shared/r1Firmware";
 import {
   DISPLAY_CHOICES,
@@ -68,6 +68,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { tessayaWorkSessions } from "../../state/tessayaWorkSessions";
@@ -531,7 +532,7 @@ function DeviceControls({
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [area, setArea] = useState(areas?.[id] ?? "");
   const saveArea = () => {
-    const { [id]: _was, ...rest } = areas ?? {};
+    const rest = Object.fromEntries(Object.entries(areas ?? {}).filter(([k]) => k !== id));
     const next = area.trim();
     updateSettings({ tessayaVesselAreas: next === "" ? rest : { ...rest, [id]: next } });
   };
@@ -1816,6 +1817,8 @@ function ManifestDevice({
   readonly busy: boolean;
   readonly run: Run;
 }) {
+  // The minute tick is UTC without its zone mark.
+  const now = Date.parse(`${useNowMinute()}Z`);
   const values = new Map(d.values.map((v) => [v.itemId, v]));
   const live = new Set((d.live ?? []).map((l) => l.itemId));
   const off = busy || !d.online;
@@ -1931,7 +1934,7 @@ function ManifestDevice({
             access.read || access.event
               ? reported === undefined
                 ? "Not reported yet."
-                : `${valueText(item, reported.value)}, ${clock(reported.at)}.`
+                : `${valueText(item, reported.value)}, ${isOld(item, reported.at, now) ? "last known " : ""}${clock(reported.at)}.`
               : null;
           return (
             <SettingsRow

@@ -1602,7 +1602,23 @@ it("tells every turn where she is in a few dozen tokens: vessel, body, room, wha
   assert.notInclude(linkDown, "offline");
   assert.include(linkDown, "link to this server is down");
   assert.include(linkDown, "Volume 70% (as of 18 h ago)");
-  assert.notInclude(linkDown, "Battery");
+  // REQ-26-153 (21 Nov): a day-old "charging" and "99%" are said as last known, never as now, and an old "charging"
+  // no longer hides the battery.
+  assert.include(linkDown, "Charging true (last known 18 h ago, not current)");
+  assert.include(linkDown, "Battery 99% (last known 18 h ago, not current)");
+  const chargingNow = hereLine(
+    {
+      ...device,
+      items: [...device.items, item("power.charging", "Charging", "read")],
+      values: [
+        ...device.values,
+        { itemId: "power.charging", value: true, at: "2026-11-14T12:04:00Z" },
+      ],
+    },
+    null,
+    now,
+  );
+  assert.notInclude(chargingNow, "Battery");
   // 18 Nov, 00:38: a day-old "output speaker" said his headphones had not taken; the loop's live word replaces it.
   const playing = {
     ...device,
