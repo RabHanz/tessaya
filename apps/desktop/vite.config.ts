@@ -188,10 +188,11 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
-      // Named, so both land flat beside main.cjs where voicePill.ts and desktopMascot.ts load them; a list keeps folders.
+      // Named, so each lands flat beside main.cjs where voicePill.ts, desktopMascot.ts and voicePlayer.ts load them; a list keeps folders.
       entry: {
         pillPreload: "src/tessaya/voice/pillPreload.ts",
         mascotPreload: "src/tessaya/companion/mascotPreload.ts",
+        voicePlayerPreload: "src/tessaya/voice/voicePlayerPreload.ts",
       },
     },
     {

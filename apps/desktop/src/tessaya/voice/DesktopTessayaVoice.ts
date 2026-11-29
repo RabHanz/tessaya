@@ -69,14 +69,13 @@ import {
   type Refused,
 } from "@t3tools/tessaya-shared/dictationCleanup";
 import {
-  createEchoGuard,
   createVoiceRouter,
   decodeWav,
   encodeWav,
   isLoneBreath,
   stripWake,
   type TessayaVoiceCore,
-  type EchoGuard,
+  type CleanEar,
   CAMPLUS_POLICY,
   spokenYesStands,
   stepUpLine,
@@ -855,7 +854,7 @@ interface VoiceSettings {
   /** This machine's own pronunciations ("pronounce" in fabric-voice.json); her brain's list (`voicePronounce`) wins. */
   readonly pronounce: Readonly<Record<string, string>>;
   /** Over speakers: hear him through her voice (the echo guard). Measured, not yet reliable enough to be the default. */
-  readonly voiceBargeIn: boolean;
+  readonly talkOverSpeakers: boolean;
   /** Voice ID and its switches (voiceIdRows.ts). Who else she hears is her brain's `voiceIdGate`; these are its copy. */
   readonly voiceId: VoiceIdSettings;
   /** This file's switches went up to her brain once, from before they lived there. */
@@ -1047,7 +1046,7 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   quietSpeech: false,
   outputDevice: "auto",
   pronounce: {},
-  voiceBargeIn: false,
+  talkOverSpeakers: true,
   voiceId: VOICE_ID_DEFAULTS,
   voiceIdGateShared: false,
   doubleTap: true,
@@ -1217,7 +1216,8 @@ export const readSettings = (path: string): VoiceSettings => {
       quietSpeech: saved["quietSpeech"] === true,
       outputDevice: outputDeviceFrom(saved),
       pronounce: pronounceFrom(saved["pronounce"]),
-      voiceBargeIn: saved["voiceBargeIn"] === true,
+      // A new key: the old echo-guard switch was saved off for everyone; this ear is a different one, on by default.
+      talkOverSpeakers: saved["talkOverSpeakers"] !== false,
       voiceId: parseVoiceIdSettings(saved["voiceId"]),
       voiceIdGateShared: saved["voiceIdGateShared"] === true,
       doubleTap: saved["doubleTap"] !== false,
@@ -1358,8 +1358,8 @@ export interface VoiceCoreHooks {
   readonly trustWake: (word: string, score: number) => boolean;
   /** A key dictation is recording or being written out: a wake with nothing after it must not end that. */
   readonly recording: () => boolean;
-  /** Hears him over Baton's own voice through the speakers (docs/baton/BARGE_IN.md). */
-  readonly echo: EchoGuard | undefined;
+  /** Talk-over on speakers is on: called with the echo-cancelled ear the core hears him through (docs/baton/BARGE_IN.md). */
+  readonly ear: ((ear: CleanEar) => void) | undefined;
   readonly speakerMode: () => "speakers" | "headphones";
   /** Voice ID: whose voice each turn and cut-in is. */
   readonly speaker: SpeakerIdentityService;
@@ -1572,6 +1572,10 @@ export interface DesktopTessayaVoice {
   readonly onSpeechLevel: (level: number, shape?: VoiceShape) => void;
   /** What the player is about to play (16-bit mono at `rate`) and when it will sound. */
   readonly onReference: (pcm: Int16Array, rate: number, soundsAtMs: number) => void;
+  /** The mic the voice page should open echo-cancelled for talk-over (null: the default), or undefined when none is wanted. */
+  readonly earMic: () => string | null | undefined;
+  /** One echo-cancelled mic frame from the voice page. */
+  readonly onEar: (pcm: Int16Array, atMs: number) => void;
   /** He dismissed the assistant's output. */
   readonly onDismissed: () => void;
   /** Her brain heard him close the conversation: the open window ends, and she waits for her name again. */
@@ -4865,8 +4869,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
   });
   /** How long the sidecar has been reading the speech model, from its "loading" lines (0 when it is not). */
   let speechLoadMs = 0;
-  /** What Tessaya plays, against what the microphone hears, so his voice over hers can be told apart. */
-  const echoGuard = createEchoGuard();
+  /** The echo-cancelled mic the voice page opens while she speaks over speakers, so his voice over hers is heard. */
+  let cleanEar: CleanEar | null = null;
   const onDictation = (event: DictationEvent) => {
     if (event.ev === "pcm") {
       // With wake words off no mic loop runs, so the recording's own audio is all the waveform has.
@@ -5949,7 +5953,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
           ? settings.conversationOpenMs
           : 30_000,
       }),
-      echo: settings.voiceBargeIn ? echoGuard : undefined,
+      ear: settings.talkOverSpeakers ? (ear) => (cleanEar = ear) : undefined,
       speakerMode: () => speakerModeOf(settings.outputDevice, output.kind()),
       speaker: speakerIdentity,
       trustWake: (word, score) => wakeTrusted(settings.wakeWords, word, score),
@@ -8400,10 +8404,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       {
         id: "v.voiceBargeIn",
         section: "Wake and listening",
-        label: "Cut in by talking over her (speakers, experimental)",
-        hint: "Tessaya learns your room from her own voice and stops when you speak over her. In tests it still mistakes her own voice for yours about once in six minutes of continuous speech and misses some quiet interruptions, so it is off. The wake word, a stop phrase, Esc and the pill's stop button always work, and with headphones you can simply talk.",
+        label: "Talk over her on speakers",
+        hint: "While Tessaya speaks, she keeps listening with her own voice taken out, and pauses the moment you talk. If it is you, she stops and listens; if not, she carries on. With headphones you can always simply talk.",
         kind: "toggle",
-        on: settings.voiceBargeIn,
+        on: settings.talkOverSpeakers,
       },
       {
         id: "v.quietSpeech",
@@ -9661,7 +9665,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       const person = voiceId.profiles().find((p) => p.kind === "saved" && p.name === value);
       if (person !== undefined) void forgetVoice(person.id, `${person.name}'s voice`);
     } else if (id === "v.voiceBargeIn") {
-      save({ voiceBargeIn: on });
+      save({ talkOverSpeakers: on });
+      if (!on) cleanEar = null;
       void relisten();
     } else if (id === "v.quietSpeech") {
       save({ quietSpeech: on });
@@ -10347,6 +10352,13 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       voiceBody().level(value, shape);
     },
     onReference: (pcm, rate, soundsAtMs) => core?.reference(resampleTo16k(pcm, rate), soundsAtMs),
+    earMic: () =>
+      core !== null &&
+      cleanEar !== null &&
+      speakerModeOf(settings.outputDevice, output.kind()) === "speakers"
+        ? choiceSummary(choice).mic
+        : undefined,
+    onEar: (pcm, atMs) => cleanEar?.hear(pcm, atMs),
     onDismissed: () => pill.on({ type: "dismissed" }),
     rest: () => loop?.activate("dismiss"),
     listen: () => void core?.setListening(true),

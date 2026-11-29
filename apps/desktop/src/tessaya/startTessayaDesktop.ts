@@ -477,6 +477,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
           }
         };
       },
+      { mic: () => voice?.earMic(), frame: (pcm, atMs) => voice?.onEar(pcm, atMs) },
     );
     const speaker = createSpeaker({
       os: createOsTts(environment.platform),
@@ -1232,8 +1233,9 @@ export const startTessayaDesktop = Effect.gen(function* () {
       onPillDrag: (outcome) => turnLog.note("pill_drag", outcome),
       onTestAudio: (event) => turnLog.note("test-audio", event),
       onBargeIn: () => {
-        voicePlayer.duck?.(false);
+        // Stopped before the pause lifts, so none of her voice slips out between the two.
         speaker.cancel();
+        voicePlayer.duck?.(false);
         screen?.cutIn();
         // A layer's acts timed to her words stop with them (VOXTA I4).
         if (layerLink.isOpen()) void layerLink.signal("bargeIn");
@@ -1281,7 +1283,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
         verifyWake,
         trustWake,
         recording,
-        echo,
+        ear,
         speakerMode,
         speaker: voiceSpeaker,
       }) => {
@@ -1346,7 +1348,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
             verifyWake,
             trustWake,
             recording,
-            ...(echo === undefined ? {} : { echo }),
+            ...(ear === undefined ? {} : { ear }),
             speakerMode,
             speaker: voiceSpeaker,
             scorers: onnx,

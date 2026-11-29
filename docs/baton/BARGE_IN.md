@@ -6,16 +6,25 @@ voice is in the microphone.
 
 ## What exists now
 
-| Path                                                  | Over speakers                                                             | On headphones                                                         |
-| ----------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Wake word, stop phrase                                | as before                                                                 | as before                                                             |
-| Esc, the pill's stop, the hotkey (the pill builder's) | always                                                                    | always                                                                |
-| Talking over her                                      | the echo guard (setting "Cut in by talking over her", **off by default**) | on: the mic cannot hear her, so speech over her voice cuts in         |
-| On the Tessel                                         | open talk-over once a household voice is enrolled, else keyword           | firmware 0.3.137 and later send the mic while a Bluetooth reply plays |
+| Path                                                  | Over speakers                                                          | On headphones                                                         |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Wake word, stop phrase                                | as before                                                              | as before                                                             |
+| Esc, the pill's stop, the hotkey (the pill builder's) | always                                                                 | always                                                                |
+| Talking over her                                      | the clean ear (setting "Talk over her on speakers", **on by default**) | on: the mic cannot hear her, so speech over her voice cuts in         |
+| On the Tessel                                         | open talk-over once a household voice is enrolled, else keyword        | firmware 0.3.137 and later send the mic while a Bluetooth reply plays |
 
-On a cut-in the voice **ducks to 25% at 40 ms** of his speech and **stops at 120 ms**, well inside 300 ms, and the core listens from the
-moment he started (the words since the onset are kept, as for a late wake). If it was only a blip the voice comes back up. Settings, on the
-Settings, Voice and wake words: "Headphones or speakers" (on Windows, Automatic reads the playback device's form factor: headphones and headsets are headphones, anything else, a Bluetooth speaker too, is speakers; `outputDevice.ts`) and "Cut in by talking over her (speakers, experimental)".
+On a cut-in the voice **pauses at 40 ms** of his speech (as the Tessel does: nothing of hers is lost) and, with no Voice ID running,
+**stops at 120 ms**; with Voice ID it stays paused until his voice is checked, then stops for a household voice or carries on from where
+it paused. The core listens from the moment he started (the words since the onset are kept, as for a late wake). Settings, on the
+Settings, Voice and wake words: "Headphones or speakers" (on Windows, Automatic reads the playback device's form factor: headphones and headsets are headphones, anything else, a Bluetooth speaker too, is speakers; `outputDevice.ts`) and "Talk over her on speakers".
+
+## On the desktop over speakers: the clean ear (`packages/tessaya-voice/src/cleanEar.ts`)
+
+Her voice plays from a hidden Chromium page (`voicePlayer.ts`). While she speaks over speakers, that same page also opens the chosen mic
+with `getUserMedia({ echoCancellation: true })`: Chromium's AEC3 has every sound Chromium plays as its reference, so her voice is taken out
+of that copy. The speech detector (its own Silero) runs on the copy, and Voice ID judges the copy, not the raw mic. The dictation helper's
+raw mic stays the one for wake words and recognition. The copy is not trusted for its first second (the canceller is still finding the
+delay) or when its frames stop. Nobody has yet measured it on real speakers; the release check is in the PR.
 
 ## On the R1: open talk-over (`packages/tessaya-voice/src/talkOver.ts`)
 
@@ -72,7 +81,7 @@ Speech-like audio through a room (delay 60 to 200 ms, reverberant tail up to 400
 | Recall when he is 12 dB over the echo | 0.90                                         | 0.9     |
 | Recall at +6 dB / 0 dB / -6 dB        | 0.88 / 0.69 / 0.44                           | 0.9     |
 
-**It does not meet the target**, which is why the speaking-over-speakers path is off by default. Trade-offs seen in sweeps (60 s per room): a
+**It does not meet the target**, which is why the desktop no longer uses it for talk-over (the clean ear replaced it, 29 Nov). Trade-offs seen in sweeps (60 s per room): a
 stricter threshold cut false barge-ins to 3 per 10 minutes and recall at 0 dB to 0.33. The statistic (residual over reference energy) is not
 sharp enough on its own. What would improve it, in order: a longer, frequency-domain filter (better cancellation in reverberant rooms),
 coherence between mic and reference, a second check with the speech detector on the residual, and the real device's delay and gain. The
@@ -80,10 +89,9 @@ harness is synthetic: it proves the plumbing and gives a number to beat; the aco
 
 The CI step in `baton-ci` prints the numbers when the voice core or the guard changes; it does not gate. The Tessel's level
 detector behind the same interface (`bargein-eval.ts --talkover`, 60 s per room) gives 0 false barge-ins but recall 0.19 at
-0 dB and 0.57 at +12 dB: without echo cancelling in front of it, a level model is too blunt, so the desktop keeps the echo guard.
+0 dB and 0.57 at +12 dB: without echo cancelling in front of it, a level model is too blunt; the desktop puts Chromium's canceller in front instead (the clean ear).
 
 ## Not done
 
-Real acoustic recordings (speech over TTS playback); a render-loopback reference from the operating system (WASAPI) as an alternative to
-the player's own chunks (it would also cover the OS voice, which bypasses the player); WebRTC AEC3 in the sidecar; remembering the learned room
-per output device across launches.
+Real acoustic recordings (speech over TTS playback) of the clean ear: false pauses per hour and recall on his laptop's speakers. The OS
+voice bypasses the voice page, so Chromium cannot cancel it.

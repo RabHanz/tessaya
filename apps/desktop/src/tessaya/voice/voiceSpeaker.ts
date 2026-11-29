@@ -35,7 +35,7 @@ export interface VoicePlayer {
     sounds?: ReadonlyArray<SoundAnchor>,
   ) => Promise<boolean>;
   readonly stop: () => void;
-  /** Lower the voice while someone may be talking over it; `false` brings it back. */
+  /** Pause the voice while someone may be talking over it; `false` carries on from where it paused. */
   readonly duck?: (on: boolean) => void;
   readonly dispose: () => void;
 }

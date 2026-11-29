@@ -112,6 +112,7 @@
         "src/tessaya/voice/onnxWorker.ts!",
         "src/tessaya/voice/pillPreload.ts!",
         "src/tessaya/companion/mascotPreload.ts!",
+        "src/tessaya/voice/voicePlayerPreload.ts!",
         "src/boot.ts!",
         "src/compileCache.ts!",
         "src/serverCompileCache.ts!",

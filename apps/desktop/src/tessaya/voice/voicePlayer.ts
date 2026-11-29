@@ -1,15 +1,18 @@
-// @effect-diagnostics globalTimers:off globalDate:off -- audio callbacks run outside the Effect runtime
+// @effect-diagnostics globalTimers:off globalDate:off nodeBuiltinImport:off -- audio callbacks run outside the Effect runtime
 /**
  * Baton's speech out of a hidden page, so playback is one code path everywhere and there is no
  * process per sentence. Samples are scheduled as they arrive, a little ahead so a slow chunk does
  * not click, and the pill's level is read from the same samples at the moment they sound. The page
  * goes after a short idle, so it never keeps the app alive.
  */
+import * as NodePath from "node:path";
+
 import * as Electron from "electron";
 
 import type { SoundAnchor } from "@t3tools/tessaya-shared/speechEffects";
 import { createVisemeTrack } from "@t3tools/tessaya-shared/visemes";
 
+import { findWanted } from "./audioDeviceSelection.ts";
 import {
   FRAME_MS,
   heardAtMs,
@@ -37,7 +40,16 @@ window.push=(b64)=>{const bin=atob(b64),n=bin.length>>1,buf=ctx.createBuffer(1,n
  s.start(next);const at=next;next+=buf.duration;live.push(s);s.onended=()=>{live=live.filter(x=>x!==s);if(!live.length&&done)done();};
  const t=ctx.getOutputTimestamp();return{at,currentTime:ctx.currentTime,contextTime:t.contextTime||0,performanceTime:t.performanceTime||0,timeOrigin:performance.timeOrigin,now:performance.now(),latency:ctx.outputLatency||ctx.baseLatency||0};};
 window.finish=()=>new Promise(r=>{if(!live.length)return r();done=r;});
-window.halt=()=>{for(const s of live){try{s.onended=null;s.stop();}catch{}}live=[];done&&done();};
+window.halt=()=>{for(const s of live){try{s.onended=null;s.stop();}catch{}}live=[];done&&done();if(ctx&&ctx.state==='suspended')ctx.resume();};
+window.hold=(on)=>ctx&&(on?ctx.suspend():ctx.resume());
+let ear=null;
+window.mics_=async()=>(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput').map(d=>({deviceId:d.deviceId,label:d.label}));
+window.ear_=async(id)=>{if(ear)return;
+ const stream=await navigator.mediaDevices.getUserMedia({audio:{...(id?{deviceId:{exact:id}}:{}),echoCancellation:true,noiseSuppression:true,autoGainControl:false,channelCount:1}});
+ const c=new AudioContext({sampleRate:16000}),src=c.createMediaStreamSource(stream),p=c.createScriptProcessor(512,1,1);
+ p.onaudioprocess=(e)=>{const f=e.inputBuffer.getChannelData(0),o=new Int16Array(f.length);for(let i=0;i<f.length;i++)o[i]=Math.max(-1,Math.min(1,f[i]))*32767;earIpc.frame(o);};
+ src.connect(p);p.connect(c.destination);ear={stream,c};};
+window.earOff_=()=>{if(!ear)return;for(const t of ear.stream.getTracks())t.stop();ear.c.close();ear=null;};
 </script>`;
 
 /**
@@ -51,9 +63,6 @@ export const onAudioServiceGone = (listener: () => void): void => {
     }
   });
 };
-
-/** The share of the voice's volume left while someone may be talking over it. */
-const DUCK_LEVEL = 0.25;
 
 export const createVoicePlayer = (
   onLevel: (level: number, shape?: VoiceShape) => void,
@@ -69,6 +78,15 @@ export const createVoicePlayer = (
     text: string,
     sounds: ReadonlyArray<SoundAnchor>,
   ) => ((word: number, sounding: boolean) => void) | null,
+  /**
+   * Talk-over on speakers: an echo-cancelled copy of the mic, opened beside her voice in this same page so Chromium's
+   * canceller has her playback as its reference. `mic` is the mic to open (by name, null for the default), or
+   * undefined when nobody wants it now; `frame` gets each 32 ms of it at 16 kHz.
+   */
+  ear?: {
+    readonly mic: () => string | null | undefined;
+    readonly frame: (pcm: Int16Array, atMs: number) => void;
+  },
 ): VoicePlayer => {
   let ducked = false;
   let win: Electron.BrowserWindow | null = null;
@@ -76,9 +94,32 @@ export const createVoicePlayer = (
   let idle: ReturnType<typeof setTimeout> | null = null;
   let stamp = 0;
 
+  let earOpen = false;
   const close = () => {
     if (win !== null && !win.isDestroyed()) win.destroy();
     win = null;
+    earOpen = false;
+  };
+  // shortcut: the ear keeps the mic it opened until the page closes (30 s after she stops); a mic switched mid-reply is picked up then.
+  const listenEar = async (target: Electron.BrowserWindow) => {
+    const wanted = ear?.mic();
+    if (wanted === undefined || earOpen) {
+      if (wanted === undefined && earOpen) {
+        earOpen = false;
+        await target.webContents.executeJavaScript("window.earOff_()");
+      }
+      return;
+    }
+    earOpen = true;
+    try {
+      const mics: ReadonlyArray<{ deviceId: string; label: string }> =
+        await target.webContents.executeJavaScript("window.mics_()");
+      const id = wanted === null ? null : (findWanted(mics, wanted)?.deviceId ?? null);
+      await target.webContents.executeJavaScript(`window.ear_(${JSON.stringify(id)})`);
+    } catch {
+      // No mic or no permission: talk-over waits for the next sentence, and the wake word still works.
+      earOpen = false;
+    }
   };
   const open = () => {
     if (idle !== null) clearTimeout(idle);
@@ -88,7 +129,15 @@ export const createVoicePlayer = (
       show: false,
       focusable: false,
       skipTaskbar: true,
-      webPreferences: { autoplayPolicy: "no-user-gesture-required", backgroundThrottling: false },
+      webPreferences: {
+        autoplayPolicy: "no-user-gesture-required",
+        backgroundThrottling: false,
+        preload: NodePath.join(__dirname, "voicePlayerPreload.cjs"),
+      },
+    });
+    created.webContents.ipc.on("tessaya-ear:frame", (_event, pcm: unknown) => {
+      if (ArrayBuffer.isView(pcm) && pcm.byteLength % 2 === 0)
+        ear?.frame(new Int16Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 2), Date.now());
     });
     win = created;
     ready = created.loadURL(`data:text/html,${encodeURIComponent(PLAYER_DOCUMENT)}`);
@@ -128,9 +177,9 @@ export const createVoicePlayer = (
             if (format === null && head.length < HEADER_BYTES) continue;
             if (format === null) return false;
             await run(`window.open_(${format.rate})`);
-            await run(
-              `window.setVolume(${Math.min(1, Math.max(0.1, volume())) * (ducked ? DUCK_LEVEL : 1)})`,
-            );
+            await run(`window.setVolume(${Math.min(1, Math.max(0.1, volume()))})`);
+            if (ducked) await run("window.hold(true)");
+            void listenEar(target).catch(() => undefined);
             rate = format.rate;
             opened = true;
             if (text !== undefined) track = createVisemeTrack(text, rate);
@@ -197,11 +246,11 @@ export const createVoicePlayer = (
         idle = setTimeout(close, IDLE_CLOSE_MS);
       }
     },
+    // A pause, not a lower volume, as on the Tessel: nothing of hers is lost if it was not him, and the clean ear hears only him.
     duck: (on) => {
       ducked = on;
       if (win !== null && !win.isDestroyed()) {
-        const level = Math.min(1, Math.max(0.1, volume())) * (on ? DUCK_LEVEL : 1);
-        void win.webContents.executeJavaScript(`window.setVolume(${level})`).catch(() => undefined);
+        void win.webContents.executeJavaScript(`window.hold(${on})`).catch(() => undefined);
       }
     },
     stop: () => {
