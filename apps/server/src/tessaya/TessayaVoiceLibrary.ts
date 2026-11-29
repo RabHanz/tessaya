@@ -1143,6 +1143,8 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
           persona: Schema.optionalKey(Text(60)),
           // the body it was on (a phone's id); the desk's when unsaid
           device: Schema.optionalKey(Text(120)),
+          // false: the caller cannot say her line, so none is made and her words' pause is not spent
+          words: Schema.optionalKey(Schema.Boolean),
         }),
       );
       if (Option.isNone(a)) return bad;
@@ -1186,7 +1188,7 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
         t.kind === "carry" || t.kind === "hold" || t.kind === "grab" ? null : TOUCH_EVENT[t.kind];
       const lines = yield* Effect.serviceOption(TessayaExpression);
       const said =
-        reaction.speak && event !== null && Option.isSome(lines)
+        reaction.speak && t.words !== false && event !== null && Option.isSome(lines)
           ? yield* lines.value.express(event, { persona })
           : null;
       if (said !== null && said.text !== "") touchWordsAt.set(key, now);

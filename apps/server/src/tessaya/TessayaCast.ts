@@ -480,6 +480,8 @@ const make = Effect.gen(function* () {
       bodies: [...v.bodies.filter((b) => !mine.some((d) => d.id === b.id)), ...mine],
     };
   });
+  /** This server's own desk body: "desktop" names it; a desk another server reports is never this one. */
+  const ownDesk = Effect.map(bodies, (v) => desks(v).find((d) => d.seenAt === undefined));
   const isDesk = (body: string) =>
     Effect.map(bodies, (v) =>
       desks(v).some((d) => d.id === body || d.name.toLowerCase() === body.toLowerCase()),
@@ -488,17 +490,15 @@ const make = Effect.gen(function* () {
   return TessayaCast.of({
     view,
     wearing: Effect.fn("TessayaCast.wearing")(function* (body: string) {
-      const v = yield* view;
-      // "desktop" is this server's desk body, as in `form`
-      const b =
-        v.bodies.find((x) => x.id === body) ?? (body === "desktop" ? desks(v)[0] : undefined);
-      return b?.wearing ?? null;
+      const id = body === "desktop" ? (yield* ownDesk)?.id : body;
+      return (yield* view).bodies.find((x) => x.id === id)?.wearing ?? null;
     }),
     form: Effect.fn("TessayaCast.form")(function* (vessel: string) {
       // the desk body is answered here, without asking the brain on every touch
       const here = desks(yield* bodies);
       const desk =
-        here.find((d) => d.id === vessel) ?? (vessel === "desktop" ? here[0] : undefined);
+        here.find((d) => d.id === vessel) ??
+        (vessel === "desktop" ? here.find((d) => d.seenAt === undefined) : undefined);
       const b = desk ?? (yield* view).bodies.find((x) => x.id === vessel);
       return b?.form ?? "cartoon";
     }),
