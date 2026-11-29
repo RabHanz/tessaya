@@ -23,6 +23,8 @@ export const TurnOrigin = Context.Reference<{
   /** The turn read outside content. */
   readonly tainted?: boolean;
   readonly persona?: string | null;
+  /** What was said this turn (none for a private one): a tool's record of the request uses his own words. */
+  readonly said?: string;
   /** A replay or test of the vessel: its writes are dry runs. */
   readonly rehearsal?: boolean;
 } | null>("t3/tessaya/TessayaTurn/TurnOrigin", { defaultValue: () => null });

@@ -22,6 +22,7 @@ import {
   ROOM_TOOL_SPECS,
   setRoomVolume,
   stepUpNeeds,
+  withHisWords,
 } from "./R1Tools.ts";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -60,6 +61,24 @@ describe("voice parity", () => {
     for (const spec of [...ROOM_TOOL_SPECS, ...DESK_TOOL_SPECS])
       expect(JSON.stringify(spec), spec.name).not.toMatch(/\b(Omid|Sara|Ali|Maya|Rosa|Sam)\b/);
     expect(ROOM_SYSTEM).not.toMatch(/\b(Omid|Sara|Ali|Maya|Rosa|Sam)\b/);
+  });
+});
+
+describe("home_do in the room", () => {
+  it("takes his request from the turn, not retyped by the model (0.3-0.5 s a house act, R-089)", () => {
+    const spec = ROOM_TOOL_SPECS.find((s) => s.name === "home_do")!;
+    expect(JSON.stringify(spec)).not.toMatch(/\bwhy\b/);
+    const act = { domain: "light", service: "turn_on", target: { entity_id: "light.study" } };
+    const filled = withHisWords("home_do", act, "turn on the study lamp");
+    expect(filled).toMatchObject({ why: "turn on the study lamp" });
+    expect(decodes("home_do", filled)).toBe(true);
+    // A why the caller gave stands, and no other tool is touched.
+    expect(withHisWords("home_do", { ...act, why: "his" }, "x")).toMatchObject({ why: "his" });
+    expect(withHisWords("home_find", { text: "lamp" }, "x")).toEqual({ text: "lamp" });
+    const turn = { vessel: { kind: "device" as const, id: "r1" }, text: "turn on the study lamp" };
+    expect(originOf(turn).said).toBe("turn on the study lamp");
+    // A private moment's words stay out of the house's record.
+    expect(originOf({ ...turn, private: true }).said).toBeUndefined();
   });
 });
 

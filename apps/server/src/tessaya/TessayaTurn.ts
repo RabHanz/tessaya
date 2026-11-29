@@ -271,6 +271,7 @@ export const originOf = (turn: TurnEnvelope) => {
     tainted: turn.tainted === true,
     persona: turn.persona ?? null,
     rehearsal: turn.rehearsal === true,
+    ...(turn.private === true ? {} : { said: turn.text }),
   };
 };
 
