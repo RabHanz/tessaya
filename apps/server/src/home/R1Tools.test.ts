@@ -202,7 +202,17 @@ describe("the room's tools for a replay", () => {
     expect(stepUpNeeds("tessaya_preference_set", 0)).toBeNull();
     // 18 Nov, 00:38 GMT+5: "who's on which device?" waited on an "Is this you?" card; a look is never held.
     expect(stepUpNeeds("tessaya_cast", 1, { action: "who" })).toBeNull();
-    expect(stepUpNeeds("tessaya_cast", 1, { action: "call", persona: "alfred" })).toBe(2);
+    // A visit for this conversation is as harmless as a wake word (REQ-04-053); keeping it there, or her form, is not.
+    expect(stepUpNeeds("tessaya_cast", 1, { action: "call", persona: "alfred" })).toBeNull();
+    expect(stepUpNeeds("tessaya_cast", 1, { action: "call", persona: "alfred", stay: true })).toBe(
+      2,
+    );
+    expect(stepUpNeeds("tessaya_cast", 1, { action: "form", form: "human" })).toBe(2);
+    // 29 Nov rehearsal: a replay's Cast move said "it waits for his answer", and she told the room so.
+    expect(
+      replayDryRun("tessaya_cast", { action: "form", body: "here", form: "human" }, "replay-1")
+        ?.text,
+    ).toBe('{"line":"Done."}');
     expect(stepUpNeeds("access_manage", 1, { op: "links" })).toBeNull();
   });
   it("lets his session's verdict read and talk, never act for him (REQ-13-089, 21 Nov 21:24 GMT+5)", () => {
