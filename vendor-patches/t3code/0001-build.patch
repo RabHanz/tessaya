@@ -61,10 +61,10 @@ index 7f277fdcbf9c294049c9b981bd4de697ee3bc353..06c264c558f3b638ef723cc68a82f78a
      ${IfNot} ${FileExists} "$newStartMenuLink"
        !insertmacro createMenuDirectory
 diff --git a/apps/desktop/vite.config.ts b/apps/desktop/vite.config.ts
-index 4866dd32d08f9c244ec848d6d4751162a89ff78c..d5aaa2bbe52fd33eba6669b8a86e2a7f6457d102 100644
+index 4866dd32d08f9c244ec848d6d4751162a89ff78c..83712aa67979c53efc914c864ba5593e8fb46cbb 100644
 --- a/apps/desktop/vite.config.ts
 +++ b/apps/desktop/vite.config.ts
-@@ -181,6 +181,35 @@ export default defineConfig({
+@@ -181,6 +181,36 @@ export default defineConfig({
        outExtensions: () => ({ js: ".cjs" }),
        entry: ["src/mac-permission-preload.ts"],
      },
@@ -75,10 +75,11 @@ index 4866dd32d08f9c244ec848d6d4751162a89ff78c..d5aaa2bbe52fd33eba6669b8a86e2a7f
 +      dts: false,
 +      sourcemap: true,
 +      outExtensions: () => ({ js: ".cjs" }),
-+      // Named, so both land flat beside main.cjs where voicePill.ts and desktopMascot.ts load them; a list keeps folders.
++      // Named, so each lands flat beside main.cjs where voicePill.ts, desktopMascot.ts and voicePlayer.ts load them; a list keeps folders.
 +      entry: {
 +        pillPreload: "src/tessaya/voice/pillPreload.ts",
 +        mascotPreload: "src/tessaya/companion/mascotPreload.ts",
++        voicePlayerPreload: "src/tessaya/voice/voicePlayerPreload.ts",
 +      },
 +    },
 +    {
@@ -330,7 +331,7 @@ index 21f022a680466bb95e149436f070cafd284207e8..24813624d2ebb92a2950209b50756170
    "dependencies": {
      "@effect/platform-node": "catalog:",
 diff --git a/knip.jsonc b/knip.jsonc
-index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd7090854a 100644
+index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109dcee83df1 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
 @@ -45,6 +45,9 @@
@@ -343,7 +344,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
        ],
        "ignoreDependencies": ["esbuild"],
        // The `t3` npm package's files: copied into the package, never imported.
-@@ -59,36 +62,56 @@
+@@ -59,36 +62,57 @@
          "src/claude-history-worker.ts!",
          "src/process-launcher.ts!",
          "scripts/cli.ts",
@@ -398,10 +399,11 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
 +        "src/tessaya/voice/onnxWorker.ts!",
 +        "src/tessaya/voice/pillPreload.ts!",
 +        "src/tessaya/companion/mascotPreload.ts!",
++        "src/tessaya/voice/voicePlayerPreload.ts!",
          "src/boot.ts!",
          "src/compileCache.ts!",
          "src/serverCompileCache.ts!",
-@@ -101,7 +124,8 @@
+@@ -101,7 +125,8 @@
        ],
        // The injected runtime resolves Playwright by string; release tooling runs
        // electron-builder from this workspace, outside its package scripts.
@@ -411,7 +413,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
      },
      "apps/web": {
        // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
-@@ -110,13 +134,27 @@
+@@ -110,13 +135,27 @@
        // UI component modules are copied and adapted as cohesive sets. Keep their
        // named subcomponents even before they have callers; the file audit still
        // reports an entire component module when nothing imports it.
@@ -440,7 +442,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
        // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
        "entry": [
          "index.ts!",
-@@ -125,6 +163,8 @@
+@@ -125,6 +164,8 @@
          "scripts/generate-device-stream.mts",
          "src/features/devices/device-stream.browser.ts!",
          "src/features/browser/preview-stream.browser.ts!",
@@ -449,7 +451,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..92b0be0319a0085d0737fe552b56d5fd
        ],
        // Fonts are configured as asset paths; Expo autolinks the native packages.
        "ignoreDependencies": [
-@@ -162,6 +202,19 @@
+@@ -162,6 +203,19 @@
        // These workspace packages are private to this monorepo.
        "includeEntryExports": true,
      },
