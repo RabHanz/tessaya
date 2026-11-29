@@ -1,14 +1,15 @@
 {
-  "at": "2026-11-28T22:35:43.840Z",
+  "at": "2026-11-29T22:41:54.651Z",
   "result": "conflict",
   "ok": false,
   "pin": "bc0f04da94f64b5e487c598761a43b4cf06b2ac9",
-  "target": "fa02e0d78135e4b06892ac35f62213f0e592aac7",
-  "behindCommits": 772,
-  "oldestUnsyncedDays": 2,
+  "target": "df2cbe39616c51c8b41c776edbec3bd59c3e3dea",
+  "behindCommits": 987,
+  "oldestUnsyncedDays": 3,
   "conflictingPatches": [
     "0001-build.patch",
     "0002-server-hooks.patch",
+    "0004-claude-account-home.patch",
     "0006-web-sidebar.patch",
     "0007-desktop.patch",
     "0008-claude-account-limits.patch",
@@ -16,6 +17,7 @@
     "0011-baton-cloud-approve-scope.patch",
     "0014-provider-change-guard.patch",
     "0016-accounts-settings.patch",
+    "0023-home-settings.patch",
     "0036-web-boot-stall.patch",
     "0039-body-only-mcp.patch",
     "0041-durable-stores.patch"
@@ -25,12 +27,19 @@
     "apps/desktop/src/app/DesktopConnectionCatalogStore.ts",
     "apps/desktop/src/window/DesktopWindow.ts",
     "apps/mobile/package.json",
+    "apps/mobile/src/features/home/HomeScreen.tsx",
+    "apps/mobile/src/features/settings/SettingsRouteScreen.tsx",
+    "apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx",
+    "apps/mobile/src/features/threads/thread-list-v2-items.tsx",
+    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "apps/server/src/orchestration-v2/Orchestrator.ts",
     "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
     "apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts",
     "apps/server/src/provider/agentContextBudget.json",
     "apps/web/src/components/chat/MessagesTimeline.logic.test.ts",
     "apps/web/src/components/chat/ModelPickerSidebar.tsx",
     "apps/web/src/components/chat/ThreadDetailsUsage.tsx",
+    "apps/web/src/components/chat/chatViewSend.ts",
     "apps/web/src/components/settings/settingsSearch.test.ts",
     "apps/web/src/components/sidebar/SidebarThreadRow.tsx",
     "apps/web/vite.config.ts",
@@ -53,20 +62,47 @@
     "apps/mobile/package.json": [
       "c959fac84c feat(mobile): configurable text and monospace fonts, SF by default on iOS (#43840)"
     ],
+    "apps/mobile/src/features/home/HomeScreen.tsx": [
+      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)",
+      "0319f32a2c feat: machine load warnings can be hidden, and sit smaller on web and at the bottom on mobile (#45273)",
+      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)"
+    ],
+    "apps/mobile/src/features/settings/SettingsRouteScreen.tsx": [
+      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)"
+    ],
+    "apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx": [
+      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)",
+      "0319f32a2c feat: machine load warnings can be hidden, and sit smaller on web and at the bottom on mobile (#45273)"
+    ],
+    "apps/mobile/src/features/threads/thread-list-v2-items.tsx": [
+      "df2cbe3961 feat(web,mobile): thread rows show earlier providers as an overlapped icon stack (#44794)",
+      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)",
+      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)"
+    ],
+    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts": [
+      "8190a7f309 revert: Claude threads below Full access leave the project folder untrusted (#45685)",
+      "7235d1b449 fix(server): Claude threads below Full access leave the project folder untrusted (#44642)",
+      "87e1ca752b feat(server): MCP servers name environment variables; agents add servers without writing keys to settings.json (#45306)"
+    ],
+    "apps/server/src/orchestration-v2/Orchestrator.ts": [
+      "c438e2110a fix(server): switching providers no longer refuses while the old one runs background work (#45373)",
+      "5f6bbfe579 feat(server): MCP servers and skills per thread, with settings defaults (#45175)",
+      "cb2e4f4ad7 fix(web,mobile): \"Stopped by user\" follows the app language (#45108)"
+    ],
     "apps/server/src/orchestration-v2/ProviderTurnStartService.ts": [
       "d7ea20f3d9 fix(server): /compact no longer runs on a session that lacks the thread's history (#44295)",
       "d01ce6da1d fix(server): an Antigravity turn whose native session is gone recovers instead of failing (#44172)",
       "d20571f9b9 fix(server): switching Codex accounts releases the old account's writer (#30647)"
     ],
     "apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts": [
+      "c438e2110a fix(server): switching providers no longer refuses while the old one runs background work (#45373)",
       "5beea72eba fix(server): delegated task completions after a scheduled fresh run wake the thread's own session (#44637)",
-      "531af2d027 perf(server): pull request sweeps share one thread read (#44369)",
-      "0c8b397b81 fix(server): show the context handoff when an imported session's first send switches provider (#44332)"
+      "531af2d027 perf(server): pull request sweeps share one thread read (#44369)"
     ],
     "apps/server/src/provider/agentContextBudget.json": [
-      "fa5f73697f fix(server): keep browser automation available without a tab (#30062)",
-      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)",
-      "999b9ad3ac fix(mcp): advertise model options as an object map (#44605)"
+      "610aacf91c feat(server): agents add or switch an MCP server for one project (#45362)",
+      "87e1ca752b feat(server): MCP servers name environment variables; agents add servers without writing keys to settings.json (#45306)",
+      "fa5f73697f fix(server): keep browser automation available without a tab (#30062)"
     ],
     "apps/web/src/components/chat/MessagesTimeline.logic.test.ts": [
       "ac0ea0f7e1 fix(web): a lone file read shows its path relative to the workspace (#45085)",
@@ -80,15 +116,18 @@
       "7fd04118be feat: ask before reading each agent's usage history and sign-in (#43948)",
       "e19b84de74 fix(web): hub-backed usage rows draw the pace tick (#44160)"
     ],
+    "apps/web/src/components/chat/chatViewSend.ts": [
+      "163ac53ffd fix(web): Edit from here keeps a message's inline image chips (#45369)"
+    ],
     "apps/web/src/components/settings/settingsSearch.test.ts": [
       "88c457d3fe fix(web): All projects settings show the machine-wide Actions again (#44743)",
       "e0b50e2775 fix(web): settings search finds the Diagnostics and notices headings (#44678)",
       "e8fd54a4f6 fix(web): settings search finds the project Pin switch (#44595)"
     ],
     "apps/web/src/components/sidebar/SidebarThreadRow.tsx": [
-      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)",
-      "d4b5a16af3 fix(client): show reconnecting instead of stale working status (#25471)",
-      "9b0459269a fix(web): sidebar cards can be pinned from the card, not only unpinned (#40958)"
+      "df2cbe3961 feat(web,mobile): thread rows show earlier providers as an overlapped icon stack (#44794)",
+      "20c2b7bd84 fix(web): fade tooltips in place when triggers move (#45409)",
+      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)"
     ],
     "apps/web/vite.config.ts": [
       "f22ff0003b feat(epub): add captions and read-along narration (#44015)",
@@ -99,6 +138,8 @@
       "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)"
     ],
     "packages/client-runtime/package.json": [
+      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)",
+      "0319f32a2c feat: machine load warnings can be hidden, and sit smaller on web and at the bottom on mobile (#45273)",
       "0404f700e8 feat(files): unlock password-protected previews (#44008)"
     ],
     "packages/client-runtime/src/work-log/presentation.test.ts": [
@@ -110,6 +151,6 @@
     ]
   },
   "pr": null,
-  "log": "/home/dev/.t3/baton-autosync/20261128T223420Z.log",
+  "log": "/home/dev/.t3/baton-autosync/20261129T223831Z.log",
   "hint": "A patch no longer applies. Resolve the files below on a branch from main, run patches.sh refresh and verify, open the PR."
 }
