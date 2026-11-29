@@ -379,6 +379,28 @@ index 8112cded968aa863fc63b8c87d913943be5858aa..97c61af57ba936b83f436a3e96b890a9
    });
  });
  
+diff --git a/apps/server/src/requestUrl.ts b/apps/server/src/requestUrl.ts
+index a1a0371c5f97f2c91640d44dedddf6111cdc2b81..49bbd929e16db99497f4d94f1a811bc150ff570c 100644
+--- a/apps/server/src/requestUrl.ts
++++ b/apps/server/src/requestUrl.ts
+@@ -2,13 +2,15 @@ import * as Option from "effect/Option";
+ import { HttpServerRequest } from "effect/http";
+ 
+ /**
+- * `HttpServerRequest.toURL` that honors `X-Forwarded-Proto: https`. Effect 4.1
++ * `HttpServerRequest.toURL` that honors `X-Forwarded-Proto: https` (or `wss`). Effect 4.1
+  * stopped reading it, but TLS-terminating proxies in front of the server
+  * (Tailscale Serve, tunnels) rely on it for OAuth, DPoP and pairing URLs.
+  */
+ export const requestUrl = (request: HttpServerRequest.HttpServerRequest): Option.Option<URL> =>
+   HttpServerRequest.toURL(
+-    request.headers["x-forwarded-proto"] === "https" && request.protocol !== "https"
++    // Traefik names a TLS WebSocket upgrade "wss" (29 Nov: every phone socket through the door failed DPoP).
++    ["https", "wss"].includes(request.headers["x-forwarded-proto"] ?? "") &&
++      request.protocol !== "https"
+       ? request.modify({ protocol: "https" })
+       : request,
+   );
 diff --git a/apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx b/apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx
 index 71afddaa33b3229202c059c9e3c6803849436716..b866105005473dfab1d14c91a954ed4c8662da4c 100644
 --- a/apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx
