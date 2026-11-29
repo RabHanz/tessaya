@@ -24,6 +24,7 @@ import * as ServerConfig from "../config.ts";
 import { changePersona } from "./PersonaChanges.ts";
 import { BrainUsage, type UsageRow } from "./BrainUsage.ts";
 import { Consent } from "./consent.ts";
+import { TessayaCast } from "./TessayaCast.ts";
 import { TessayaExpression } from "./TessayaExpression.ts";
 import { TessayaMood } from "./TessayaMood.ts";
 import * as TessayaVoiceLibrary from "./TessayaVoiceLibrary.ts";
@@ -191,16 +192,20 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           const notes: Array<unknown> = [];
           const said: Array<unknown> = [];
           let label: "sad" | "happy" = "sad";
+          const viewed: Array<string | undefined> = [];
           const mood = Layer.succeed(TessayaMood, {
-            view: () =>
-              Effect.sync(() => ({
-                label,
-                intensity: 0.6,
-                energy: 0.5,
-                awayHours: null,
-                guilt: "off" as const,
-                why: [],
-              })),
+            view: (persona) =>
+              Effect.sync(() => {
+                viewed.push(persona);
+                return {
+                  label,
+                  intensity: 0.6,
+                  energy: 0.5,
+                  awayHours: null,
+                  guilt: "off" as const,
+                  why: [],
+                };
+              }),
             note: (_persona, n) => Effect.sync(() => void notes.push(n)),
             hisWords: () => Effect.succeed(false),
             heard: () => Effect.void,
@@ -263,15 +268,37 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           assert.deepStrictEqual(said, ["moment.petted"]);
           // a finger on her body on the phone takes the same path, felt as that phone's
           const felt: Array<unknown> = [];
-          const off = onAction((e) => void (e.kind === "body.felt" && felt.push(e.data)));
+          const whose: Array<unknown> = [];
+          const off = onAction((e) => {
+            if (e.kind !== "body.felt") return;
+            felt.push(e.data);
+            whose.push(e.persona);
+          });
           yield* touch({ ...stroke, kind: "pat", device: "phone-1" });
           // the phone measures the skin under his finger: it reaches her nerves and the record
           yield* touch({ ...stroke, kind: "grab", device: "phone-1", areaCm2: 2.5 });
+          // his desk body names no soul and has no speed: the one wearing it feels the contact it measured
+          const cast = {
+            wearing: (body: string) => Effect.succeed(body === "desktop" ? "freya" : null),
+            form: () => Effect.succeed("human" as const),
+          } as unknown as TessayaCast["Service"];
+          viewed.length = 0;
+          const desk = yield* touch({
+            part: "head",
+            kind: "stroke",
+            pressure: 0.3,
+            areaCm2: 40,
+            durationMs: 900,
+          }).pipe(Effect.provideService(TessayaCast, cast));
+          assert.isTrue(desk.ok);
           off();
           assert.deepStrictEqual(felt, [
             { vessel: "phone-1", pressure: 0.15, durationMs: 1500 },
             { vessel: "phone-1", pressure: 0.15, durationMs: 1500, areaCm2: 2.5 },
+            { vessel: "desktop", pressure: 0.3, durationMs: 900, areaCm2: 40 },
           ]);
+          assert.deepStrictEqual(whose, ["butler", "butler", "freya"]);
+          assert.deepStrictEqual(viewed, ["freya"]);
           assert.isFalse((yield* touch({ ...stroke, areaCm2: 0 })).ok);
           // not a touch she knows
           assert.isFalse((yield* touch({ ...stroke, kind: "slap" })).ok);

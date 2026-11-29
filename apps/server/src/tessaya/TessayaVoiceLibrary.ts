@@ -69,7 +69,7 @@ import { Consent, readGrants, setGrant } from "./consent.ts";
 import { readPack } from "./OperatingSystemPack.ts";
 import { TessayaExpression } from "./TessayaExpression.ts";
 import { TessayaMood } from "./TessayaMood.ts";
-import { feel, type Felt } from "./TessayaBody.ts";
+import { feel, type Felt, wearerOf } from "./TessayaBody.ts";
 import { browsFor, propStateFor } from "./propState.ts";
 import { SessionMember, TessayaTurn } from "./TessayaTurn.ts";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
@@ -1133,9 +1133,10 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
             "throw",
             "carry",
           ]),
-          pressure: between(0, 1),
-          cmPerS: between(0, 2000),
-          durationMs: between(0, 600_000),
+          // a body that cannot measure one leaves it out (her nerves assume an everyday hand)
+          pressure: Schema.optionalKey(between(0, 1)),
+          cmPerS: Schema.optionalKey(between(0, 2000)),
+          durationMs: Schema.optionalKey(between(0, 600_000)),
           // skin under his hand, when the body can measure it: a fingertip ~1 cm², a palm ~60; and how far it pulled
           areaCm2: Schema.optionalKey(between(0.1, 400)),
           stretch: Schema.optionalKey(between(0, 1)),
@@ -1149,6 +1150,7 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
       // her nerves first (reflexes and how it felt, into her affect toward him), then her mood as it now stands
       // whoever is at this desk, assumed: one cause per touch, so "that wasn't me" moves what it did to him
       const vessel = t.device ?? "desktop";
+      const persona = (yield* wearerOf(vessel, t.persona)) ?? undefined;
       const felt = yield* feel({
         vessel,
         part: t.part,
@@ -1158,7 +1160,7 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
         durationMs: t.durationMs,
         areaCm2: t.areaCm2,
         stretch: t.stretch,
-        persona: t.persona,
+        persona: persona ?? null,
       }).pipe(
         Effect.provideService(AffectCause, {
           ref: `touch-${yield* Clock.currentTimeMillis}-${++touchCauses}`,
@@ -1169,15 +1171,15 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
       const mood = yield* Effect.serviceOption(TessayaMood);
       const view = Option.isNone(mood)
         ? { label: "neutral", intensity: 0.5 }
-        : yield* mood.value.view(t.persona);
+        : yield* mood.value.view(persona);
       const now = yield* Clock.currentTimeMillis;
-      const key = t.persona ?? "";
+      const key = persona ?? "";
       const last = touchWordsAt.get(key);
       const reaction = touchReaction({
         tone: felt.tone,
         reflexes: felt.reflexes,
         mood: view,
-        pressure: t.pressure,
+        pressure: t.pressure ?? 0.4,
         sinceWordsMs: last === undefined ? Infinity : now - last,
       });
       const event =
@@ -1185,7 +1187,7 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
       const lines = yield* Effect.serviceOption(TessayaExpression);
       const said =
         reaction.speak && event !== null && Option.isSome(lines)
-          ? yield* lines.value.express(event, { persona: t.persona })
+          ? yield* lines.value.express(event, { persona })
           : null;
       if (said !== null && said.text !== "") touchWordsAt.set(key, now);
       return {

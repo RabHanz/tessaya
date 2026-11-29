@@ -859,7 +859,18 @@ const nervesFor = (f: Felt, form: TessayaBodyForm, now: number) => {
       };
 };
 
-export const feel = Effect.fn("TessayaBody.feel")(function* (f: Felt) {
+/** Whose body a touch landed on: the one the vessel named, else the soul wearing it (REQ-05-113), else the lead. */
+export const wearerOf = Effect.fn("TessayaBody.wearerOf")(function* (
+  vessel: string,
+  named: string | null | undefined,
+) {
+  if (named !== undefined) return named;
+  const cast = yield* Effect.serviceOption(TessayaCast);
+  return cast._tag === "None" ? null : yield* cast.value.wearing(vessel);
+});
+
+export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
+  const f: Felt = { ...felt, persona: yield* wearerOf(felt.vessel, felt.persona) };
   const none: FeltAnswer = { tone: null, reflexes: [] };
   const hand = f.self === true ? "self" : (f.by ?? f.agent);
   const member = hand === undefined ? (f.member ?? (yield* SessionMember)) : null;

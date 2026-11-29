@@ -488,7 +488,11 @@ const make = Effect.gen(function* () {
   return TessayaCast.of({
     view,
     wearing: Effect.fn("TessayaCast.wearing")(function* (body: string) {
-      return (yield* view).bodies.find((b) => b.id === body)?.wearing ?? null;
+      const v = yield* view;
+      // "desktop" is this server's desk body, as in `form`
+      const b =
+        v.bodies.find((x) => x.id === body) ?? (body === "desktop" ? desks(v)[0] : undefined);
+      return b?.wearing ?? null;
     }),
     form: Effect.fn("TessayaCast.form")(function* (vessel: string) {
       // the desk body is answered here, without asking the brain on every touch

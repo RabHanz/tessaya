@@ -53,7 +53,12 @@ import {
 import { MemoryViewer, SyncCredential } from "./TessayaMemoryService.ts";
 import { TessayaPresence } from "./TessayaPresence.ts";
 import { SessionMember } from "./TessayaTurn.ts";
-import { EMBEDDING_ROUTE, privateVoice, TessayaVoiceLibrary } from "./TessayaVoiceLibrary.ts";
+import {
+  EMBEDDING_ROUTE,
+  privateVoice,
+  serveVoiceCall,
+  TessayaVoiceLibrary,
+} from "./TessayaVoiceLibrary.ts";
 import { DeskTurnBody, deskTurnStream } from "./DeskTurn.ts";
 import { runAskWorker } from "./AskWorker.ts";
 import { peerTurnHands, PeerTurnBody, relayDeskTurn, servePeerTurn } from "./DeskRelay.ts";
@@ -1011,9 +1016,12 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
       );
       return made?.ok === true ? (made.id ?? null) : null;
     },
-    touched: ({ part, kind, self }) =>
+    // his hand goes through the one touch op every body uses; her own hand on herself is her act, not his touch
+    touched: ({ self, ...touch }) =>
       run(
-        Effect.asVoid(feel({ vessel: "desktop", part, kind, ...(self === true ? { self } : {}) })),
+        self === true
+          ? Effect.asVoid(feel({ vessel: "desktop", ...touch, self }))
+          : Effect.asVoid(serveVoiceCall({ kind: "act", op: "touch", args: touch })),
       ),
     bodyForm: () => run(webBodyForm()),
     capabilities: async () => ({
