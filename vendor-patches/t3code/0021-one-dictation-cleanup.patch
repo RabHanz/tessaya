@@ -61,7 +61,7 @@ index 1484df35853212461acd962cb2906c6a60dc1d57..0a7cc34627ad2305d1a474e56e217137
      // A file that failed to decode must stay on disk for the user to repair.
      const settingsFileTrusted = Option.isNone(parseFailure);
 diff --git a/apps/web/src/appInit.tsx b/apps/web/src/appInit.tsx
-index df7cd77df41150627f937ffc4657a18a7d21788a..366079879266240897a5e781a32b8cc964138262 100644
+index df7cd77df41150627f937ffc4657a18a7d21788a..3cf1bf326fb34eb6b797a3f529a9db7e3a402685 100644
 --- a/apps/web/src/appInit.tsx
 +++ b/apps/web/src/appInit.tsx
 @@ -46,6 +46,7 @@ import {
@@ -80,6 +80,17 @@ index df7cd77df41150627f937ffc4657a18a7d21788a..366079879266240897a5e781a32b8cc9
  import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
  import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
  import { environmentThreadShells, threadEnvironment } from "./state/threads";
+@@ -178,8 +180,8 @@ function startDocumentTitle(router: AppRouter): void {
+         primaryServerVersion:
+           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
+       }),
+-      projectTitle: project?.title ?? null,
+-      threadTitle: thread?.title ?? null,
++      projectTitle: getClientSettings().stageMode ? null : (project?.title ?? null),
++      threadTitle: getClientSettings().stageMode ? null : (thread?.title ?? null),
+       ...(getClientSettings().screenReaderWindowTitle && {
+         screenReader: {
+           threadStatus: windowTitleThreadStatus(thread),
 @@ -275,6 +277,7 @@ export function startAppServices(): AppRouter {
    guardDomAgainstPageTranslation();
  

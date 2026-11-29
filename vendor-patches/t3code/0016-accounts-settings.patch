@@ -100,7 +100,7 @@ index 3249b6762423440d5fb22feca52d5e2ef92aef61..e434e5129fad113be9233bb8b5373787
      const ids = SETTINGS_SEARCH_ITEMS.map((item) => item.id);
      expect(new Set(ids).size).toBe(ids.length);
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index a7629c16be088242f4afecfefa452c9ca31e37f6..b735f8f62d3106a354ca5a35c3b0051db240cd1c 100644
+index a7629c16be088242f4afecfefa452c9ca31e37f6..350b1f359e4d4522c830f73484291bc7d16a914c 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
 @@ -1,3 +1,4 @@
@@ -154,7 +154,22 @@ index a7629c16be088242f4afecfefa452c9ca31e37f6..b735f8f62d3106a354ca5a35c3b0051d
    },
  ];
  
-@@ -1519,6 +1534,60 @@ export const SETTINGS_SEARCH_ITEMS = [
+@@ -551,6 +566,14 @@ export const SETTINGS_SEARCH_ITEMS = [
+       ),
+     ],
+   },
++  {
++    id: "stage-mode",
++    title: msg("Stage mode"),
++    to: "/settings/chat",
++    searchTerms: [
++      msg("presenting presentation demo share screen projector meetup privacy hide threads"),
++    ],
++  },
+   {
+     id: "guest-links",
+     title: msg("Guest links"),
+@@ -1519,6 +1542,60 @@ export const SETTINGS_SEARCH_ITEMS = [
      searchTerms: [msg("new 1password vault op cli account")],
      secretProvidersOnly: true,
    },
@@ -215,7 +230,7 @@ index a7629c16be088242f4afecfefa452c9ca31e37f6..b735f8f62d3106a354ca5a35c3b0051d
    {
      id: "archive",
      title: msg("Archived threads"),
-@@ -1550,6 +1619,10 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
+@@ -1550,6 +1627,10 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
    "/settings/connections": "connections",
    "/settings/access": "connections",
    "/settings/secrets": null,
