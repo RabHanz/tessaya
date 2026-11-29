@@ -989,6 +989,22 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     /** When the R1 last sent a frame marked as heard over her voice, and whether this turn began among them. */
     let lastTaintedAt = Number.NEGATIVE_INFINITY;
     let turnTainted = false;
+    /** Mic samples received, the end of the last one sent over her voice, windows heard, and where this turn began. */
+    let upTo = 0;
+    let taintedTo = 0;
+    let windowsTo = 0;
+    let turnFrom = 0;
+    /** Each turn's audio from after its last frame sent over her voice: what Voice ID hears of a barge-in. */
+    const untainted = new WeakMap<Int16Array, Int16Array>();
+    /**
+     * Voice ID on what the mic caught while she was silent, when a second of it is there; else on all of it. Mixed with
+     * her voice his barge-ins scored 0.04-0.29 (26-28 Nov), under the bar.
+     */
+    const forVoice = (parts: ReadonlyArray<Int16Array>) => {
+      const clean = parts.map((p) => untainted.get(p) ?? p).filter((p) => p.length > 0);
+      const heard = clean.reduce((n, p) => n + p.length, 0) >= RATE ? clean : parts;
+      return heard.length === 1 ? heard[0]! : joinedAudio(heard);
+    };
     /** His turn so far, for the echo check on a cut-in. */
     let turnPcm: Int16Array[] = [];
     let lastGlance = Number.NEGATIVE_INFINITY;
@@ -2029,7 +2045,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         if (holdSet !== null && voiceHold === holdSet && holdBefore !== null)
           voiceHold = holdBefore;
       };
-      let speakerP = given === undefined ? scored(pcm) : undefined;
+      let speakerP = given === undefined ? scored(forVoice([pcm])) : undefined;
       const affectP = given === undefined ? deps.affect?.(pcm).catch(() => undefined) : undefined;
       const voicesP = given === undefined ? deps.voices?.(pcm).catch(() => undefined) : undefined;
       let affectNow: Awaited<typeof affectP>;
@@ -2249,7 +2265,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           ? pcm.subarray(
               Math.min(pcm.length, Math.max(0, Math.round(((herEnd - startedAt) * RATE) / 1000))),
             )
-          : pcm;
+          : forVoice([pcm]);
         if (deps.members?.() === true && (!asking || judged.length >= RATE)) {
           const best = await (
             deps.member?.(judged) ?? Promise.resolve(Number.NEGATIVE_INFINITY)
@@ -2386,7 +2402,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       if (pieces.length > 1) {
         // Voice ID on the whole sentence, not its last piece: "And" alone scored him as unverified (15 Nov).
         if (given === undefined && deps.speaker !== undefined) {
-          speakerP = scored(joinedAudio(pieces));
+          speakerP = scored(forVoice(pieces));
           speakerNow = null;
           settle(speakerP);
           sides = Promise.all([speakerP, affectP]);
@@ -3072,6 +3088,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
             // The preroll is already in `a.pcm`, so his first word came that long before now.
             turnStartedAt = deps.now() - (a.pcm.length / RATE) * 1000;
             turnTainted = deps.now() - lastTaintedAt < 500;
+            turnFrom = windowsTo - a.pcm.length;
             turnMissedFrom = missedSamples;
             if (!asleep) face("attentive");
             break;
@@ -3090,6 +3107,8 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           }
           case "end": {
             if (!asleep) gesture("nodSmall");
+            if (taintedTo > turnFrom)
+              untainted.set(a.pcm, a.pcm.subarray(Math.min(a.pcm.length, taintedTo - turnFrom)));
             answering = answer(a.pcm, a.reason, lastVoiceAt, turnStartedAt);
             break;
           }
@@ -3324,6 +3343,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     };
 
     const onWindow = async (window: Int16Array, arrivedAt: number) => {
+      windowsTo += window.length;
       const prob = await vad.score(window);
       lastProb = prob;
       let heard = prob;
@@ -3348,6 +3368,8 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           bytes.length > UP_HEADER && (bytes.length - UP_HEADER) % DOWN_FRAME_BYTES === 0;
         if (aligned) deps.tap?.up(id, bytes, arrivedAt);
         const pcm = fromBytes(aligned ? bytes.subarray(UP_HEADER) : bytes);
+        upTo += pcm.length;
+        if (tainted) taintedTo = upTo;
         const head = aligned ? new DataView(bytes.buffer, bytes.byteOffset, UP_HEADER) : null;
         if (head !== null)
           input = (head.getUint16(12, true) & UP_FLAG_HEADSET) !== 0 ? "headset" : "mic";
