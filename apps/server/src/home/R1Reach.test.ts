@@ -191,6 +191,15 @@ it.effect("on the standby hub, keeps the first hub first and says which one the 
         "laptop:false",
         "this server:true",
       ]);
+      // REQ-26-154: where she is goes to every server; this one says so too once she has left it for home.
+      expect(stamps["r1-a"]!["on"]?.v).toBe("env-cloud");
+      hub.publish("freya/r1/r1-a/state/online", "0", true);
+      stamps["r1-a"] = { ...stamps["r1-a"], on: { v: "env-home", at: 20, by: "env-home" } };
+      expect((yield* reach.hubs("r1-a")).map((h) => `${h.label}:${h.current}`)).toEqual([
+        "home:true",
+        "laptop:false",
+        "this server:false",
+      ]);
     }).pipe(Effect.provide(layer));
   }),
 );
