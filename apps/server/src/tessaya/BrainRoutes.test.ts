@@ -2,9 +2,15 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
+import { it as effectIt } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it } from "vite-plus/test";
 
-import { failoverDir } from "./BrainRoutes.ts";
+import { AccountPoolService } from "./AccountPoolService.ts";
+import { brainConfigDir, failoverDir } from "./BrainRoutes.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 /**
  * Every place Tessaya reaches a model, and how it asks the brain's routing table (BRAIN-DESIGN §13.4). A new file that
@@ -211,4 +217,47 @@ describe("her brain's turns when the machine login is at its limit", () => {
     expect(failoverDir(none, instances, homes)).toBeNull();
     expect(failoverDir(spent, {}, homes)).toBeNull();
   });
+});
+
+describe("the pool read in front of her spoken turns", () => {
+  effectIt.effect(
+    "reads cswap once for the turns after it, refreshes behind them, and waits only when stale",
+    () => {
+      let reads = 0;
+      const pool = AccountPoolService.of({
+        read: () =>
+          Effect.sync(() => {
+            reads += 1;
+            return { accounts: [] } as never;
+          }),
+        activate: () => Effect.die("not in this test"),
+      });
+      const registry = {
+        getProviders: Effect.succeed([]),
+      } as unknown as ProviderRegistry.ProviderRegistry["Service"];
+      return Effect.gen(function* () {
+        yield* brainConfigDir();
+        yield* brainConfigDir();
+        expect(reads).toBe(1);
+        // Older than 30 s: this turn goes on with the read it has; a new one is made behind it.
+        yield* TestClock.adjust("40 seconds");
+        yield* brainConfigDir();
+        yield* Effect.yieldNow;
+        expect(reads).toBe(2);
+        yield* brainConfigDir();
+        expect(reads).toBe(2);
+        // A quiet hour: the turn waits for a new read.
+        yield* TestClock.adjust("1 hour");
+        yield* brainConfigDir();
+        expect(reads).toBe(3);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.succeed(AccountPoolService, pool),
+            Layer.succeed(ProviderRegistry.ProviderRegistry, registry),
+          ),
+        ),
+      );
+    },
+  );
 });
