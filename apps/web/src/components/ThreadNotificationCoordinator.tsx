@@ -142,7 +142,8 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const { notificationMode: mode, inAppNotificationsEnabled, stageMode } = getClientSettings();
+    if (stageMode) return;
     const active = activeThread();
     const title =
       kind === "completion"

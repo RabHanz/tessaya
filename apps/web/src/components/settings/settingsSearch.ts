@@ -567,6 +567,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "stage-mode",
+    title: msg("Stage mode"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg("presenting presentation demo share screen projector meetup privacy hide threads"),
+    ],
+  },
+  {
     id: "guest-links",
     title: msg("Guest links"),
     to: "/settings/labs",

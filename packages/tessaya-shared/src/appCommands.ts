@@ -125,6 +125,10 @@ export const APP_COMMAND_VOICE: {
     "Appearance changed. Say it again for the next one.",
   ),
   "themeEditor.toggle": toggle("open the theme editor", "Theme editor switched."),
+  "stageMode.toggle": toggle(
+    "start or leave stage mode, which hides threads and notifications while presenting",
+    "Stage mode switched.",
+  ),
   "composer.stash": view(
     "set the draft aside",
     "Set the draft aside. Say it again to bring it back.",

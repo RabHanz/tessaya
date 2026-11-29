@@ -1478,6 +1478,10 @@ export function ChatSettingsPanel() {
         <ScreenReaderAnnouncementsRow />
         <ScreenReaderWindowTitleRow />
       </SettingsSection>
+
+      <SettingsSection id="presenting" title={gt("Presenting")}>
+        <StageModeRow />
+      </SettingsSection>
     </SettingsPageContainer>
   );
 }
@@ -1630,6 +1634,28 @@ function ScreenReaderWindowTitleRow() {
           checked={settings.screenReaderWindowTitle}
           onCheckedChange={(checked) => updateSettings({ screenReaderWindowTitle: checked })}
           aria-label={gt("Screen reader window title")}
+        />
+      }
+    />
+  );
+}
+
+function StageModeRow() {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...setting("stage-mode")}
+      description={gt(
+        "Covers this window with a plain screen and silences notifications, so no thread, project or message shows while you present. Leave it from the screen itself.",
+      )}
+      control={
+        <Switch
+          checked={settings.stageMode}
+          onCheckedChange={(checked) => updateSettings({ stageMode: checked })}
+          aria-label={gt("Stage mode")}
         />
       }
     />

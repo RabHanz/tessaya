@@ -66,6 +66,7 @@ import {
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
+  PresentationIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
@@ -118,7 +119,7 @@ import {
   copyPromptLink,
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
-import { useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -1793,6 +1794,24 @@ function OpenCommandPaletteDialog(props: {
     run: async () => {
       await navigate({ to: "/usage" });
     },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:stage-mode",
+    searchTerms: [
+      "stage",
+      "present",
+      "presenting",
+      "demo",
+      "share screen",
+      "privacy",
+      "hide threads",
+    ],
+    title: gt("Start stage mode"),
+    icon: <PresentationIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "stageMode.toggle",
+    run: () => updateClientSettings({ stageMode: true }),
   });
 
   for (const direction of [1, -1] as const) {
