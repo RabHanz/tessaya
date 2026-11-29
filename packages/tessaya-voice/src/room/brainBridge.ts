@@ -20,11 +20,21 @@ export const connectBrainBridge = (input: {
   /** One of the brain's acts for a Tessel here, as if it was heard on her hub. */
   readonly deliver: (topic: string, payload: Buffer) => void;
   readonly log: (line: string) => void;
+  /** Tests give a pretend broker. */
+  readonly connect?: typeof connectMqtt;
 }) => {
-  const brainHub = connectMqtt({
+  const connect = input.connect ?? connectMqtt;
+  // Her retained state as her hub holds it now. A restarted brain's hub has none of it, and her hub sends it to this
+  // relay only once, so it goes again on every reconnect (28 Nov: her online flag never reached the brain, so the phone
+  // showed her off while she was on).
+  const retained = new Map<string, Buffer>();
+  const brainHub = connect({
     url: input.brain,
     clientId: `tessaya-room-bridge-${input.clientSuffix}`,
     ...input.brainLogin,
+    onConnect: () => {
+      for (const [t, p] of retained) brainHub.publish(t, p, true);
+    },
     subscribe: [
       "freya/r1/+/voice/intent/eye",
       "freya/r1/+/voice/intent/rest",
@@ -39,7 +49,7 @@ export const connectBrainBridge = (input: {
     },
     log: input.log,
   });
-  const relay = connectMqtt({
+  const relay = connect({
     url: input.hub,
     clientId: `tessaya-room-relay-${input.clientSuffix}`,
     ...input.hubLogin,
@@ -47,6 +57,10 @@ export const connectBrainBridge = (input: {
     onMessage: (t, p) => {
       const tail = /^freya\/r1\/[^/]+\/(.+)$/.exec(t)?.[1];
       const how = tail === undefined ? null : relayToBrain(tail);
+      if (how === "retain") {
+        if (p.length === 0) retained.delete(t);
+        else retained.set(t, p);
+      }
       if (how !== null) brainHub.publish(t, p, how === "retain");
     },
     log: input.log,

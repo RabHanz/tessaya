@@ -179,6 +179,8 @@ export const connectMqtt = (input: {
   readonly log: (line: string) => void;
   /** Its heartbeat: pings every half of it; the broker drops it after 1.5× of silence. Default 30. */
   readonly keepAliveS?: number;
+  /** Each time the broker accepts the login, the first time and after every reconnect. */
+  readonly onConnect?: () => void;
 }): MqttClient => {
   const KEEP_S = input.keepAliveS ?? 30;
   let wire: Wire | null = null;
@@ -212,6 +214,7 @@ export const connectMqtt = (input: {
             w.write(subscribePacket(1, input.subscribe));
             ping = setInterval(() => w.write(Buffer.from([0xc0, 0])), (KEEP_S * 1000) / 2);
             input.log("mqtt connected");
+            input.onConnect?.();
           } else if (p.type === 3) {
             const { topic, payload } = parsePublish(p);
             input.onMessage(topic, payload);
