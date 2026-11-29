@@ -764,6 +764,8 @@ export function mountBody(
         /** How much of his hand met her (cm²: a fingertip is ~1, a palm ~60) and how firmly (0..1). */
         readonly area?: number;
         readonly pressure?: number;
+        /** How long his hand stayed on her (ms), from landing to what it was read as. */
+        readonly durationMs?: number;
         /** Her own hand on herself (a clap, a hand on her arm), felt by her alone. */
         readonly self?: boolean;
         /** What her nerves made of it (bodySense.ts): how strongly it fired, 0..1, the fibres that led, and its speed. */
@@ -3871,6 +3873,7 @@ export function mountBody(
       kind,
       intensity,
       speed,
+      durationMs: Math.round(now - press.at),
       ...(handFrame === null ? {} : handContact(handFrame, handLength())),
       ...(nerveFelt === null ? {} : { felt: nerveFelt }),
     });
