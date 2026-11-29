@@ -32,11 +32,13 @@ import {
 import { cloneGrant, stands } from "@t3tools/tessaya-shared/consent";
 import { isLineEvent } from "@t3tools/tessaya-shared/expression";
 import { PROPS, toneStyle } from "@t3tools/tessaya-shared/expressionMap";
-import { touchReaction } from "@t3tools/tessaya-shared/touchReaction";
+import { touchReaction, touchSound } from "@t3tools/tessaya-shared/touchReaction";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { AffectCause } from "./AffectCause.ts";
 import { setPersonaField } from "@t3tools/tessaya-shared/personaFile";
 import { pronounce } from "@t3tools/tessaya-shared/pronounce";
+import { hasDirection } from "@t3tools/tessaya-shared/interjections";
+import { SPLICE_RATE, pocketSpeech, samplesOf } from "@t3tools/tessaya-shared/speechSplice";
 import {
   commercialBuild,
   isLibraryVoice,
@@ -273,6 +275,23 @@ const pocketSay = async (
   if (files === null) throw new Error("Tessaya's voice is not installed on this machine.");
   return pocketRun(files, await ensureEmbedding(files.english, voice), text);
 };
+
+/** A line with a stage direction ("*giggles*"): the voice's own sound spliced in, as every vessel says it, never read. */
+const pocketSpliced = async (
+  files: PocketFiles | null,
+  voice: string,
+  text: string,
+): Promise<Buffer> =>
+  Buffer.from(
+    writeWav({
+      rate: SPLICE_RATE,
+      samples: await samplesOf(
+        pocketSpeech(text, voice, async function* (words) {
+          yield await pocketSay(files, voice, pronounce(words));
+        }),
+      ),
+    }),
+  );
 
 /** The gated cloning weights, fetched once with his token and checked; the installed model has none (a silent clone). */
 const ensureCloneWeights = async (english: string, token: string | null): Promise<string> => {
@@ -776,8 +795,11 @@ export const make = Effect.gen(function* () {
             try: () =>
               atOneLevel(
                 `pocket:${input.voice}`,
-                (line) => pocketSay(pocketAt(), input.voice, line),
-                pronounce(text),
+                (line) =>
+                  hasDirection(line)
+                    ? pocketSpliced(pocketAt(), input.voice, line)
+                    : pocketSay(pocketAt(), input.voice, pronounce(line)),
+                text,
               ),
             catch: refuse,
           }),
@@ -1064,6 +1086,26 @@ const TOUCH_EVENT = {
 } as const;
 // shortcut: when each persona last said something about a touch, per process; a restart may let one more line through
 const touchWordsAt = new Map<string, number>();
+/** Each soul's last sound for a touch and when, so she never makes the same one twice running. */
+const touchSoundOf = new Map<string, { readonly at: number; readonly sound: string }>();
+/** Her own sound for a touch on any of her bodies, per soul: never the same twice running, at most one per gap. */
+export const touchSoundNow = (
+  soul: string,
+  tone: "pleasant" | "firm" | "hurt" | null,
+  mood: string,
+  now: number,
+): string | null => {
+  const before = touchSoundOf.get(soul);
+  const sound = touchSound({
+    tone,
+    mood,
+    last: before?.sound ?? null,
+    sinceSoundMs: before === undefined ? Infinity : now - before.at,
+    rand: Math.random(),
+  });
+  if (sound !== null) touchSoundOf.set(soul, { at: now, sound });
+  return sound;
+};
 let touchCauses = 0;
 export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
   input: TessayaVoiceCallInput,
@@ -1242,9 +1284,19 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
           ? yield* lines.value.express(event, { persona })
           : null;
       if (said !== null && said.text !== "") touchWordsAt.set(key, now);
+      // no words: her own sound, which the body's vessel says in her voice only while neither of them is speaking
+      const sound =
+        said !== null && said.text !== "" ? null : touchSoundNow(key, felt.tone, view.label, now);
       return {
         ok: true,
-        value: { ...reaction, tone: felt.tone, mood: view.label, text: said?.text ?? "" },
+        value: {
+          ...reaction,
+          tone: felt.tone,
+          mood: view.label,
+          text: said?.text ?? "",
+          sound: sound ?? "",
+          ...(persona === undefined ? {} : { persona }),
+        },
       };
     }
     case "mood": {

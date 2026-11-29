@@ -839,6 +839,17 @@ export const routes = HttpRouter.use((router) =>
  * none and registers nothing. The host verifies a layer's step-up through the household, on the request's own session.
  */
 /** What the desktop app reports to the layers: its device key (32 bytes, base64) and what just happened on it. */
+/** The touch op's answer as a layer says it: her words, else her sound, and the soul whose voice says it. */
+export const touchSaid = (value: unknown) => {
+  const v = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  const said = (k: string) => (typeof v[k] === "string" ? v[k] : "");
+  return {
+    text: said("text"),
+    sound: said("sound"),
+    ...(typeof v["persona"] === "string" ? { persona: v["persona"] } : {}),
+  };
+};
+
 export const deskReport = (body: unknown) => {
   const b = (body ?? {}) as { key?: unknown; signals?: unknown; world?: unknown };
   const key = typeof b.key === "string" ? Buffer.from(b.key, "base64") : null;
@@ -1056,10 +1067,10 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
     touched: ({ self, ...touch }) =>
       run(
         self === true
-          ? Effect.asVoid(feel({ vessel: "desktop", ...touch, self }))
-          : // the layer has no way to say her line yet, so it asks for none
-            Effect.asVoid(
-              serveVoiceCall({ kind: "act", op: "touch", args: { ...touch, words: false } }),
+          ? Effect.as(feel({ vessel: "desktop", ...touch, self }), null)
+          : // her words wait until the private body can say them; her own sound comes back for it to play
+            serveVoiceCall({ kind: "act", op: "touch", args: { ...touch, words: false } }).pipe(
+              Effect.map((r) => (r.ok ? touchSaid(r.value) : null)),
             ),
       ),
     bodyForm: () => run(webBodyForm()),

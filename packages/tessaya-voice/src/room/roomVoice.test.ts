@@ -2296,6 +2296,29 @@ describe("what Tessaya's Devices page can ask of the room", () => {
     expect(t.brainCalls).toEqual([]);
   });
 
+  it("says a touch's sound only into a quiet open session, and never opens one for it", async () => {
+    const spoken: string[] = [];
+    const t = setup({
+      speak: async function* (text) {
+        spoken.push(text);
+        yield new Int16Array(3_200);
+      },
+    });
+    const touch = (text: string) =>
+      t.room.message(
+        `freya/r1/${DEV}/voice/say`,
+        Buffer.from(JSON.stringify({ text, ifFree: true })),
+      );
+    touch("Hey!");
+    expect(t.published).toEqual([]);
+    t.s2();
+    // he has only just been heard: she keeps it to herself
+    touch("Mm.");
+    t.advance(2_000);
+    touch("*giggles*");
+    await vi.waitFor(() => expect(spoken).toEqual(["*giggles*"]));
+  });
+
   it("shows the mood of her own line on the eyes, and leaves them for a plain one", async () => {
     const t = setup();
     t.s2();

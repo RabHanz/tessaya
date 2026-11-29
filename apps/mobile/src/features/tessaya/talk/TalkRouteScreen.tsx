@@ -71,7 +71,7 @@ import {
 } from "./talk.logic";
 import { lastExchange, mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
 import { dropOf, filesKey, partsOf } from "./largeMessage";
-import { setHerPhase, useHerPhase } from "../island/herPhase";
+import { herPhaseNow, setHerPhase, useHerPhase } from "../island/herPhase";
 import { phoneSoulIs, usePrivateShown } from "../private/privateLayer";
 import { useBottomClearance } from "../layout/screenInsets";
 import { phoneTalk, usePhoneVesselReady } from "../../tessel/phoneRoute";
@@ -286,6 +286,8 @@ export function TalkView(props: {
             face?: unknown;
             gesture?: unknown;
             intensity?: unknown;
+            text?: unknown;
+            sound?: unknown;
           } | null)
         : null;
     if (typeof r?.face === "string")
@@ -299,6 +301,9 @@ export function TalkView(props: {
       });
     if (typeof r?.gesture === "string")
       post({ type: "cue", cue: { kind: "gesture", gesture: r.gesture } });
+    // her words, else her own sound (a giggle, a hum), aloud only while neither of them is speaking
+    const line = typeof r?.text === "string" && r.text !== "" ? r.text : r?.sound;
+    if (typeof line === "string" && line !== "" && herPhaseNow() === "idle") void speak(line);
   };
   // a cost line not yet taken: one sent while the link was down is sent again with the next beat
   const costOwed = useRef<string | null>(null);
