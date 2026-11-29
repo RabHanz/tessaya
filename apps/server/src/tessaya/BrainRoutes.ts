@@ -25,6 +25,7 @@ import {
 } from "@t3tools/tessaya-contracts";
 import { DEFAULT_ROUTING } from "@t3tools/tessaya-shared/costRouting";
 import { DEFAULT_SERVER_SETTINGS, type BrainRole } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -114,16 +115,43 @@ export const failoverDir = (
   return null;
 };
 
+/**
+ * A pool read spawns cswap (about 0.2 s), and it stood in front of every spoken turn's first word (29 Nov): a read
+ * serves the turns after it, refreshed behind them once it is `POOL_FRESH_MS` old; past `POOL_STALE_MS` (a quiet
+ * hour, when a login may have reached its limit) the turn waits for a new one.
+ */
+const POOL_FRESH_MS = 30_000;
+const POOL_STALE_MS = 5 * 60_000;
+let lastPool: { readonly at: number; readonly pool: TessayaAccountPool | null } | null = null;
+let refreshing = false;
+const readPool = (pool: AccountPoolService["Service"]) =>
+  pool.read(ProviderDriverKind.make("claudeAgent")).pipe(
+    Effect.option,
+    Effect.map(Option.getOrNull),
+    Effect.tap((read) =>
+      Effect.map(Clock.currentTimeMillis, (at) => void (lastPool = { at, pool: read })),
+    ),
+  );
+
 /** The config dir her brain's session runs in this turn (failoverDir), read from the pool and this server's instances. */
 export const brainConfigDir = Effect.fn("BrainRoutes.brainConfigDir")(function* () {
   const pool = yield* Effect.serviceOption(AccountPoolService);
   const registry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   if (Option.isNone(pool) || Option.isNone(registry)) return null;
-  const read = yield* pool.value.read(ProviderDriverKind.make("claudeAgent")).pipe(Effect.option);
-  if (Option.isNone(read)) return null;
+  const now = yield* Clock.currentTimeMillis;
+  const known = lastPool !== null && now - lastPool.at <= POOL_STALE_MS ? lastPool : null;
+  if (known !== null && now - known.at > POOL_FRESH_MS && !refreshing) {
+    refreshing = true;
+    yield* readPool(pool.value).pipe(
+      Effect.ensuring(Effect.sync(() => void (refreshing = false))),
+      Effect.forkDetach,
+    );
+  }
+  const read = known === null ? yield* readPool(pool.value) : known.pool;
+  if (read === null) return null;
   const providers = yield* registry.value.getProviders;
   return failoverDir(
-    read.value,
+    read,
     BATON_CLAUDE_ACCOUNT_INSTANCES,
     providers.map((p) => ({ instanceId: String(p.instanceId), home: p.runtimePaths?.homePath })),
   );
