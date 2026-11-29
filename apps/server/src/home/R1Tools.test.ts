@@ -208,6 +208,13 @@ describe("the room's tools for a replay", () => {
       2,
     );
     expect(stepUpNeeds("tessaya_cast", 1, { action: "form", form: "human" })).toBe(2);
+    // Wiring audit 29 Nov: putting a persona onto another body (his phone, his desktop) needs his verified voice.
+    expect(
+      stepUpNeeds("tessaya_cast", 1, { action: "call", persona: "alfred", body: "here" }),
+    ).toBeNull();
+    expect(
+      stepUpNeeds("tessaya_cast", 1, { action: "call", persona: "alfred", body: "phone" }),
+    ).toBe(2);
     // 29 Nov rehearsal: a replay's Cast move said "it waits for his answer", and she told the room so.
     expect(
       replayDryRun("tessaya_cast", { action: "form", body: "here", form: "human" }, "replay-1")
