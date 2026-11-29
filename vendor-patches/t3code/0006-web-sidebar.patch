@@ -8325,10 +8325,18 @@ index 0be1b2cb3a127fe1a4ee5fb244e85c5018d154e3..5a8952bc284d44bc93fab9945007054c
          thread={thread}
          providerEntryByInstanceId={props.providerEntryByInstanceId}
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
-index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..6da58b6e30ad8a2130daccf6b7b2c05a582152a1 100644
+index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653c293bdbd 100644
 --- a/apps/web/src/routes/__root.tsx
 +++ b/apps/web/src/routes/__root.tsx
-@@ -29,6 +29,9 @@ import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDi
+@@ -22,6 +22,7 @@ import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
+ import { UseInAnotherAppDialogHost } from "../components/mcp/UseInAnotherAppDialog";
+ import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
+ import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
++import { StageCurtain } from "../components/StageCurtain";
+ import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
+ import { DevReplayHost } from "../components/DevReplayHost";
+ import { FirstRunGate } from "../components/onboarding/FirstRunGate";
+@@ -29,6 +30,9 @@ import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDi
  import { RelayClientInstallDialog } from "../components/cloud/RelayClientInstallDialog";
  import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
  import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
@@ -8338,7 +8346,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..6da58b6e30ad8a2130daccf6b7b2c05a
  import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
  import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
  import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
-@@ -163,6 +166,8 @@ function RootRouteBranch() {
+@@ -163,6 +167,8 @@ function RootRouteBranch() {
    // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
    const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
    if (pathname === "/welcome" && !returningFromWelcome) setReturningFromWelcome(true);
@@ -8347,7 +8355,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..6da58b6e30ad8a2130daccf6b7b2c05a
    const hostedPromptLinkLanding = useHostedPromptLinkLanding(
      authGateState.status === "hosted-static",
    );
-@@ -187,6 +192,8 @@ function RootRouteBranch() {
+@@ -187,6 +193,8 @@ function RootRouteBranch() {
    if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
      return <Outlet />;
    }
@@ -8356,7 +8364,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..6da58b6e30ad8a2130daccf6b7b2c05a
  
    // Settings can reopen /welcome mid-session, so it mounts everything the app does except the
    // first-run gate and the event router, whose first navigation would leave the page.
-@@ -202,7 +209,8 @@ function RootRouteBranch() {
+@@ -202,7 +210,8 @@ function RootRouteBranch() {
        <RelayClientInstallDialog />
        <ConnectOnboardingDialog />
        <SshPasswordPromptDialog />
@@ -8366,6 +8374,14 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..6da58b6e30ad8a2130daccf6b7b2c05a
        <ReopenClosedViewShortcut />
        <ConfirmDialogHost />
        <WorktreeLayoutApprovalDialogHost />
+@@ -213,6 +222,7 @@ function RootRouteBranch() {
+       <AddProjectToMachineDialogHost />
+       <UseInAnotherAppDialogHost />
+       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
++      <StageCurtain />
+     </>
+   );
+   const appShell = (
 diff --git a/packages/client-runtime/src/state/providerInstanceDisplay.test.ts b/packages/client-runtime/src/state/providerInstanceDisplay.test.ts
 index 161e6113c03bd9082383963155720bfab05b4de5..5674623b42d73acd3fc102e326013a2c3eca2cfd 100644
 --- a/packages/client-runtime/src/state/providerInstanceDisplay.test.ts

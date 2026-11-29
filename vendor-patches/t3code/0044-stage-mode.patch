@@ -1,0 +1,111 @@
+Stage mode: one client setting that covers the window while presenting, so no thread, project or
+notification shows (showcase BZ-018, 29 Nov).
+
+diff --git a/apps/web/src/components/ThreadNotificationCoordinator.tsx b/apps/web/src/components/ThreadNotificationCoordinator.tsx
+index 7f91d48643bbf21b17abbbd5f8ddf075bb2d83bf..1f45baf7d59a564bdcfba24e13858b73c4ea2df3 100644
+--- a/apps/web/src/components/ThreadNotificationCoordinator.tsx
++++ b/apps/web/src/components/ThreadNotificationCoordinator.tsx
+@@ -142,7 +142,8 @@ export function startThreadNotifications(
+         .has(threadKey({ environmentId, threadId: thread.id }))
+     )
+       return;
+-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
++    const { notificationMode: mode, inAppNotificationsEnabled, stageMode } = getClientSettings();
++    if (stageMode) return;
+     const active = activeThread();
+     const title =
+       kind === "completion"
+diff --git a/apps/web/src/components/pullRequest/guide/PullRequestGuideRunCoordinator.tsx b/apps/web/src/components/pullRequest/guide/PullRequestGuideRunCoordinator.tsx
+index 9c4099a9591ec76684ff8ae8e66cc1c342fadf05..72744512bd630f4ca2ff3294773b3713344221f4 100644
+--- a/apps/web/src/components/pullRequest/guide/PullRequestGuideRunCoordinator.tsx
++++ b/apps/web/src/components/pullRequest/guide/PullRequestGuideRunCoordinator.tsx
+@@ -110,7 +110,8 @@ function watchGuideRun(
+         },
+       });
+     };
+-    const mode = getClientSettings().notificationMode;
++    const { notificationMode: mode, stageMode } = getClientSettings();
++    if (stageMode) return;
+     if (hasNotificationSound(mode)) {
+       void playNotificationSound(failure === null ? "completion" : "input", () =>
+         hasNotificationSound(getClientSettings().notificationMode),
+diff --git a/apps/web/src/components/settings/KeybindingsSettings.logic.ts b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
+index d69de91e9715b9b89b0697ebce3d7232d009c944..72b7b663881de2f4f767ad49e3154d2ac946b91a 100644
+--- a/apps/web/src/components/settings/KeybindingsSettings.logic.ts
++++ b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
+@@ -491,6 +491,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+   "usage.open": msg("Usage: Toggle"),
+   "theme.select": msg("Theme: Select"),
+   "appearance.cycle": msg("Appearance: Cycle"),
++  "stageMode.toggle": msg("Stage Mode: Toggle"),
+   "themeEditor.toggle": msg("Theme Editor: Toggle"),
+   "composer.stash": msg("Composer: Stash"),
+   "composer.host": msg("Composer: Host"),
+diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
+index 10d4e2c6fab5d0cc55332e0a361a4faa789bee32..7730b349044922ba6f938c76f09e0a99dbafb5e9 100644
+--- a/apps/web/src/components/settings/SettingsPanels.tsx
++++ b/apps/web/src/components/settings/SettingsPanels.tsx
+@@ -1478,6 +1478,10 @@ export function ChatSettingsPanel() {
+         <ScreenReaderAnnouncementsRow />
+         <ScreenReaderWindowTitleRow />
+       </SettingsSection>
++
++      <SettingsSection id="presenting" title={gt("Presenting")}>
++        <StageModeRow />
++      </SettingsSection>
+     </SettingsPageContainer>
+   );
+ }
+@@ -1636,6 +1640,28 @@ function ScreenReaderWindowTitleRow() {
+   );
+ }
+ 
++function StageModeRow() {
++  const setting = useSearchableSetting();
++  const gt = useGT();
++  const settings = useScopedSettings();
++  const updateSettings = useUpdateScopedSettings();
++  return (
++    <SettingsRow
++      {...setting("stage-mode")}
++      description={gt(
++        "Covers this window with a plain screen and silences notifications, so no thread, project or message shows while you present. Leave it from the screen itself.",
++      )}
++      control={
++        <Switch
++          checked={settings.stageMode}
++          onCheckedChange={(checked) => updateSettings({ stageMode: checked })}
++          aria-label={gt("Stage mode")}
++        />
++      }
++    />
++  );
++}
++
+ function DiffColorsSettingsRow() {
+   const setting = useSearchableSetting();
+   const gt = useGT();
+diff --git a/apps/web/src/shortcuts/commandPaletteCommands.ts b/apps/web/src/shortcuts/commandPaletteCommands.ts
+index 68425ae552960a142b318d1f2bf89ca43ac63da8..e517f5753559150c6d4652da7e8b3f2e7c54324d 100644
+--- a/apps/web/src/shortcuts/commandPaletteCommands.ts
++++ b/apps/web/src/shortcuts/commandPaletteCommands.ts
+@@ -10,6 +10,7 @@ import { overlayModeForCommand } from "../components/CommandPalette.logic";
+ import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
+ import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
+ import { toastManager } from "../components/ui/toast";
++import { getClientSettings, updateClientSettings } from "../hooks/useSettings";
+ import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
+ import { m } from "../i18n/messages";
+ import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+@@ -86,6 +87,11 @@ export function installCommandPaletteCommands(
+           timeout: 1500,
+         });
+       },
++      "stageMode.toggle": (event) => {
++        consume(event);
++        if (event.repeat) return;
++        void updateClientSettings({ stageMode: !getClientSettings().stageMode });
++      },
+       "theme.select": (event) => {
+         consume(event);
+         if (event.repeat) return;

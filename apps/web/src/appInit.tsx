@@ -180,8 +180,8 @@ function startDocumentTitle(router: AppRouter): void {
         primaryServerVersion:
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
-      projectTitle: project?.title ?? null,
-      threadTitle: thread?.title ?? null,
+      projectTitle: getClientSettings().stageMode ? null : (project?.title ?? null),
+      threadTitle: getClientSettings().stageMode ? null : (thread?.title ?? null),
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {
           threadStatus: windowTitleThreadStatus(thread),
