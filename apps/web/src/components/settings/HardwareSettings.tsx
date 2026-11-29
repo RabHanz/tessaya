@@ -68,6 +68,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { tessayaWorkSessions } from "../../state/tessayaWorkSessions";
@@ -1816,6 +1817,8 @@ function ManifestDevice({
   readonly busy: boolean;
   readonly run: Run;
 }) {
+  // The minute tick is UTC without its zone mark.
+  const now = Date.parse(`${useNowMinute()}Z`);
   const values = new Map(d.values.map((v) => [v.itemId, v]));
   const live = new Set((d.live ?? []).map((l) => l.itemId));
   const off = busy || !d.online;
@@ -1931,7 +1934,7 @@ function ManifestDevice({
             access.read || access.event
               ? reported === undefined
                 ? "Not reported yet."
-                : `${valueText(item, reported.value)}, ${isOld(item, reported.at, Date.now()) ? "last known " : ""}${clock(reported.at)}.`
+                : `${valueText(item, reported.value)}, ${isOld(item, reported.at, now) ? "last known " : ""}${clock(reported.at)}.`
               : null;
           return (
             <SettingsRow
