@@ -21,6 +21,12 @@ import {
   type BodyCaller,
 } from "./TessayaBody.ts";
 import { TessayaCast } from "./TessayaCast.ts";
+import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
+import {
+  layer as memoryLayer,
+  MemoryViewer,
+  TessayaMemoryService,
+} from "./TessayaMemoryService.ts";
 import { TessayaMood } from "./TessayaMood.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
@@ -610,5 +616,65 @@ describe("TessayaBody", () => {
         expect(told).toMatch(/on his desktop, he stroked your head \(you felt a slow stroke/);
         expect(told).toMatch(/on r1-a, he stroked your head \(you felt a firm press\)/);
       }).pipe(Effect.provide(TurnLiveContext.layer)),
+  );
+});
+
+const withMemory = it.layer(memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)));
+withMemory("felt moments become memories (REQ-05-115)", (it) => {
+  it.effect(
+    "the wearing soul keeps the day's first pat and being picked up, not a repeat, a faint touch or a private one, and recalls it",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        yield* memory.setMeta("timeZone", "Asia/Karachi");
+        // 09:10 in his zone (GMT+5) on Sunday 29 November 2026
+        yield* TestClock.setTime(Date.parse("2026-11-29T04:10:00.000Z"));
+        const events: string[] = [];
+        const off = onAction((e) => void (e.kind === "body.felt" && events.push(e.id)));
+        yield* feel({ vessel: "desktop", part: "head", kind: "pat", persona: "mira" });
+        yield* TestClock.adjust("2 minutes");
+        yield* feel({ vessel: "desktop", part: "head", kind: "pat", persona: "mira" });
+        yield* feel({
+          vessel: "desktop",
+          part: "arm",
+          kind: "rest",
+          persona: "mira",
+          pressure: 0.05,
+        });
+        yield* feel({ vessel: "phone", part: "body", kind: "carry", persona: "mira" });
+        yield* feel({
+          vessel: "window",
+          part: "hand",
+          kind: "hold",
+          persona: "mira",
+          private: true,
+        });
+        off();
+        const felt = (yield* memory
+          .list({ kinds: ["episode"], admin: true })
+          .pipe(Effect.provideService(MemoryViewer, "server"))).filter((i) => i.source === "felt");
+        expect(felt.map((i) => i.text).toSorted()).toEqual([
+          "Sunday, 29 November 2026, in the morning on his desktop: he patted your head (you felt a firm press)",
+          "Sunday, 29 November 2026, in the morning on phone: he carried your body",
+        ]);
+        expect(felt[0]).toMatchObject({ persona: "mira", visibility: "persona", speaker: "owner" });
+        expect(felt.map((i) => i.sourceRef).toSorted()).toEqual(
+          [events[0], events[3]].map((id) => `body.felt:${id}`).toSorted(),
+        );
+        // the next day's first pat is a new memory
+        yield* TestClock.adjust("1 day");
+        yield* feel({ vessel: "desktop", part: "head", kind: "pat", persona: "mira" });
+        // and "this morning" in his words finds this morning's, for her and no other soul
+        const recall = (agent: string) =>
+          memory
+            .related({ text: "do you remember when I patted you this morning?", agent })
+            .pipe(Effect.provideService(MemoryViewer, "desktop"));
+        expect((yield* recall("mira")).map((i) => i.text)).toContainEqual(
+          expect.stringMatching(
+            /^Monday, 30 November 2026, in the morning on his desktop: he patted/,
+          ),
+        );
+        expect(yield* recall("sebastian")).toEqual([]);
+      }),
   );
 });

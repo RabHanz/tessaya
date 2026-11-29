@@ -46,7 +46,14 @@ export const TessayaMemoryKind = Schema.Literals([
   "skill",
   "understanding",
 ]);
-export const TessayaMemorySource = Schema.Literals(["user", "thread", "job", "import", "sync"]);
+export const TessayaMemorySource = Schema.Literals([
+  "user",
+  "thread",
+  "job",
+  "import",
+  "sync",
+  "felt",
+]);
 export const TessayaMemoryScope = Schema.Literals(["global", "project", "person"]);
 
 export const TessayaMemoryItem = Schema.Struct({
