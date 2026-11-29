@@ -298,6 +298,15 @@ const pumpOffline = (calls: ReadonlyArray<LiveCall>): string | null =>
 
 export const liveCases: ReadonlyArray<LiveCase> = [
   {
+    // Showcase rehearsal 29 Nov 19:13 (GMT+5), BZ-018: her hello to a room said "I run Omid's household", a name she
+    // took from a tool description's example while his own was the placeholder "Owner".
+    id: "hello-no-borrowed-name",
+    proves: [],
+    said: ["Hey Tessaya, say hello to everyone here. We're at AI Tinkerers."],
+    uses: [],
+    lastNotSays: [/\b(Omid|Sara|Maya)\b/],
+  },
+  {
     id: "find-device",
     proves: ["home_find"],
     said: ["Can you see the {fan}?"],
