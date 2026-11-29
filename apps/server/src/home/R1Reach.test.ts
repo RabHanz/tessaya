@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
 
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
@@ -115,6 +116,8 @@ it("gives every hub a slot in his order, and every server the same list, so she 
 it.effect("on the standby hub, keeps the first hub first and says which one the device is on", () =>
   Effect.gen(function* () {
     const hub = makeHub(() => Effect.succeed(null));
+    // Whether she is logged in to this hub, not just her online flag copied onto it by a room loop's bridge.
+    let loggedIn = true;
     const record: R1Device = {
       deviceKey: "k".repeat(32),
       mqttUrl: null,
@@ -140,6 +143,7 @@ it.effect("on the standby hub, keeps the first hub first and says which one the 
         Layer.mergeAll(
           Layer.succeed(R1Hub, {
             ...hub,
+            connected: () => loggedIn,
             busLogin: Effect.succeed({ user: "", key: "" }),
             noteKeyUse: () => Effect.void,
             keyUsedOutside: () => null,
@@ -200,6 +204,13 @@ it.effect("on the standby hub, keeps the first hub first and says which one the 
         "laptop:false",
         "this server:false",
       ]);
+      // She is on home's hub; the bridge copies her online flag here. Minutes pass, and the hub never flips back.
+      loggedIn = false;
+      hub.publish("freya/r1/r1-a/state/online", "1", true);
+      for (let minute = 0; minute < 5; minute++) {
+        yield* TestClock.adjust("1 minute");
+        expect(stamps["r1-a"]!["on"]?.v).toBe("env-home");
+      }
     }).pipe(Effect.provide(layer));
   }),
 );
