@@ -532,7 +532,7 @@ function DeviceControls({
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [area, setArea] = useState(areas?.[id] ?? "");
   const saveArea = () => {
-    const { [id]: _was, ...rest } = areas ?? {};
+    const rest = Object.fromEntries(Object.entries(areas ?? {}).filter(([k]) => k !== id));
     const next = area.trim();
     updateSettings({ tessayaVesselAreas: next === "" ? rest : { ...rest, [id]: next } });
   };
