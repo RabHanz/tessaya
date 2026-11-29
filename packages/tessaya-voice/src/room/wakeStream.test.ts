@@ -408,6 +408,12 @@ describe("waking her by name with no session open", () => {
       '{"gate_x10":25}',
     );
     expect(kwsSettingsCommand({ early: 900, gate_min: 64, gate_x10: 25 }, kws, gate)).toBeNull();
+    // His wake choices (28 Nov: Freya off): only firmware that reports names gets them, and only when they differ.
+    const on = ["Tessaya", "Alfred", "Sebastian"];
+    expect(kwsSettingsCommand({ early: 900 }, kws, null, on)).toBeNull();
+    expect(kwsSettingsCommand({ early: 900, names: 30 }, kws, null, on)).toBe('{"names":22}');
+    expect(kwsSettingsCommand({ early: 900, names: 22 }, kws, null, on)).toBeNull();
+    expect(kwsSettingsCommand({ early: 900, names: 30 }, kws, null, undefined)).toBeNull();
     expect(parseWakeGate("min=64,x=2.5")).toEqual(gate);
     expect(parseWakeGate(" min=160 , x=3 ")).toEqual({ min: 160, x10: 30 });
     for (const bad of [undefined, "", "64,2.5", "min=20,x=2.5", "min=64,x=9", "min=64,x=1"]) {

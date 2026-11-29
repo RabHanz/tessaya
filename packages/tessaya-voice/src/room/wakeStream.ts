@@ -96,11 +96,18 @@ export const parseWakeGate = (text: string | undefined): WakeGate | null => {
  * (early in thousandths), or null when it already holds them. The Tessel saves neither, so each boot gets them again.
  */
 export const kwsSettingsCommand = (
-  state: { readonly early?: unknown; readonly gate_min?: unknown; readonly gate_x10?: unknown },
+  state: {
+    readonly early?: unknown;
+    readonly gate_min?: unknown;
+    readonly gate_x10?: unknown;
+    readonly names?: unknown;
+  },
   kwsWake: ReadonlyArray<{ readonly threshold: number }>,
   gate: WakeGate | null,
+  /** The words she wakes to now (his choices); undefined until they are read. */
+  names?: ReadonlyArray<string>,
 ): string | null => {
-  const send: { early?: number; gate_min?: number; gate_x10?: number } = {};
+  const send: { early?: number; gate_min?: number; gate_x10?: number; names?: number } = {};
   if (kwsWake.length > 0) {
     const early = Math.min(...kwsWake.map((w) => w.threshold));
     if (state.early !== Math.round(early * 1000)) send.early = early;
@@ -110,8 +117,25 @@ export const kwsSettingsCommand = (
     if (state.gate_min !== gate.min) send.gate_min = gate.min;
     if (state.gate_x10 !== gate.x10) send.gate_x10 = gate.x10;
   }
+  // Only firmware that reports its names (0.3.186) takes them, for the same reason.
+  if (names !== undefined && typeof state.names === "number") {
+    const mask = kwsNamesMask(names);
+    if (state.names !== mask) send.names = mask;
+  }
   return Object.keys(send).length === 0 ? null : JSON.stringify(send);
 };
+
+/** The Tessel's kws classes, bit n for class n (firmware r1bt_kwsnames.h). */
+const KWS_CLASSES = ["", "tessaya", "alfred", "freya", "sebastian"];
+/**
+ * Which of her names he answers to, as the Tessel's mask: with home out of reach it says "cannot reach home" only to
+ * these (28 Nov: Freya, turned off, still said it).
+ */
+export const kwsNamesMask = (names: ReadonlyArray<string>): number =>
+  names.reduce((mask, w) => {
+    const i = KWS_CLASSES.indexOf(w.toLowerCase());
+    return i > 0 ? mask | (1 << i) : mask;
+  }, 0);
 
 /**
  * A Tessel's segment numbers start again at 1 when it reboots, so a verdict belongs to segment `seg` only when that one
