@@ -94,9 +94,7 @@ export const emitAction = Effect.fn("ActionLog.emit")(function* (input: ActionIn
 });
 
 /** The fiber's current cause chain, so an act handed to another of his servers links back to the one here. */
-export const causeNow: Effect.Effect<ReadonlyArray<string>> = Effect.gen(function* () {
-  return yield* CurrentCause;
-});
+export const causeNow: Effect.Effect<ReadonlyArray<string>> = Effect.service(CurrentCause);
 
 /** Runs `effect` as caused by `id`, so what it emits links back to it. */
 export const withCause =

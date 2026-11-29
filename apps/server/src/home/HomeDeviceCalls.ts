@@ -638,10 +638,17 @@ export const serveRelayedDevicesCall = Effect.fn("DeviceCalls.relayed")(function
   const call = decodeRelayed(payload);
   if (Option.isNone(call) || call.value.input.kind === "vessel")
     return { ok: false as const, line: "Not a device call." };
+  const devices = yield* Effect.serviceOption(HomeDevices);
+  const registry = yield* Effect.serviceOption(DeviceRegistry);
+  if (Option.isNone(devices) || Option.isNone(registry))
+    return { ok: false as const, line: "There are no devices here." };
   const served = serveDevicesCall(call.value.input, {
     who: `the Director via ${from}`.slice(0, 60),
     surface: "settings",
-  });
+  }).pipe(
+    Effect.provideService(HomeDevices, devices.value),
+    Effect.provideService(DeviceRegistry, registry.value),
+  );
   const cause = call.value.cause?.[0];
   return {
     ok: true as const,
