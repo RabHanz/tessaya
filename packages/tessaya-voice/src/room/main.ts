@@ -926,6 +926,10 @@ const main = async () => {
     ...kwsWords(process.env["R1_KWS_WAKE"] ?? "Tessaya=0.9", false),
     ...kwsWords(process.env["R1_KWS_ALSO"] ?? "Alfred=0.85,Freya=0.85", true),
   ];
+  // The words she wakes to now, for the Tessel's names mask; set once his choices are read. Each Tessel's last
+  // state/voice/kws is kept so a change of his choices reaches it without waiting for its next report.
+  let kwsNames: ReadonlyArray<string> | undefined;
+  const kwsStates = new Map<string, Record<string, unknown>>();
   // `R1_WAKE_GATE=min=64,x=2.5`: the Tessel's segment gate, sent with the kws settings; unset keeps the firmware's.
   const wakeGate = parseWakeGate(process.env["R1_WAKE_GATE"]);
   if (process.env["R1_WAKE_GATE"] && wakeGate === null)
@@ -1060,6 +1064,7 @@ const main = async () => {
               scorer?: unknown;
               gate_min?: unknown;
               gate_x10?: unknown;
+              names?: unknown;
             };
           } catch {
             return {};
@@ -1068,7 +1073,8 @@ const main = async () => {
         const id = kws[1]!.slice("freya/r1/".length);
         if (state.scorer === "ready") kwsReady.add(id);
         else kwsReady.delete(id);
-        const send = kwsSettingsCommand(state, kwsWake, wakeGate);
+        kwsStates.set(kws[1]!, state);
+        const send = kwsSettingsCommand(state, kwsWake, wakeGate, kwsNames);
         if (send !== null) mqtt.publish(`${kws[1]}/cmd/voice/kws`, send);
         return;
       }
@@ -1219,6 +1225,7 @@ const main = async () => {
     ];
   };
   let words = await wakeWords();
+  kwsNames = words.map((w) => w.word);
   const scorerFor = (list: typeof words) => () =>
     createOpenWakeWordScorer({
       melspectrogram: model("melspectrogram.onnx"),
@@ -1662,6 +1669,11 @@ const main = async () => {
         JSON.stringify(l.map((w) => [w.word, w.version, w.threshold]));
       if (wake === undefined || key(next) === key(words)) return;
       words = next;
+      kwsNames = next.map((w) => w.word);
+      for (const [base, state] of kwsStates) {
+        const send = kwsSettingsCommand(state, kwsWake, wakeGate, kwsNames);
+        if (send !== null) mqtt.publish(`${base}/cmd/voice/kws`, send);
+      }
       wake.reload(next, scorerFor(next));
       log(
         `wake words changed: ${next.map((w) => `${w.word}${w.version === undefined ? "" : ` v${w.version}`}`).join(", ")}`,
