@@ -726,16 +726,24 @@ const specOf = (name: SharedName): RoomTool => {
     ? slimBodyMove(spec)
     : name.startsWith("tessaya_body_")
       ? withoutTarget(spec)
-      : spec;
+      : name === "home_do"
+        ? // His words are the turn's own (withHisWords): retyped, they cost 0.3-0.5 s on every house act (R-089).
+          without(
+            { ...spec, description: spec.description.replace(", with `why` (his words)", "") },
+            ["why"],
+          )
+        : spec;
 };
 
-/** Her own turns always move her: the playground's `target` and stage are an agent's, never the room's or the desk's. */
-const withoutTarget = (spec: RoomTool): RoomTool => {
+/** The spec with these inputs left out of what the model sees. */
+const without = (spec: RoomTool, keys: ReadonlyArray<string>): RoomTool => {
   const schema = spec.input_schema as {
     readonly properties?: Record<string, unknown>;
     readonly required?: ReadonlyArray<string>;
   };
-  const { target: _target, playground: _playground, ...properties } = schema.properties ?? {};
+  const properties = Object.fromEntries(
+    Object.entries(schema.properties ?? {}).filter(([k]) => !keys.includes(k)),
+  );
   return {
     ...spec,
     input_schema: {
@@ -743,10 +751,22 @@ const withoutTarget = (spec: RoomTool): RoomTool => {
       properties,
       ...(schema.required === undefined
         ? {}
-        : { required: schema.required.filter((r) => r !== "target" && r !== "playground") }),
+        : { required: schema.required.filter((r) => !keys.includes(r)) }),
     },
   };
 };
+
+/** Her own turns always move her: the playground's `target` and stage are an agent's, never the room's or the desk's. */
+const withoutTarget = (spec: RoomTool): RoomTool => without(spec, ["target", "playground"]);
+
+/** home_do's `why` is what he said this turn, filled here rather than typed again by the model. */
+export const withHisWords = (name: string, input: unknown, said: string | undefined): unknown =>
+  name !== "home_do" ||
+  typeof input !== "object" ||
+  input === null ||
+  typeof (input as { why?: unknown }).why === "string"
+    ? input
+    : { ...input, why: said?.trim() || "(not given)" };
 
 /**
  * Her body move as a spoken turn needs it: one step, no timeline (`then`) or live frames (`stream`). Whole, its schema
@@ -893,7 +913,11 @@ const makeRunners = Effect.gen(function* () {
     const run = Effect.fn("R1Tools.run")(
       function* (name: string, raw: unknown, device?: string): Effect.fn.Return<ToolOutcome> {
         const spec = vessel.specs.find((s) => s.name === name);
-        const input = spec === undefined ? raw : asAdvertised(spec, raw);
+        const input = withHisWords(
+          name,
+          spec === undefined ? raw : asAdvertised(spec, raw),
+          (yield* TurnOrigin)?.said,
+        );
         const refused = yield* householdRefusal(name, input);
         if (refused !== null) return { text: refused, isError: true } as ToolOutcome;
         if (name === LAPTOP.name && allowed.has(name)) {
