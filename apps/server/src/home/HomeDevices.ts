@@ -554,6 +554,8 @@ const outputItem = (out: string | null) => (out === "onboard" ? "speaker" : out)
 export const PHONE = "phone:";
 /** A phone with no Tessel near is a vessel of its own on the hub under this id prefix (PhoneLink.ts). */
 export const PHONE_VESSEL = "phone-";
+/** Tumble's pad gestures in every body's touch words: a tap a pat, a long touch a hand resting, a slide across pads a stroke. */
+const TUMBLE_FELT = { tap: "pat", long: "rest", stroke: "stroke" } as const;
 const isPhone = (o: string) => o.startsWith(PHONE);
 
 /** One phone's live link to an R1 (PhoneLink.ts); gone when its app lets go. */
@@ -1779,7 +1781,7 @@ const make = Effect.gen(function* () {
   }).pipe(Effect.scoped, Effect.ignoreCause, Effect.forkIn(scope));
   const feltOnTumble = Effect.fn("HomeDevices.feltOnTumble")(function* (
     id: string,
-    gesture: "tap" | "long",
+    gesture: keyof typeof TUMBLE_FELT,
     now: number,
   ) {
     const persona = cast._tag === "Some" ? yield* cast.value.wearing(id) : null;
@@ -1791,7 +1793,7 @@ const make = Effect.gen(function* () {
     yield* feel({
       vessel: id,
       part: "head",
-      kind: gesture === "tap" ? "pat" : "rest",
+      kind: TUMBLE_FELT[gesture],
       persona,
       // nobody in particular: the owner, assumed, as at his desk
       ...(member === null ? {} : { member }),
@@ -1971,9 +1973,10 @@ const make = Effect.gen(function* () {
     // A long touch on the head is Tessaya's (the firmware stops her on a tap itself).
     else if (tail === "event/touch" && json(payload)?.["gesture"] === "long")
       yield* runKey(result.id, { key: "head", act: "long", did: "none" });
-    // and either is felt, through Tumble's own nerves (TUMBLE_SENSE): a tap a pat, a long touch a hand resting there
+    // and each is felt, through Tumble's own nerves (TUMBLE_SENSE)
     const touchedAs = tail === "event/touch" ? json(payload)?.["gesture"] : undefined;
-    if (touchedAs === "tap" || touchedAs === "long") yield* feltOnTumble(result.id, touchedAs, now);
+    if (typeof touchedAs === "string" && Object.hasOwn(TUMBLE_FELT, touchedAs))
+      yield* feltOnTumble(result.id, touchedAs as keyof typeof TUMBLE_FELT, now);
     // On every change the R1 says whether it is on an entry other than its first (firmware 0.3.66).
     else if (tail === "event/net/away" && json(payload)?.["away"] === true)
       yield* offerAway(result.id);

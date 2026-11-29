@@ -793,12 +793,15 @@ it.effect(
       );
       yield* devices.receive(`${root}/event/touch`, '{"pad":"top","gesture":"tap"}');
       yield* devices.receive(`${root}/event/touch`, '{"pad":"top","gesture":"long"}');
+      // a slide across the pads is a stroke, in the words every body uses
+      yield* devices.receive(`${root}/event/touch`, '{"pad":"left>top","gesture":"stroke"}');
       off();
       assert.deepStrictEqual(sent, [{ topic: "voice/ask", payload: { text: "What time is it?" } }]);
-      // and both are felt on her head, through Tumble's own nerves
+      // and each is felt on her head, through Tumble's own nerves
       assert.deepStrictEqual(felt, [
         ["head", "pat"],
         ["head", "rest"],
+        ["head", "stroke"],
       ]);
     }).pipe(Effect.provide(layer));
   },
