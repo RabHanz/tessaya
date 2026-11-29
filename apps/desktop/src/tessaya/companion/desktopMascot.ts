@@ -368,11 +368,17 @@ const MASCOT_MAP = mergeSense([HUMAN_SENSE, MASCOT_SENSE], false);
 const PX_PER_CM = 37.8;
 /**
  * Her answer to a touch, as her nerves and mood decided it (tessaya-shared touchReaction): her face and gesture by the
- * rig's own names, and words when the brain gave some. Null when the server could not feel it (an older one).
+ * rig's own names, words when the brain gave some, else her own sound (a giggle, a hum). Null when the server could not
+ * feel it (an older one).
  */
 export const touchAnswerOf = (
   raw: unknown,
-): { readonly face: string; readonly gesture: string; readonly text: string } | null => {
+): {
+  readonly face: string;
+  readonly gesture: string;
+  readonly text: string;
+  readonly sound: string;
+} | null => {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   if (r["ok"] !== true) return null;
   const v = (typeof r["value"] === "object" && r["value"] !== null ? r["value"] : {}) as Record<
@@ -384,7 +390,8 @@ export const touchAnswerOf = (
   const face = name("face");
   const gesture = name("gesture");
   if (face === null || gesture === null) return null;
-  return { face, gesture, text: typeof v["text"] === "string" ? v["text"].slice(0, 120) : "" };
+  const said = (k: string) => (typeof v[k] === "string" ? v[k].slice(0, 120) : "");
+  return { face, gesture, text: said("text"), sound: said("sound") };
 };
 
 export interface MascotOptions {
@@ -1282,6 +1289,9 @@ export const createDesktopMascot = (input: {
           `window.mascot.say(${JSON.stringify({ mood: answer.face, gesture: answer.gesture, text: answer.text })})`,
         );
         if (answer.text !== "") input.speak?.(answer.text);
+        // her sound only while neither of them is speaking: never over his words or her reply
+        else if (answer.sound !== "" && (phase === "idle" || phase === "done" || phase === "ended"))
+          input.speak?.(answer.sound);
         input.onNote?.("mascot_touch", {
           ms: Date.now() - at,
           part: t.part,
@@ -1289,6 +1299,7 @@ export const createDesktopMascot = (input: {
           face: answer.face,
           gesture: answer.gesture,
           words: answer.text !== "",
+          sound: answer.sound,
         });
       })
       .catch(() => (fallback === null ? undefined : moment(fallback)))

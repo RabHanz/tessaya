@@ -151,7 +151,8 @@ export interface LayerHost {
   /**
    * He touched her public body (no private moment): an everyday touch, felt by her one self (TessayaBody.feel).
    * `self`: her own hands on herself (a clap), felt as her own act. The contact, when the body measured it, reaches
-   * her nerves whole; the soul wearing that body feels it.
+   * her nerves whole; the soul wearing that body feels it. Her answer to say aloud, in that soul's voice, while neither
+   * of them is speaking: her words, else her own sound ("*giggles*"); null for her own hands or when not felt.
    */
   readonly touched?: (touch: {
     readonly part: string;
@@ -161,7 +162,11 @@ export interface LayerHost {
     readonly cmPerS?: number;
     readonly areaCm2?: number;
     readonly durationMs?: number;
-  }) => Promise<void>;
+  }) => Promise<{
+    readonly text: string;
+    readonly sound: string;
+    readonly persona?: string;
+  } | null>;
   /**
    * Her form for a body page outside the desk (the web window): her full body ("human") or her cartoon, as his desktop
    * wears it, and her change's look between them (`tessayaMorph`).

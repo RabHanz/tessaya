@@ -3413,6 +3413,11 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       },
       /** Back after the R1 rebooted mid-conversation: one short line, and the session stays open for him to go on. */
       restarted: () => speakNow(own("err.restart", "Sorry, I just restarted. Go on.")),
+      /** Her own sound for a touch (a giggle, a hum): said only while neither of them is speaking, else let go. */
+      react: (text: string) => {
+        const quiet = reply === null && rec === null && deps.now() - lastVoiceAt > 1_500;
+        if (quiet && deps.now() >= playUntil) speakNow(text);
+      },
       /** `mood` is the eyes' look for her own words (the brain's expression); none keeps the eyes as they are. */
       say: (text: string, mood?: string | null, tone?: string | null) => {
         if (reply !== null) interrupt("a line of hers from the server");
@@ -4006,7 +4011,9 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           const mood = eyeClipOf(String(json()["mood"] ?? ""));
           const tone = typeof json()["tone"] === "string" ? String(json()["tone"]) : null;
           // The R1 plays her voice only inside its own session (r1bt_voice_play drops it otherwise, 13 Nov).
-          if (open !== undefined) open.say(text.trim().slice(0, 500), mood, tone);
+          // A touch's sound (ifFree) never cuts in and never opens a session.
+          if (json()["ifFree"] === true) open?.react(text.trim().slice(0, 60));
+          else if (open !== undefined) open.say(text.trim().slice(0, 500), mood, tone);
           else startOnR1(id, (s) => s.sayOnly(text.trim().slice(0, 500), mood, tone));
         }
       } else if (tail === "voice/persona") {

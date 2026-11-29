@@ -803,6 +803,16 @@ it.effect(
         ["head", "rest"],
         ["head", "stroke"],
       ]);
+      // none of those made a sound (no conversation open: a sound never opens one); in one, her own sound answers it,
+      // and the room loop says it only while neither of them is speaking
+      sent.length = 0;
+      yield* devices.receive(`${root}/event/session/start`, "{}");
+      yield* devices.receive(`${root}/event/touch`, '{"pad":"left>top","gesture":"stroke"}');
+      const sound = sent.find((s) => s.topic === "voice/say")?.payload as
+        | { text: string; ifFree: boolean }
+        | undefined;
+      assert.isTrue(sound?.ifFree);
+      assert.notStrictEqual(sound?.text, "");
     }).pipe(Effect.provide(layer));
   },
 );
