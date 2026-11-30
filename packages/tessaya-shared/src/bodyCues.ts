@@ -14,7 +14,7 @@ import {
 } from "./bodyLocomotion.ts";
 import { HAND_MOTIONS, type HandMotion } from "./bodyHand.ts";
 import { decodeHold, decodePerform, type Perform } from "./bodyPlanner.ts";
-import { HAND_KEYS } from "./bodySkills.ts";
+import { FINGER_JOINT, HAND_KEYS } from "./bodySkills.ts";
 import { fireAtMs, type EffectWhen } from "./speechEffects.ts";
 import {
   isAct,
@@ -757,7 +757,9 @@ export const parseCue = (raw: unknown): BodyCue | null => {
         Object.fromEntries(
           Object.entries((f ?? {}) as Record<string, unknown>).flatMap(([b, r]) => {
             const e = Array.isArray(r) && r.length === 3 ? r.map(angle) : null;
-            return bones.has(b) && e !== null && e.every((x) => x !== null)
+            return (bones.has(b) || FINGER_JOINT.test(b)) &&
+              e !== null &&
+              e.every((x) => x !== null)
               ? [[b, e as unknown as Euler]]
               : [];
           }),
