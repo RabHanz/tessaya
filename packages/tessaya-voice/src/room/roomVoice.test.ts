@@ -2708,7 +2708,12 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
     echoOver: string | null = null,
     // How long each Voice ID check takes (24 Nov: up to 1.2 s), on the test clock.
     voiceIdMs = 0,
+    // Voice ID after its first check (the whole turn's, mixed with her voice), when it differs. With it, his voice
+    // under hers is too faint to open a turn (Silero 0.4), and he goes on once she stops.
+    later: number | null = null,
   ) => {
+    let checks = 0;
+    let faint = false;
     const logs: string[] = [];
     const t = setup({
       log: (l) => logs.push(l),
@@ -2725,7 +2730,8 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
         : {}),
       member: async () => {
         t.advance(voiceIdMs);
-        return likeness;
+        checks += 1;
+        return checks > 1 && later !== null ? later : likeness;
       },
       members: () => enrolled,
       // Her echo alone is recognised as her own words so far (her first clause), which with her sound make it hers.
@@ -2735,7 +2741,7 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
       ]),
       vad: () => ({
         score: async (w) =>
-          Math.sqrt(w.reduce((a, v) => a + v * v, 0) / w.length) > 300 ? 0.9 : 0.05,
+          Math.sqrt(w.reduce((a, v) => a + v * v, 0) / w.length) > 300 ? (faint ? 0.4 : 0.9) : 0.05,
       }),
       brain: async function* (input, signal) {
         t.brainCalls.push(input);
@@ -2789,8 +2795,12 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
     await up(quiet, 30);
     if (echoOver !== null) {
       coupling = 0.9;
+      faint = later !== null;
       await up(quiet, 20);
+      faint = false;
       coupling = 0.05;
+      // He goes on once she stops, his envelope like her reply's (echo likeness 0.74 at 00:37:57).
+      if (later !== null) await up((i) => her[i % her.length]!, 10);
     } else if (him) await up(loud, 20);
     await up(quiet, 20);
     const flushed = t.published.some(
@@ -2887,6 +2897,24 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
         "Not much, Donald.",
       ),
     ).toMatchObject({ flushed: false, asked: ["What time is it?"] });
+  });
+
+  it("answers what he said over her once his voice stopped her, though it moves like her reply (1 Dec, 00:37:56 GMT+5)", async () => {
+    // His "So how have you been?" over her: Voice ID 0.42 at 0.6 s stopped her, the turn opened 0.26 s after the stop,
+    // and with her voice in its audio it scored 0.32 and moved like her reply (0.74): dropped, so he said it again.
+    expect(
+      await run(
+        "open",
+        false,
+        0.6,
+        true,
+        "It's seven forty here, and the sun is up.",
+        true,
+        "So how have you been?",
+        0,
+        0.2,
+      ),
+    ).toMatchObject({ stopped: 1, asked: ["What time is it?", "So how have you been?"] });
   });
 
   it("never says her reasoning, nor keeps it in the conversation (07:17:55, 07:38:34, 07:44:27)", async () => {

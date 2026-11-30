@@ -11,6 +11,8 @@ import {
   machinePicksFast,
   modelPresent,
   PARAKEET_FAST_MODEL,
+  PARAKEET_MODEL,
+  roomModelFor,
   slowStartsAfter,
   verifyPersonalModel,
   wakeModelFor,
@@ -141,6 +143,17 @@ describe("the wake path's model", () => {
     [["de"], "fast", null],
   ] as const)("%j with %s dictation asks for %o", (languages, speechModel, model) => {
     expect(wakeModelFor(languages, speechModel)).toBe(model);
+  });
+});
+
+describe("the model the Tessel's room is heard with here", () => {
+  it.each([
+    // His fast dictation pick misheard Tumble's far-field turns (30 Nov): the room gets v3; any other is dictation's.
+    ["fast", PARAKEET_MODEL],
+    ["v3", null],
+    ["personal", null],
+  ] as const)("%s dictation serves the room with %o", (speechModel, model) => {
+    expect(roomModelFor(speechModel)).toBe(model);
   });
 });
 

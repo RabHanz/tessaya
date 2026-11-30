@@ -513,6 +513,7 @@ import {
   modelPresent,
   PARAKEET_FAST_MODEL,
   PARAKEET_MODEL,
+  roomModelFor,
   personalModelsDir,
   verifyPersonalModel,
   SPEAKER_MODEL,
@@ -1923,17 +1924,32 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       NodeFS.mkdirSync(NodePath.dirname(tokenPath), { recursive: true });
       NodeFS.writeFileSync(tokenPath, token, { mode: 0o600 });
     }
+    const roomModel = () => roomModelFor(settings.speechModel);
     roomServer = startRoomRecognizer({
       host,
       token,
-      // His own voice comes first: dictating, a voice turn, or a retried recording.
-      busy: () => sidecarBusy || dictatingByVoice || retrying !== null,
+      // His own voice comes first: dictating, a voice turn, or a retried recording. The room's model not on disk yet:
+      // the room uses its own hosts.
+      busy: () => {
+        const model = roomModel();
+        return (
+          sidecarBusy ||
+          dictatingByVoice ||
+          retrying !== null ||
+          (model !== null && !modelPresent(modelsDir, model))
+        );
+      },
       transcribe: async (pcm) => {
         const dir = await NodeFS.promises.mkdtemp(NodePath.join(NodeOS.tmpdir(), "baton-room-"));
         const file = NodePath.join(dir, "room.wav");
+        const model = roomModel();
         try {
           await NodeFS.promises.writeFile(file, encodeWav(pcm));
-          return await side.transcribe(file, null, true);
+          return await side.transcribe(
+            file,
+            model === null ? null : NodePath.join(modelsDir, model.file),
+            true,
+          );
         } finally {
           await NodeFS.promises.rm(dir, { recursive: true, force: true });
         }
