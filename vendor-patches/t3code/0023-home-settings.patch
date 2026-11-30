@@ -1,12 +1,13 @@
 diff --git a/apps/mobile/src/Stack.tsx b/apps/mobile/src/Stack.tsx
-index 38eba55e812ed3b9463183acfb7c81e1181a69a0..4c5f66c737eb5a0e23161b8826ff878ff05da059 100644
+index 38eba55e812ed3b9463183acfb7c81e1181a69a0..89ab5016de8dd7516a2963e228b078c97d7410a8 100644
 --- a/apps/mobile/src/Stack.tsx
 +++ b/apps/mobile/src/Stack.tsx
-@@ -102,6 +102,20 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
+@@ -102,6 +102,21 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
  import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsClientStorageRouteScreen";
  import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
  import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
 +import { SettingsHomeRouteScreen } from "./features/settings/SettingsHomeRouteScreen";
++import { ApprovalsRouteScreen } from "./features/tessaya/approvals/ApprovalsRouteScreen";
 +import { SettingsHardwareRouteScreen } from "./features/settings/SettingsHardwareRouteScreen";
 +import { SettingsTeamRouteScreen } from "./features/settings/SettingsTeamRouteScreen";
 +import { SettingsCastRouteScreen } from "./features/settings/SettingsCastRouteScreen";
@@ -23,7 +24,7 @@ index 38eba55e812ed3b9463183acfb7c81e1181a69a0..4c5f66c737eb5a0e23161b8826ff878f
  import { SettingsAuthRouteScreen } from "./features/settings/SettingsAuthRouteScreen";
  import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
  import {
-@@ -217,6 +231,20 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
+@@ -217,6 +232,21 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
    ConnectOnboarding: msg("Set up {product}", { product: "T3 Connect" }),
    Connections: msg("Environments"),
    ConnectionsNew: msg("Add Environment"),
@@ -41,10 +42,11 @@ index 38eba55e812ed3b9463183acfb7c81e1181a69a0..4c5f66c737eb5a0e23161b8826ff878f
 +  SettingsActivity: msg("Activity"),
 +  SettingsMood: msg("Her mood"),
 +  SettingsPresence: msg("Presence"),
++  Approvals: msg("Approvals"),
  };
  
  // Thread settings keep the Duo's vertical bar so cancel, search, filter and confirm sit in the
-@@ -290,6 +318,76 @@ const SETTINGS_SCREENS = {
+@@ -290,6 +320,76 @@ const SETTINGS_SCREENS = {
      linking: "settings/provider-accounts",
      options: settingsPage(),
    }),
@@ -121,7 +123,20 @@ index 38eba55e812ed3b9463183acfb7c81e1181a69a0..4c5f66c737eb5a0e23161b8826ff878f
    SettingsEnvironmentMaintenance: createNativeStackScreen({
      screen: SettingsEnvironmentMaintenanceRouteScreen,
      linking: "settings/maintenance",
-@@ -865,7 +963,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
+@@ -843,6 +943,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
+       options: sheetRoute({ detent: 0.55, maxDetent: 0.7, androidFit: true }),
+     }),
+     ...SETTINGS_SCREENS,
++    // Her cards for his yes (the island and a card's notification open it).
++    Approvals: createNativeStackScreen({
++      screen: ApprovalsRouteScreen,
++      linking: "approvals",
++      options: settingsPage(),
++    }),
+     SettingsLegal: createNativeStackScreen({
+       screen: SettingsLegalRouteScreen,
+       linking: "settings/legal",
+@@ -865,7 +971,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
      ConnectionsNew: createNativeStackScreen({
        screen: ConnectionsNewRouteScreen,
        linking: "connections/new",

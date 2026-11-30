@@ -616,7 +616,7 @@ index f995c27fb6a94bcc3fa1b2e9ce9d432006ade0a1..bb0196b2978b2d8a43e7b0fb7b50df44
  
  const MCP_APPROVAL_CODE_PATTERN = new RegExp(
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index 7d68cb5114c068035d8a83efbb55feff552ebc0a..8d119b55a09a8e982d569688840a8ef1e56d0009 100644
+index 7d68cb5114c068035d8a83efbb55feff552ebc0a..9af3000f20d112085be7f60d009ec60248df069d 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
 @@ -1,7 +1,9 @@
@@ -629,7 +629,7 @@ index 7d68cb5114c068035d8a83efbb55feff552ebc0a..8d119b55a09a8e982d569688840a8ef1
    AuthEnvironmentMaintainScope,
    AuthOrchestrationOperateScope,
    AuthOrchestrationReadScope,
-@@ -112,6 +114,25 @@ const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThread
+@@ -112,6 +114,27 @@ const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThread
  const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
  const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
  
@@ -651,11 +651,13 @@ index 7d68cb5114c068035d8a83efbb55feff552ebc0a..8d119b55a09a8e982d569688840a8ef1
 +const DOOR_SET_NAME = "baton.door.setName";
 +/** His reaction to one pulse decision (`BATON_PULSE_WS_METHODS.react`): it changes what she raises. */
 +const PULSE_REACT = "baton.pulse.react";
++/** The phone inbox (`BATON_PHONE_WS_METHODS.call`): asks and card answers act, so operate, as the server says. */
++const PHONE_CALL = "baton.phone.call";
 +
  export function clientRpcRequiredScopes(
    method: string,
    input: unknown,
-@@ -137,6 +158,31 @@ export function clientRpcRequiredScopes(
+@@ -137,6 +160,32 @@ export function clientRpcRequiredScopes(
    if (method === WS_METHODS.guestShareCreate) {
      return [AuthAccessWriteScope, AuthOrchestrationReadScope];
    }
@@ -681,6 +683,7 @@ index 7d68cb5114c068035d8a83efbb55feff552ebc0a..8d119b55a09a8e982d569688840a8ef1
 +    return [AuthSettingsWriteScope];
 +  if (method === CAST_CALL || method === UPCOMING_CHANGE)
 +    return [AuthOrchestrationReadScope, AuthOrchestrationOperateScope];
++  if (method === PHONE_CALL) return [AuthOrchestrationOperateScope];
 +  if (method === UPCOMING_LIST) return [AuthOrchestrationReadScope];
 +  if (method === DOOR_NAMES) return [AuthAccessReadScope];
 +  if (method === DOOR_SET_NAME) return [AuthAccessWriteScope];
