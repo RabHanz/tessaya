@@ -54,6 +54,9 @@ import {
   run,
   sendFailure,
   sessionsDirs,
+  LIVE_COMMANDS,
+  forTerminal,
+  unknownCommand,
 } from "./baton-live-acp.mjs";
 import {
   parsePanePrompt,
@@ -1632,3 +1635,92 @@ NodeTest.test(
     NodeAssert.deepEqual(answerKeys(prompt, "Submit answers"), { keys: ["enter"], text: null });
   },
 );
+
+NodeTest.test(
+  "/mcp from a thread reconnects, the menu offers it, and an unknown command is said",
+  async () => {
+    const dir = NodeFS.mkdtempSync(
+      NodePath.join(process.env.TMPDIR ?? NodeOS.tmpdir(), "baton-live-acp-"),
+    );
+    const sessions = NodePath.join(dir, "sessions");
+    const cwd = NodePath.join(dir, "work");
+    NodeFS.mkdirSync(sessions);
+    NodeFS.mkdirSync(cwd);
+    const log = NodePath.join(dir, "herdr.log");
+    const herdr = NodePath.join(dir, "herdr");
+    NodeFS.writeFileSync(
+      herdr,
+      `#!/bin/sh\nprintf '%s\\n' "$*" >> ${log}\ncase "$*" in *" read "*) echo "● Unknown command: /foozle";; esac\n`,
+      { mode: 0o755 },
+    );
+    const sid = "21111111-2222-4333-8444-555555555555";
+    NodeFS.writeFileSync(
+      NodePath.join(sessions, `${process.pid}.json`),
+      JSON.stringify({
+        pid: process.pid,
+        sessionId: sid,
+        cwd,
+        kind: "interactive",
+        status: "idle",
+      }),
+    );
+    const child = NodeChildProcess.spawn(process.execPath, [AGENT], {
+      env: {
+        ...process.env,
+        BATON_CLAUDE_SESSIONS_DIR: sessions,
+        BATON_HERDR_BIN: herdr,
+        BATON_TEST_HERDR_PANE: "fab-x~p1",
+        T3CODE_THREAD_ID: "",
+        BATON_LIVE_COMMAND_READ_MS: "10",
+        BATON_LIVE_QUEUE_DIR: NodePath.join(dir, "queue"),
+      },
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    const replies = new Map();
+    const updates = [];
+    NodeReadline.createInterface({ input: child.stdout }).on("line", (line) => {
+      const message = JSON.parse(line);
+      if (message.id !== undefined) replies.get(message.id)?.(message);
+      else if (message.method === "session/update") updates.push(message.params.update);
+    });
+    const call = (id, method, params) =>
+      new Promise((resolve) => {
+        replies.set(id, resolve);
+        child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+      });
+    const text = (value) => [{ type: "text", text: value }];
+    try {
+      await call(1, "initialize", { protocolVersion: 1 });
+      await call(2, "session/resume", { sessionId: sid, cwd, mcpServers: [] });
+      await call(3, "session/prompt", { sessionId: sid, prompt: text("/mcp") });
+      await call(4, "session/prompt", { sessionId: sid, prompt: text("/mcp disable the-margin") });
+      await call(5, "session/prompt", { sessionId: sid, prompt: text("/foozle") });
+      const typed = NodeFS.readFileSync(log, "utf8")
+        .split("\n")
+        .filter((l) => l.includes(" prompt "));
+      NodeAssert.deepEqual(typed, [
+        "--session fab-x agent prompt p1 /mcp reconnect",
+        "--session fab-x agent prompt p1 /mcp disable the-margin",
+        "--session fab-x agent prompt p1 /foozle",
+      ]);
+      NodeAssert.deepEqual(
+        updates.find((u) => u.sessionUpdate === "available_commands_update")?.availableCommands,
+        LIVE_COMMANDS,
+      );
+      NodeAssert.deepEqual(
+        updates.filter((u) => u.sessionUpdate === "agent_message_chunk").map((u) => u.content.text),
+        ["Claude Code has no /foozle command, so nothing ran."],
+      );
+    } finally {
+      child.kill();
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+NodeTest.test("forTerminal rewrites only a bare /mcp", () => {
+  NodeAssert.equal(forTerminal(" /MCP "), "/mcp reconnect");
+  NodeAssert.equal(forTerminal("/mcp reconnect probe"), "/mcp reconnect probe");
+  NodeAssert.equal(forTerminal("what is /mcp"), "what is /mcp");
+  NodeAssert.equal(unknownCommand("/mcp reconnect", "● Unknown command: /mcpx"), null);
+});
