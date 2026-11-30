@@ -55,6 +55,14 @@ export const wakeModelFor = (
 ): DownloadableModel | null =>
   speechModel !== "fast" && englishOnly(languages) ? PARAKEET_FAST_MODEL : null;
 
+/**
+ * The model of its own the Tessel's room asks this computer's recogniser for, or null for dictation's. The fast model
+ * matches v3 on his desk mic, not on a Tessel across the room: on Tumble it heard "body to body" as "Gorge Board" and
+ * "come to my phone, can you do that?" as "come to my Canada" (30 Nov), where v3 had them right.
+ */
+export const roomModelFor = (speechModel: "v3" | "fast" | "personal"): DownloadableModel | null =>
+  speechModel === "fast" ? PARAKEET_MODEL : null;
+
 const englishOnly = (languages: ReadonlyArray<string>) =>
   languages.length > 0 && languages.every((code) => code.toLowerCase().split("-")[0] === "en");
 

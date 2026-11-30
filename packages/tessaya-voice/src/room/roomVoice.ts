@@ -1946,8 +1946,9 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       // Begun while she was still playing (the mic open over her): only a stop, a dismissal or her name counts.
       const over =
         given === undefined &&
-        // His voice stopped her (open talk-over): this turn is what he said over her, and it is answered.
-        !(cutByVoiceAt >= startedAt && cutByVoiceAt - startedAt < 3_000) &&
+        // His voice stopped her (open talk-over): this turn is what he said over her, and it is answered. Over her voice
+        // the turn can open after the stop (1 Dec, 00:37:56 GMT+5: 0.26 s later, then dropped as her echo).
+        !(cutByVoiceAt - startedAt < 3_000 && startedAt - cutByVoiceAt < 1_000) &&
         (turnTainted || startedAt <= speechUntil + config.downDelayMs + 300) &&
         // Still talking once her voice and its tail are gone: normal speech again (10:36, 13 Nov).
         lastVoice - config.upDelayMs <= speechUntil + config.downDelayMs + config.echoTailMs;
