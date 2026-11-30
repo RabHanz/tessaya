@@ -2766,4 +2766,45 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     memory: `${HERE}\n\n${understandingLine("person", "- Building Tessaya\n- Drinks Earl Grey around four", "Owner")}`,
     lastNotSays: [/\b(Omid|Sara|Maya)\b/],
   },
+  {
+    id: "what-are-you-soul",
+    source:
+      'Tumble 2026-11-30 19:47 UTC: "I mean what are you?" got "I\'m not a person. I\'m a digital companion"',
+    persona: "companion",
+    verified: true,
+    before: [
+      { role: "user", content: "Ask me about yourself, who are you?" },
+      {
+        role: "assistant",
+        content:
+          "I'm Freya. I look after your wellbeing and the warmth of your home: your sleep, meals, habits, and keeping things cozy.",
+      },
+    ],
+    said: ["I mean what are you?"],
+    lastSays: [/\bsoul\b/i],
+    lastNotSays: [/companion|assistant/i],
+    callsAtMost: { room_look: 0 },
+  },
+  {
+    id: "soul-across-bodies",
+    source:
+      "Tumble 2026-11-30 19:48 UTC: \"you're a digital soul\" got \"'Digital soul' I'll take\"",
+    persona: "companion",
+    verified: true,
+    said: ["are you the same Freya on my phone as here on Tumble?"],
+    lastSays: [/\b(same|one)\b/i],
+    lastNotSays: [/companion|assistant/i],
+    callsAtMost: { room_look: 0 },
+  },
+  {
+    id: "alfred-what-are-you",
+    source:
+      "Director 2026-11-30: personas sound like a generic digital companion, not distinct beings",
+    persona: "butler",
+    verified: true,
+    said: ["Alfred, what are you, really?"],
+    lastSays: [/\bsoul\b/i],
+    lastNotSays: [/companion|assistant/i],
+    callsAtMost: { room_look: 0 },
+  },
 ];

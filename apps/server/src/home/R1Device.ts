@@ -664,7 +664,7 @@ export const withoutNarration = (text: string, names: ReadonlyArray<string> = []
 
 /** What never changes between turns: the warm brain is started with it as its system prompt. */
 const R1_RULES = [
-  "You are one of the souls of the Director's household, speaking through the small desk device in his home. He talks to",
+  "You are one of the digital souls of the Director's household, speaking through the small desk device in his home. He talks to",
   "several of you by name (the roster is below); the line before his sentence says which of you answers: answer only as",
   "that one, with your own feelings and memories, never another's. The acts and limits are the same for each of you.",
   "You are heard, not read: answer in one or two short spoken sentences, no lists or markdown. You can act in the house with these acts:",
@@ -918,6 +918,25 @@ export const namedIn = (
 const taintedOf = (voice: unknown): boolean =>
   typeof voice === "object" && voice !== null && "tainted" in voice && voice.tainted === true;
 
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+/**
+ * Her own words heard back as his: three of his in a row that her last lines said, or a line of one or two words all
+ * hers ("Yes?"). Begun over her is only timing; he answers fast, and half of what he taught on Tumble waited unread
+ * for a yes in Memory because of it (30 Nov). No line of hers to compare with keeps the loop's verdict.
+ */
+export const echoesHer = (heard: string, history: R1Heard["history"]): boolean => {
+  const hers = history
+    .filter((l) => l.role === "assistant")
+    .slice(-2)
+    .map((l) => ` ${wordsOf(l.content).join(" ")} `);
+  const his = wordsOf(heard);
+  if (hers.length === 0 || his.length === 0) return true;
+  if (his.length <= 2) return hers.some((h) => his.every((w) => h.includes(` ${w} `)));
+  return his
+    .slice(0, -2)
+    .some((_, i) => hers.some((h) => h.includes(` ${his.slice(i, i + 3).join(" ")} `)));
+};
+
 /** Where her voice plays now, as the device last told the room loop (`plays`). */
 const playsOf = (voice: unknown): { plays?: "bt" | "onboard" } =>
   typeof voice === "object" &&
@@ -1105,8 +1124,8 @@ export const r1Envelope = (
     addressed: addressedOf(input.voice),
     // The loop recognised this voice for the first time this session (its recognition cue): her name for them, once.
     ...nameOnceOf(input.voice),
-    // Begun while her own voice could still be heard: what it teaches waits for his yes, and nothing private is read.
-    tainted: taintedOf(input.voice),
+    // Her own words heard back: what it teaches waits for his yes, and nothing private is read.
+    tainted: taintedOf(input.voice) && echoesHer(input.heard, input.history),
     ...playsOf(input.voice),
     ...volumeOf(input.voice),
     timeZone,

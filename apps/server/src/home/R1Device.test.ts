@@ -35,6 +35,7 @@ import {
   dictionaryEntries,
   limitResets,
   r1Data,
+  echoesHer,
   r1Envelope,
   r1Gather,
   peopleLines,
@@ -94,6 +95,32 @@ describe("R1Device", () => {
     expect(signedFrom("r1-a", "phone-p1", [])).toBe(false);
     expect(signedFrom("r1-a", "r1-b", ["phone-p1"])).toBe(false);
     expect(signedFrom("r1-a", undefined, ["phone-p1"])).toBe(false);
+  });
+
+  it("taints a turn begun over her only when it repeats her words", () => {
+    // 30 Nov 19:45 UTC on Tumble: he answered fast, and "cozy" was held for a yes he never saw.
+    const history = [
+      { role: "user", content: "As about the bedroom light, do you remember my preferences?" },
+      {
+        role: "assistant",
+        content: "Yes, you like your lighting fun and unusual rather than plain.",
+      },
+    ];
+    const over = (heard: string) =>
+      r1Envelope(
+        { heard, history, device: "r1-a", voice: { tainted: true } },
+        DEFAULT_OS_PACK,
+        undefined,
+      ).tainted;
+    expect(over("You got that backwards, I like my lighting cozy.")).toBe(false);
+    expect(over("No.")).toBe(false);
+    // Her words come back through the mic: a run of three, or a short line all hers.
+    expect(over("you like your lighting fun")).toBe(true);
+    expect(over("Yes,")).toBe(true);
+    expect(echoesHer("turn it on", [])).toBe(true);
+    expect(
+      r1Envelope({ heard: "No.", history, device: "r1-a" }, DEFAULT_OS_PACK, undefined).tainted,
+    ).toBe(false);
   });
 
   it("answers our test playback and the trusted test clone as a rehearsal, so nothing learns from them", () => {
