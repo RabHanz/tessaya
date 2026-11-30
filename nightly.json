@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-29T12:55:15.785Z",
-  "runUrl": "https://github.com/RabHanz/tessaya/actions/runs/46260139891",
+  "generatedAt": "2026-11-30T15:10:10.596Z",
+  "runUrl": "https://github.com/RabHanz/tessaya/actions/runs/46432357733",
   "versions": {
-    "main": "9d26202f08",
+    "main": "f8b038d320",
     "release": "baton-v0.1.190"
   },
   "checks": [
@@ -54,7 +54,7 @@
     {
       "name": "every Tessaya test",
       "ref": "main",
-      "result": "pass"
+      "result": "fail"
     }
   ]
 }
