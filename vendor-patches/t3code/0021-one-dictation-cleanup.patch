@@ -331,6 +331,44 @@ index 9798c471fb418f6d8aefcf4859af32e913772c15..46c58aa6389c2ad94e5f414254233260
      </SettingsPageContainer>
    );
  }
+diff --git a/apps/web/src/speech/voiceInputSession.ts b/apps/web/src/speech/voiceInputSession.ts
+index 577b26595efed753a85ac8ffce14868e78e4cda5..aa6858618105950a6f83f5dc5cc4cd18c0cca6d2 100644
+--- a/apps/web/src/speech/voiceInputSession.ts
++++ b/apps/web/src/speech/voiceInputSession.ts
+@@ -1,4 +1,5 @@
+ import {
++  cleanupDraftContext,
+   postProcessEnvironmentTranscript,
+   VoiceInputController,
+   voiceInputBlocksSubmission,
+@@ -88,18 +89,6 @@ type SessionKey = {
+ 
+ const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
+ 
+-function cleanupContext({ text, selection }: DraftInput): DraftInput {
+-  const limit = 1_024;
+-  const start = Math.max(0, Math.min(selection.start, text.length));
+-  const end = Math.max(start, Math.min(selection.end, text.length));
+-  const before = text.slice(Math.max(0, start - limit), start);
+-  const selected = text.slice(start, Math.min(end, start + limit));
+-  return {
+-    text: before + selected + text.slice(end, end + limit),
+-    selection: { start: before.length, end: before.length + selected.length },
+-  };
+-}
+-
+ /**
+  * The browser has one microphone, so every editor shares one dictation per destination. The
+  * recording belongs to the target that started it, not to whichever editor is mounted now.
+@@ -211,7 +200,7 @@ export class VoiceInputSession {
+         postProcessEnvironmentTranscript(
+           preferences.cleanupPrepared,
+           transcript,
+-          cleanupContext(options.draft),
++          cleanupDraftContext(options.draft),
+           preferences.cleanup,
+           () => hasAudioConsent() && preferences.cleanupGrant === readCleanupGrant(),
+         ),
 diff --git a/packages/client-runtime/src/state/sharedSettings.ts b/packages/client-runtime/src/state/sharedSettings.ts
 index 77dbddadb6bbbb4eede94b66bb423aacbc659326..476f2edf5a8d179817864197b0622dd3c7c8d7f2 100644
 --- a/packages/client-runtime/src/state/sharedSettings.ts
@@ -344,6 +382,27 @@ index 77dbddadb6bbbb4eede94b66bb423aacbc659326..476f2edf5a8d179817864197b0622dd3
  ] as const satisfies ReadonlyArray<keyof ServerSettings & keyof ServerSettingsPatch>;
  
  const SHARED_KEY_SET = new Set<string>(SHARED_SERVER_SETTING_KEYS);
+diff --git a/packages/client-runtime/src/voice-input/index.ts b/packages/client-runtime/src/voice-input/index.ts
+index d607b32aad355a9e70c1cbd8f7f9bdc2e89f043d..cc1284091c9947ac083360e6bd8b40696f3b3e5c 100644
+--- a/packages/client-runtime/src/voice-input/index.ts
++++ b/packages/client-runtime/src/voice-input/index.ts
+@@ -19,12 +19,16 @@ export {
+   getCloudSpeechModels,
+   requireCloudSpeechKey,
+   setCloudSpeechKey,
++  getDictationCleanupKeys,
++  setDictationCleanupKey,
++  testDictationCleanupKey,
+   transcribeCloudPcm,
+   getEnvironmentSpeechStatus,
+   getEnvironmentSpeechStreamUrl,
+   getSpeechModelDownloadOutcome,
+   installEnvironmentSpeechModel,
+   linkEnvironmentSpeechModels,
++  cleanupDraftContext,
+   postProcessEnvironmentTranscript,
+   removeEnvironmentSpeechModel,
+   selectEnvironmentSpeechModel,
 diff --git a/packages/shared/src/serverSettings.test.ts b/packages/shared/src/serverSettings.test.ts
 index 9836fe10fc77f382cfdc37562403d44c75cc61a0..8d3251e73cda415b2c32b824c64ba9be09f32b79 100644
 --- a/packages/shared/src/serverSettings.test.ts
