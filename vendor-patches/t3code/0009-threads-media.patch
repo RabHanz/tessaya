@@ -782,6 +782,38 @@ index d05bbdcf325570f29e2770b35ab3f46e9f37a56d..372133d5aee8aa69a80b2732d2f8d999
        );
        expect(live?.groupId).toBe("work-group:work-entry-0");
        const details = rows.filter((row) => row.kind === "work");
+diff --git a/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx b/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx
+index e8de8f6bb55749bcfddae18037b8494cf37bf1a0..aebc11c8ba5e490cdafeb622117aceca7ee5c2ee 100644
+--- a/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx
++++ b/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx
+@@ -2586,21 +2586,17 @@ describe("MessagesTimeline attachments", () => {
+         />
+       </TimelineRowCtx>,
+     );
+-    const frame = await vi.waitFor(() => {
+-      const element = screen.container.querySelector<HTMLElement>(
+-        '[data-image-gallery] [role="alert"]',
+-      );
++    // Tessaya: a picture that will not load is one quiet line, not a frame (f0ff43376d).
++    const line = await vi.waitFor(() => {
++      const element = [
++        ...screen.container.querySelectorAll<HTMLElement>("[data-image-gallery] span"),
++      ].find((span) => span.textContent?.startsWith("Image unavailable"));
+       expect(element).toBeTruthy();
+       return element!;
+     });
+-    const size = await vi.waitFor(() => {
+-      const rect = frame.getBoundingClientRect();
+-      expect(rect.width).toBeGreaterThan(0);
+-      return rect;
+-    });
++    const size = line.getBoundingClientRect();
+     expect(size.height).toBeLessThanOrEqual(161);
+     expect(size.width).toBeLessThanOrEqual(285);
+-    expect(Math.abs(size.width / size.height - 16 / 9)).toBeLessThan(0.02);
+   });
+ 
+   it("holds a loading frame for an image a running Read is opening, then shows the image", async () => {
 diff --git a/apps/web/src/components/chat/MessagesTimeline.logic.test.ts b/apps/web/src/components/chat/MessagesTimeline.logic.test.ts
 index 20836067c110a9fc4b0904672de3e8e9c7c85012..ec762b55df0c1c808cfc1fe6b6374ab1edd1b996 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.logic.test.ts

@@ -2586,21 +2586,17 @@ describe("MessagesTimeline attachments", () => {
         />
       </TimelineRowCtx>,
     );
-    const frame = await vi.waitFor(() => {
-      const element = screen.container.querySelector<HTMLElement>(
-        '[data-image-gallery] [role="alert"]',
-      );
+    // Tessaya: a picture that will not load is one quiet line, not a frame (f0ff43376d).
+    const line = await vi.waitFor(() => {
+      const element = [
+        ...screen.container.querySelectorAll<HTMLElement>("[data-image-gallery] span"),
+      ].find((span) => span.textContent?.startsWith("Image unavailable"));
       expect(element).toBeTruthy();
       return element!;
     });
-    const size = await vi.waitFor(() => {
-      const rect = frame.getBoundingClientRect();
-      expect(rect.width).toBeGreaterThan(0);
-      return rect;
-    });
+    const size = line.getBoundingClientRect();
     expect(size.height).toBeLessThanOrEqual(161);
     expect(size.width).toBeLessThanOrEqual(285);
-    expect(Math.abs(size.width / size.height - 16 / 9)).toBeLessThan(0.02);
   });
 
   it("holds a loading frame for an image a running Read is opening, then shows the image", async () => {
