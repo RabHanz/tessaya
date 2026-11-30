@@ -107,7 +107,7 @@ network access turned on.
 **Wi-Fi order.** Hardware → **Wi-Fi and hubs** lists the networks the Tessel knows, first choice first. It joins the first
 one in range and moves back up when a higher one returns, only while it is idle. Reorder or forget them there, or by
 voice: "use my hotspot first", "put home Wi-Fi back on top", "forget the hotspot", "what Wi-Fi are you on?". Changes by
-voice need your verified voice or a yes on your phone. Add a network with its password in Settings or on the Tessel's
+voice need your verified voice or a yes on your desktop. Add a network with its password in Settings or on the Tessel's
 setup page, never by voice: tick **Phone hotspot** for a hotspot, and **Only save as a backup** to keep the network it is
 on.
 
@@ -143,7 +143,7 @@ window; once the Tessel rests, Tessaya answers again.
 it in its own thread, where the worker writes a plan and starts nothing until you agree. She says on that Tessel when the
 plan is ready and when the job is done or needs you, outside quiet hours (22:00 to 08:00 on the house's clock) and at
 most three times an hour. Say "go ahead", pass on changes, split it across the team, stop it or try it again by
-voice; these need your recognised voice. Putting a job on a schedule always asks for a yes on your phone first.
+voice; these need your recognised voice. Putting a job on a schedule always asks for a yes on your desktop first.
 
 **Buttons** (firmware 3.32 and later). Some presses are the Tessel's own and cannot change: S2 tap starts or stops
 talking, holding S2 is push-to-talk, a long S2 press wakes it, a tap on its head stops her while she speaks, and holding

@@ -17,7 +17,7 @@ import { TessayaDesktopSettings } from "./TessayaDesktopSettings.ts";
 import { TessayaHousehold } from "./TessayaHousehold.ts";
 import { TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
 import { TurnOrigin } from "./TurnOrigin.ts";
-import { PROMPT_EXPIRED, type PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
+import { CARD_PLACE, PROMPT_EXPIRED, type PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
 import { approvalRefusal } from "@t3tools/tessaya-shared/trust";
 import { DEVICE } from "@t3tools/tessaya-shared/productNames";
 
@@ -524,7 +524,7 @@ interface Asking {
 }
 
 const askedLine = (changed: string) =>
-  `Sent to the Director's phone for a yes: ${changed}. Nothing changes until he says yes.`;
+  `Sent to the Director's ${CARD_PLACE} for a yes: ${changed}. Nothing changes until he says yes.`;
 
 /** One change checked: done, refused or failed as a SettingSet, or an Asking that needs his yes. */
 const prepare = Effect.fn("SettingsVoice.prepare")(function* (input: {
@@ -698,7 +698,7 @@ export const setSettings = Effect.fn("SettingsVoice.setMany")(function* (input: 
               now: r.now,
               line:
                 asks.length > 1
-                  ? `On one card to the Director's phone with the others: ${r.changed}. Nothing changes until he says yes.`
+                  ? `On one card to the Director's ${CARD_PLACE} with the others: ${r.changed}. Nothing changes until he says yes.`
                   : askedLine(r.changed),
             },
     ),
@@ -738,7 +738,7 @@ export const answerBatch = Effect.fn("SettingsVoice.answerBatch")(function* (
           risky: batch.needs === "cloud-approve",
           approver: { member, role: "owner", assurance },
         });
-  if (refusal !== null) return { ok: false, line: `${refusal} It is still on his phone.` };
+  if (refusal !== null) return { ok: false, line: `${refusal} It is still on his ${CARD_PLACE}.` };
   const household = yield* Effect.serviceOption(TessayaHousehold);
   const grants =
     member === null || Option.isNone(household) ? null : yield* household.value.grantsOf(member);

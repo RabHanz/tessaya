@@ -2,6 +2,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import { CARD_PLACE } from "@t3tools/tessaya-shared/phoneRelay";
 
 import { TessayaRuntime } from "../../../tessaya/TessayaRpcHandlers.ts";
 import { TurnOrigin } from "../../../tessaya/TessayaTurn.ts";
@@ -105,9 +106,8 @@ export const make = Effect.gen(function* () {
             store: s.store,
             class: s.class,
           }));
-          const elsewhere = (yield* fromPeers("settings_find", { text })).flatMap(
-            ({ on, value }) =>
-              Array.isArray(value) ? value.map((entry) => ({ ...(entry as object), on })) : [],
+          const elsewhere = (yield* fromPeers("settings_find", { text })).flatMap(({ on, value }) =>
+            Array.isArray(value) ? value.map((entry) => ({ ...(entry as object), on })) : [],
           );
           return [...here, ...elsewhere];
         }),
@@ -143,7 +143,7 @@ export const make = Effect.gen(function* () {
                 ? "changes at once"
                 : entry.class === "never"
                   ? "never by voice"
-                  : "waits for his yes on his phone",
+                  : `waits for his yes on his ${CARD_PLACE}`,
           })),
         ),
       ),

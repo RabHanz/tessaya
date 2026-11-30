@@ -129,7 +129,7 @@ describe("R1Device", () => {
       spokenReply("Done, the light is off.", [{ ok: true, status: "done", line: "Done" }]),
     ).toBe("Done, the light is off.");
     expect(spokenReply("Unlocked!", [{ ok: true, status: "asked", line: "Sent" }])).toBe(
-      "I've sent that to your phone. It happens when you say yes there.",
+      "I've sent that to your desktop. It happens when you say yes there.",
     );
     expect(
       spokenReply("Done.", [

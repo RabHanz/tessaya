@@ -7,6 +7,7 @@
 import type { Assurance } from "@t3tools/tessaya-shared/household";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -64,12 +65,26 @@ const stepUpLevel = (done: StepUpDone, heldOn: string, from: string): Assurance 
 
 /** A held act with no card is let go after this; one with a card when the card expires unanswered. */
 const HELD_MS = 120_000;
+/**
+ * How long `holdBriefly` waits for the vessel: one that already knows the voice settles at once (30 Nov, 19:41 UTC: in
+ * 240 ms, while she told him the move waited for his yes on his phone and it had already failed).
+ */
+const SETTLE_MS = 1_500;
 
 export class StepUps extends Context.Service<
   StepUps,
   {
     /** Holds the act: the vessel is told and the phone gets a card; the act id comes back. */
     readonly hold: (act: HeldAct) => Effect.Effect<string>;
+    /**
+     * Holds the act and gives the vessel a moment to settle it: `ran` is its outcome when it ran in that moment, so her
+     * answer is what happened. Otherwise it still waits, and `late` gets the outcome whenever it runs.
+     */
+    readonly holdBriefly: <A>(
+      act: Omit<HeldAct, "run">,
+      run: (raised: Parameters<HeldRun>[0]) => Effect.Effect<A>,
+      late: (outcome: A) => Effect.Effect<void>,
+    ) => Effect.Effect<{ readonly id: string; readonly ran: Option.Option<A> }>;
     /** The vessel's answer, from the device that sent it: whether the act ran. */
     readonly settle: (device: string, done: StepUpDone) => Effect.Effect<boolean>;
     /** The vessel's owner (the device broker) is told of each held act, to ask on that device. */
@@ -168,8 +183,37 @@ const make = Effect.gen(function* () {
     return true;
   });
 
+  const holdBriefly = Effect.fn("StepUps.holdBriefly")(function* <A>(
+    act: Omit<HeldAct, "run">,
+    run: (raised: Parameters<HeldRun>[0]) => Effect.Effect<A>,
+    late: (outcome: A) => Effect.Effect<void>,
+  ) {
+    const settled = yield* Deferred.make<A>();
+    let answered = false;
+    const id = yield* hold({
+      ...act,
+      run: (raised) =>
+        Effect.flatMap(run(raised), (a) =>
+          answered ? late(a) : Effect.asVoid(Deferred.succeed(settled, a)),
+        ),
+    });
+    // Only a card's yes releases a card act, so there is nothing to wait for.
+    const quick =
+      act.card === true
+        ? Option.none<A>()
+        : yield* Deferred.await(settled).pipe(Effect.timeoutOption(`${SETTLE_MS} millis`));
+    answered = true;
+    // It may have run between the timeout and here; then it is still this answer's, not a late one.
+    const ran =
+      Option.isNone(quick) && Deferred.isDoneUnsafe(settled)
+        ? Option.some(yield* Deferred.await(settled))
+        : quick;
+    return { id, ran };
+  });
+
   return StepUps.of({
     hold,
+    holdBriefly,
     settle,
     listen: Effect.fn("StepUps.listen")(function* (
       onHold: (device: string, act: string) => Effect.Effect<void>,

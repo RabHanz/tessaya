@@ -27,6 +27,7 @@ import {
   WAKE_WORD,
 } from "@t3tools/tessaya-shared/assistantPrompt";
 import { recordText } from "@t3tools/tessaya-shared/audit";
+import { CARD_PLACE } from "@t3tools/tessaya-shared/phoneRelay";
 import { clockLine, clockStyleOf } from "@t3tools/tessaya-shared/brain";
 import type { SpeakerLike } from "@t3tools/tessaya-shared/privateMemory";
 import { memberOfSpeaker, OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
@@ -452,7 +453,7 @@ export interface ReplyWords {
   readonly couldnt: (what: string) => string;
 }
 const PLAIN_REPLY_WORDS: ReplyWords = {
-  sentPhone: "I've sent that to your phone. It happens when you say yes there.",
+  sentPhone: `I've sent that to your ${CARD_PLACE}. It happens when you say yes there.`,
   couldnt: (what) => `I couldn't: ${what}`,
 };
 const MARK = "\u0001";
@@ -1625,7 +1626,7 @@ const r1Turn = Effect.fn("R1Device.turn")(function* (input: R1Heard) {
 export const LOOK: RoomTool = {
   name: "room_look",
   description:
-    'Take one picture with the camera on this desk device and see it. Only when he asks you in this sentence to look ("what do you see", "who\'s in the room", "read this"); never on your own, never to check who is there. When his voice was not recognised, the picture first waits for his yes on his phone; say so.',
+    'Take one picture with the camera on this desk device and see it. Only when he asks you in this sentence to look ("what do you see", "who\'s in the room", "read this"); never on your own, never to check who is there. When his voice was not recognised, the picture first waits for his yes on his desktop; say so.',
   input_schema: {
     type: "object",
     properties: { why: { type: "string", description: "His request, in his words." } },

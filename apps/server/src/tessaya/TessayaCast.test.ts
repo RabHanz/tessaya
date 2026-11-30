@@ -138,6 +138,23 @@ it.effect(
   },
 );
 
+it.effect('names a body by its kind when he has one of it: "move to my phone"', () => {
+  const { devices, layer } = setup();
+  devices.push(device("phone-iphone13", "phone", "iPhone 13", "owner") as never);
+  return Effect.gen(function* () {
+    const cast = yield* TessayaCast;
+    // 30 Nov 19:41 UTC: "There is no body called phone." while she told him the move waited on his yes.
+    yield* cast.call({ op: "call", body: "phone", persona: "alfred", stay: false }, true);
+    expect(yield* cast.wearing("phone-iphone13")).toBe("butler");
+    // Two of a kind is no answer: he names which.
+    devices.push(device("phone-pixel", "phone", "Pixel", "owner") as never);
+    const two = yield* Effect.flip(
+      cast.call({ op: "call", body: "phone", persona: "alfred", stay: false }, true),
+    );
+    expect(two).toBe("There is no body called phone.");
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("never moves a body for an unverified voice, so a false wake can't re-home it", () => {
   const { layer } = setup();
   return Effect.gen(function* () {

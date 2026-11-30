@@ -16,6 +16,7 @@ import { faceFor, isEmotion, VESSELS } from "./expressionMap.ts";
 import POOL from "./expressionPool.json" with { type: "json" };
 import { isGreeting } from "./agentPrompt.ts";
 import { isNarration } from "./narration.ts";
+import { CARD_PLACE } from "./phoneRelay.ts";
 
 export interface LineSpec {
   /** Today's line: what plays with `tessayaExpression` off, and when nothing better passes the guard. Empty: silence. */
@@ -142,10 +143,11 @@ export const LINE_EVENTS = {
     mood: "happy",
     gesture: "nodSmall",
   }),
+  // The event keeps its old name; the card waits where CARD_PLACE says (30 Nov: no cards in his phone app).
   "ok.sentphone": spec(
-    "I've sent that to your phone. It happens when you say yes there.",
-    "What he asked needs his yes on his phone first; nothing happens until he taps yes there.",
-    { required: ["phone", "yes"], maxWords: 16, mood: "steady", gesture: "nodSmall" },
+    `I've sent that to your ${CARD_PLACE}. It happens when you say yes there.`,
+    `What he asked needs his yes on his ${CARD_PLACE} first; nothing happens until he taps yes there.`,
+    { required: [CARD_PLACE, "yes"], maxWords: 16, mood: "steady", gesture: "nodSmall" },
   ),
   "persona.switch": spec(
     "{persona} here.",
