@@ -65,8 +65,8 @@ describe("the room's recogniser on this computer", () => {
     c.ws.send(JSON.stringify({ cmd: "end" }));
     const m = await c.next();
     expect(m).toMatchObject({ ev: "text", text: "turn on the study light", pieces: 1 });
-    expect(got[0]!.length).toBe(70_004);
-    expect(Array.from(got[0]!.subarray(0, 4))).toEqual([1, 2, 3, 4]);
+    expect(got.at(-1)!.length).toBe(70_004);
+    expect(Array.from(got.at(-1)!.subarray(0, 4))).toEqual([1, 2, 3, 4]);
     c.ws.close();
     s.room.close();
   });
@@ -82,6 +82,30 @@ describe("the room's recogniser on this computer", () => {
     expect(await c.next()).toEqual({ ev: "health", queue: BUSY_QUEUE, busy: true });
     c.ws.send(JSON.stringify({ cmd: "begin" }));
     expect(await c.next()).toEqual({ ev: "error", message: "busy" });
+    c.ws.close();
+    s.room.close();
+  });
+
+  it("loads its model as it starts and says busy until then, so the room's first turn never waits for the load", async () => {
+    let loaded: () => void = () => undefined;
+    const calls: Int16Array[] = [];
+    const s = serve(
+      () => false,
+      (pcm) => {
+        calls.push(pcm);
+        return new Promise((r) => (loaded = () => r("")));
+      },
+    );
+    await s.room.ready;
+    expect(calls).toHaveLength(1);
+    const c = await connect(s.port());
+    c.ws.send(JSON.stringify({ cmd: "health" }));
+    expect(await c.next()).toMatchObject({ ev: "health", queue: BUSY_QUEUE, busy: true });
+    loaded();
+    await Promise.resolve();
+    await Promise.resolve();
+    c.ws.send(JSON.stringify({ cmd: "health" }));
+    expect(await c.next()).toMatchObject({ ev: "health", queue: 0, busy: false });
     c.ws.close();
     s.room.close();
   });

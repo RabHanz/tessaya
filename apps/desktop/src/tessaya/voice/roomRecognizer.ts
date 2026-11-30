@@ -15,6 +15,13 @@ export const ROOM_RECOGNIZER_PORT = 8797;
 const MAX_SAMPLES = 120 * 16_000;
 /** What health reports while he is using voice here, so the room picks another recogniser. */
 export const BUSY_QUEUE = 9;
+/**
+ * How often the room's model is used while this serves the room: under the helper's ten idle minutes, so a Tessel's
+ * first turn after a restart or a quiet spell never waits for it to load (v3 took 44 s cold on his laptop, 1 Dec).
+ */
+export const KEEP_WARM_MS = 5 * 60_000;
+/** Faint noise, as the room loop's own probe sends. */
+const WARM_PCM = Int16Array.from({ length: 9_600 }, (_, i) => ((i * 7919) % 401) - 200);
 
 /** This computer's Tailscale address (the shared range Tailscale assigns from, RFC 6598), or null off his tailnet. */
 export const tailnetAddress = (
@@ -192,11 +199,30 @@ export const startRoomRecognizer = (options: RoomRecognizerOptions) => {
     socket.on("close", gone);
     socket.on("error", gone);
   });
+  // Loaded now and kept: while it loads, health says busy, so the room's turns go to another recogniser meanwhile.
+  const warm = () => {
+    if (working || options.busy()) return;
+    working = true;
+    const started = Date.now();
+    void options
+      .transcribe(WARM_PCM)
+      .then(
+        () => options.log?.(`room recogniser warm in ${Date.now() - started} ms`),
+        () => undefined,
+      )
+      .finally(() => {
+        working = false;
+      });
+  };
+  warm();
+  const keepWarm = setInterval(warm, KEEP_WARM_MS);
+  keepWarm.unref();
   const ready = new Promise<void>((resolve) => server.once("listening", () => resolve()));
   server.listen(options.port ?? ROOM_RECOGNIZER_PORT, options.host);
   server.on("error", (error) => options.log?.(`room recogniser: ${error.message}`));
   return {
     close: () => {
+      clearInterval(keepWarm);
       for (const s of sockets) s.destroy();
       server.close();
     },

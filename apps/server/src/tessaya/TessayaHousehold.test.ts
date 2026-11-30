@@ -38,6 +38,7 @@ import {
   HouseholdCaller,
   TessayaHousehold,
   answerCardAsCaller,
+  homeCallerScopes,
   layer as householdLayer,
 } from "./TessayaHousehold.ts";
 import * as TessayaPresence from "./TessayaPresence.ts";
@@ -105,6 +106,30 @@ const run = <A, E>(
 ) => Effect.provide(effect, stackWith(answer));
 
 describe("TessayaHousehold", () => {
+  test("his other servers reach the home's routes with their link's token; any other MCP client does not", () =>
+    run(
+      null,
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const bearer = (token: string | null) =>
+          ({
+            headers: token === null ? {} : { authorization: `Bearer ${token}` },
+            cookies: {},
+          }) as unknown as Parameters<typeof homeCallerScopes>[1];
+        const issue = (peerLink: boolean) =>
+          auth.issueMcpClientSession({
+            label: "laptop",
+            access: "full-access",
+            peerLink,
+            client: { deviceType: "bot" },
+          });
+        const link = yield* issue(true);
+        assert.include((yield* homeCallerScopes(auth, bearer(link.token))) ?? [], "settings:write");
+        assert.isNull(yield* homeCallerScopes(auth, bearer((yield* issue(false)).token)));
+        assert.isNull(yield* homeCallerScopes(auth, bearer(null)));
+      }),
+    ));
+
   test("only a vessel's own proven turn may file a voiceprint", () =>
     run(
       null,
