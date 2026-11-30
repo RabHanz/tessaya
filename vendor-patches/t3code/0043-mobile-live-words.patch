@@ -16,7 +16,7 @@ index 6e5a83de1eba45bdb67ea9e738fa8ded0ea70263..f04d29cd7f547e41abc3ec74267ec160
  vi.mock("../../state/preferences", async () => {
    const { AsyncResult, Atom } = await import("effect/reactivity");
 diff --git a/apps/mobile/src/features/voice-input/VoiceInputProvider.tsx b/apps/mobile/src/features/voice-input/VoiceInputProvider.tsx
-index 882191260a8cdb0ade070c3e9ad8640eea595fd6..d67a43fcb23dbf08539d954a861219569b8f9be5 100644
+index 882191260a8cdb0ade070c3e9ad8640eea595fd6..6f2878a35d0c91ece272e1b8050d13318db1666a 100644
 --- a/apps/mobile/src/features/voice-input/VoiceInputProvider.tsx
 +++ b/apps/mobile/src/features/voice-input/VoiceInputProvider.tsx
 @@ -24,6 +24,7 @@ import {
@@ -47,6 +47,31 @@ index 882191260a8cdb0ade070c3e9ad8640eea595fd6..d67a43fcb23dbf08539d954a86121956
      onStatus: (status: RecordingStatus) => {
        session.controller.handleRecorderStatus({
          isFinished: status.isFinished,
+@@ -126,6 +133,9 @@ export const voiceInputAtom = Atom.make((get) => {
+       const transcriber = registry.get(localVoiceTranscriberAtom);
+       return transcriber === "checking" ? null : transcriber;
+     },
++    // A failed clean-up still lands his words as heard (the controller falls back to the raw transcript).
++    postProcess: (transcript, { signal, draft }) =>
++      registry.get(voiceRouteAtom)?.postProcess?.(transcript, draft, signal) ?? null,
+     requestPermission: permission.requestPermission,
+     configureRecording: async () => {
+       const token = acquireAudioSession("recording");
+@@ -176,11 +186,14 @@ export const voiceInputAtom = Atom.make((get) => {
+ export function useGlobalVoiceInput() {
+   const { session, audioLevels } = useAtomValue(voiceInputAtom);
+   const isTranscriberAvailable = useAtomValue(voiceInputAvailableAtom);
++  // Which recogniser hears him, so the composer can say so; "phone" is the phone's own (the fallback).
++  const ear = useAtomValue(voiceRouteAtom)?.ear ?? "phone";
+   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+   return {
+     ...snapshot,
+     isAvailable: isTranscriberAvailable || getNativeShowcaseScene() !== null,
+     audioLevels,
++    ear,
+     isBusy: voiceInputBlocksSubmission(snapshot.state),
+     session,
+     stop: () => session.controller.stop(),
 diff --git a/apps/mobile/src/features/voice-input/environmentTranscriber.ts b/apps/mobile/src/features/voice-input/environmentTranscriber.ts
 index 3f51516d09121e07438b5e1983fcf7e38cd8e2c9..bf13b3800bea33cca8c63d0d869cbbb53c26990e 100644
 --- a/apps/mobile/src/features/voice-input/environmentTranscriber.ts
@@ -83,31 +108,113 @@ index 48ef107506d8c8ec2775d37a6778e87c1a381d69..438b87690550bb7baa66b7412435c760
  export interface VoiceRecordingInput {
    readonly uid: string;
 diff --git a/apps/mobile/src/features/voice-input/voiceDestination.test.ts b/apps/mobile/src/features/voice-input/voiceDestination.test.ts
-index d5baf1d1c85870ef59074b9528d2bcf719414c4f..86786165af427b13164cb680ff375a48e66b6182 100644
+index d5baf1d1c85870ef59074b9528d2bcf719414c4f..3bb68bc1aa57d5e76fa50f25b669bc71a0ddb853 100644
 --- a/apps/mobile/src/features/voice-input/voiceDestination.test.ts
 +++ b/apps/mobile/src/features/voice-input/voiceDestination.test.ts
-@@ -132,7 +132,7 @@ it("keeps local as the default and never reuses consent for an offline or resele
+@@ -45,6 +45,10 @@ vi.mock("../../lib/protectedData", () => ({ whenProtectedDataAvailable: async ()
+ vi.mock("../../connection/runtime", async () => ({
+   connectionAtomRuntime: Atom.runtime((await import("effect/http")).FetchHttpClient.layer),
+ }));
++const her = vi.hoisted(() => ({ id: null as string | null }));
++vi.mock("../../state/tessayaHousehold", async () => ({
++  tessayaEnvironmentIdAtom: (await import("effect/reactivity")).Atom.make(() => her.id),
++}));
+ vi.mock("../../state/presentation", () => ({
+   environmentPresentations: {
+     presentationAtom: Atom.family((id: string) => {
+@@ -55,6 +59,7 @@ vi.mock("../../state/presentation", () => ({
+           environment: {
+             capabilities: { voiceTranscription: true, cloudVoiceTranscription: true },
+           },
++          settings: { dictationCleanup: { enabled: id === "her-server" } },
+         },
+       });
+     }),
+@@ -132,7 +137,12 @@ it("keeps local as the default and never reuses consent for an offline or resele
      expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
      expect(mocks.probe).not.toHaveBeenCalled();
      chooseVoiceDestination(EnvironmentId.make("offline"));
 -    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({ transcriber: null });
-+    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({ live: true, transcriber: null });
++    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({
++      live: true,
++      ear: "environment",
++      transcriber: null,
++      postProcess: null,
++    });
      const host = EnvironmentId.make("my-server");
      chooseVoiceDestination(host);
      const first = appAtomRegistry.get(voiceRouteAtom)?.transcriber;
+@@ -259,3 +269,42 @@ it("a late cloud key save cannot override a newer destination choice", () => {
+     appAtomRegistry.reset();
+   }
+ });
++
++it("hears him with her ear and cleans up there until he chooses another, and falls back to the phone when she is away", async () => {
++  her.id = "her-server";
++  appAtomRegistry.reset();
++  const unmount = appAtomRegistry.mount(voiceRouteAtom);
++  try {
++    const route = appAtomRegistry.get(voiceRouteAtom)!;
++    expect(route.ear).toBe("tessaya");
++    expect(route.transcriber).toBeTruthy();
++    mocks.fetch.mockReset();
++    mocks.fetch.mockResolvedValueOnce(Response.json({ text: "Cleaned." }));
++    const draft = {
++      ownerKey: "composer",
++      text: "x".repeat(2_000),
++      selection: { start: 2_000, end: 2_000 },
++    };
++    await expect(route.postProcess!("cleaned", draft, new AbortController().signal)).resolves.toBe(
++      "Cleaned.",
++    );
++    const [url, init] = mocks.fetch.mock.lastCall!;
++    expect(new URL(String(url)).pathname).toBe("/api/voice/post-process");
++    // Only the draft near the caret leaves the phone.
++    expect(JSON.parse(String(init?.body)).draft.text).toHaveLength(1_024);
++    chooseVoiceDestination(EnvironmentId.make("my-server"));
++    expect(appAtomRegistry.get(voiceRouteAtom)).toMatchObject({
++      ear: "environment",
++      postProcess: null,
++    });
++    chooseVoiceDestination(null);
++    her.id = "offline";
++    appAtomRegistry.reset();
++    expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
++  } finally {
++    unmount();
++    her.id = null;
++    mocks.fetch.mockReset();
++    appAtomRegistry.reset();
++  }
++});
 diff --git a/apps/mobile/src/features/voice-input/voiceDestination.ts b/apps/mobile/src/features/voice-input/voiceDestination.ts
-index 1a1c1e9396175faf5c3b466fd867306bdc0691d6..85ca6b0a0136f9f3a9a657bd64c8dc60d8aa8813 100644
+index 1a1c1e9396175faf5c3b466fd867306bdc0691d6..3028f778fe15da245d0f0aa491ba03fe4c3ea760 100644
 --- a/apps/mobile/src/features/voice-input/voiceDestination.ts
 +++ b/apps/mobile/src/features/voice-input/voiceDestination.ts
-@@ -16,6 +16,7 @@ import {
+@@ -10,14 +10,18 @@ import {
+   type VoiceTranscriptionDestination,
+ } from "@t3tools/contracts";
+ import {
++  cleanupDraftContext,
+   getEnvironmentSpeechModels,
+   getCloudSpeechKeys,
+   getCloudSpeechModels,
    requireCloudSpeechKey,
    transcribeCloudPcm,
    getEnvironmentSpeechStatus,
 +  getEnvironmentSpeechStreamUrl,
++  postProcessEnvironmentTranscript,
    transcribeEnvironmentPcm,
    VoiceTranscriptionError,
++  type VoiceDraftSnapshot,
  } from "@t3tools/client-runtime/voice-input";
-@@ -34,6 +35,7 @@ import { environmentSession, sessionHasScope } from "../../state/session";
+ import { FetchHttpClient, type HttpClient } from "effect/http";
+ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+@@ -31,9 +35,11 @@ import { fetch as expoFetch } from "expo/fetch";
+ import { appAtomRegistry } from "../../state/atom-registry";
+ import { environmentPresentations } from "../../state/presentation";
+ import { environmentSession, sessionHasScope } from "../../state/session";
++import { tessayaEnvironmentIdAtom } from "../../state/tessayaHousehold";
  import { connectionAtomRuntime } from "../../connection/runtime";
  import { uuidv4 } from "../../lib/uuid";
  import { createEnvironmentTranscriber } from "./environmentTranscriber";
@@ -115,7 +222,7 @@ index 1a1c1e9396175faf5c3b466fd867306bdc0691d6..85ca6b0a0136f9f3a9a657bd64c8dc60
  import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
  
  const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAlive);
-@@ -175,6 +177,8 @@ function environmentTranscriber(
+@@ -175,6 +181,8 @@ function environmentTranscriber(
          : "auto";
      },
      decode: (uri) => {
@@ -124,7 +231,7 @@ index 1a1c1e9396175faf5c3b466fd867306bdc0691d6..85ca6b0a0136f9f3a9a657bd64c8dc60
        if (!native?.decodeRecording)
          throw new VoiceTranscriptionError({
            code: "unavailable",
-@@ -182,6 +186,17 @@ function environmentTranscriber(
+@@ -182,6 +190,17 @@ function environmentTranscriber(
          });
        return native.decodeRecording(uri);
      },
@@ -142,12 +249,80 @@ index 1a1c1e9396175faf5c3b466fd867306bdc0691d6..85ca6b0a0136f9f3a9a657bd64c8dc60
      upload: async (pcm, signal) =>
        (
          await runSpeech(
-@@ -256,6 +271,8 @@ export const voiceRouteAtom = Atom.make((get) => {
+@@ -245,17 +264,44 @@ export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
+   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
+ );
+ 
++/** Which recogniser hears him: hers (his model, his words), another environment's, a cloud provider's, or the phone's own. */
++export type VoiceEar = "tessaya" | "environment" | "cloud";
++
+ // null selects on-device; a grant with no usable transcriber must never fall back.
+ export const voiceRouteAtom = Atom.make((get) => {
+   const grant = get(voiceGrantAtom);
+-  if (!grant) return null;
++  const registry = get.registry;
++  const her = get(tessayaEnvironmentIdAtom);
++  if (!grant) {
++    // Tessaya: with no choice made, dictation goes to her ear, as her own turns do; the phone's recogniser only while
++    // she is out of reach.
++    const connection = her === null ? null : get(voiceConnectionAtom(her));
++    if (her === null || connection === null) return null;
++    return {
++      live: true,
++      ear: "tessaya" as VoiceEar,
++      transcriber: environmentTranscriber(
++        connection,
++        () =>
++          registry.get(voiceGrantAtom) === null &&
++          registry.get(voiceConnectionAtom(her)) === connection,
++      ),
++      postProcess: cleanupOn(get, her, connection),
++    };
++  }
+   const cloud = grant.destination.kind === "cloud" ? grant.destination : undefined;
+   const connectionAtom = (cloud ? cloudVoiceConnectionAtom : voiceConnectionAtom)(
+     grant.destination.environmentId,
+   );
    const connection = get(connectionAtom);
-   const registry = get.registry;
+-  const registry = get.registry;
    return {
 +    // Live words come from the environment's speech stream, which a cloud destination does not have.
 +    live: !cloud,
++    ear: (cloud
++      ? "cloud"
++      : grant.destination.environmentId === her
++        ? "tessaya"
++        : "environment") as VoiceEar,
      transcriber:
        connection &&
        environmentTranscriber(
+@@ -263,5 +309,29 @@ export const voiceRouteAtom = Atom.make((get) => {
+         () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
+         cloud,
+       ),
++    postProcess: connection && cleanupOn(get, grant.destination.environmentId, connection),
+   };
+ });
++
++/**
++ * His one dictation clean-up (Settings → Dictation clean-up), run by the environment that heard him: the desktop's
++ * clean-up with his dictionary. Null while it is off there.
++ */
++function cleanupOn(get: Atom.AtomContext, id: EnvironmentId, prepared: PreparedConnection) {
++  const settings = get(environmentPresentations.presentationAtom(id))?.serverConfig?.settings;
++  if (settings?.dictationCleanup.enabled !== true) return null;
++  return (transcript: string, draft: VoiceDraftSnapshot, signal: AbortSignal) =>
++    runSpeech(
++      postProcessEnvironmentTranscript(
++        prepared,
++        transcript,
++        cleanupDraftContext(draft),
++        {
++          speechCustomWords: [],
++          speechPostProcessingPrompt: { mode: "default", customInstructions: "" },
++        },
++        () => !signal.aborted,
++      ),
++      signal,
++    ).then((result) => result.text);
++}

@@ -980,7 +980,7 @@ index 04026e0373fa80a13f02f9a535ace219b9ba62c7..3f604e7bdd9e63efc3e55ee49b9e28db
        onChange={(next) => {
          // Send every axis so retain middleware recognizes "all" as an explicit target.
 diff --git a/packages/client-runtime/src/voice-input/environment.ts b/packages/client-runtime/src/voice-input/environment.ts
-index 2aa18a7beb5a59f781a946f3eb7ae9854c900b3b..b18c0e3dbdc985acc17a56b3e644a9f318c39fca 100644
+index 2aa18a7beb5a59f781a946f3eb7ae9854c900b3b..1e5539f727a450605b85b3f678898faaa017c0cd 100644
 --- a/packages/client-runtime/src/voice-input/environment.ts
 +++ b/packages/client-runtime/src/voice-input/environment.ts
 @@ -125,6 +125,37 @@ export const setCloudSpeechKey = (
@@ -1021,20 +1021,31 @@ index 2aa18a7beb5a59f781a946f3eb7ae9854c900b3b..b18c0e3dbdc985acc17a56b3e644a9f3
  export const transcribeCloudPcm = (
    prepared: PreparedConnection,
    provider: CloudSpeechProvider,
-diff --git a/packages/client-runtime/src/voice-input/index.ts b/packages/client-runtime/src/voice-input/index.ts
-index d607b32aad355a9e70c1cbd8f7f9bdc2e89f043d..8c4aa04268a6e123f17095abcba33247d3499035 100644
---- a/packages/client-runtime/src/voice-input/index.ts
-+++ b/packages/client-runtime/src/voice-input/index.ts
-@@ -19,6 +19,9 @@ export {
-   getCloudSpeechModels,
-   requireCloudSpeechKey,
-   setCloudSpeechKey,
-+  getDictationCleanupKeys,
-+  setDictationCleanupKey,
-+  testDictationCleanupKey,
-   transcribeCloudPcm,
-   getEnvironmentSpeechStatus,
-   getEnvironmentSpeechStreamUrl,
+@@ -265,6 +296,24 @@ export const transcribeEnvironmentPcm = (
+       }),
+   });
+ 
++type CleanupDraft = {
++  readonly text: string;
++  readonly selection: { readonly start: number; readonly end: number };
++};
++
++/** The draft around the caret that cleanup sees: at most 1 KiB either side and of the selection. */
++export function cleanupDraftContext({ text, selection }: CleanupDraft): CleanupDraft {
++  const limit = 1_024;
++  const start = Math.max(0, Math.min(selection.start, text.length));
++  const end = Math.max(start, Math.min(selection.end, text.length));
++  const before = text.slice(Math.max(0, start - limit), start);
++  const selected = text.slice(start, Math.min(end, start + limit));
++  return {
++    text: before + selected + text.slice(end, end + limit),
++    selection: { start: before.length, end: before.length + selected.length },
++  };
++}
++
+ /** Sends the transcript and draft context to a provider on `prepared`; a separate opt-in. */
+ export const postProcessEnvironmentTranscript = (
+   prepared: PreparedConnection,
 diff --git a/packages/contracts/src/environmentHttp.ts b/packages/contracts/src/environmentHttp.ts
 index 2a6c0dc43d50c83126e71d74f489a833538615cc..133c9fe0042028f7c5b9eac1099683714ed8dabb 100644
 --- a/packages/contracts/src/environmentHttp.ts

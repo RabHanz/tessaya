@@ -10,6 +10,7 @@ import {
   type VoiceTranscriptionDestination,
 } from "@t3tools/contracts";
 import {
+  cleanupDraftContext,
   getEnvironmentSpeechModels,
   getCloudSpeechKeys,
   getCloudSpeechModels,
@@ -17,8 +18,10 @@ import {
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
   getEnvironmentSpeechStreamUrl,
+  postProcessEnvironmentTranscript,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
+  type VoiceDraftSnapshot,
 } from "@t3tools/client-runtime/voice-input";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
@@ -32,6 +35,7 @@ import { fetch as expoFetch } from "expo/fetch";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
+import { tessayaEnvironmentIdAtom } from "../../state/tessayaHousehold";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
@@ -260,19 +264,44 @@ export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
 );
 
+/** Which recogniser hears him: hers (his model, his words), another environment's, a cloud provider's, or the phone's own. */
+export type VoiceEar = "tessaya" | "environment" | "cloud";
+
 // null selects on-device; a grant with no usable transcriber must never fall back.
 export const voiceRouteAtom = Atom.make((get) => {
   const grant = get(voiceGrantAtom);
-  if (!grant) return null;
+  const registry = get.registry;
+  const her = get(tessayaEnvironmentIdAtom);
+  if (!grant) {
+    // Tessaya: with no choice made, dictation goes to her ear, as her own turns do; the phone's recogniser only while
+    // she is out of reach.
+    const connection = her === null ? null : get(voiceConnectionAtom(her));
+    if (her === null || connection === null) return null;
+    return {
+      live: true,
+      ear: "tessaya" as VoiceEar,
+      transcriber: environmentTranscriber(
+        connection,
+        () =>
+          registry.get(voiceGrantAtom) === null &&
+          registry.get(voiceConnectionAtom(her)) === connection,
+      ),
+      postProcess: cleanupOn(get, her, connection),
+    };
+  }
   const cloud = grant.destination.kind === "cloud" ? grant.destination : undefined;
   const connectionAtom = (cloud ? cloudVoiceConnectionAtom : voiceConnectionAtom)(
     grant.destination.environmentId,
   );
   const connection = get(connectionAtom);
-  const registry = get.registry;
   return {
     // Live words come from the environment's speech stream, which a cloud destination does not have.
     live: !cloud,
+    ear: (cloud
+      ? "cloud"
+      : grant.destination.environmentId === her
+        ? "tessaya"
+        : "environment") as VoiceEar,
     transcriber:
       connection &&
       environmentTranscriber(
@@ -280,5 +309,29 @@ export const voiceRouteAtom = Atom.make((get) => {
         () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
         cloud,
       ),
+    postProcess: connection && cleanupOn(get, grant.destination.environmentId, connection),
   };
 });
+
+/**
+ * His one dictation clean-up (Settings → Dictation clean-up), run by the environment that heard him: the desktop's
+ * clean-up with his dictionary. Null while it is off there.
+ */
+function cleanupOn(get: Atom.AtomContext, id: EnvironmentId, prepared: PreparedConnection) {
+  const settings = get(environmentPresentations.presentationAtom(id))?.serverConfig?.settings;
+  if (settings?.dictationCleanup.enabled !== true) return null;
+  return (transcript: string, draft: VoiceDraftSnapshot, signal: AbortSignal) =>
+    runSpeech(
+      postProcessEnvironmentTranscript(
+        prepared,
+        transcript,
+        cleanupDraftContext(draft),
+        {
+          speechCustomWords: [],
+          speechPostProcessingPrompt: { mode: "default", customInstructions: "" },
+        },
+        () => !signal.aborted,
+      ),
+      signal,
+    ).then((result) => result.text);
+}
