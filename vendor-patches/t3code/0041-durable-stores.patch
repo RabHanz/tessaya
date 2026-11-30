@@ -1,7 +1,7 @@
 Durable JSON stores: fsync before rename, and the desktop connection catalog keeps a .bak and recovers from a corrupt file after a power cut.
 
 diff --git a/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts b/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
-index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..6f565bec7479a263684b97689588820184ebc30b 100644
+index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c024817ae 100644
 --- a/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
 +++ b/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
 @@ -15,6 +15,7 @@ import * as PlatformError from "effect/PlatformError";
@@ -96,8 +96,25 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..6f565bec7479a263684b976895888201
        }),
      ),
    );
+@@ -299,6 +340,8 @@ describe("DesktopConnectionCatalogStore", () => {
+           const entryPath = path.join(stateDir, name);
+           if (
+             entryPath !== catalogPath &&
++            // Tessaya's last-good copy (.bak) is not the preserved unreadable catalog.
++            !name.endsWith(".bak") &&
+             (yield* fileSystem.readFileString(entryPath)) === original
+           ) {
+             backups.push(entryPath);
+@@ -437,6 +480,7 @@ describe("DesktopConnectionCatalogStore", () => {
+     for (const name of yield* fileSystem.readDirectory(stateDir)) {
+       const file = path.join(stateDir, name);
+       if ((yield* fileSystem.stat(file)).type !== "File") continue;
++      if (name.endsWith(".bak")) continue;
+       if ((yield* fileSystem.readFileString(file)) === contents) kept.push(name);
+     }
+     return kept;
 diff --git a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
-index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2fb43ae1b 100644
+index c394cf9c08d2c7b6352af7b770ca8acc7905931d..feee2f422c1f54633b593d730c296070550859a0 100644
 --- a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
 +++ b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
 @@ -14,11 +14,13 @@ import {
@@ -122,7 +139,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
  import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
  import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
  import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-@@ -220,6 +223,27 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
+@@ -220,6 +223,22 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
      ),
    );
  
@@ -134,12 +151,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
 +    Effect.flatMap(
 +      Option.match({
 +        onNone: () => Effect.void,
-+        onSome: (document) =>
-+          encodeEncryptedConnectionCatalogDocumentJson(document).pipe(
-+            Effect.flatMap((encoded) =>
-+              writeFileSynced(fileSystem, backupPathOf(catalogPath), `${encoded}\n`),
-+            ),
-+          ),
++        onSome: ({ raw }) => writeFileSynced(fileSystem, backupPathOf(catalogPath), raw),
 +      }),
 +    ),
 +    Effect.catch((error) =>
@@ -150,7 +162,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
  const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(function* (input: {
    readonly fileSystem: FileSystem.FileSystem;
    readonly path: Path.Path;
-@@ -240,7 +264,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -240,7 +259,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
      ),
    );
    yield* Effect.gen(function* () {
@@ -159,7 +171,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
        Effect.mapError(
          (cause) =>
            new DesktopConnectionCatalogStoreWriteError({
-@@ -250,6 +274,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -250,6 +269,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
            }),
        ),
      );
@@ -167,7 +179,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
      yield* input.fileSystem.rename(tempPath, input.catalogPath).pipe(
        Effect.mapError(
          (cause) =>
-@@ -260,6 +285,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -260,6 +280,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
            }),
        ),
      );
@@ -175,7 +187,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
    }).pipe(
      Effect.ensuring(
        input.fileSystem.remove(tempPath, { force: true }).pipe(
-@@ -377,6 +403,7 @@ export const make = Effect.gen(function* () {
+@@ -377,6 +398,7 @@ export const make = Effect.gen(function* () {
    const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
    const random = yield* SecureRandom.SecureRandom;
    const savedEnvironments = yield* DesktopSavedEnvironments.DesktopSavedEnvironments;
@@ -183,7 +195,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
    const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
    const encryptionAvailable = safeStorage.isEncryptionAvailable.pipe(
      Effect.mapError(
-@@ -557,9 +584,66 @@ export const make = Effect.gen(function* () {
+@@ -557,9 +579,66 @@ export const make = Effect.gen(function* () {
      return Option.some(encoded);
    });
  
@@ -208,7 +220,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2
 +          fileSystem,
 +          path,
 +          catalogPath,
-+          document: backup.value,
++          contents: backup.value.raw,
 +          suffix: (yield* random.uuidV4()).replace(/-/g, ""),
 +        }).pipe(
 +          Effect.catch((cause) =>

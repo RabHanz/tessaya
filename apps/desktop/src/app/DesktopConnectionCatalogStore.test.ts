@@ -340,6 +340,8 @@ describe("DesktopConnectionCatalogStore", () => {
           const entryPath = path.join(stateDir, name);
           if (
             entryPath !== catalogPath &&
+            // Tessaya's last-good copy (.bak) is not the preserved unreadable catalog.
+            !name.endsWith(".bak") &&
             (yield* fileSystem.readFileString(entryPath)) === original
           ) {
             backups.push(entryPath);
@@ -478,6 +480,7 @@ describe("DesktopConnectionCatalogStore", () => {
     for (const name of yield* fileSystem.readDirectory(stateDir)) {
       const file = path.join(stateDir, name);
       if ((yield* fileSystem.stat(file)).type !== "File") continue;
+      if (name.endsWith(".bak")) continue;
       if ((yield* fileSystem.readFileString(file)) === contents) kept.push(name);
     }
     return kept;

@@ -231,12 +231,7 @@ const backUpCatalog = (fileSystem: FileSystem.FileSystem, catalogPath: string) =
     Effect.flatMap(
       Option.match({
         onNone: () => Effect.void,
-        onSome: (document) =>
-          encodeEncryptedConnectionCatalogDocumentJson(document).pipe(
-            Effect.flatMap((encoded) =>
-              writeFileSynced(fileSystem, backupPathOf(catalogPath), `${encoded}\n`),
-            ),
-          ),
+        onSome: ({ raw }) => writeFileSynced(fileSystem, backupPathOf(catalogPath), raw),
       }),
     ),
     Effect.catch((error) =>
@@ -605,7 +600,7 @@ export const make = Effect.gen(function* () {
           fileSystem,
           path,
           catalogPath,
-          document: backup.value,
+          contents: backup.value.raw,
           suffix: (yield* random.uuidV4()).replace(/-/g, ""),
         }).pipe(
           Effect.catch((cause) =>
