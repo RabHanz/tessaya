@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off nodeBuiltinImport:off
+// @effect-diagnostics globalDate:off globalTimers:off nodeBuiltinImport:off
 /**
  * The R1's room loop (packages/tessaya-voice/src/room) may hear his speech through this computer's recogniser, the
  * one dictation already keeps loaded (on the graphics card when he chose it), as one more of his recognisers. It
