@@ -103,6 +103,7 @@ import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsCl
 import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
 import { SettingsHomeRouteScreen } from "./features/settings/SettingsHomeRouteScreen";
+import { ApprovalsRouteScreen } from "./features/tessaya/approvals/ApprovalsRouteScreen";
 import { SettingsHardwareRouteScreen } from "./features/settings/SettingsHardwareRouteScreen";
 import { SettingsTeamRouteScreen } from "./features/settings/SettingsTeamRouteScreen";
 import { SettingsCastRouteScreen } from "./features/settings/SettingsCastRouteScreen";
@@ -245,6 +246,7 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   SettingsActivity: msg("Activity"),
   SettingsMood: msg("Her mood"),
   SettingsPresence: msg("Presence"),
+  Approvals: msg("Approvals"),
 };
 
 // Thread settings keep the Duo's vertical bar so cancel, search, filter and confirm sit in the
@@ -941,6 +943,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.55, maxDetent: 0.7, androidFit: true }),
     }),
     ...SETTINGS_SCREENS,
+    // Her cards for his yes (the island and a card's notification open it).
+    Approvals: createNativeStackScreen({
+      screen: ApprovalsRouteScreen,
+      linking: "approvals",
+      options: settingsPage(),
+    }),
     SettingsLegal: createNativeStackScreen({
       screen: SettingsLegalRouteScreen,
       linking: "settings/legal",

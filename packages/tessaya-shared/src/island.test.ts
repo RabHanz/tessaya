@@ -36,6 +36,30 @@ describe("the island", () => {
     expect(systemIslandItems(items).map((i) => i.kind)).toEqual(["needsYou", "timer", "upcoming"]);
   });
 
+  it("puts her cards for his yes before the jobs, opening Approvals", () => {
+    const items = islandItems(
+      feed({
+        her: "speaking",
+        cards: { count: 1, first: "Can she turn on the hall lamp?" },
+        jobs: { needYou: 1, working: 0, first: { title: "Parity sync", href: "/threads/e/t" } },
+      }),
+      now,
+    );
+    expect(items.map((i) => i.label)).toEqual([
+      "speaking",
+      "Tessaya wants your yes",
+      "Parity sync needs you",
+    ]);
+    expect(items[1]).toMatchObject({
+      detail: "Can she turn on the hall lamp?",
+      href: "/approvals",
+    });
+    expect(islandItems(feed({ cards: { count: 3, first: "x" } }), now)[0]?.label).toBe(
+      "3 wait for your yes",
+    );
+    expect(islandItems(feed({ cards: { count: 0, first: "" } }), now)).toEqual([]);
+  });
+
   it("says jobs are working only when none waits on him, and drops a finished timer", () => {
     const items = islandItems(
       feed({

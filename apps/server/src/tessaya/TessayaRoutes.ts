@@ -64,7 +64,7 @@ import { runAskWorker } from "./AskWorker.ts";
 import { peerTurnHands, PeerTurnBody, relayDeskTurn, servePeerTurn } from "./DeskRelay.ts";
 import { memberOfSubject, OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
 import { callPrivate, PrivateCaller } from "./TessayaPrivateMemoryService.ts";
-import { HouseholdCaller, TessayaHousehold } from "./TessayaHousehold.ts";
+import { HouseholdCaller, TessayaHousehold, answerCardAsCaller } from "./TessayaHousehold.ts";
 import { TessayaComms } from "./TessayaComms.ts";
 import * as BrainHost from "./BrainHost.ts";
 import { receiveAtBrain } from "./BrainReceive.ts";
@@ -72,7 +72,7 @@ import { type PrivateTierAct, tierAct } from "./PrivateTier.ts";
 import * as PersonaLayers from "./PersonaLayers.ts";
 import { readPack } from "./OperatingSystemPack.ts";
 import * as FleetQuery from "./FleetQuery.ts";
-import { AskSource, TessayaPhoneInbox, answerCard } from "./TessayaPhoneInbox.ts";
+import { AskSource, TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
 import { handleHands } from "./TessayaHandsApi.ts";
 import { TurnLiveContext } from "./TurnLiveContext.ts";
 import { VesselHands } from "./VesselHands.ts";
@@ -252,20 +252,9 @@ export const routes = HttpRouter.use((router) =>
             // Who says yes, and how sure: a yes counts only from a member whose role may give it (identity I-2).
             answerPrompt: (id, index) =>
               run(
-                Effect.gen(function* () {
-                  const caller = householdCallerOf(session.value);
-                  const grants =
-                    caller.member === null
-                      ? null
-                      : yield* Effect.flatMap(TessayaHousehold, (h) => h.grantsOf(caller.member!));
-                  return yield* answerCard(id, index, {
-                    member: caller.member,
-                    role: caller.service ? "service" : (grants?.role ?? null),
-                    name: grants?.name ?? caller.member ?? "someone",
-                    assurance: caller.assurance,
-                    via: caller.via,
-                  });
-                }),
+                answerCardAsCaller(id, index).pipe(
+                  Effect.provideService(HouseholdCaller, householdCallerOf(session.value)),
+                ),
               ),
           },
           {

@@ -32,6 +32,7 @@ import {
   BATON_CONSENT_WS_METHODS,
   BATON_SCRATCHPAD_WS_METHODS,
   BATON_PHONE_WS_METHODS,
+  BatonPhoneError,
   BATON_CLOUD_WS_METHODS,
   BATON_HOME_WS_METHODS,
   BATON_DEVICES_WS_METHODS,
@@ -107,7 +108,7 @@ import { importFolder } from "./TessayaMemoryImport.ts";
 import { pullAction, searchHistory } from "./TessayaMemoryPull.ts";
 import { TessayaMemoryLearning } from "./TessayaMemoryLearning.ts";
 import { SessionMember, TessayaTurn, type TurnEnvelope } from "./TessayaTurn.ts";
-import { TessayaHousehold } from "./TessayaHousehold.ts";
+import { HouseholdCaller, TessayaHousehold, answerCardAsCaller } from "./TessayaHousehold.ts";
 import { TessayaWeaveService } from "./TessayaWeaveService.ts";
 import { TessayaCloudService } from "./TessayaCloudService.ts";
 import { TessayaSessionCatalogService } from "./TessayaSessionCatalogService.ts";
@@ -747,7 +748,17 @@ export const makeHandlers = Effect.gen(function* () {
           Effect.mapError(c.call(input, true), (reason) => new CastError({ reason })),
         ),
       ),
-    [BATON_PHONE_WS_METHODS.call]: (input) => run(phoneCall(input)),
+    [BATON_PHONE_WS_METHODS.call]: (input) =>
+      run(
+        Effect.flatMap(HouseholdCaller, (caller) => {
+          // His desktop answers a card as him at his desk; any other device as its own member (REQ-25-141).
+          if (input.op !== "cardAnswer" || caller.desktop === true) return phoneCall(input);
+          const { id, index } = input.args;
+          return typeof id === "string" && id.length <= 80 && Number.isInteger(index)
+            ? Effect.map(answerCardAsCaller(id, index as number), (value) => ({ value }))
+            : Effect.fail(new BatonPhoneError({ reason: "That phone call was not understood." }));
+        }),
+      ),
     [BATON_RECORD_WS_METHODS.list]: (input) =>
       run(
         Effect.flatMap(TessayaRecordService, (record) =>

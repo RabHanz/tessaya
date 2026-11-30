@@ -1423,202 +1423,202 @@
     ],
     "ok.sentphone": [
       {
-        "text": "Check your desktop and tap yes. Then I'll get on it.",
+        "text": "Check your phone or desktop and tap yes. Then I'll get on it.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "It's waiting on your desktop. Tap yes and it goes.",
+        "text": "It's waiting on your phone or desktop. Tap yes and it goes.",
         "mood": "neutral",
         "gesture": "none"
       },
       {
-        "text": "Nothing moves until you tap yes on your desktop.",
+        "text": "Nothing moves until you tap yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "I need your yes first. It's on your desktop.",
+        "text": "I need your yes first. It's on your phone or desktop.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "Your desktop has the question. Say yes there and I'll proceed.",
+        "text": "Your phone or desktop has the question. Say yes there and I'll proceed.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Over to your desktop: tap yes, and it's done.",
+        "text": "Over to your phone or desktop: tap yes, and it's done.",
         "mood": "determined",
         "gesture": "nodSmall"
       },
       {
-        "text": "Just a yes on your desktop, and then I'll act.",
+        "text": "Just a yes on your phone or desktop, and then I'll act.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "I've asked on your desktop. Once it's a yes, it happens.",
+        "text": "I've asked on your phone or desktop. Once it's a yes, it happens.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Have a look at your desktop. A yes there starts it.",
+        "text": "Have a look at your phone or desktop. A yes there starts it.",
         "mood": "curious",
         "gesture": "tilt"
       },
       {
-        "text": "Your desktop needs a yes from you first.",
+        "text": "Your phone or desktop needs a yes from you first.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Sent to your desktop. I'll wait for that yes.",
+        "text": "Sent to your phone or desktop. I'll wait for that yes.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Tap yes on your desktop when you're ready, and I'll go.",
+        "text": "Tap yes on your phone or desktop when you're ready, and I'll go.",
         "mood": "happy",
         "gesture": "nodSmall"
       },
       {
-        "text": "Check your desktop; I need a yes there first.",
+        "text": "Check your phone or desktop; I need a yes there first.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop is waiting on a yes from you.",
+        "text": "Your phone or desktop is waiting on a yes from you.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Nothing moves until you say yes on your desktop.",
+        "text": "Nothing moves until you say yes on your phone or desktop.",
         "mood": "focused",
         "gesture": "none"
       },
       {
-        "text": "I've put it to your desktop. A yes there, then I go.",
+        "text": "I've put it to your phone or desktop. A yes there, then I go.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Pick up your desktop and give me a yes.",
+        "text": "Pick up your phone or desktop and give me a yes.",
         "mood": "happy",
         "gesture": "leanIn"
       },
       {
-        "text": "Needs your yes first. It's on your desktop now.",
+        "text": "Needs your yes first. It's on your phone or desktop now.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Approval's on your desktop. Say yes and it's underway.",
+        "text": "Approval's on your phone or desktop. Say yes and it's underway.",
         "mood": "determined",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop has it. Yes there, and I'll get going.",
+        "text": "Your phone or desktop has it. Yes there, and I'll get going.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Hold on, I need a yes from your desktop.",
+        "text": "Hold on, I need a yes from your phone or desktop.",
         "mood": "curious",
         "gesture": "tilt"
       },
       {
-        "text": "Say yes on your desktop and I'll take it from there.",
+        "text": "Say yes on your phone or desktop and I'll take it from there.",
         "mood": "proud",
         "gesture": "nodSoft"
       },
       {
-        "text": "The decision sits on your desktop. Yes, and it's done.",
+        "text": "The decision sits on your phone or desktop. Yes, and it's done.",
         "mood": "focused",
         "gesture": "none"
       },
       {
-        "text": "Give your desktop a yes, and I'll move.",
+        "text": "Give your phone or desktop a yes, and I'll move.",
         "mood": "happy",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop has the question. Tap yes and I'll proceed.",
+        "text": "Your phone or desktop has the question. Tap yes and I'll proceed.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "I need a yes first. Check your desktop.",
+        "text": "I need a yes first. Check your phone or desktop.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Waiting on you. Tap yes on your desktop.",
+        "text": "Waiting on you. Tap yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "It's sitting on your desktop. One yes and it runs.",
+        "text": "It's sitting on your phone or desktop. One yes and it runs.",
         "mood": "focused",
         "gesture": "none"
       },
       {
-        "text": "Your desktop's holding it. Yes there, then I start.",
+        "text": "Your phone or desktop is holding it. Yes there, then I start.",
         "mood": "neutral",
         "gesture": "leanIn"
       },
       {
-        "text": "Quick yes on your desktop, and consider it handled.",
+        "text": "Quick yes on your phone or desktop, and consider it handled.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "I've asked your desktop. Give it a yes.",
+        "text": "I've asked your phone or desktop. Give it a yes.",
         "mood": "curious",
         "gesture": "tilt"
       },
       {
-        "text": "Desktop first. Say yes there and I'll carry on.",
+        "text": "Phone or desktop first. Say yes there and I'll carry on.",
         "mood": "determined",
         "gesture": "nodSmall"
       },
       {
-        "text": "Over to your desktop: a yes, and we're off.",
+        "text": "Over to your phone or desktop: a yes, and we're off.",
         "mood": "happy",
         "gesture": "none"
       },
       {
-        "text": "That one needs a yes. Look at your desktop.",
+        "text": "That one needs a yes. Look at your phone or desktop.",
         "mood": "concerned",
         "gesture": "nodSoft"
       },
       {
-        "text": "Your desktop has the final say. Yes, and I act.",
+        "text": "Your phone or desktop has the final say. Yes, and I act.",
         "mood": "steady",
         "gesture": "shrug"
       },
       {
-        "text": "Check your desktop. Tap yes, and I'll get going.",
+        "text": "Check your phone or desktop. Tap yes, and I'll get going.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "It's waiting on your desktop for a yes.",
+        "text": "It's waiting on your phone or desktop for a yes.",
         "mood": "neutral",
         "gesture": "none"
       },
       {
-        "text": "Your desktop has a question. Answer yes and it's done.",
+        "text": "Your phone or desktop has a question. Answer yes and it's done.",
         "mood": "curious",
         "gesture": "tilt"
       },
       {
-        "text": "I need a yes from you, on your desktop.",
+        "text": "I need a yes from you, on your phone or desktop.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "Pick up your desktop, tap yes, and I'll proceed.",
+        "text": "Pick up your phone or desktop, tap yes, and I'll proceed.",
         "mood": "determined",
         "gesture": "nodSmall"
       }
@@ -12411,202 +12411,202 @@
     ],
     "ok.sentphone": [
       {
-        "text": "I've sent that to your desktop. It happens when you say yes there.",
+        "text": "I've sent that to your phone or desktop. It happens when you say yes there.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Check your desktop. Tap yes and I'll carry on.",
+        "text": "Check your phone or desktop. Tap yes and I'll carry on.",
         "mood": "focused",
         "gesture": "nodSoft"
       },
       {
-        "text": "That needs your yes on your desktop first.",
+        "text": "That needs your yes on your phone or desktop first.",
         "mood": "steady",
         "gesture": "tilt"
       },
       {
-        "text": "Nothing moves until you tap yes on your desktop.",
+        "text": "Nothing moves until you tap yes on your phone or desktop.",
         "mood": "determined",
         "gesture": "none"
       },
       {
-        "text": "Your desktop has the question. Say yes there, and it's done.",
+        "text": "Your phone or desktop has the question. Say yes there, and it's done.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "I'll wait for your yes on the desktop.",
+        "text": "I'll wait for your yes on the phone or desktop.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "A quick yes on your desktop, and I'll proceed.",
+        "text": "A quick yes on your phone or desktop, and I'll proceed.",
         "mood": "happy",
         "gesture": "leanIn"
       },
       {
-        "text": "Over to your desktop, please. Tap yes and it's underway.",
+        "text": "Over to your phone or desktop, please. Tap yes and it's underway.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "I've asked your desktop. Your yes is all it needs.",
+        "text": "I've asked your phone or desktop. Your yes is all it needs.",
         "mood": "curious",
         "gesture": "tilt"
       },
       {
-        "text": "Sent to your desktop. Until you say yes, I'm holding.",
+        "text": "Sent to your phone or desktop. Until you say yes, I'm holding.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Pick up your desktop and tap yes. Then I'll act.",
+        "text": "Pick up your phone or desktop and tap yes. Then I'll act.",
         "mood": "determined",
         "gesture": "leanIn"
       },
       {
-        "text": "Your desktop is waiting on a yes from you.",
+        "text": "Your phone or desktop is waiting on a yes from you.",
         "mood": "neutral",
         "gesture": "shrug"
       },
       {
-        "text": "Check your desktop. I need a yes from you there.",
+        "text": "Check your phone or desktop. I need a yes from you there.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "The question is on your desktop. Say yes, and I'll go.",
+        "text": "The question is on your phone or desktop. Say yes, and I'll go.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Your desktop has it. A yes there, and I begin.",
+        "text": "Your phone or desktop has it. A yes there, and I begin.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "I'm holding until you say yes on your desktop.",
+        "text": "I'm holding until you say yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Needs your yes first. It's on your desktop.",
+        "text": "Needs your yes first. It's on your phone or desktop.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "Tap yes on your desktop, and I'll take it from there.",
+        "text": "Tap yes on your phone or desktop, and I'll take it from there.",
         "mood": "happy",
         "gesture": "nodSmall"
       },
       {
-        "text": "Not yet. Your desktop wants a yes first.",
+        "text": "Not yet. Your phone or desktop wants a yes first.",
         "mood": "concerned",
         "gesture": "tilt"
       },
       {
-        "text": "Your desktop will ask. Answer yes, and it's done.",
+        "text": "Your phone or desktop will ask. Answer yes, and it's done.",
         "mood": "neutral",
         "gesture": "nodSoft"
       },
       {
-        "text": "Just one yes on your desktop, and we're away.",
+        "text": "Just one yes on your phone or desktop, and we're away.",
         "mood": "happy",
         "gesture": "nodSmall"
       },
       {
-        "text": "I've passed it to your desktop. Your yes unlocks it.",
+        "text": "I've passed it to your phone or desktop. Your yes unlocks it.",
         "mood": "curious",
         "gesture": "none"
       },
       {
-        "text": "Waiting politely for a yes on your desktop.",
+        "text": "Waiting politely for a yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "bow"
       },
       {
-        "text": "Go to your desktop and say yes. I'll do the rest.",
+        "text": "Go to your phone or desktop and say yes. I'll do the rest.",
         "mood": "determined",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop has the question. Say yes there, and it proceeds.",
+        "text": "Your phone or desktop has the question. Say yes there, and it proceeds.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "A yes on your desktop first, if you would.",
+        "text": "A yes on your phone or desktop first, if you would.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "I've asked your desktop. Nothing moves until you say yes.",
+        "text": "I've asked your phone or desktop. Nothing moves until you say yes.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "Check your desktop. One yes, and it's underway.",
+        "text": "Check your phone or desktop. One yes, and it's underway.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "That one needs your yes on the desktop.",
+        "text": "That one needs your yes on the phone or desktop.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop is holding it until you say yes.",
+        "text": "Your phone or desktop is holding it until you say yes.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Over to your desktop. A yes there, and I'll proceed.",
+        "text": "Over to your phone or desktop. A yes there, and I'll proceed.",
         "mood": "steady",
         "gesture": "leanIn"
       },
       {
-        "text": "I can't act yet. Your desktop needs a yes.",
+        "text": "I can't act yet. Your phone or desktop needs a yes.",
         "mood": "concerned",
         "gesture": "shrug"
       },
       {
-        "text": "Approve it on your desktop. Say yes, and consider it done.",
+        "text": "Approve it on your phone or desktop. Say yes, and consider it done.",
         "mood": "proud",
         "gesture": "thumbsUp"
       },
       {
-        "text": "Safety first. Your desktop wants a yes.",
+        "text": "Safety first. Your phone or desktop wants a yes.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "The desktop has it. Give it your yes.",
+        "text": "The phone or desktop has it. Give it your yes.",
         "mood": "curious",
         "gesture": "tilt"
       },
       {
-        "text": "Just a yes on your desktop, then I'm off.",
+        "text": "Just a yes on your phone or desktop, then I'm off.",
         "mood": "determined",
         "gesture": "nodSoft"
       },
       {
-        "text": "It's waiting on your desktop. A yes there, and it's done.",
+        "text": "It's waiting on your phone or desktop. A yes there, and it's done.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop has the question. Give it a yes.",
+        "text": "Your phone or desktop has the question. Give it a yes.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "I'll need a yes from your desktop first.",
+        "text": "I'll need a yes from your phone or desktop first.",
         "mood": "focused",
         "gesture": "nodSoft"
       },
       {
-        "text": "Check your desktop. Say yes, and I'll carry on.",
+        "text": "Check your phone or desktop. Say yes, and I'll carry on.",
         "mood": "happy",
         "gesture": "nodSmall"
       }
@@ -23813,202 +23813,202 @@
     ],
     "ok.sentphone": [
       {
-        "text": "Sent to your desktop. Nothing moves until you tap yes.",
+        "text": "Sent to your phone or desktop. Nothing moves until you tap yes.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "That needs your yes. Check your desktop.",
+        "text": "That needs your yes. Check your phone or desktop.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Your desktop has it. Say yes there and it runs.",
+        "text": "Your phone or desktop has it. Say yes there and it runs.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Waiting on your desktop. Tap yes to go.",
+        "text": "Waiting on your phone or desktop. Tap yes to go.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "I've put it on your desktop. Yes there, and it happens.",
+        "text": "I've put it on your phone or desktop. Yes there, and it happens.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Holding this until you say yes on your desktop.",
+        "text": "Holding this until you say yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Approval's on your desktop. One yes and I proceed.",
+        "text": "Approval's on your phone or desktop. One yes and I proceed.",
         "mood": "determined",
         "gesture": "nodSmall"
       },
       {
-        "text": "Nothing happens yet. Your desktop needs a yes first.",
+        "text": "Nothing happens yet. Your phone or desktop needs a yes first.",
         "mood": "focused",
         "gesture": "tilt"
       },
       {
-        "text": "Check your desktop; it's waiting for your yes.",
+        "text": "Check your phone or desktop; it's waiting for your yes.",
         "mood": "curious",
         "gesture": "leanIn"
       },
       {
-        "text": "Queued, not running. Give it a yes on your desktop.",
+        "text": "Queued, not running. Give it a yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Your call. Tap yes on your desktop when ready.",
+        "text": "Your call. Tap yes on your phone or desktop when ready.",
         "mood": "neutral",
         "gesture": "shrug"
       },
       {
-        "text": "Gated on your desktop. Yes there releases it.",
+        "text": "Gated on your phone or desktop. Yes there releases it.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "Sent to your desktop. Say yes there and I'll run it.",
+        "text": "Sent to your phone or desktop. Say yes there and I'll run it.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "This one needs your yes. It's on your desktop.",
+        "text": "This one needs your yes. It's on your phone or desktop.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Waiting on you: a yes, on your desktop.",
+        "text": "Waiting on you: a yes, on your phone or desktop.",
         "mood": "curious",
         "gesture": "leanIn"
       },
       {
-        "text": "Your desktop has it. Nothing moves without your yes.",
+        "text": "Your phone or desktop has it. Nothing moves without your yes.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Needs sign-off. Tap yes on your desktop.",
+        "text": "Needs sign-off. Tap yes on your phone or desktop.",
         "mood": "focused",
         "gesture": "nodSoft"
       },
       {
-        "text": "I won't touch it until your desktop says yes.",
+        "text": "I won't touch it until your phone or desktop says yes.",
         "mood": "steady",
         "gesture": "shrug"
       },
       {
-        "text": "It's parked on your desktop for a yes.",
+        "text": "It's parked on your phone or desktop for a yes.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Over to your desktop. A yes there starts it.",
+        "text": "Over to your phone or desktop. A yes there starts it.",
         "mood": "steady",
         "gesture": "tilt"
       },
       {
-        "text": "Your desktop just got a request. Yes, and it goes.",
+        "text": "Your phone or desktop just got a request. Yes, and it goes.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "On hold until you tap yes on your desktop.",
+        "text": "On hold until you tap yes on your phone or desktop.",
         "mood": "neutral",
         "gesture": "none"
       },
       {
-        "text": "Confirm on your desktop. Yes means go.",
+        "text": "Confirm on your phone or desktop. Yes means go.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "Pending your yes. The prompt's on your desktop.",
+        "text": "Pending your yes. The prompt's on your phone or desktop.",
         "mood": "curious",
         "gesture": "leanIn"
       },
       {
-        "text": "Check your desktop. Nothing moves until you tap yes.",
+        "text": "Check your phone or desktop. Nothing moves until you tap yes.",
         "mood": "steady",
         "gesture": "leanIn"
       },
       {
-        "text": "I need a yes first. It's waiting on your desktop.",
+        "text": "I need a yes first. It's waiting on your phone or desktop.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop has the approval. One yes and it's live.",
+        "text": "Your phone or desktop has the approval. One yes and it's live.",
         "mood": "happy",
         "gesture": "thumbsUp"
       },
       {
-        "text": "Holding. The yes has to come from your desktop.",
+        "text": "Holding. The yes has to come from your phone or desktop.",
         "mood": "steady",
         "gesture": "tilt"
       },
       {
-        "text": "That one needs your yes. Look at your desktop.",
+        "text": "That one needs your yes. Look at your phone or desktop.",
         "mood": "curious",
         "gesture": "leanIn"
       },
       {
-        "text": "Approval request is on your desktop. Tap yes to proceed.",
+        "text": "Approval request is on your phone or desktop. Tap yes to proceed.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Not yet. Tap yes on your desktop and it goes.",
+        "text": "Not yet. Tap yes on your phone or desktop and it goes.",
         "mood": "determined",
         "gesture": "nodSoft"
       },
       {
-        "text": "Waiting on you. Desktop first, yes, then it runs.",
+        "text": "Waiting on you. Phone or desktop first, yes, then it runs.",
         "mood": "steady",
         "gesture": "think"
       },
       {
-        "text": "I've queued it behind a yes on your desktop.",
+        "text": "I've queued it behind a yes on your phone or desktop.",
         "mood": "focused",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your call. The yes button's on your desktop.",
+        "text": "Your call. The yes button's on your phone or desktop.",
         "mood": "neutral",
         "gesture": "shrug"
       },
       {
-        "text": "Gated on your desktop. Give it a yes when ready.",
+        "text": "Gated on your phone or desktop. Give it a yes when ready.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Check your desktop. Nothing moves until you hit yes.",
+        "text": "Check your phone or desktop. Nothing moves until you hit yes.",
         "mood": "steady",
         "gesture": "leanIn"
       },
       {
-        "text": "That's waiting for a yes on your desktop.",
+        "text": "That's waiting for a yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Your desktop has it now. One yes and it's done.",
+        "text": "Your phone or desktop has it now. One yes and it's done.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "Parked until your desktop gets a yes.",
+        "text": "Parked until your phone or desktop gets a yes.",
         "mood": "steady",
         "gesture": "shrug"
       },
       {
-        "text": "Ball's in your court. Desktop, then yes.",
+        "text": "Ball's in your court. Phone or desktop, then yes.",
         "mood": "happy",
         "gesture": "tilt"
       }
@@ -34896,202 +34896,202 @@
     ],
     "ok.sentphone": [
       {
-        "text": "I've sent that to your desktop. Nothing goes out until you tap yes.",
+        "text": "I've sent that to your phone or desktop. Nothing goes out until you tap yes.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "It's waiting on your desktop. Say yes there and it goes.",
+        "text": "It's waiting on your phone or desktop. Say yes there and it goes.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Check your desktop; a yes from you and it's sent.",
+        "text": "Check your phone or desktop; a yes from you and it's sent.",
         "mood": "happy",
         "gesture": "leanIn"
       },
       {
-        "text": "That's on your desktop now, waiting for your yes.",
+        "text": "That's on your phone or desktop now, waiting for your yes.",
         "mood": "steady",
         "gesture": "tilt"
       },
       {
-        "text": "I won't send it as you. Tap yes on your desktop first.",
+        "text": "I won't send it as you. Tap yes on your phone or desktop first.",
         "mood": "determined",
         "gesture": "shrug"
       },
       {
-        "text": "Your desktop has it. Nothing moves until you say yes.",
+        "text": "Your phone or desktop has it. Nothing moves until you say yes.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Over to your desktop. It stays put until you tap yes.",
+        "text": "Over to your phone or desktop. It stays put until you tap yes.",
         "mood": "neutral",
         "gesture": "nodSoft"
       },
       {
-        "text": "I'd rather you saw it first. It's on your desktop; tap yes.",
+        "text": "I'd rather you saw it first. It's on your phone or desktop; tap yes.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "Sitting on your desktop for now. Yes there, and off it goes.",
+        "text": "Sitting on your phone or desktop for now. Yes there, and off it goes.",
         "mood": "happy",
         "gesture": "tilt"
       },
       {
-        "text": "Have a look on your desktop. It only goes with your yes.",
+        "text": "Have a look on your phone or desktop. It only goes with your yes.",
         "mood": "curious",
         "gesture": "leanIn"
       },
       {
-        "text": "Your call. Tap yes on your desktop and I'll send it.",
+        "text": "Your call. Tap yes on your phone or desktop and I'll send it.",
         "mood": "neutral",
         "gesture": "shrug"
       },
       {
-        "text": "It's drafted and on your desktop. Nothing happens without your yes.",
+        "text": "It's drafted and on your phone or desktop. Nothing happens without your yes.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Check your desktop. Nothing leaves until you tap yes.",
+        "text": "Check your phone or desktop. Nothing leaves until you tap yes.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "Your desktop's got the draft. A yes from you sends it.",
+        "text": "Your phone or desktop has the draft. A yes from you sends it.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "I've put it on your desktop. Your yes, not mine.",
+        "text": "I've put it on your phone or desktop. Your yes, not mine.",
         "mood": "steady",
         "gesture": "shrug"
       },
       {
-        "text": "Waiting for your yes on your desktop. Until then, it stays here.",
+        "text": "Waiting for your yes on your phone or desktop. Until then, it stays here.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Before anything goes out, have a read on your desktop and tap yes.",
+        "text": "Before anything goes out, have a read on your phone or desktop and tap yes.",
         "mood": "focused",
         "gesture": "think"
       },
       {
-        "text": "On your desktop now. I'm not sending anything without a yes.",
+        "text": "On your phone or desktop now. I'm not sending anything without a yes.",
         "mood": "determined",
         "gesture": "nodSmall"
       },
       {
-        "text": "Desktop first. Read it, and if it's right, tap yes.",
+        "text": "Phone or desktop first. Read it, and if it's right, tap yes.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "It needs your yes. You'll find it on your desktop.",
+        "text": "It needs your yes. You'll find it on your phone or desktop.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "I've queued it on your desktop. Yes there makes it real.",
+        "text": "I've queued it on your phone or desktop. Yes there makes it real.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "Just needs a tap of yes on your desktop.",
+        "text": "Just needs a tap of yes on your phone or desktop.",
         "mood": "happy",
         "gesture": "none"
       },
       {
-        "text": "Read it over on your desktop. Yes sends it; nothing else does.",
+        "text": "Read it over on your phone or desktop. Yes sends it; nothing else does.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "It's on your desktop. Nothing moves until you say yes.",
+        "text": "It's on your phone or desktop. Nothing moves until you say yes.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop has it now. Say yes there and it goes.",
+        "text": "Your phone or desktop has it now. Say yes there and it goes.",
         "mood": "neutral",
         "gesture": "nodSoft"
       },
       {
-        "text": "I won't send it as you. Check your desktop, then yes.",
+        "text": "I won't send it as you. Check your phone or desktop, then yes.",
         "mood": "determined",
         "gesture": "leanIn"
       },
       {
-        "text": "Have a look on your desktop first. A yes there, and it's done.",
+        "text": "Have a look on your phone or desktop first. A yes there, and it's done.",
         "mood": "steady",
         "gesture": "tilt"
       },
       {
-        "text": "Sitting on your desktop, waiting. Only your yes sends it.",
+        "text": "Sitting on your phone or desktop, waiting. Only your yes sends it.",
         "mood": "focused",
         "gesture": "none"
       },
       {
-        "text": "Check your desktop. If it reads right, yes is all it needs.",
+        "text": "Check your phone or desktop. If it reads right, yes is all it needs.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Over to your desktop. I'll hold it until you tap yes.",
+        "text": "Over to your phone or desktop. I'll hold it until you tap yes.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Nothing's gone yet. It's on your desktop for a yes.",
+        "text": "Nothing's gone yet. It's on your phone or desktop for a yes.",
         "mood": "focused",
         "gesture": "tilt"
       },
       {
-        "text": "Your words, your call. Yes on your desktop, and off it goes.",
+        "text": "Your words, your call. Yes on your phone or desktop, and off it goes.",
         "mood": "happy",
         "gesture": "shrug"
       },
       {
-        "text": "Pop over to your desktop; it needs a yes.",
+        "text": "Pop over to your phone or desktop; it needs a yes.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "It's ready on your desktop. Tap yes when you're happy with it.",
+        "text": "It's ready on your phone or desktop. Tap yes when you're happy with it.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "Holding it for now. Your desktop has it; yes lets it through.",
+        "text": "Holding it for now. Your phone or desktop has it; yes lets it through.",
         "mood": "steady",
         "gesture": "leanIn"
       },
       {
-        "text": "It's on your desktop now. Nothing moves until you say yes.",
+        "text": "It's on your phone or desktop now. Nothing moves until you say yes.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Have a read on your desktop first. A yes there sends it.",
+        "text": "Have a read on your phone or desktop first. A yes there sends it.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "I won't send it as you. Your desktop needs a yes.",
+        "text": "I won't send it as you. Your phone or desktop needs a yes.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Your desktop has the draft. Say yes there, or leave it.",
+        "text": "Your phone or desktop has the draft. Say yes there, or leave it.",
         "mood": "neutral",
         "gesture": "shrug"
       },
       {
-        "text": "Waiting on your desktop. No yes, no send.",
+        "text": "Waiting on your phone or desktop. No yes, no send.",
         "mood": "steady",
         "gesture": "nodSmall"
       }
@@ -45949,202 +45949,202 @@
     ],
     "ok.sentphone": [
       {
-        "text": "I've sent that to your desktop. It happens when you say yes there.",
+        "text": "I've sent that to your phone or desktop. It happens when you say yes there.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Check your desktop; tap yes and I'll go ahead.",
+        "text": "Check your phone or desktop; tap yes and I'll go ahead.",
         "mood": "happy",
         "gesture": "leanIn"
       },
       {
-        "text": "That needs your yes first. It's waiting on your desktop.",
+        "text": "That needs your yes first. It's waiting on your phone or desktop.",
         "mood": "steady",
         "gesture": "tilt"
       },
       {
-        "text": "Over to your desktop. Nothing moves until you tap yes.",
+        "text": "Over to your phone or desktop. Nothing moves until you tap yes.",
         "mood": "focused",
         "gesture": "nodSoft"
       },
       {
-        "text": "I've popped it on your desktop. Just a yes, and it's done.",
+        "text": "I've popped it on your phone or desktop. Just a yes, and it's done.",
         "mood": "happy",
         "gesture": "nodSmall"
       },
       {
-        "text": "Your desktop has it now. Say yes there whenever you're ready.",
+        "text": "Your phone or desktop has it now. Say yes there whenever you're ready.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Quick yes on your desktop, please, and then it'll happen.",
+        "text": "Quick yes on your phone or desktop, please, and then it'll happen.",
         "mood": "happy",
         "gesture": "leanIn"
       },
       {
-        "text": "That's waiting on your desktop for a yes.",
+        "text": "That's waiting on your phone or desktop for a yes.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "I need your yes for that one. Have a look at your desktop.",
+        "text": "I need your yes for that one. Have a look at your phone or desktop.",
         "mood": "curious",
         "gesture": "leanIn"
       },
       {
-        "text": "Sent to your desktop. Once you tap yes, it goes ahead.",
+        "text": "Sent to your phone or desktop. Once you tap yes, it goes ahead.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "It's on your desktop now; nothing happens till you say yes.",
+        "text": "It's on your phone or desktop now; nothing happens till you say yes.",
         "mood": "focused",
         "gesture": "nodSoft"
       },
       {
-        "text": "Your desktop's asking for a yes before I can do that.",
+        "text": "Your phone or desktop is asking for a yes before I can do that.",
         "mood": "neutral",
         "gesture": "shrug"
       },
       {
-        "text": "Check your desktop for me; a yes there sets it going.",
+        "text": "Check your phone or desktop for me; a yes there sets it going.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "Over to your desktop. Tap yes and I'll take it from there.",
+        "text": "Over to your phone or desktop. Tap yes and I'll take it from there.",
         "mood": "happy",
         "gesture": "tilt"
       },
       {
-        "text": "That needs your say-so. There's a yes waiting on your desktop.",
+        "text": "That needs your say-so. There's a yes waiting on your phone or desktop.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "Nothing yet; I'm waiting on a yes from your desktop.",
+        "text": "Nothing yet; I'm waiting on a yes from your phone or desktop.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "One tap on your desktop, a yes, and it's done.",
+        "text": "One tap on your phone or desktop, a yes, and it's done.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "I've asked on your desktop first. Say yes there to go ahead.",
+        "text": "I've asked on your phone or desktop first. Say yes there to go ahead.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Before I do that, I need a yes on your desktop.",
+        "text": "Before I do that, I need a yes on your phone or desktop.",
         "mood": "focused",
         "gesture": "tilt"
       },
       {
-        "text": "It's parked on your desktop until you tap yes.",
+        "text": "It's parked on your phone or desktop until you tap yes.",
         "mood": "steady",
         "gesture": "none"
       },
       {
-        "text": "Have a peek at your desktop; it just needs a yes.",
+        "text": "Have a peek at your phone or desktop; it just needs a yes.",
         "mood": "curious",
         "gesture": "leanIn"
       },
       {
-        "text": "Your desktop's got the request. Yes there, and I'll do it.",
+        "text": "Your phone or desktop has the request. Yes there, and I'll do it.",
         "mood": "determined",
         "gesture": "nodSmall"
       },
       {
-        "text": "Pop a yes on your desktop and it'll happen.",
+        "text": "Pop a yes on your phone or desktop and it'll happen.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "I'll hold off until you say yes on your desktop.",
+        "text": "I'll hold off until you say yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "think"
       },
       {
-        "text": "Check your desktop. Once you say yes, I'll get on with it.",
+        "text": "Check your phone or desktop. Once you say yes, I'll get on with it.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "I've popped a request on your desktop. Tap yes and it's done.",
+        "text": "I've popped a request on your phone or desktop. Tap yes and it's done.",
         "mood": "happy",
         "gesture": "nodSmall"
       },
       {
-        "text": "Nothing happens yet. Give it a yes on your desktop.",
+        "text": "Nothing happens yet. Give it a yes on your phone or desktop.",
         "mood": "focused",
         "gesture": "leanIn"
       },
       {
-        "text": "Your desktop has a little question for you. Yes, and off it goes.",
+        "text": "Your phone or desktop has a little question for you. Yes, and off it goes.",
         "mood": "happy",
         "gesture": "giggleOnce"
       },
       {
-        "text": "Sent to your desktop for a yes. I'll wait.",
+        "text": "Sent to your phone or desktop for a yes. I'll wait.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Just need your say-so. Tap yes on your desktop.",
+        "text": "Just need your say-so. Tap yes on your phone or desktop.",
         "mood": "curious",
         "gesture": "tilt"
       },
       {
-        "text": "It's sitting on your desktop now, waiting for a yes.",
+        "text": "It's sitting on your phone or desktop now, waiting for a yes.",
         "mood": "neutral",
         "gesture": "nodSmall"
       },
       {
-        "text": "Quick yes on your desktop, please, then I'll sort it.",
+        "text": "Quick yes on your phone or desktop, please, then I'll sort it.",
         "mood": "happy",
         "gesture": "leanIn"
       },
       {
-        "text": "Over to your desktop. A yes there makes it happen.",
+        "text": "Over to your phone or desktop. A yes there makes it happen.",
         "mood": "steady",
         "gesture": "shrug"
       },
       {
-        "text": "I won't go ahead until I see a yes from your desktop.",
+        "text": "I won't go ahead until I see a yes from your phone or desktop.",
         "mood": "focused",
         "gesture": "nodSoft"
       },
       {
-        "text": "On your desktop now. Say yes when you're ready.",
+        "text": "On your phone or desktop now. Say yes when you're ready.",
         "mood": "happy",
         "gesture": "nodSmall"
       },
       {
-        "text": "Check your desktop. Once you tap yes, I'll get going.",
+        "text": "Check your phone or desktop. Once you tap yes, I'll get going.",
         "mood": "steady",
         "gesture": "nodSmall"
       },
       {
-        "text": "That needs a yes from you, so I've popped it on your desktop.",
+        "text": "That needs a yes from you, so I've popped it on your phone or desktop.",
         "mood": "neutral",
         "gesture": "tilt"
       },
       {
-        "text": "Nothing happens till you say yes on your desktop.",
+        "text": "Nothing happens till you say yes on your phone or desktop.",
         "mood": "steady",
         "gesture": "nodSoft"
       },
       {
-        "text": "Your desktop's got it. Give it a yes whenever.",
+        "text": "Your phone or desktop has it. Give it a yes whenever.",
         "mood": "happy",
         "gesture": "nodSoft"
       },
       {
-        "text": "I've asked on your desktop. Tap yes and it's done.",
+        "text": "I've asked on your phone or desktop. Tap yes and it's done.",
         "mood": "neutral",
         "gesture": "nodSmall"
       }

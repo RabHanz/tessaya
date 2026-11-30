@@ -417,8 +417,11 @@ export const DESK_METHODS: ReadonlySet<string> = new Set([
   ).map((op) => BATON_MEMORY_WS_METHODS[op]),
 ]);
 
-/** The phone inbox ops a client may call: leaving words for the assistant and reading where they stand. */
-const PHONE_CLIENT_OPS: ReadonlySet<string> = new Set(["ask", "askGet"]);
+/**
+ * The phone inbox ops a client may call: leaving words for the assistant, reading where they stand, and the cards
+ * waiting for a yes (answered as that member; a risky yes needs their step-up, `answerCardAsCaller`).
+ */
+const PHONE_CLIENT_OPS: ReadonlySet<string> = new Set(["ask", "askGet", "cards", "cardAnswer"]);
 
 /** The scope a caller lacks for this method and payload, or null when it may call it. */
 export const missingTessayaScope = (

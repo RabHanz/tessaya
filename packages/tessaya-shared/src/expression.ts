@@ -143,7 +143,7 @@ export const LINE_EVENTS = {
     mood: "happy",
     gesture: "nodSmall",
   }),
-  // The event keeps its old name; the card waits where CARD_PLACE says (30 Nov: no cards in his phone app).
+  // The event keeps its old name; the card waits where CARD_PLACE says.
   "ok.sentphone": spec(
     `I've sent that to your ${CARD_PLACE}. It happens when you say yes there.`,
     `What he asked needs his yes on his ${CARD_PLACE} first; nothing happens until he taps yes there.`,

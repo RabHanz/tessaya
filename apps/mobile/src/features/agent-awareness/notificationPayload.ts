@@ -1,3 +1,5 @@
+import { APPROVALS_HREF } from "@t3tools/tessaya-shared/island";
+
 function dataFromNotificationResponse(response: unknown): Record<string, unknown> | null {
   if (typeof response !== "object" || response === null) {
     return null;
@@ -84,6 +86,8 @@ export function threadDeepLinkOnScreen(pathname: string): string | null {
 export function extractAgentNotificationDeepLink(response: unknown): string | null {
   const data = dataFromNotificationResponse(response);
   const deepLink = data?.deepLink;
+  // Her card waiting for his yes (approvalCards.ts) opens Approvals.
+  if (deepLink === APPROVALS_HREF) return deepLink;
   if (typeof deepLink === "string") {
     const normalizedDeepLink = normalizeThreadDeepLink(deepLink);
     if (normalizedDeepLink) {
