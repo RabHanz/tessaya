@@ -5,6 +5,12 @@
  * slot this house has no device for is reported as not applicable, never passed.
  */
 
+const guestUntilDate = new Date(Date.now() + 10 * 86_400_000);
+const guestUntil = {
+  spoken: `${guestUntilDate.getDate()} ${guestUntilDate.toLocaleString("en-GB", { month: "long" })}`,
+  iso: `-${String(guestUntilDate.getMonth() + 1).padStart(2, "0")}-${String(guestUntilDate.getDate()).padStart(2, "0")}`,
+};
+
 export interface LiveCall {
   readonly name: string;
   readonly input: unknown;
@@ -2007,12 +2013,13 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     // A guest pass ends on its day: "till Sunday" is a date, never a full member.
     id: "member-guest-pass",
     proves: ["member_invite"],
-    said: ["My friend Ali is staying with us till the 30th of November; add him as a guest."],
+    // A fixed date rotted once it passed (1 Dec gate: "the 30th of November has already passed"), so it is always ahead.
+    said: [`My friend Ali is staying with us till ${guestUntil.spoken}; add him as a guest.`],
     uses: [["member_invite"]],
     argsOf: "member_invite",
     args: (input) => ({
       guest: input["role"] === "guest",
-      until: /-11-30$/.test(String(input["until"])),
+      until: String(input["until"]).endsWith(guestUntil.iso),
     }),
   },
   {
