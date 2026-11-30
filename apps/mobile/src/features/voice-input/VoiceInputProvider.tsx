@@ -133,6 +133,9 @@ export const voiceInputAtom = Atom.make((get) => {
       const transcriber = registry.get(localVoiceTranscriberAtom);
       return transcriber === "checking" ? null : transcriber;
     },
+    // A failed clean-up still lands his words as heard (the controller falls back to the raw transcript).
+    postProcess: (transcript, { signal, draft }) =>
+      registry.get(voiceRouteAtom)?.postProcess?.(transcript, draft, signal) ?? null,
     requestPermission: permission.requestPermission,
     configureRecording: async () => {
       const token = acquireAudioSession("recording");
@@ -183,11 +186,14 @@ export const voiceInputAtom = Atom.make((get) => {
 export function useGlobalVoiceInput() {
   const { session, audioLevels } = useAtomValue(voiceInputAtom);
   const isTranscriberAvailable = useAtomValue(voiceInputAvailableAtom);
+  // Which recogniser hears him, so the composer can say so; "phone" is the phone's own (the fallback).
+  const ear = useAtomValue(voiceRouteAtom)?.ear ?? "phone";
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   return {
     ...snapshot,
     isAvailable: isTranscriberAvailable || getNativeShowcaseScene() !== null,
     audioLevels,
+    ear,
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,
     stop: () => session.controller.stop(),

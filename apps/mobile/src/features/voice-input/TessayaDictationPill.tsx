@@ -244,6 +244,8 @@ export function TessayaDictationPill(props: {
   readonly dark: boolean;
   readonly levels: SharedValue<ReadonlyArray<number>>;
   readonly label: string;
+  /** The recogniser hearing him, named while no words show, so he knows whose ear it is. */
+  readonly ear?: string;
   /** False while preparing or writing it out: ✓ waits, ✕ still throws it away. */
   readonly confirmable: boolean;
   readonly onCancel: () => void;
@@ -259,7 +261,7 @@ export function TessayaDictationPill(props: {
     <View className="min-w-0 flex-1 items-center justify-center" style={{ height: 44 }}>
       <Animated.View
         accessible={false}
-        accessibilityLabel={props.label}
+        accessibilityLabel={props.ear ? `${props.label}, ${props.ear}` : props.label}
         entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
         exiting={FadeOut.duration(160).reduceMotion(ReduceMotion.System)}
         style={{
@@ -301,6 +303,10 @@ export function TessayaDictationPill(props: {
             {committed}
             {committed && tentative ? " " : ""}
             <Text style={{ color: tokens.fg2 }}>{tentative}</Text>
+          </Text>
+        ) : props.ear ? (
+          <Text numberOfLines={1} style={{ fontSize: 11, color: tokens.fg2 }}>
+            {props.ear}
           </Text>
         ) : null}
         <View
