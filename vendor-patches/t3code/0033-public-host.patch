@@ -480,10 +480,10 @@ index e7299edd171adf57327fd27d6cc1cac6bd9bec33..366edbed7a56295959d3a78cd0f7f9a2
      const first = mergeLearnedRoutes({
        entry: relayOnly,
 diff --git a/packages/client-runtime/src/connection/routes.ts b/packages/client-runtime/src/connection/routes.ts
-index 68f00832c742caf832370a6043cf791e05995713..1953187333e93e2ed94f4fe471e08f6e4e5c8702 100644
+index 68f00832c742caf832370a6043cf791e05995713..2d8b6d7b81ead38769e7913cf0b47bee8d567fc2 100644
 --- a/packages/client-runtime/src/connection/routes.ts
 +++ b/packages/client-runtime/src/connection/routes.ts
-@@ -159,16 +159,27 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
+@@ -159,16 +159,34 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
    relay: 5,
  };
  
@@ -501,11 +501,19 @@ index 68f00832c742caf832370a6043cf791e05995713..1953187333e93e2ed94f4fe471e08f6e
  export function insertRoute(
    routes: ReadonlyArray<ConnectionRoute>,
    route: ConnectionRoute,
-   { aheadOfSameKind = false }: { readonly aheadOfSameKind?: boolean } = {},
+-  { aheadOfSameKind = false }: { readonly aheadOfSameKind?: boolean } = {},
++  {
++    aheadOfSameKind = false,
++    withdrawn = false,
++  }: {
++    readonly aheadOfSameKind?: boolean;
++    /** The server no longer names this route, so its own public origin earns no boost. */
++    readonly withdrawn?: boolean;
++  } = {},
  ): ReadonlyArray<ConnectionRoute> {
    const kind = connectionRouteKind(route);
 -  const rank = ROUTE_KIND_RANK[kind];
-+  const rank = routeRank(route);
++  const rank = withdrawn ? ROUTE_KIND_RANK[kind] : routeRank(route);
    const index = routes.findIndex((existing) => {
      const existingKind = connectionRouteKind(existing);
 -    return ROUTE_KIND_RANK[existingKind] > rank || (aheadOfSameKind && existingKind === kind);
@@ -513,3 +521,16 @@ index 68f00832c742caf832370a6043cf791e05995713..1953187333e93e2ed94f4fe471e08f6e
    });
    return index === -1
      ? [...routes, route]
+diff --git a/packages/client-runtime/src/connection/supervisor.ts b/packages/client-runtime/src/connection/supervisor.ts
+index 43a8640d69b893332b4585ccd7f2e4040de60cbd..7a65865ad2b9d3d79fd7880ee41edf79c320dc4a 100644
+--- a/packages/client-runtime/src/connection/supervisor.ts
++++ b/packages/client-runtime/src/connection/supervisor.ts
+@@ -433,7 +433,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
+         const activeId = connectionRouteId(lease.prepared.target);
+         const index = routes.findIndex((route) => connectionRouteId(route.target) === activeId);
+         return index === -1 && lease.activeRoute !== undefined
+-          ? insertRoute(routes, lease.activeRoute).findIndex(
++          ? insertRoute(routes, lease.activeRoute, { withdrawn: true }).findIndex(
+               (route) => connectionRouteId(route.target) === activeId,
+             )
+           : index;

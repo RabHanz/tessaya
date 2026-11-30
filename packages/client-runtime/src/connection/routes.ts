@@ -173,10 +173,17 @@ function routeRank(route: ConnectionRoute): number {
 export function insertRoute(
   routes: ReadonlyArray<ConnectionRoute>,
   route: ConnectionRoute,
-  { aheadOfSameKind = false }: { readonly aheadOfSameKind?: boolean } = {},
+  {
+    aheadOfSameKind = false,
+    withdrawn = false,
+  }: {
+    readonly aheadOfSameKind?: boolean;
+    /** The server no longer names this route, so its own public origin earns no boost. */
+    readonly withdrawn?: boolean;
+  } = {},
 ): ReadonlyArray<ConnectionRoute> {
   const kind = connectionRouteKind(route);
-  const rank = routeRank(route);
+  const rank = withdrawn ? ROUTE_KIND_RANK[kind] : routeRank(route);
   const index = routes.findIndex((existing) => {
     const existingKind = connectionRouteKind(existing);
     return routeRank(existing) > rank || (aheadOfSameKind && existingKind === kind);

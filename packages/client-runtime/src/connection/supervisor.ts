@@ -433,7 +433,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         const activeId = connectionRouteId(lease.prepared.target);
         const index = routes.findIndex((route) => connectionRouteId(route.target) === activeId);
         return index === -1 && lease.activeRoute !== undefined
-          ? insertRoute(routes, lease.activeRoute).findIndex(
+          ? insertRoute(routes, lease.activeRoute, { withdrawn: true }).findIndex(
               (route) => connectionRouteId(route.target) === activeId,
             )
           : index;
