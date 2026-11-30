@@ -91,6 +91,29 @@ export const effortConfigOption = (current = EFFORT_AS_IS) => ({
   ],
 });
 
+/** What T3's slash menu offers a live thread, through ACP's own `available_commands_update`. */
+export const LIVE_COMMANDS = [
+  {
+    name: "mcp",
+    description: "Reconnect MCP servers",
+    input: { hint: "reconnect | enable | disable [server]" },
+  },
+];
+
+/**
+ * Claude Code's bare `/mcp` opens a dialog only its own terminal shows, so from a thread it did nothing.
+ * Its `reconnect` form reconnects every server (rereading their config) and writes the result to the transcript.
+ */
+export const forTerminal = (text) => (/^\s*\/mcp\s*$/i.test(text) ? "/mcp reconnect" : text);
+
+/** The command Claude Code put on its screen as unknown, if it is the one just typed. */
+export const unknownCommand = (text, screen) => {
+  const name = /^\/(\S+)/.exec(text)?.[1];
+  const said = (line) => line.trimEnd().endsWith(`Unknown command: /${name}`);
+  return name !== undefined && screen.split("\n").some(said) ? `/${name}` : null;
+};
+const COMMAND_READ_MS = Number(process.env.BATON_LIVE_COMMAND_READ_MS ?? 800);
+
 /** The explicit request to move a plain-terminal session into Herdr. */
 export const isAdoptRequest = (text) => /(?:^|\n)\s*bring (it )?into herdr\s*\.?\s*$/i.test(text);
 
@@ -979,6 +1002,16 @@ function composeForSession(blocks, cwd) {
 const write = (message) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 const newSessionCwd = new Map(); // an unbound ACP session id -> the folder T3 asked for
+const advertiseCommands = (sessionId) =>
+  setImmediate(() =>
+    write({
+      method: "session/update",
+      params: {
+        sessionId,
+        update: { sessionUpdate: "available_commands_update", availableCommands: LIVE_COMMANDS },
+      },
+    }),
+  );
 const say = (sessionId, text) =>
   write({
     method: "session/update",
@@ -1040,7 +1073,7 @@ async function prompt(params) {
       return { stopReason: "end_turn" };
     }
     const cwd = cwdFromTranscript(sessionId);
-    const body = cwd === null ? words.trim() : composeForSession(params.prompt, cwd);
+    const body = forTerminal(cwd === null ? words.trim() : composeForSession(params.prompt, cwd));
     resumesInFlight.add(sessionId);
     try {
       const wantsOnlyResume = isResumeRequest(words);
@@ -1082,7 +1115,7 @@ async function prompt(params) {
     );
     return { stopReason: "end_turn" };
   }
-  const text = composeForSession(params.prompt, live.cwd);
+  const text = forTerminal(composeForSession(params.prompt, live.cwd));
   if (text.length === 0) return { stopReason: "end_turn" };
   const shown = promptText(params.prompt).replace(/\s+/g, " ").trim() || text.slice(0, 60);
   const turn = { cancelled: false, pane: live.pane };
@@ -1141,6 +1174,17 @@ async function prompt(params) {
           : queuedNote("Herdr did not take it yet.", count),
       );
       return { stopReason: "end_turn" };
+    }
+    // An unknown command shows only on Claude Code's screen, never in its transcript.
+    if (text.startsWith("/")) {
+      await sleep(COMMAND_READ_MS);
+      const read = await run(
+        HERDR,
+        herdrArgs(live.pane, "read", ["--source", "visible", "--lines", "20"]),
+      );
+      const unknown = read.ok ? unknownCommand(text, read.out) : null;
+      if (unknown !== null)
+        say(sessionId, `Claude Code has no ${unknown} command, so nothing ran.`);
     }
     // The turn ends once Herdr has delivered the text. Holding it open until Claude Code went idle
     // made T3 queue every later message behind a session that is busy most of the time; Claude
@@ -1264,13 +1308,17 @@ async function handle(message) {
       };
     case "session/new": {
       const bound = sessionOfLiveThread(process.env.T3CODE_THREAD_ID);
-      if (bound !== null)
+      if (bound !== null) {
+        advertiseCommands(bound);
         return { sessionId: bound, models: LIVE_MODELS, configOptions: [effortConfigOption()] };
+      }
       const unbound = `${UNBOUND}-${process.pid}-${id}`;
+      advertiseCommands(unbound);
       if (typeof params.cwd === "string") newSessionCwd.set(unbound, params.cwd);
       return { sessionId: unbound, models: LIVE_MODELS, configOptions: [effortConfigOption()] };
     }
     case "session/resume":
+      advertiseCommands(params.sessionId);
       return { models: LIVE_MODELS, configOptions: [effortConfigOption()] };
     // The model is the session's own: T3 re-selecting "live" changes nothing (a real pick types /model, 0009).
     case "session/set_model":

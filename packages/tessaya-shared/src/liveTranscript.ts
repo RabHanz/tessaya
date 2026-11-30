@@ -124,6 +124,9 @@ export const stripT3Wrappers = (text: string): string =>
 const CLAUDE_INTERNAL_USER_TEXT =
   /^<(task-notification|local-command-[a-z]+|command-(name|message|args)|system-reminder|bash-(input|stdout|stderr)|user-memory-input)>/;
 
+const COMMAND_OUTPUT =
+  /^<local-command-(?:stdout|stderr)>([\s\S]*)<\/local-command-(?:stdout|stderr)>$/;
+
 /** One transcript line, or null when it is not a message a person would read. */
 export const parseLiveTranscriptLine = (line: string): LiveTranscriptMessage | null => {
   if (line.trim().length === 0) return null;
@@ -149,14 +152,17 @@ export const parseLiveTranscriptLine = (line: string): LiveTranscriptMessage | n
   const words = labelAttachmentPaths(type === "user" ? stripT3Wrappers(raw) : raw);
   const text = words.length > 0 ? words : sent.caption;
   if (text.length === 0 && images.length === 0 && sent.files.length === 0) return null;
+  // A slash command's output (`/mcp reconnect`'s "Reconnected to …") is Claude Code answering him.
+  const output = type === "user" ? COMMAND_OUTPUT.exec(text)?.[1]?.trim() : undefined;
+  if (output === "") return null;
   // Claude Code's own plumbing recorded as user turns: background-task notices, slash-command
-  // echoes, local command output, reminders. Not something a person typed.
-  if (type === "user" && CLAUDE_INTERNAL_USER_TEXT.test(text)) return null;
+  // echoes, reminders. Not something a person typed.
+  if (output === undefined && type === "user" && CLAUDE_INTERNAL_USER_TEXT.test(text)) return null;
   const timestamp = record["timestamp"];
   return {
     uuid,
-    role: type,
-    text,
+    role: output === undefined ? type : "assistant",
+    text: output ?? text,
     createdAt:
       typeof timestamp === "string" && !Number.isNaN(Date.parse(timestamp))
         ? new Date(timestamp).toISOString()

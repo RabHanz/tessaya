@@ -98,13 +98,27 @@ describe("a live transcript read as messages", () => {
     expect(parseLiveTranscriptLine("{not json")).toBeNull();
     for (const internal of [
       "<task-notification> <task-id>b1</task-id> </task-notification>",
-      "<local-command-stdout>ok</local-command-stdout>",
+      "<local-command-stdout></local-command-stdout>",
       "<command-name>/clear</command-name>",
     ]) {
       expect(
         parseLiveTranscriptLine(line({ type: "user", uuid: "i", message: { content: internal } })),
       ).toBeNull();
     }
+  });
+
+  it("shows a slash command's output as Claude Code's reply", () => {
+    expect(
+      parseLiveTranscriptLine(
+        line({
+          type: "user",
+          uuid: "o",
+          message: {
+            content: "<local-command-stdout>Reconnected to the-margin</local-command-stdout>",
+          },
+        }),
+      ),
+    ).toMatchObject({ role: "assistant", text: "Reconnected to the-margin" });
   });
 
   it("holds back a record cut mid-line until the rest arrives", () => {
