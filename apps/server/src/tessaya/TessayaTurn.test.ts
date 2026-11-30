@@ -181,6 +181,7 @@ it.effect("a turn's tools know which vessel heard it", () =>
       tainted: false,
       persona: null,
       rehearsal: false,
+      said: "hi",
     });
     assert.strictEqual(originOf({ vessel: { kind: "phone", id: "p" }, text: "hi" }).label, "phone");
     // His voice verified on this turn's own audio is his yes (identity A2); carried over or unverified is not.
