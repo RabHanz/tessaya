@@ -42,8 +42,8 @@ describe("the guard on a wording", () => {
     ["filler.web", "Let me think about that.", "narrates her reasoning"],
     ["alarm.clear", "{label} is over, all clear.", 'leaves out "false alarm"'],
     ["alarm.clear", "False alarm. {label} has ended; all clear, everyone.", null],
-    ["ok.sentphone", "That's waiting on your desktop for a yes.", null],
-    ["ok.sentphone", "That's waiting for you.", 'leaves out "desktop"'],
+    ["ok.sentphone", "That's waiting on your phone or desktop for a yes.", null],
+    ["ok.sentphone", "That's waiting for you.", 'leaves out "phone or desktop"'],
     ["ack.name", "Mm-hm?\nYes?", "more than one line"],
   ])("%s %j → %s", (event, text, problem) => {
     expect(lineProblem(event, l(text))).toBe(problem);

@@ -53,7 +53,7 @@ import { destroyOf, exportOf, releaseOf } from "./memberData.ts";
 import { mergeVoiceProfiles } from "./voiceMerge.ts";
 import { DEVICE_CLAIM, TessayaMemoryService } from "./TessayaMemoryService.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
-import { TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
+import { TessayaPhoneInbox, answerCard } from "./TessayaPhoneInbox.ts";
 import { TessayaPrivateMemoryService } from "./TessayaPrivateMemoryService.ts";
 import { VoiceForgets } from "./VoiceForgets.ts";
 import { MemberPreferences } from "./MemberPreferences.ts";
@@ -217,6 +217,8 @@ export class TessayaHousehold extends Context.Service<
     readonly call: (input: TessayaHouseholdCallInput) => Effect.Effect<Result>;
     /** The same request answered here, never forwarded: what a linked server's forwarded request runs. */
     readonly callHere: (input: TessayaHouseholdCallInput) => Effect.Effect<Result>;
+    /** Runs it as `HouseholdCaller` lifted to A3 while that session's step-up lasts (a card's yes from the phone). */
+    readonly lifted: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
     /** A member's role, or null for someone who is not (or no longer) a member. */
     readonly roleOf: (member: string) => Effect.Effect<MemberRole | null>;
     /** What Trust needs of a member: their role and whether they hold the machine grant; null when not a member. */
@@ -1599,6 +1601,7 @@ export const make = Effect.gen(function* () {
   return TessayaHousehold.of({
     call,
     callHere,
+    lifted: withLease,
     homeOn,
     roleOf,
     grantsOf,
@@ -1610,6 +1613,30 @@ export const make = Effect.gen(function* () {
     forgetVoiceHere,
     mergeVoice,
   });
+});
+
+/**
+ * A card answered from a member's own device (the phone app, the phone page): their role, and A3 for a risky yes only
+ * while that session's step-up lasts (REQ-25-141). Saying no needs neither.
+ */
+export const answerCardAsCaller = Effect.fn("TessayaHousehold.answerCardAsCaller")(function* (
+  id: string,
+  index: number,
+) {
+  const household = yield* TessayaHousehold;
+  return yield* household.lifted(
+    Effect.gen(function* () {
+      const c = yield* HouseholdCaller;
+      const grants = c.member === null ? null : yield* household.grantsOf(c.member);
+      return yield* answerCard(id, index, {
+        member: c.member,
+        role: c.service === true ? "service" : (grants?.role ?? null),
+        name: grants?.name ?? c.member ?? "someone",
+        assurance: c.assurance,
+        via: c.via,
+      });
+    }),
+  );
 });
 
 /** The household's home server's link, read now: its label is a setting, its address whatever the link finds. */

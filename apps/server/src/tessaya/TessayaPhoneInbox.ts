@@ -113,6 +113,7 @@ const fromPrompt = (r: PromptRow): PhonePrompt => ({
   yes: r.yes,
   cancel: r.cancel,
   ...(r.needs === "cloud-approve" ? { needs: "cloud-approve" as const } : {}),
+  expiresAt: r.expires_at,
 });
 
 /** Who left the words: set by the transport from the caller's session, and "device" (not his) when nobody set it. */

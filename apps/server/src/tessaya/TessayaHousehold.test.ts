@@ -34,7 +34,12 @@ import {
   StoreMembership,
   layer as privateLayer,
 } from "./TessayaPrivateMemoryService.ts";
-import { HouseholdCaller, TessayaHousehold, layer as householdLayer } from "./TessayaHousehold.ts";
+import {
+  HouseholdCaller,
+  TessayaHousehold,
+  answerCardAsCaller,
+  layer as householdLayer,
+} from "./TessayaHousehold.ts";
 import * as TessayaPresence from "./TessayaPresence.ts";
 import { VoiceForgets } from "./VoiceForgets.ts";
 import { layer as MemberPreferencesLayer } from "./MemberPreferences.ts";
@@ -1007,6 +1012,38 @@ describe("one voice profile per member, on the home", () => {
         );
         assert.strictEqual((yield* as(desk)(invite)).status, "done");
         assert.strictEqual((yield* as({ ...desk, session: "phone" })(invite)).status, "asked");
+        // A risky card's yes from his phone app counts on the stepped-up session only (REQ-25-141); a no needs none.
+        const taken: Array<string> = [];
+        const cardYes = (session: string, index: number) =>
+          as({ ...desk, session, desktop: false, via: "a paired device" })(
+            answerCardAsCaller("card-1", index),
+          ).pipe(
+            Effect.provide(
+              Layer.mock(TessayaPhoneInbox)({
+                pending: Effect.succeed([
+                  {
+                    id: "card-1",
+                    title: "Tessaya wants your yes",
+                    detail: "Can she turn on the lamp?",
+                    buttons: ["Yes, do it", "No"],
+                    yes: 0,
+                    cancel: 1,
+                    needs: "cloud-approve" as const,
+                  },
+                ]),
+                expired: () => Effect.succeed(false),
+                answerPrompt: (_id, i, by) =>
+                  Effect.sync(() => (taken.push(`${i} ${by?.assurance}`), true)),
+              }),
+            ),
+          );
+        assert.strictEqual(
+          yield* cardYes("phone", 0),
+          "This needs a yes on your own device, with your face, fingerprint or PIN.",
+        );
+        assert.isTrue(yield* cardYes("phone", 1));
+        assert.isTrue(yield* cardYes("desk", 0));
+        assert.deepStrictEqual(taken, ["1 2", "0 3"]);
         yield* TestClock.adjust("301 seconds");
         assert.strictEqual((yield* as(desk)(invite)).status, "asked");
         // Windows Hello: not until his account is mapped to him (a phone yes here), and never on a shared account.

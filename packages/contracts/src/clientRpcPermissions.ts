@@ -132,6 +132,8 @@ const DOOR_NAMES = "baton.door.names";
 const DOOR_SET_NAME = "baton.door.setName";
 /** His reaction to one pulse decision (`BATON_PULSE_WS_METHODS.react`): it changes what she raises. */
 const PULSE_REACT = "baton.pulse.react";
+/** The phone inbox (`BATON_PHONE_WS_METHODS.call`): asks and card answers act, so operate, as the server says. */
+const PHONE_CALL = "baton.phone.call";
 
 export function clientRpcRequiredScopes(
   method: string,
@@ -180,6 +182,7 @@ export function clientRpcRequiredScopes(
     return [AuthSettingsWriteScope];
   if (method === CAST_CALL || method === UPCOMING_CHANGE)
     return [AuthOrchestrationReadScope, AuthOrchestrationOperateScope];
+  if (method === PHONE_CALL) return [AuthOrchestrationOperateScope];
   if (method === UPCOMING_LIST) return [AuthOrchestrationReadScope];
   if (method === DOOR_NAMES) return [AuthAccessReadScope];
   if (method === DOOR_SET_NAME) return [AuthAccessWriteScope];

@@ -269,7 +269,7 @@ Try saying: "make the pill quieter"
 
 <!-- id: settings-voice | task: change a setting without clicking | status: live | area: talk | place: general | on: desktop, web, phone, tessel, voice | for: new -->
 
-Change any of her settings by asking. Some changes wait for your yes on your desktop first.
+Change any of her settings by asking. Some changes wait for your yes on your phone or desktop first.
 
 Try saying: "turn the volume up" · "turn wake words off" · "change it back"
 

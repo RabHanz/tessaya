@@ -16,6 +16,8 @@ export interface IslandFeed {
     readonly working: number;
     readonly first: { readonly title: string; readonly href: string } | null;
   };
+  /** Her cards waiting for his yes (the phone inbox), and the first one's question. */
+  readonly cards?: { readonly count: number; readonly first: string };
   /** House timers and the rest of Coming up (the commitment service behind it). */
   readonly timers: ReadonlyArray<{
     readonly id: string;
@@ -44,6 +46,7 @@ export type IslandItem = {
 export const ISLAND_UPCOMING_MS = 60 * 60_000;
 export const UPCOMING_HREF = "/settings/upcoming";
 export const WORK_HREF = "/";
+export const APPROVALS_HREF = "/approvals";
 
 const clock = (at: number) => {
   const d = new Date(at);
@@ -54,6 +57,16 @@ export const islandItems = (feed: IslandFeed, now: number): ReadonlyArray<Island
   const items: Array<IslandItem> = [];
   if (feed.her !== "idle")
     items.push({ key: "her", kind: "her", label: feed.her, detail: "", href: null });
+  // Before her agents' threads: only his yes moves these, and they expire.
+  if (feed.cards !== undefined && feed.cards.count > 0)
+    items.push({
+      key: "cards",
+      kind: "needsYou",
+      label:
+        feed.cards.count === 1 ? "Tessaya wants your yes" : `${feed.cards.count} wait for your yes`,
+      detail: feed.cards.count === 1 ? feed.cards.first : "",
+      href: APPROVALS_HREF,
+    });
   if (feed.jobs.needYou > 0)
     items.push({
       key: "needsYou",

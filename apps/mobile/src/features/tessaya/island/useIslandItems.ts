@@ -8,14 +8,17 @@ import { tessayaWorkSessions } from "../../../state/tessayaWorkSessions";
 import { steadyNavigationThreadShellsAtom } from "../../../state/threads";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { resolveThreadListV2Status } from "../../threads/threadListV2";
+import { useApprovalCards, useApprovalCardsFeed } from "../approvals/approvalCards";
 import { useHerPhase } from "./herPhase";
 
 /** Coming up is read again each minute while the app is in front, as its own page does. */
 const UPCOMING_MS = 60_000;
 
-/** The island's items on this phone: her phase here, his agents' threads, and Coming up for the next day. */
+/** The island's items on this phone: her phase here, her cards for his yes, his agents' threads, and Coming up. */
 export function useIslandItems() {
   const her = useHerPhase();
+  useApprovalCardsFeed();
+  const cards = useApprovalCards();
   const shells = useAtomValue(steadyNavigationThreadShellsAtom);
   const environmentId = useAtomValue(tessayaEnvironmentIdAtom);
   const listUpcoming = useAtomCommand(tessayaWorkSessions.upcomingList, { reportFailure: false });
@@ -51,6 +54,7 @@ export function useIslandItems() {
   return islandItems(
     {
       her,
+      cards: { count: cards.length, first: cards[0]?.detail ?? "" },
       jobs: {
         needYou: waiting.length,
         working: shells.filter((t) => resolveThreadListV2Status(t) === "working").length,
