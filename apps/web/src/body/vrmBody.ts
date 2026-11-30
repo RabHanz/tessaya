@@ -1692,6 +1692,8 @@ export function mountBody(
   // how much of the view a panel over her bottom edge covers (0..0.6): the framing keeps her above it
   let insetBottom = 0;
   let headY = 1.4;
+  // how far the model reaches above its head bone at rest (a big-headed doll's crown sits far over it), for "body" framing
+  let crown = 0;
   let camYaw = 0;
   let camPitch = 0;
   let touchAs: string | null = null;
@@ -2338,7 +2340,9 @@ export function mountBody(
       const ys = pts.map((p) => p.y);
       const pad = 0.12 * headY;
       const [x0, x1] = [Math.min(...xs) - pad, Math.max(...xs) + pad];
-      const y1 = Math.max(...ys) + pad * 1.4;
+      const head = shared === undefined ? worldOf("head") : null;
+      // the joints plus head room, or the crown plus a little when the model's head reaches higher than that
+      const y1 = Math.max(Math.max(...ys) + pad * 1.4, head ? head.y + crown + pad * 0.5 : -Infinity);
       // a panel over the bottom of the view: the view reaches lower, so all of her stays above it
       const y0 = y1 - (y1 - (Math.min(...ys) - pad * 0.6)) / (1 - insetBottom);
       const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -2980,6 +2984,7 @@ export function mountBody(
     vrm.scene.updateMatrixWorld(true);
     // frame her whatever her height: "body" is top of the head to the knees, so every part can be touched
     headY = vrm.humanoid.getRawBoneNode("head")?.getWorldPosition(new THREE.Vector3()).y ?? 1.4;
+    crown = Math.max(0, new THREE.Box3().setFromObject(vrm.scene).max.y - headY);
     camAim = { x: 0, y: 0, dist: 0 };
     ground = 0;
     closer = closerTo = 0;
