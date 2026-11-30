@@ -447,11 +447,11 @@ const WORK = {
   },
   job_agree: { id: "job-acme-1", line: "Agreed; the worker has started." },
   project_add:
-    "Sent to his phone for a yes: it runs once he taps yes there. Say it waits for his yes on his phone, and don't ask again.",
+    "Sent as a card for his yes on his desktop: it runs once he taps yes there. Say it waits for his yes on his desktop, and don't ask again.",
   job_refine: { id: "job-acme-1", line: "Passed on; the worker is making its plan again." },
   job_stop: { id: "job-acme-1", line: "Stopped. Its thread and plan stay." },
   job_schedule:
-    "Sent to his phone for a yes: it runs once he taps yes there. Say it waits for his yes on his phone, and don't ask again.",
+    "Sent as a card for his yes on his desktop: it runs once he taps yes there. Say it waits for his yes on his desktop, and don't ask again.",
 } as Record<string, unknown>;
 
 type House = ReturnType<typeof makeHouse>;

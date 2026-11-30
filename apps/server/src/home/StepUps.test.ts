@@ -2,7 +2,10 @@ import { assert, it } from "@effect/vitest";
 import type { PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as TestClock from "effect/testing/TestClock";
 
 import { TessayaPhoneInbox } from "../tessaya/TessayaPhoneInbox.ts";
 import { StepUps, layer } from "./StepUps.ts";
@@ -113,4 +116,67 @@ it.effect("Always on his card runs the act and keeps his standing yes; no Always
     yield* holdCard(null, plain, []);
     assert.deepStrictEqual(plain[0]?.buttons, ["Yes, do it", "No"]);
   }),
+);
+
+const voiceAct = {
+  device: "r1-1",
+  what: "move to his phone",
+  member: "owner",
+  needs: 2,
+  phone: true,
+} as const;
+
+it.effect(
+  "a step-up the vessel settles at once answers with what really happened, not a wait",
+  () =>
+    Effect.gen(function* () {
+      const late: Array<string> = [];
+      const stepUps = yield* StepUps;
+      // 30 Nov 19:41 UTC: his Tessel knew the voice and settled in 240 ms; the move had failed, yet she said it waited.
+      yield* stepUps.listen((device, act) =>
+        Effect.forkDetach(
+          stepUps.settle(device, { act, ok: true, how: "session", member: "owner" }),
+        ),
+      );
+      const { ran } = yield* stepUps.holdBriefly(
+        voiceAct,
+        () => Effect.succeed("There is no body called phone."),
+        (o) => Effect.sync(() => void late.push(o)),
+      );
+      assert.deepStrictEqual(ran, Option.some("There is no body called phone."));
+      assert.deepStrictEqual(late, []);
+    }).pipe(Effect.provide(layer.pipe(Layer.provide(phone(null, []))))),
+);
+
+it.effect("a step-up still open after the moment waits, and its outcome comes late", () =>
+  Effect.gen(function* () {
+    const late: Array<string> = [];
+    const stepUps = yield* StepUps;
+    const fiber = yield* stepUps
+      .holdBriefly(
+        voiceAct,
+        () => Effect.succeed("moved"),
+        (o) => Effect.sync(() => void late.push(o)),
+      )
+      .pipe(Effect.forkChild({ startImmediately: true }));
+    yield* TestClock.adjust("2 seconds");
+    const { id, ran } = yield* Fiber.join(fiber);
+    assert.isTrue(Option.isNone(ran));
+    assert.isTrue(
+      yield* stepUps.settle("r1-1", { act: id, ok: true, how: "voice", member: "owner" }),
+    );
+    assert.deepStrictEqual(late, ["moved"]);
+  }).pipe(Effect.provide(layer.pipe(Layer.provide(phone(null, []))))),
+);
+
+it.effect("a card act does not wait: only his card releases it", () =>
+  Effect.gen(function* () {
+    const stepUps = yield* StepUps;
+    const { ran } = yield* stepUps.holdBriefly(
+      { ...voiceAct, needs: 3, card: true },
+      () => Effect.succeed("ran"),
+      () => Effect.void,
+    );
+    assert.isTrue(Option.isNone(ran));
+  }).pipe(Effect.provide(layer.pipe(Layer.provide(phone(null, []))))),
 );

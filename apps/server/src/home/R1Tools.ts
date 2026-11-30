@@ -22,6 +22,7 @@ import {
 import { BATON_TOOL_PREFIX } from "@t3tools/tessaya-shared/operator";
 import { standingKey } from "@t3tools/tessaya-shared/consent";
 import { recordText } from "@t3tools/tessaya-shared/audit";
+import { CARD_PLACE } from "@t3tools/tessaya-shared/phoneRelay";
 import { volumeAfter, volumeLine, type VolumeTo } from "@t3tools/tessaya-shared/speakingVolume";
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";
 import * as Cause from "effect/Cause";
@@ -63,6 +64,7 @@ import { onPeer } from "../peer/PeerVessels.ts";
 import { StepUps } from "./StepUps.ts";
 import { VoiceForgets } from "../tessaya/VoiceForgets.ts";
 import { askHisYes, VesselHands } from "../tessaya/VesselHands.ts";
+import { TurnLiveContext } from "../tessaya/TurnLiveContext.ts";
 
 /** What the room may call from Tessaya's /mcp toolkit. */
 const ROOM_TOOLS = [
@@ -707,12 +709,27 @@ export const jobVerdict = (
 };
 /** The assurance a phone card's yes gives a card act: above any voice, so only the card runs it. */
 const CARD_YES = 3;
-const CARD_LINE =
-  "Sent to his phone for a yes: it runs once he taps yes there. Say it waits for his yes on his phone, and don't ask again.";
+const CARD_LINE = `Sent as a card for his yes on his ${CARD_PLACE}: it runs once he taps yes there. Say it waits for his yes on his ${CARD_PLACE}, and don't ask again.`;
 
 /** What the brain hears for a held act: she is already asking, so it says nothing more of it. */
-const HELD_LINE =
-  "Held until I know who is asking: I'm asking them now, and it runs once they answer or tap yes on their phone. Don't ask again.";
+const HELD_LINE = `Held until I know who is asking: I'll ask them aloud once this reply ends, and it runs when they answer (or a yes on his ${CARD_PLACE}). Don't ask again, and don't say it is on a phone.`;
+
+/** A held act's outcome after her reply: her next turn on that vessel hears what really happened. */
+const heldLater = (device: string, key: string, what: string) => (o: ToolOutcome) =>
+  Effect.flatMap(Effect.serviceOption(TurnLiveContext), (live) =>
+    Option.isNone(live)
+      ? Effect.void
+      : live.value.inject({
+          key: `held:${key}`,
+          vessel: device,
+          source: "stepup",
+          expiresAfterTurns: 3,
+          line:
+            o.isError || o.status === "failed" || o.status === "refused"
+              ? `What you held earlier (to ${what}) was tried and did not work: ${recordText(o.text, 200)}. It no longer waits for anyone.`
+              : `What you held earlier (to ${what}) has run: ${recordText(o.text, 200)}. It no longer waits for anyone.`,
+        }),
+  );
 
 /** A shared tool as every vessel advertises it: its toolkit description and schema. */
 const specOf = (name: SharedName): RoomTool => {
@@ -972,26 +989,34 @@ const makeRunners = Effect.gen(function* () {
           const at = device ?? (vessel.holds ? undefined : "desktop");
           if (at === undefined || origin === null || Option.isNone(stepUps))
             return {
-              text: "That needs his yes on his phone, and it can't be asked from here.",
+              text: `That needs his yes on his ${CARD_PLACE}, and it can't be asked from here.`,
               isError: true,
             } as ToolOutcome;
-          const act = yield* stepUps.value.hold({
-            device: at,
-            what: plainAct(name, input),
-            key: actKey(name, input),
-            details: what,
-            member: origin.member ?? null,
-            needs: CARD_YES,
-            card: true,
-            ...(!origin.tainted && hisOwnTurn(origin) ? { always: grant(key, origin.member) } : {}),
-            phone: !at.startsWith("replay-"),
-            run: (raised) =>
+          const act = yield* stepUps.value.holdBriefly(
+            {
+              device: at,
+              what: plainAct(name, input),
+              key: actKey(name, input),
+              details: what,
+              member: origin.member ?? null,
+              needs: CARD_YES,
+              card: true,
+              ...(!origin.tainted && hisOwnTurn(origin)
+                ? { always: grant(key, origin.member) }
+                : {}),
+              phone: !at.startsWith("replay-"),
+            },
+            (raised) =>
               run(name, raw, device).pipe(
                 Effect.provideService(TurnOrigin, { ...origin, ...raised }),
-                Effect.asVoid,
               ),
-          });
-          return { text: `${CARD_LINE} (${act})`, isError: false, status: "asked" } as ToolOutcome;
+            heldLater(at, actKey(name, input), plainAct(name, input)),
+          );
+          return {
+            text: `${CARD_LINE} (${act.id})`,
+            isError: false,
+            status: "asked",
+          } as ToolOutcome;
         }
         // Held for a step-up only where a vessel judged the voice (it sent one) and Voice ID can tell anyone apart (a
         // member has a voice). A replay holds too, with no card on his phone, and its act then runs as a dry run.
@@ -1006,21 +1031,29 @@ const makeRunners = Effect.gen(function* () {
           Option.isSome(voices) &&
           (yield* voices.value.current).length > 0
         ) {
-          const act = yield* stepUps.value.hold({
-            device,
-            what: plainAct(name, input),
-            key: actKey(name, input),
-            details: `${name.replace(/_/g, " ")} ${recordText(JSON.stringify(input ?? {}), 120)}`,
-            member: origin.member ?? null,
-            needs,
-            phone: !device.startsWith("replay-"),
-            run: (raised) =>
+          const act = yield* stepUps.value.holdBriefly(
+            {
+              device,
+              what: plainAct(name, input),
+              key: actKey(name, input),
+              details: `${name.replace(/_/g, " ")} ${recordText(JSON.stringify(input ?? {}), 120)}`,
+              member: origin.member ?? null,
+              needs,
+              phone: !device.startsWith("replay-"),
+            },
+            (raised) =>
               run(name, raw, device).pipe(
                 Effect.provideService(TurnOrigin, { ...origin, ...raised }),
-                Effect.asVoid,
               ),
-          });
-          return { text: `${HELD_LINE} (${act})`, isError: false, status: "asked" } as ToolOutcome;
+            heldLater(device, actKey(name, input), plainAct(name, input)),
+          );
+          // Settled in the moment (his voice was already known): her answer is what really happened.
+          if (Option.isSome(act.ran)) return act.ran.value;
+          return {
+            text: `${HELD_LINE} (${act.id})`,
+            isError: false,
+            status: "asked",
+          } as ToolOutcome;
         }
         const dry = replayDryRun(name, input, device);
         if (dry !== null) {

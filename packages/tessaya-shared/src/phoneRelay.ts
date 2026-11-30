@@ -13,6 +13,11 @@ export const CONNECTED_MS = 45_000;
 /** A card nobody answers expires after this, unless the server's `approvalCardMinutes` says otherwise. */
 export const PROMPT_TTL_MS = 30 * 60_000;
 /** What answering a card that waited too long says, on the phone, the desktop or by voice. */
+/**
+ * Where a card for his yes can be answered today, for every line that names it: her window on his desktop. His phone app
+ * shows no cards yet (REQ-25-080), and she told him to approve on it when there was nothing there (30 Nov, 19:43 UTC).
+ */
+export const CARD_PLACE = "desktop";
 export const PROMPT_EXPIRED = "That ask expired. Ask again if it still matters.";
 export const ASK_TEXT_MAX = 2_000;
 export const CLIENT_ID = /^[A-Za-z0-9_-]{8,64}$/;

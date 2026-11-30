@@ -41,6 +41,7 @@ import {
   VoiceLearningReport,
 } from "@t3tools/tessaya-contracts";
 import { recordText } from "@t3tools/tessaya-shared/audit";
+import { CARD_PLACE } from "@t3tools/tessaya-shared/phoneRelay";
 import {
   btLabel,
   kindOf,
@@ -3399,7 +3400,7 @@ const make = Effect.gen(function* () {
       if (by.dryRun === true)
         return {
           status: "asked",
-          line: "Sent to the Director's phone for a yes (a rehearsal: nothing was sent).",
+          line: `Sent to the Director's ${CARD_PLACE} for a yes (a rehearsal: nothing was sent).`,
         } satisfies DeviceOutcome;
       const now = yield* Clock.currentTimeMillis;
       const askId = `device-${now.toString(36)}${(counter++ % 1296).toString(36)}`;
@@ -3426,7 +3427,7 @@ const make = Effect.gen(function* () {
       if (waiting !== undefined)
         return {
           status: "asked",
-          line: `The card asked ${Math.round((now - (waiting.until - ASK_TTL_MS)) / 1000)} s ago is still on the Director's phone; nothing new was sent. His yes there does it.`,
+          line: `The card asked ${Math.round((now - (waiting.until - ASK_TTL_MS)) / 1000)} s ago is still on the Director's ${CARD_PLACE}; nothing new was sent. His yes there does it.`,
         } satisfies DeviceOutcome;
       // Asked again for another device: the newest card stands alone (18 Nov: three cards for one connect).
       for (const [other, ask] of asks)
@@ -3453,7 +3454,7 @@ const make = Effect.gen(function* () {
       yield* audit(by, id, line, "asked");
       return {
         status: "asked",
-        line: `Sent to the Director's phone for a yes. Nothing happens unless he says yes within ${ASK_TTL_MS / 60_000} minutes.`,
+        line: `Sent to the Director's ${CARD_PLACE} for a yes. Nothing happens unless he says yes within ${ASK_TTL_MS / 60_000} minutes.`,
       } satisfies DeviceOutcome;
     }
     return yield* run(id, c, by);

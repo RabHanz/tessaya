@@ -308,6 +308,8 @@ const make = Effect.gen(function* () {
     yield* tell(body);
   });
 
+  const onlyOne = <A>(found: ReadonlyArray<A>) => (found.length === 1 ? found[0] : undefined);
+
   const call = Effect.fn("TessayaCast.call")(function* (
     input: CastCallInput,
     verified: boolean,
@@ -325,7 +327,10 @@ const make = Effect.gen(function* () {
             (b) => b.id === input.body || b.name.toLowerCase() === input.body?.toLowerCase(),
           ) ??
           // "desktop" is this server's desk body, as in `form`
-          (input.body === "desktop" ? desks(before)[0] : undefined))
+          (input.body === "desktop"
+            ? desks(before)[0]
+            : // "move to my phone": his only body of that kind (30 Nov: "There is no body called phone.")
+              onlyOne(before.bodies.filter((b) => b.kind === input.body?.toLowerCase()))))
         : undefined;
     if ("body" in input && input.body !== undefined && body === undefined)
       return yield* Effect.fail(`There is no body called ${input.body}.`);

@@ -14,7 +14,7 @@ import type {
   HomeOutcome,
   HomeStatus,
 } from "@t3tools/tessaya-contracts";
-import { PROMPT_TTL_MS } from "@t3tools/tessaya-shared/phoneRelay";
+import { CARD_PLACE, PROMPT_TTL_MS } from "@t3tools/tessaya-shared/phoneRelay";
 import { recordText } from "@t3tools/tessaya-shared/audit";
 import { isDeviceRule } from "@t3tools/tessaya-shared/deviceRules";
 import { nextDailyAt, timedRunFate } from "@t3tools/tessaya-shared/upcoming";
@@ -1073,7 +1073,11 @@ const make = Effect.gen(function* () {
           `Not done: ${reasons}. That one is done in Home Assistant itself.`,
         );
       if (input.verdict.tier === "ask" && !approved)
-        return outcome("asked", null, `Sent to the Director's phone for a yes (${reasons}).`);
+        return outcome(
+          "asked",
+          null,
+          `Sent to the Director's ${CARD_PLACE} for a yes (${reasons}).`,
+        );
       return outcome("done", null, `Done: ${input.line}.`);
     }
     if (input.verdict.tier === "never") {
@@ -1102,7 +1106,7 @@ const make = Effect.gen(function* () {
       return outcome(
         "asked",
         id,
-        `Waits on the same yes as ${first.line}: one answer on his phone does both.`,
+        `Waits on the same yes as ${first.line}: one answer on his ${CARD_PLACE} does both.`,
       );
     }
     // He said once he needn't be asked for these devices ("remember you don't need approval for the pump").
@@ -1142,7 +1146,7 @@ const make = Effect.gen(function* () {
       return outcome(
         "asked",
         id,
-        `Sent to the Director's phone for a yes (${reasons}). Nothing happens unless he says yes within ${Math.round(life / 60_000)} minutes.`,
+        `Sent to the Director's ${CARD_PLACE} for a yes (${reasons}). Nothing happens unless he says yes within ${Math.round(life / 60_000)} minutes.`,
       );
     }
     yield* saveAction({ ...base, status: "running" });
