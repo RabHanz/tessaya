@@ -1,10 +1,10 @@
 A pull request URL whose repository GitHub cannot address (a redacted or mangled name) is not linked to a thread.
 
 diff --git a/packages/source-control-github/src/shared/definition.test.ts b/packages/source-control-github/src/shared/definition.test.ts
-index d43580a11e0292e901767b189b08abdfd6b04d96..f478240a376612dbc510bd3791b2593945667d99 100644
+index 99046e84faabd35b70bfb7f8058ed2f227646d93..259e43266dfc16b76df088ba47fd3de53f6cd884 100644
 --- a/packages/source-control-github/src/shared/definition.test.ts
 +++ b/packages/source-control-github/src/shared/definition.test.ts
-@@ -29,6 +29,8 @@ describe("GitHub change request URLs", () => {
+@@ -32,6 +32,8 @@ describe("GitHub change request URLs", () => {
        "https://github.com/t3tools/t3code/pull/0",
        "https://github.com/group/sub/repo/pull/1",
        "ftp://github.com/t3tools/t3code/pull/1",
@@ -14,7 +14,7 @@ index d43580a11e0292e901767b189b08abdfd6b04d96..f478240a376612dbc510bd3791b25939
        expect(parse(url), url).toBeNull();
      }
 diff --git a/packages/source-control-github/src/shared/definition.ts b/packages/source-control-github/src/shared/definition.ts
-index a143b3787fdecd5c543a5e9989b859a4a8851cd8..912ebce198235dd3d55daaa0d5f269dc460f8c85 100644
+index 03916ebc91d8197ba20b00e23968e42840c96ce1..d40836bdf6fd1c7608064e30152afc82d91e38ec 100644
 --- a/packages/source-control-github/src/shared/definition.ts
 +++ b/packages/source-control-github/src/shared/definition.ts
 @@ -100,7 +100,11 @@ export const definition = defineSourceControl({

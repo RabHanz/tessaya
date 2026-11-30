@@ -1,10 +1,10 @@
 Durable JSON stores: fsync before rename, and the desktop connection catalog keeps a .bak and recovers from a corrupt file after a power cut.
 
 diff --git a/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts b/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
-index b58b583fd6cd59d1bda806fc28081da32b347a9f..0b2969dc257f3b2ba1574ca539902bed21fc2847 100644
+index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..6f565bec7479a263684b97689588820184ebc30b 100644
 --- a/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
 +++ b/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
-@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
+@@ -15,6 +15,7 @@ import * as PlatformError from "effect/PlatformError";
  import * as Ref from "effect/Ref";
  import * as Schema from "effect/Schema";
  
@@ -12,10 +12,10 @@ index b58b583fd6cd59d1bda806fc28081da32b347a9f..0b2969dc257f3b2ba1574ca539902bed
  import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
  import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
  import * as DesktopConfig from "./DesktopConfig.ts";
-@@ -72,9 +73,16 @@ function layerFor(
+@@ -78,9 +79,16 @@ function layerFor(
      ),
    );
-   const layerSafeStorage = layerSafeStorageFor(encryptionAvailable, failDecrypt);
+   const layerSafeStorage = layerSafeStorageFor(encryptionAvailable, key);
 +  const layerDialog = Layer.succeed(ElectronDialog.ElectronDialog, {
 +    pickFolder: () => Effect.succeedNone,
 +    pickFiles: () => Effect.succeed([]),
@@ -29,7 +29,7 @@ index b58b583fd6cd59d1bda806fc28081da32b347a9f..0b2969dc257f3b2ba1574ca539902bed
      NodeServices.layer,
      NodeCrypto.layer,
      fileSystemLayer,
-@@ -242,7 +250,10 @@ describe("DesktopConnectionCatalogStore", () => {
+@@ -251,7 +259,10 @@ describe("DesktopConnectionCatalogStore", () => {
      ),
    );
  
@@ -41,7 +41,7 @@ index b58b583fd6cd59d1bda806fc28081da32b347a9f..0b2969dc257f3b2ba1574ca539902bed
      withStore(
        Effect.gen(function* () {
          const path = yield* Path.Path;
-@@ -251,16 +262,46 @@ describe("DesktopConnectionCatalogStore", () => {
+@@ -260,16 +271,46 @@ describe("DesktopConnectionCatalogStore", () => {
          const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;
          const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
          yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
@@ -97,24 +97,24 @@ index b58b583fd6cd59d1bda806fc28081da32b347a9f..0b2969dc257f3b2ba1574ca539902bed
      ),
    );
 diff --git a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
-index 5db49e5f9504cac421f35e67e73f17b58d3b2a2c..87407d4695b26ceb54b92177af22d995e473d7a3 100644
+index c394cf9c08d2c7b6352af7b770ca8acc7905931d..1c5bad2be403bb08b47fe54bc3276aa2fb43ae1b 100644
 --- a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
 +++ b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
-@@ -11,11 +11,13 @@ import {
+@@ -14,11 +14,13 @@ import {
    type ConnectionCatalogDocument as RuntimeConnectionCatalogDocumentType,
  } from "@t3tools/client-runtime/platform";
  import type { PersistedSavedEnvironmentRecord } from "@t3tools/contracts";
 +import { syncDirectory, writeFileSynced } from "@t3tools/shared/atomicWrite";
  import { fromLenientJson } from "@t3tools/shared/schemaJson";
+ import * as Clock from "effect/Clock";
  import * as Context from "effect/Context";
  import * as SecureRandom from "effect/crypto/SecureRandom";
  import * as Effect from "effect/Effect";
- import * as Clock from "effect/Clock";
 +import * as DateTime from "effect/DateTime";
  import * as Base64 from "effect/encoding/Base64";
  import * as FileSystem from "effect/FileSystem";
  import * as Layer from "effect/Layer";
-@@ -23,6 +25,7 @@ import * as Option from "effect/Option";
+@@ -26,6 +28,7 @@ import * as Option from "effect/Option";
  import * as Path from "effect/Path";
  import * as Schema from "effect/Schema";
  
@@ -122,7 +122,7 @@ index 5db49e5f9504cac421f35e67e73f17b58d3b2a2c..87407d4695b26ceb54b92177af22d995
  import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
  import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
  import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-@@ -221,6 +224,27 @@ const readDocument = (
+@@ -220,6 +223,27 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
      ),
    );
  
@@ -150,16 +150,16 @@ index 5db49e5f9504cac421f35e67e73f17b58d3b2a2c..87407d4695b26ceb54b92177af22d995
  const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(function* (input: {
    readonly fileSystem: FileSystem.FileSystem;
    readonly path: Path.Path;
-@@ -251,7 +275,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -240,7 +264,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
      ),
    );
    yield* Effect.gen(function* () {
--    yield* input.fileSystem.writeFileString(tempPath, `${encoded}\n`).pipe(
-+    yield* writeFileSynced(input.fileSystem, tempPath, `${encoded}\n`).pipe(
+-    yield* input.fileSystem.writeFileString(tempPath, input.contents).pipe(
++    yield* writeFileSynced(input.fileSystem, tempPath, input.contents).pipe(
        Effect.mapError(
          (cause) =>
            new DesktopConnectionCatalogStoreWriteError({
-@@ -261,6 +285,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -250,6 +274,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
            }),
        ),
      );
@@ -167,7 +167,7 @@ index 5db49e5f9504cac421f35e67e73f17b58d3b2a2c..87407d4695b26ceb54b92177af22d995
      yield* input.fileSystem.rename(tempPath, input.catalogPath).pipe(
        Effect.mapError(
          (cause) =>
-@@ -271,6 +296,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
+@@ -260,6 +285,7 @@ const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(
            }),
        ),
      );
@@ -175,7 +175,7 @@ index 5db49e5f9504cac421f35e67e73f17b58d3b2a2c..87407d4695b26ceb54b92177af22d995
    }).pipe(
      Effect.ensuring(
        input.fileSystem.remove(tempPath, { force: true }).pipe(
-@@ -388,6 +414,7 @@ export const make = Effect.gen(function* () {
+@@ -377,6 +403,7 @@ export const make = Effect.gen(function* () {
    const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
    const random = yield* SecureRandom.SecureRandom;
    const savedEnvironments = yield* DesktopSavedEnvironments.DesktopSavedEnvironments;
@@ -183,7 +183,7 @@ index 5db49e5f9504cac421f35e67e73f17b58d3b2a2c..87407d4695b26ceb54b92177af22d995
    const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
    const encryptionAvailable = safeStorage.isEncryptionAvailable.pipe(
      Effect.mapError(
-@@ -517,9 +544,66 @@ export const make = Effect.gen(function* () {
+@@ -557,9 +584,66 @@ export const make = Effect.gen(function* () {
      return Option.some(encoded);
    });
  

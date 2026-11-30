@@ -61,10 +61,10 @@ index c9ffde0ecda999c1e5da327d9762d9587dc169c4..2d0f43909f214c3fdf1b68ce1b130a96
                  }),
            };
 diff --git a/apps/server/src/mcp/McpHttpServer.test.ts b/apps/server/src/mcp/McpHttpServer.test.ts
-index 3ad87a19806e51578305d9f5918d03a0d7df978a..f928004b618eb5435fe581b687b27870559aa8a8 100644
+index 520af5a0b443e25971b002a7ae789e79602449c3..381a146141a834d8a581086d9d2006399d9b8d79 100644
 --- a/apps/server/src/mcp/McpHttpServer.test.ts
 +++ b/apps/server/src/mcp/McpHttpServer.test.ts
-@@ -608,6 +608,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
+@@ -639,6 +639,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
    }).pipe(Effect.provide(layerTest)),
  );
  
@@ -105,7 +105,7 @@ index 3ad87a19806e51578305d9f5918d03a0d7df978a..f928004b618eb5435fe581b687b27870
    Effect.gen(function* () {
      const server = yield* McpServer.McpServer;
 diff --git a/apps/server/src/mcp/McpInvocationContext.ts b/apps/server/src/mcp/McpInvocationContext.ts
-index 9bd2f08f374455e778d7e68439727a9cbde37282..8e156707dc5cb170811059839f51554426da0bb9 100644
+index d5f3b24f5c0577f1ce6d32a39d091d6a644e53d3..328bd1fc24b9b8718b995af2ae2e7db431c3fcc1 100644
 --- a/apps/server/src/mcp/McpInvocationContext.ts
 +++ b/apps/server/src/mcp/McpInvocationContext.ts
 @@ -1,6 +1,7 @@
@@ -116,7 +116,7 @@ index 9bd2f08f374455e778d7e68439727a9cbde37282..8e156707dc5cb170811059839f515544
    type EnvironmentId,
    McpCapabilityUnavailableError,
    OrchestratorMcpFailure,
-@@ -93,15 +94,15 @@ const runtimeModeRank: Record<RuntimeMode, number> = {
+@@ -94,15 +95,15 @@ const runtimeModeRank: Record<RuntimeMode, number> = {
  const interactionModeRank: Record<ProviderInteractionMode, number> = { plan: 0, default: 1 };
  
  /**
@@ -153,15 +153,15 @@ index 17ef4f233f82156170558e1e0e88d4992c14a3b8..af52b5ddb756c423d308e74a18b7663d
        code: "runtime_mode_escalation_denied",
        message: `Linked environment "${label}" was linked with ${access} access, so work there cannot run in ${requested}. Omit runtimeMode to run it at a mode up to ${access}, or link it again with broader access.`,
 diff --git a/apps/server/src/provider/agentContextBudget.json b/apps/server/src/provider/agentContextBudget.json
-index 129e0ce294babe43f1e502ac91dc10f0d409425c..f89e868efcbca8ec59e1b6cebefd0d22940e88a2 100644
+index d815f5ce493817c7ccd2a1eed5aebc51bb24c9fd..ae63e9b86bafd5b1008513b0281d23f2a44403f7 100644
 --- a/apps/server/src/provider/agentContextBudget.json
 +++ b/apps/server/src/provider/agentContextBudget.json
 @@ -1,5 +1,5 @@
  {
-   "claudeSystemAppendBytes": 6245,
-   "codexAdditionalContextBytes": 7814,
--  "mcpToolListJsonBytes": 62140
-+  "mcpToolListJsonBytes": 62152
+   "claudeSystemAppendBytes": 6414,
+   "codexAdditionalContextBytes": 7983,
+-  "mcpToolListJsonBytes": 63083
++  "mcpToolListJsonBytes": 63095
  }
 diff --git a/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts b/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts
 index a7a0a05602d4cd70b8c9fada0b7d440eb7c4fee2..eb3a1258b246a10a6618889d0a68329299a8e7b2 100644
@@ -316,50 +316,22 @@ index b32d816bd89abd2f09c5306fcaf4ea8bc3111cdc..055bd82a8325b1ebf46bae5dcd27c0ed
      const name =
        identities.find((identity) => identity.environmentId === link.environmentId)?.label ??
 diff --git a/apps/web/src/components/settings/LinkAccessPicker.tsx b/apps/web/src/components/settings/LinkAccessPicker.tsx
-index 95741d7a12a174567a3aa63744f654fb0083dfab..4b98c7bc7df3627811e5ab2ebf33ce0d8bb46925 100644
+index 27a1591218d9fd4f7aa33b7a74705f8253e60816..ce213e5418eb30ff0b7e75d2e83ab52885874514 100644
 --- a/apps/web/src/components/settings/LinkAccessPicker.tsx
 +++ b/apps/web/src/components/settings/LinkAccessPicker.tsx
-@@ -39,20 +39,25 @@ export function LinkAccessPicker({
+@@ -42,8 +42,9 @@ export function LinkAccessPicker({
            </SelectValue>
          </SelectTrigger>
          <SelectPopup alignItemWithTrigger={false}>
--          {AuthMcpClientAccess.literals.map((option) => {
--            const { label, description, icon: Icon } = accessConfig[option];
--            return (
--              <SelectItem key={option} value={option} hideIndicator>
--                <span className="grid min-w-0 gap-0.5 py-0.5">
--                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
--                    <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
--                    {m(label)}
 +          {/* a linked environment works with threads, which body-only never reaches */}
-+          {AuthMcpClientAccess.literals
-+            .filter((option) => option !== "body-only")
-+            .map((option) => {
-+              const { label, description, icon: Icon } = accessConfig[option];
-+              return (
-+                <SelectItem key={option} value={option} hideIndicator>
-+                  <span className="grid min-w-0 gap-0.5 py-0.5">
-+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-+                      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-+                      {m(label)}
-+                    </span>
-+                    <span className="text-xs leading-4 text-muted-foreground">
-+                      {m(description)}
-+                    </span>
-                   </span>
--                  <span className="text-xs leading-4 text-muted-foreground">{m(description)}</span>
--                </span>
--              </SelectItem>
--            );
--          })}
-+                </SelectItem>
-+              );
-+            })}
-         </SelectPopup>
-       </Select>
-       <p className="text-xs text-muted-foreground">
+           {AuthMcpClientAccess.literals
+-            .filter((option) => !forWriting || option !== "read-only")
++            .filter((option) => option !== "body-only" && (!forWriting || option !== "read-only"))
+             .map((option) => {
+               const { label, description, icon: Icon } = accessConfig[option];
+               return (
 diff --git a/docs/user/outside-agents.md b/docs/user/outside-agents.md
-index 40807925171960ea6cd0ccd76bc4b44c91e78c9c..be36f7112bbd21370c83d7f2c5304cead046d469 100644
+index 613dedd4ceec9d53266ac0d4492bf0c0777bd933..4fea4ab5e45756ce42a62858f0a9f070d90e6abf 100644
 --- a/docs/user/outside-agents.md
 +++ b/docs/user/outside-agents.md
 @@ -30,6 +30,7 @@ The first time an outside agent connects, approve its sign-in page (via your T3

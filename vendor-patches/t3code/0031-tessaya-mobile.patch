@@ -199,10 +199,10 @@ index 6371da34fd1907e0f6611d781e5a97d7cddf5da5..e906ba77e547d689fa94f68fe195a576
 +  }),
  );
 diff --git a/apps/mobile/modules/t3-agent-notifications/android/src/main/java/expo/modules/t3agentnotifications/AgentNotifications.kt b/apps/mobile/modules/t3-agent-notifications/android/src/main/java/expo/modules/t3agentnotifications/AgentNotifications.kt
-index 220ba4a75be51e714cc788fed07e1297947bf421..1f9142e53824fcd6e6ba47e60007ee1450090723 100644
+index 341b5f1bc2d3b0120813bcff3c61ac254e0fb59d..6c49f0d345517d87d72ffa2ab03af318ab7b53c5 100644
 --- a/apps/mobile/modules/t3-agent-notifications/android/src/main/java/expo/modules/t3agentnotifications/AgentNotifications.kt
 +++ b/apps/mobile/modules/t3-agent-notifications/android/src/main/java/expo/modules/t3agentnotifications/AgentNotifications.kt
-@@ -352,6 +352,12 @@ object AgentNotifications {
+@@ -389,6 +389,12 @@ object AgentNotifications {
  
    private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
  
@@ -215,7 +215,7 @@ index 220ba4a75be51e714cc788fed07e1297947bf421..1f9142e53824fcd6e6ba47e60007ee14
    private fun channels(context: Context) {
      if (Build.VERSION.SDK_INT >= 26) {
        manager(context).createNotificationChannels(
-@@ -379,7 +385,7 @@ object AgentNotifications {
+@@ -416,7 +422,7 @@ object AgentNotifications {
          }
        )
        .setDefaults(if (channel == ALERT_CHANNEL) Notification.DEFAULT_ALL else 0)
@@ -696,7 +696,7 @@ index c5f5b1d64f9971cf2f61235eff046f877c2b2658..68b37837c3c2c481db4d9d2aa04533d0
 +  }
 +});
 diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
-index d1dab03ae4da6c6285737cf66f4917c733a13eb0..cb9cd0863ebdc2e343b38950b1c6363478a67e43 100644
+index 10927fc4ee5c812bb8e90b087ce3f52089f18c30..1576d47fd460e9199301b2d451b1ed0ef3d1156c 100644
 --- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 +++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 @@ -24,8 +24,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
@@ -826,7 +826,7 @@ index d1dab03ae4da6c6285737cf66f4917c733a13eb0..cb9cd0863ebdc2e343b38950b1c63634
      void Haptics.notificationAsync(
        outcome.ok
          ? Haptics.NotificationFeedbackType.Success
-@@ -284,9 +315,15 @@ function PairingForm({
+@@ -285,9 +316,15 @@ function PairingForm({
                        "Create a pairing code on {environment}, in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here.",
                        { environment: linked.label },
                      )
@@ -845,7 +845,7 @@ index d1dab03ae4da6c6285737cf66f4917c733a13eb0..cb9cd0863ebdc2e343b38950b1c63634
              </Text>
            </View>
  
-@@ -302,8 +339,10 @@ const SCAN_RETICLE_SIZE = 150;
+@@ -303,8 +340,10 @@ const SCAN_RETICLE_SIZE = 150;
  const SCAN_RETICLE_TOP = 36;
  const SCAN_RETICLE_RADIUS = 28;
  
@@ -857,7 +857,7 @@ index d1dab03ae4da6c6285737cf66f4917c733a13eb0..cb9cd0863ebdc2e343b38950b1c63634
    readonly onScan: (result: { readonly data: string }) => void;
    readonly onScanPress: () => void;
  }) {
-@@ -383,9 +422,10 @@ function PairingScanCard(props: {
+@@ -384,9 +423,10 @@ function PairingScanCard(props: {
            )}
          </View>
          <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
@@ -1000,10 +1000,10 @@ index 7cd9fff393ba5f1dc8cbacaa3a4b1a9f30842aa4..9b371dbcef543957a4ae09475380c5da
    );
  }
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx
-index cc013343188bb0ca28e251b39b31fa43a9bc076d..529cad81a9a6e0d00de526c6521031b3c4be54ac 100644
+index 94a3cd098777f7dce7b7beda3a37bc9803e721d6..5542e80dea88e00be014024e5fbc4da3d297b778 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx
-@@ -229,14 +229,12 @@ export function WorkspaceNativeTabs(props: {
+@@ -245,14 +245,12 @@ export function WorkspaceNativeTabs(props: {
                  key={slot}
                  screenKey={slot}
                  title=""
@@ -1021,10 +1021,10 @@ index cc013343188bb0ca28e251b39b31fa43a9bc076d..529cad81a9a6e0d00de526c6521031b3
                        ? {
                            type: "imageSource",
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx
-index 141b0bb79f1d39d1ff6ddfa2930b4939f7c3dcb7..3beb2a9a11557199e7583b1c2ed1c28ed64c69a4 100644
+index 0a60980b684edabaaba23667c15922f99d79d720..4eed5228380d98f6f849ad77d4d87710c72ed9c1 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx
-@@ -25,7 +25,7 @@ import { WorkspaceTabPanes } from "./WorkspaceTabPanes";
+@@ -29,7 +29,7 @@ import { WorkspaceTabPanes } from "./WorkspaceTabPanes";
  import { WorkspaceAppBarScope } from "../../../components/ui/WorkspaceAppBar.android";
  import { usePaneRole } from "../../../components/ui/Pane";
  import { AndroidWorkspaceSidebar } from "./AndroidWorkspaceSidebar.android";
@@ -1033,20 +1033,20 @@ index 141b0bb79f1d39d1ff6ddfa2930b4939f7c3dcb7..3beb2a9a11557199e7583b1c2ed1c28e
  import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
  import { useHardwareBack } from "../../../lib/backHandler";
  
-@@ -98,7 +98,7 @@ function WorkspaceRoot() {
-                 renderTab={(tab) =>
-                   tab === "threads" ? (
-                     <HomeRouteScreen />
--                  ) : tab === "usage" || tab === "workflows" ? (
-+                  ) : isPageTab(tab) ? (
-                     <WorkspacePageFrame width={workspacePageWidth ?? null}>
-                       <WorkspaceExtraTab tab={tab} />
-                     </WorkspacePageFrame>
+@@ -92,7 +92,7 @@ function WorkspaceRoot() {
+   const renderPane = (tab: WorkspaceTab) =>
+     tab === "threads" ? (
+       <HomeRouteScreen />
+-    ) : tab === "usage" || tab === "workflows" ? (
++    ) : isPageTab(tab) ? (
+       <WorkspacePageFrame width={workspacePageWidth ?? null}>
+         <WorkspaceExtraTab tab={tab} />
+       </WorkspacePageFrame>
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx
-index cc489b9c72d112f7267b4ac092ad9d9f51ec8924..84a193b57a96c1d270f3b165058c98995b15d4e1 100644
+index 06d6109624f354571d977c45b52b0d9c2aa83be3..ee71bcda177a4cf1e1d7a88e0aa0f1841f90e82b 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx
-@@ -62,7 +62,7 @@ function WorkspaceRootTitle(props: {
+@@ -63,7 +63,7 @@ function WorkspaceRootTitle(props: {
    const maxWidth = Math.max(0, props.columnWidth - (use(HeaderItemsWidthContext) ?? 160));
    const enabled = useEnabledNavigationTabs();
    const tabTitle = settingsOpen
@@ -1056,10 +1056,10 @@ index cc489b9c72d112f7267b4ac092ad9d9f51ec8924..84a193b57a96c1d270f3b165058c9899
        ? m(TAB_TITLES[state.selectedTab])
        : gt("Navigation", { $context: "screen title when every navigation tab is hidden" });
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx
-index c083cde764f7cdcde578fb690f18d3bfcca7e30a..8ecaca072524ded44808d2e81660c6b6f3eb9e9e 100644
+index f2be6014788a9c814f51bb74016d1f0f1f6520fa..db5af7af2e3453c65357823d3ecfdf8e2f628608 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx
-@@ -68,6 +68,9 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
+@@ -89,6 +89,9 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
      issues: 0,
      workflows: 0,
      usage: 0,
@@ -1198,7 +1198,7 @@ index 32087bd67bdfc5be0295f8d3b2ef2a97201a7c68..2e7748e43845d2fa8e72219d9cbbb52e
    issues: msg("Issues", { $context: "navigation tab, issues from an issue tracker" }),
    workflows: msg("Workflows", { $context: "navigation tab, durable workflow runs" }),
 diff --git a/apps/mobile/src/features/layout/workspace/navigation-tabs.ts b/apps/mobile/src/features/layout/workspace/navigation-tabs.ts
-index e65429198e0908b6368062aa38e4b6df39eedc1f..45d5b844c879442da49a091ebd8c9275461db253 100644
+index a797d3a6bccf24784670d4e19b488136c6eeec12..d192144b610fc8e007c150c5c770e0aed64f8663 100644
 --- a/apps/mobile/src/features/layout/workspace/navigation-tabs.ts
 +++ b/apps/mobile/src/features/layout/workspace/navigation-tabs.ts
 @@ -18,16 +18,17 @@ import { resolveWorkspaceTabOrder } from "./workspace-tabs-state";
@@ -1225,10 +1225,10 @@ index e65429198e0908b6368062aa38e4b6df39eedc1f..45d5b844c879442da49a091ebd8c9275
    issues: "git.issue",
    workflows: "point.3.connected.trianglepath.dotted",
 diff --git a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts b/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
-index 353292a689143618e8c791134b9c02bb257e5fef..207d4db2f7236f0cf6a9cd0f887e5d45ae6e97d5 100644
+index 483e70edb543641887d30a5e1e03b23c0de1e117..eb716cb6452447f59b9e4d8a519d4ac7f51d6ee7 100644
 --- a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
 +++ b/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
-@@ -58,21 +58,26 @@ describe("workspace root navigation", () => {
+@@ -60,21 +60,26 @@ describe("workspace root navigation", () => {
    it("pairs Settings, chats and pull requests with a detail column, and keeps Usage one page", () => {
      expect(workspaceUsesColumns("usage")).toBe(false);
      expect(workspaceUsesColumns("workflows")).toBe(false);
@@ -1260,10 +1260,10 @@ index 353292a689143618e8c791134b9c02bb257e5fef..207d4db2f7236f0cf6a9cd0f887e5d45
  
    it("retains separate queries and positions across tabs, and cancels only the current search", () => {
 diff --git a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.ts b/apps/mobile/src/features/layout/workspace/workspace-tabs-state.ts
-index 3bf3a447aac3d9c7c51f9ce8e9288e9dd89f775e..a9bacb8823b4bb0485e0effc8c836b4812b6c647 100644
+index e6d071a70259529f0800b500226af81ea7ab1e33..9ceb07b7e5e7c12d3a3c36a154814f32ab3b5ca3 100644
 --- a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.ts
 +++ b/apps/mobile/src/features/layout/workspace/workspace-tabs-state.ts
-@@ -17,8 +17,18 @@ export type WorkspaceSearchTab = WorkspaceTab | "settings";
+@@ -18,8 +18,18 @@ export type WorkspaceSearchTab = WorkspaceTab | "settings";
  export type WorkspaceSearchMode = "resting" | "active" | "expanded";
  
  /** Settings, Chats, pull requests and issues pair a list with a detail column; the others are one page. */
@@ -1283,7 +1283,7 @@ index 3bf3a447aac3d9c7c51f9ce8e9288e9dd89f775e..a9bacb8823b4bb0485e0effc8c836b48
  }
  
  export interface WorkspaceTabState {
-@@ -56,6 +66,9 @@ export function initialWorkspaceTabsState(
+@@ -65,6 +75,9 @@ export function initialWorkspaceTabsState(
        issues: emptyTab(),
        workflows: emptyTab(),
        usage: emptyTab(),
@@ -1346,7 +1346,7 @@ index a830583b3742c3efccb54ee3a10a38913d82b1fa..fcda10013c7e3d6cebc8ce41935c10e2
          <Pressable
            accessibilityLabel={gt("Version {version}", { version: versionLabel })}
 diff --git a/apps/mobile/src/features/settings/settings-environment-filter.tsx b/apps/mobile/src/features/settings/settings-environment-filter.tsx
-index 957c8f37a3152300628345d3f029a51e8930e9b5..ce526e87c4aa559c30a6cb85b24dca295c43b314 100644
+index 5d23079de1c46e4844d1ea4fc4985d5c4f1080b7..94771b4a9d93de3a01697f4c1686b8d81b8ebe88 100644
 --- a/apps/mobile/src/features/settings/settings-environment-filter.tsx
 +++ b/apps/mobile/src/features/settings/settings-environment-filter.tsx
 @@ -30,7 +30,7 @@ const groupsCache = new WeakMap<
@@ -1545,7 +1545,7 @@ index f8495bd3c3888bbb1d38084f6aeb2ddcd8c4452d..65d770b8f6e0612c0ad82b16a2aaa3aa
        m(msg("Remove from this device?")),
        m(
 diff --git a/apps/mobile/src/widgets/AgentActivity.tsx b/apps/mobile/src/widgets/AgentActivity.tsx
-index 2def7e7e75f20bd2abe6bbfc774083645ebacffd..9e899dd5107eccab34f97828865401bccadae9e1 100644
+index 4752f41c96391f5bdc21fbc724ab215c969c60ab..ab41bcbb5ba833e1cd505e8a49ab61cd0e292905 100644
 --- a/apps/mobile/src/widgets/AgentActivity.tsx
 +++ b/apps/mobile/src/widgets/AgentActivity.tsx
 @@ -70,6 +70,13 @@ export interface AgentActivityProps {

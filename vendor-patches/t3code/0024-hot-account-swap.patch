@@ -67,10 +67,10 @@ index cd1d28d37d4cf1b75036414b836fa361d7dbbca8..3146d4f01af5eddd7b1fb01218cf6dd1
        ),
      ),
 diff --git a/apps/server/src/mcp/threadAccess.ts b/apps/server/src/mcp/threadAccess.ts
-index abcb7fcd29e0597af4541267bd36222db8a22a45..62867b58878a22d0573733a8c91962ebc0bdb239 100644
+index becbe3b425af0853d710fe80b1f4784d54d4ffd6..8f63bdc31fe5d2fd6b3f74ed8a6f0da8717b4004 100644
 --- a/apps/server/src/mcp/threadAccess.ts
 +++ b/apps/server/src/mcp/threadAccess.ts
-@@ -204,17 +204,29 @@ export const isLiveCallerShell = (
+@@ -207,17 +207,29 @@ export const isLiveCallerShell = (
      hasPendingBackgroundSubagent(shell.pendingBackgroundTasks, providerInstanceId));
  
  /** Thread callers need a live run or its background subagent in an unarchived thread. OAuth clients rely on their session and ceiling. */
@@ -129,7 +129,7 @@ index 5d08adab930421c570b73fb95654714cac3dc484..4aa9418d1e9a61580079aef806a69fc6
        ),
        Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 diff --git a/apps/server/src/orchestration-v2/EffectOutbox.ts b/apps/server/src/orchestration-v2/EffectOutbox.ts
-index 2247fe35afb6475f987b596c8ab575f05166b853..2b6b5406cf2ed4e741bad7c938076cada1e7b2d7 100644
+index 82721f6762b2d04d768ad0d0f60e796a659d5b91..4e28dc632980ea2a2964c8b68d3e09ad291ec9e8 100644
 --- a/apps/server/src/orchestration-v2/EffectOutbox.ts
 +++ b/apps/server/src/orchestration-v2/EffectOutbox.ts
 @@ -4,6 +4,7 @@ import {
@@ -139,10 +139,10 @@ index 2247fe35afb6475f987b596c8ab575f05166b853..2b6b5406cf2ed4e741bad7c938076cad
 +  ProviderInstanceId,
    NodeId,
    NonNegativeInt,
-   ProviderSessionId,
-@@ -46,6 +47,12 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
-     detail: Schema.optional(Schema.String),
-     revokeMcpCredential: Schema.optional(Schema.Boolean),
+   OrchestrationV2ProviderThread,
+@@ -49,6 +50,12 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
+     handoffProviderThread: Schema.optional(Schema.toCodecJson(OrchestrationV2ProviderThread)),
+     handoffRunId: Schema.optional(RunId),
    }),
 +  // Tessaya (hot account swap): the live process takes the target instance's login.
 +  Schema.Struct({
@@ -153,7 +153,7 @@ index 2247fe35afb6475f987b596c8ab575f05166b853..2b6b5406cf2ed4e741bad7c938076cad
    Schema.Struct({
      type: Schema.Literal("provider-session.apply-model-selection"),
      providerSessionId: ProviderSessionId,
-@@ -161,6 +168,7 @@ export const REPLAY_SAFE_EFFECT_TYPES_AFTER_PROCESS_LOSS = [
+@@ -164,6 +171,7 @@ export const REPLAY_SAFE_EFFECT_TYPES_AFTER_PROCESS_LOSS = [
  export const PROCESS_BOUND_EFFECT_TYPES = [
    "provider-session.apply-model-selection",
    "provider-session.apply-thread-title",
@@ -174,10 +174,10 @@ index fb85ef7070bec08bfd427664a11dfe8360b164bd..21240ec072fbafec338434a6f49b73d9
          closeInstance: () => Effect.void,
          release: () => record("release"),
 diff --git a/apps/server/src/orchestration-v2/EffectWorker.ts b/apps/server/src/orchestration-v2/EffectWorker.ts
-index 8238439dc482aaae3dfe7ea61d8847f6489425b7..c185e3ecf4f3a2244f1d30ca7547a6b51c1f7f07 100644
+index 8987fb1f7b9276a93bc2b859bc79dad5a313ce97..1caeedd6f5aa02d6ede8d842422baf6ff9f2f42d 100644
 --- a/apps/server/src/orchestration-v2/EffectWorker.ts
 +++ b/apps/server/src/orchestration-v2/EffectWorker.ts
-@@ -226,6 +226,15 @@ export const layerExecutor: Layer.Layer<
+@@ -260,6 +260,15 @@ export const layerExecutor: Layer.Layer<
                      }),
                  ),
                );
@@ -194,10 +194,10 @@ index 8238439dc482aaae3dfe7ea61d8847f6489425b7..c185e3ecf4f3a2244f1d30ca7547a6b5
              return providerTurnControl
                .applyThreadTitle({ threadId: effect.threadId, title: effect.request.title })
 diff --git a/apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.test.ts b/apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.test.ts
-index 1f1a2f9aac264f23e07032fbf9920a38d227d6b2..781005eebe7f15a77e1ade001d3df8388f4cfdb3 100644
+index e15545d7b6b19a0d485168c01170a4c588830694..d00dc3d7c7d141612c91d2561befa87f8ff2de8c 100644
 --- a/apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.test.ts
-@@ -930,6 +930,7 @@ it.effect(
+@@ -959,6 +959,7 @@ it.effect(
        assert.deepEqual(committedInput?.cancelUnsettledEffects?.effectTypes, [
          "provider-session.apply-model-selection",
          "provider-session.apply-thread-title",
@@ -206,10 +206,10 @@ index 1f1a2f9aac264f23e07032fbf9920a38d227d6b2..781005eebe7f15a77e1ade001d3df838
          "provider-turn.interrupt",
          "provider-turn.steer",
 diff --git a/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts b/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts
-index 833cc83ac076439bc55b82169b5b6d155c2bd235..7119d4752bfffde0896f296b048afd8cbdff4d89 100644
+index c2b71b856ded70dbd434b6508a151c248937dfa3..7193bb53f0719016b47befe255317766173634c0 100644
 --- a/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts
-@@ -214,6 +214,7 @@ function layerSessions(
+@@ -216,6 +216,7 @@ function layerSessions(
        get: (providerSessionId) =>
          Effect.succeed(providerSessionId === liveSessionId ? Option.some(runtime) : Option.none()),
        isLive: (providerSessionId) => Effect.succeed(providerSessionId === liveSessionId),
@@ -218,7 +218,7 @@ index 833cc83ac076439bc55b82169b5b6d155c2bd235..7119d4752bfffde0896f296b048afd8c
        closeInstance: () => Effect.void,
        release: () => Effect.void,
 diff --git a/packages/provider-core/src/server/ProviderAdapter.ts b/packages/provider-core/src/server/ProviderAdapter.ts
-index 4bb8088f16fd5a2c2991085b4fd92e6f0581dd7b..612b9a6fc4e98059685388fbec9487289b50f65f 100644
+index 3b94d887db3b2b888dda8fd4d569b30f62754aaa..cf81132e77965d3b3a7843d29dadf77fc882e1a9 100644
 --- a/packages/provider-core/src/server/ProviderAdapter.ts
 +++ b/packages/provider-core/src/server/ProviderAdapter.ts
 @@ -40,7 +40,10 @@ import {
@@ -232,7 +232,7 @@ index 4bb8088f16fd5a2c2991085b4fd92e6f0581dd7b..612b9a6fc4e98059685388fbec948728
  import type * as Stream from "effect/Stream";
  
  import type {
-@@ -767,6 +770,15 @@ export type ProviderAdapterV2SubagentOutcome = {
+@@ -769,6 +772,15 @@ export type ProviderAdapterV2SubagentOutcome = {
    readonly result: OrchestrationV2Subagent["result"];
  };
  
@@ -248,7 +248,7 @@ index 4bb8088f16fd5a2c2991085b4fd92e6f0581dd7b..612b9a6fc4e98059685388fbec948728
  export interface ProviderAdapterV2SessionRuntime {
    readonly instanceId: ProviderInstanceId;
    readonly driver: ProviderDriverKind;
-@@ -783,6 +795,8 @@ export interface ProviderAdapterV2SessionRuntime {
+@@ -785,6 +797,8 @@ export interface ProviderAdapterV2SessionRuntime {
      providerThread: OrchestrationV2ProviderThread,
      options?: { readonly includeSubagents?: boolean },
    ) => Effect.Effect<boolean>;
@@ -257,7 +257,7 @@ index 4bb8088f16fd5a2c2991085b4fd92e6f0581dd7b..612b9a6fc4e98059685388fbec948728
    /**
     * Set only if all session background tasks and tool calls end with its process. Releasing the
     * session then clears its task roster and interrupts its open tool calls; otherwise threads
-@@ -912,5 +926,7 @@ export class ProviderAdapterV2 extends Context.Service<
+@@ -916,5 +930,7 @@ export class ProviderAdapterV2 extends Context.Service<
      readonly openSession: (
        input: ProviderAdapterV2OpenSessionInput,
      ) => Effect.Effect<ProviderAdapterV2SessionRuntime, ProviderAdapterV2Error, Scope.Scope>;

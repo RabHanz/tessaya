@@ -30,10 +30,10 @@ index 9c4099a9591ec76684ff8ae8e66cc1c342fadf05..72744512bd630f4ca2ff3294773b3713
        void playNotificationSound(failure === null ? "completion" : "input", () =>
          hasNotificationSound(getClientSettings().notificationMode),
 diff --git a/apps/web/src/components/settings/KeybindingsSettings.logic.ts b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
-index d69de91e9715b9b89b0697ebce3d7232d009c944..72b7b663881de2f4f767ad49e3154d2ac946b91a 100644
+index 066987bf33ebc73baaf6060c064ca3aef81d1827..98ba0bc2cd4ba0d9ed1d3cf8b6bbbe454b913bc8 100644
 --- a/apps/web/src/components/settings/KeybindingsSettings.logic.ts
 +++ b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
-@@ -491,6 +491,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+@@ -509,6 +509,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
    "usage.open": msg("Usage: Toggle"),
    "theme.select": msg("Theme: Select"),
    "appearance.cycle": msg("Appearance: Cycle"),
@@ -42,7 +42,7 @@ index d69de91e9715b9b89b0697ebce3d7232d009c944..72b7b663881de2f4f767ad49e3154d2a
    "composer.stash": msg("Composer: Stash"),
    "composer.host": msg("Composer: Host"),
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 10d4e2c6fab5d0cc55332e0a361a4faa789bee32..7730b349044922ba6f938c76f09e0a99dbafb5e9 100644
+index 4f06a217d346287309189e39154b27b32e969950..fcf220b1a04542aaa07cd446bd587661f2a3b86b 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
 +++ b/apps/web/src/components/settings/SettingsPanels.tsx
 @@ -1478,6 +1478,10 @@ export function ChatSettingsPanel() {

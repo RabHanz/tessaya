@@ -3,18 +3,18 @@ action log. McpHttpServer wraps each tool in `traced`; RpcInstrumentation expose
 per-socket `rpcActionLayer` can add the record around the same metrics and span.
 
 diff --git a/apps/server/src/mcp/McpHttpServer.ts b/apps/server/src/mcp/McpHttpServer.ts
-index 92b8468b14edd3f6b7762128a38f426341e74c4e..6ccb3fc78eef148931d9269b0918d32284eae34c 100644
+index e96f56ccba13eb3216f50a9a57e13b5e35db13b5..84ed32ad4de10635ceade816c1e3f6607d0e93c5 100644
 --- a/apps/server/src/mcp/McpHttpServer.ts
 +++ b/apps/server/src/mcp/McpHttpServer.ts
-@@ -63,6 +63,7 @@ import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
- import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
- import { MCP_TOOL_EXPOSURE_HEADER } from "@t3tools/provider-core/server/mcpSession";
+@@ -73,6 +73,7 @@ import {
+   parseMcpToolExposureMode,
+ } from "@t3tools/provider-core/server/mcpSession";
  import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 +import { traced } from "../provenance/ActionLog.ts";
  import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
  import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
  import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
-@@ -1307,7 +1308,27 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
+@@ -1380,7 +1381,27 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
                  "mcp.tool.name": name,
                },
              },
@@ -43,7 +43,7 @@ index 92b8468b14edd3f6b7762128a38f426341e74c4e..6ccb3fc78eef148931d9269b0918d322
            ),
        });
      }),
-@@ -1533,6 +1554,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
+@@ -1606,6 +1627,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
    { global: true },
  ).pipe(Layer.provideMerge(McpServer.McpServer.layer));
  
@@ -71,7 +71,7 @@ index 92b8468b14edd3f6b7762128a38f426341e74c4e..6ccb3fc78eef148931d9269b0918d322
  export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
    McpServer.layerHttp({
      name: "T3 Code",
-@@ -1540,7 +1582,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
+@@ -1613,7 +1655,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
      path: MCP_HTTP_PATH,
      protocols: mcpProtocols,
      allowSessionTermination: true,
@@ -81,10 +81,10 @@ index 92b8468b14edd3f6b7762128a38f426341e74c4e..6ccb3fc78eef148931d9269b0918d322
  
  /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index 33e53f64001c1e84f2b19241cdd0d6475553db08..afa5644cf423f6c9ba679b75e6b529f6bdb9ea98 100644
+index 02145b9f587a30a0f596b603fd8ead9fa1845daf..b1914a68d4265d98c9711b42ffd2f794b7dff427 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -292,8 +292,7 @@ export class RpcInstrumentation extends RpcMiddleware.Service<RpcInstrumentation
+@@ -298,8 +298,7 @@ export class RpcInstrumentation extends RpcMiddleware.Service<RpcInstrumentation
    "t3/server/RpcInstrumentation",
  ) {}
  
@@ -94,7 +94,7 @@ index 33e53f64001c1e84f2b19241cdd0d6475553db08..afa5644cf423f6c9ba679b75e6b529f6
    const measured = effect.pipe(
      withMetrics({ counter: rpcRequestsTotal, timer: rpcRequestDuration, attributes: { method } }),
    );
-@@ -322,4 +321,8 @@ export const rpcInstrumentationLayer = Layer.succeed(RpcInstrumentation)((effect
+@@ -328,4 +327,8 @@ export const rpcInstrumentationLayer = Layer.succeed(RpcInstrumentation)((effect
        ),
      ),
    );

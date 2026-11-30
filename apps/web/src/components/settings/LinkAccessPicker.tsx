@@ -10,10 +10,13 @@ export function LinkAccessPicker({
   value,
   onChange,
   disabled = false,
+  forWriting = false,
 }: {
   readonly value: AuthMcpClientAccess;
   readonly onChange: (access: AuthMcpClientAccess) => void;
   readonly disabled?: boolean;
+  /** The link is being made to send work over it, which read-only cannot take. */
+  readonly forWriting?: boolean;
 }) {
   const labelId = useId();
   const m = useMessages();
@@ -41,7 +44,7 @@ export function LinkAccessPicker({
         <SelectPopup alignItemWithTrigger={false}>
           {/* a linked environment works with threads, which body-only never reaches */}
           {AuthMcpClientAccess.literals
-            .filter((option) => option !== "body-only")
+            .filter((option) => option !== "body-only" && (!forWriting || option !== "read-only"))
             .map((option) => {
               const { label, description, icon: Icon } = accessConfig[option];
               return (

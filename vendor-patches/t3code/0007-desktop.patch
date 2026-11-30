@@ -497,7 +497,7 @@ index 69d4f70c15a0ec16cf0596313a8044b799aa1aaf..0ce9fdf0d39e7214870ffce5d9329944
        );
      }),
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index ab472baabe623f8da2eb9637e291092b4aceba32..58d9a058de1ad9d72e1412911f2b46b7a033ea2c 100644
+index 838e435d381f8d914f4ce7225d55ec0bd3f0531a..7fba5cd882d94b88154566c21cb4c76e22bd9651 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
 @@ -13,6 +13,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
@@ -548,7 +548,7 @@ index ab472baabe623f8da2eb9637e291092b4aceba32..58d9a058de1ad9d72e1412911f2b46b7
    setLocalEnvironmentEnabled: (enabled) =>
      ipcRenderer.invoke(IpcChannels.SET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL, enabled),
    getHostEnvironmentId: () => ipcRenderer.invoke(IpcChannels.GET_HOST_ENVIRONMENT_ID_CHANNEL),
-@@ -573,3 +585,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -578,3 +590,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
      },
    },
  } satisfies DesktopBridge);
@@ -738,7 +738,7 @@ index 542e3f13c08dc6a5df34de1737130db0b7313c16..bfc84d21276db4636bfe44fab332c3d3
        warm();
        active.add(workerProcess);
 diff --git a/apps/desktop/src/window/DesktopWindow.test.ts b/apps/desktop/src/window/DesktopWindow.test.ts
-index 6da2c7b72d8f971c5f93f6f2593f2ce679c8c237..8546e0ea585358fcca1954783c6440a459346393 100644
+index 490591084e1ffd0d75be2a6ab767527fb975d317..05c0dc683aa0046ca07ff3714612111676dc2f70 100644
 --- a/apps/desktop/src/window/DesktopWindow.test.ts
 +++ b/apps/desktop/src/window/DesktopWindow.test.ts
 @@ -18,6 +18,7 @@ import { vi } from "vite-plus/test";
@@ -749,7 +749,7 @@ index 6da2c7b72d8f971c5f93f6f2593f2ce679c8c237..8546e0ea585358fcca1954783c6440a4
    session: {
      fromPartition: vi.fn(() => ({
        getUserAgent: vi.fn(() => "Mozilla/5.0 Electron/41.5.0 t3code/1.2.3"),
-@@ -519,6 +520,12 @@ describe("DesktopWindow", () => {
+@@ -522,6 +523,12 @@ describe("DesktopWindow", () => {
        DesktopWindow.resolveInitialMainWindowBounds(persistedBounds, [displays[0]!]),
        DesktopAppSettings.DEFAULT_MAIN_WINDOW_SIZE,
      );
@@ -762,7 +762,7 @@ index 6da2c7b72d8f971c5f93f6f2593f2ce679c8c237..8546e0ea585358fcca1954783c6440a4
    });
  
    it("restores a window saved 1px past a display edge, and nothing further out", () => {
-@@ -532,11 +539,12 @@ describe("DesktopWindow", () => {
+@@ -535,11 +542,12 @@ describe("DesktopWindow", () => {
        DesktopWindow.resolveInitialMainWindowBounds(snappedBounds, displays),
        snappedBounds,
      );
@@ -780,7 +780,7 @@ index 6da2c7b72d8f971c5f93f6f2593f2ce679c8c237..8546e0ea585358fcca1954783c6440a4
        assert.deepEqual(
          DesktopWindow.resolveInitialMainWindowBounds(bounds, displays),
 diff --git a/apps/desktop/src/window/DesktopWindow.ts b/apps/desktop/src/window/DesktopWindow.ts
-index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830e930dfb4 100644
+index 570902165ab2fee0810464ee5cf5b33cef051e72..60320a6df8d478a2a06e3b78b69a093fd0a88a23 100644
 --- a/apps/desktop/src/window/DesktopWindow.ts
 +++ b/apps/desktop/src/window/DesktopWindow.ts
 @@ -20,6 +20,9 @@ import {
@@ -793,7 +793,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
  import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
  import * as DesktopPrimaryPaste from "../app/DesktopPrimaryPaste.ts";
  import { makeComponentLogger } from "../app/DesktopObservability.ts";
-@@ -176,8 +179,8 @@ function getInitialWindowBackgroundColor(shouldUseDarkColors: boolean): string {
+@@ -177,8 +180,8 @@ function getInitialWindowBackgroundColor(shouldUseDarkColors: boolean): string {
  
  type DisplayBounds = Pick<Electron.Rectangle, "x" | "y" | "width" | "height">;
  
@@ -804,7 +804,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
  
  function windowFitsWithinDisplay(
    windowBounds: DesktopAppSettings.DesktopWindowBounds,
-@@ -363,14 +366,14 @@ function syncWindowAppearance(
+@@ -364,14 +367,14 @@ function syncWindowAppearance(
    platform: NodeJS.Platform,
  ): Effect.Effect<void> {
    return Effect.sync(() => {
@@ -821,7 +821,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
      }
    });
  }
-@@ -489,6 +492,18 @@ export const make = Effect.gen(function* () {
+@@ -490,6 +493,18 @@ export const make = Effect.gen(function* () {
        yield* logWindowWarning("saved main window bounds could not be restored; using defaults");
      }
      if (yield* Ref.get(desktopState.quitting)) return Option.none();
@@ -840,7 +840,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
      const window = yield* electronWindow.create({
        ...initialBounds,
        minWidth: DesktopAppSettings.MIN_MAIN_WINDOW_SIZE.width,
-@@ -500,18 +515,7 @@ export const make = Effect.gen(function* () {
+@@ -501,18 +516,7 @@ export const make = Effect.gen(function* () {
        ...iconOption,
        title: environment.displayName,
        ...getWindowTitleBarOptions(shouldUseDarkColors, environment.platform),
@@ -860,7 +860,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
      });
      if (yield* Ref.get(desktopState.quitting)) {
        yield* electronWindow.destroyAll;
-@@ -633,34 +637,6 @@ export const make = Effect.gen(function* () {
+@@ -634,37 +638,6 @@ export const make = Effect.gen(function* () {
        yield* electronWindow.destroyAll;
        return Option.none();
      }
@@ -879,6 +879,9 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
 -      webPreferences.nodeIntegrationInSubFrames = false;
 -      webPreferences.contextIsolation = true;
 -      webPreferences.disableHtmlFullscreenWindowResize = true;
+-      // Default mode keys zoom by host across the partition and resets it to app zoom on every
+-      // cross-document commit; isolated keeps each tab's zoom on its own frame across navigations.
+-      webPreferences.zoomMode = "isolated";
 -      if (previewPasskeys.bridgeEnabled) {
 -        webPreferences.additionalArguments = [
 -          ...(webPreferences.additionalArguments ?? []),
@@ -895,7 +898,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
  
      const contextMenuContents = new WeakSet<Electron.WebContents>();
      const installContextMenu = (
-@@ -780,40 +756,81 @@ export const make = Effect.gen(function* () {
+@@ -785,25 +758,84 @@ export const make = Effect.gen(function* () {
          installContextMenu(popup, popup.webContents, isBrowserContents);
        });
      };
@@ -923,6 +926,9 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
 +        webPreferences.nodeIntegrationInSubFrames = false;
 +        webPreferences.contextIsolation = true;
 +        webPreferences.disableHtmlFullscreenWindowResize = true;
++        // Default mode keys zoom by host across the partition and resets it to app zoom on every
++        // cross-document commit; isolated keeps each tab's zoom on its own frame across navigations.
++        webPreferences.zoomMode = "isolated";
 +        if (previewPasskeys.bridgeEnabled) {
 +          webPreferences.additionalArguments = [
 +            ...(webPreferences.additionalArguments ?? []),
@@ -953,16 +959,6 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
 -    // when nothing answers. External links are opened through ElectronShell only.
 -    window.webContents.session.setPermissionRequestHandler((_contents, permission, callback) =>
 -      callback(permission !== "openExternal"),
--    );
--    window.webContents.on("will-navigate", (event, url) => {
--      if (
--        isSameOriginRendererNavigation({
--          applicationUrl,
--          navigationUrl: url,
--        })
--      ) {
--        return;
--      }
 +      // Popups from every frame in this window arrive here without a caller, so only web links
 +      // pass. The app opens editors and other applications over IPC.
 +      contents.setWindowOpenHandler(({ url }) => {
@@ -987,12 +983,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
 +        ) {
 +          return;
 +        }
- 
--      event.preventDefault();
--      if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
--        void runPromise(electronShell.openExternal(url));
--      }
--    });
++
 +        event.preventDefault();
 +        if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
 +          void runPromise(electronShell.openExternal(url));
@@ -1004,12 +995,34 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
 +      applicationUrl,
 +      rendererPreferences,
 +      guardWindow,
-+    );
+     );
 +    guardWindow(window);
+     // macOS's native checker follows the system languages; elsewhere Chromium keeps en-US.
+     if (environment.platform !== "darwin") {
+       const session = window.webContents.session;
+@@ -814,21 +846,6 @@ export const make = Effect.gen(function* () {
+       );
+       if (spellCheckerLanguages) session.setSpellCheckerLanguages(spellCheckerLanguages);
+     }
+-    window.webContents.on("will-navigate", (event, url) => {
+-      if (
+-        isSameOriginRendererNavigation({
+-          applicationUrl,
+-          navigationUrl: url,
+-        })
+-      ) {
+-        return;
+-      }
+-
+-      event.preventDefault();
+-      if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
+-        void runPromise(electronShell.openExternal(url));
+-      }
+-    });
  
      const quitShortcutHandler = makeQuitShortcutHandler({
        platform: environment.platform,
-@@ -1240,6 +1257,7 @@ export const make = Effect.gen(function* () {
+@@ -1255,6 +1272,7 @@ export const make = Effect.gen(function* () {
      }),
      activate: Effect.gen(function* () {
        if (yield* Ref.get(desktopState.quitting)) return;
@@ -1017,7 +1030,7 @@ index 0b635528a3cbe6ebf707ce9bf32ed6f95ecb20e6..c58e2d5c7c090ad8eb0ef6d8c4cf4830
        const existingWindow = yield* currentMainWindow;
        if (Option.isSome(existingWindow)) {
          yield* revealMain(existingWindow.value);
-@@ -1265,7 +1283,8 @@ export const make = Effect.gen(function* () {
+@@ -1280,7 +1298,8 @@ export const make = Effect.gen(function* () {
        backendHasStarted = true;
        yield* Ref.set(backendReadyRef, true);
        yield* logWindowInfo("backend ready", { source: "http", url: httpBaseUrl.href });

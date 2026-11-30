@@ -51,7 +51,7 @@ index 5517910d754db6b7bc05905f7343feb5bbfc3be3..9c9cfed88018ac0420c1ed3e33fd6a0b
        await NodeFSP.copyFile(new URL(`../${file}`, import.meta.url), NodePath.join(root, file));
      }
 diff --git a/apps/web/src/components/settings/SettingsScopeSentence.tsx b/apps/web/src/components/settings/SettingsScopeSentence.tsx
-index a4d9cca6fea68a528ef844d21e81548831bc9286..e8ab63a5a65c3ece2ce4e03d83145c6c36d7969f 100644
+index ad79b332c3f721818db6cab95705804a7cef8350..b2afc65b4eeed4768e76015adb9b59cf5d4e0520 100644
 --- a/apps/web/src/components/settings/SettingsScopeSentence.tsx
 +++ b/apps/web/src/components/settings/SettingsScopeSentence.tsx
 @@ -72,7 +72,13 @@ export function SettingsScopeSentence() {
@@ -70,10 +70,10 @@ index a4d9cca6fea68a528ef844d21e81548831bc9286..e8ab63a5a65c3ece2ce4e03d83145c6c
      value: scope.search,
      singleEnvironment: scope.singleEnvironment,
 diff --git a/apps/web/src/connection/platform.ts b/apps/web/src/connection/platform.ts
-index 7fa47da4bb14f45851c4bda7da6b6734db882c76..eabb5130994fb84a172890cce62ef9321c4e1fc4 100644
+index 59ff544e1f27ee7188c9fec359fe0f8386706d0c..5cf49bc2acbbd5443c6ffc308e6929e6139a07e9 100644
 --- a/apps/web/src/connection/platform.ts
 +++ b/apps/web/src/connection/platform.ts
-@@ -50,7 +50,6 @@ import {
+@@ -51,7 +51,6 @@ import {
    readPrimaryEnvironmentTarget,
    type PrimaryEnvironmentTarget,
  } from "../environments/primary/target";
@@ -81,7 +81,7 @@ index 7fa47da4bb14f45851c4bda7da6b6734db882c76..eabb5130994fb84a172890cce62ef932
  import { isHostedStaticApp } from "../hostedPairing";
  import { isLocalEnvironmentDisabled } from "../localEnvironment";
  import { randomUUID } from "../lib/utils";
-@@ -840,9 +839,12 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
+@@ -893,9 +892,12 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
    Persistence.EnvironmentOwnedDataCleanup,
    Persistence.EnvironmentOwnedDataCleanup.of({
      clear: Effect.fn("Persistence.EnvironmentOwnedDataCleanup.clear")(function (environmentId) {

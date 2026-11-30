@@ -78,7 +78,7 @@ index ca7fbf4fda33763f62fd806e30f88ac42ee31aae..157cef7f2c76b823da40254b1424e68d
            { text: queuedMessage.text, attachments: queuedMessage.attachments },
            m,
 diff --git a/apps/mobile/src/state/use-thread-composer-state.ts b/apps/mobile/src/state/use-thread-composer-state.ts
-index 278b9eb67599bcae9f32364fae092e732c12d4fd..8623b77b20532ba0b015a2a3331a785918fc8dc9 100644
+index 45cbfc515232bf73e04e1f66fb524f8005be25da..630ddf1010a2c58e6736b97f3140301a06361855 100644
 --- a/apps/mobile/src/state/use-thread-composer-state.ts
 +++ b/apps/mobile/src/state/use-thread-composer-state.ts
 @@ -12,6 +12,7 @@ import {
@@ -104,7 +104,7 @@ index 278b9eb67599bcae9f32364fae092e732c12d4fd..8623b77b20532ba0b015a2a3331a7859
    const serverConfig = selectedEnvironmentRuntime?.serverConfig;
    const pendingHandoff = resolvePendingHandoff(
      selectedThreadProjection?.projection,
-@@ -911,6 +918,7 @@ export function useThreadComposerState(input: {
+@@ -905,6 +912,7 @@ export function useThreadComposerState(input: {
        attachments,
        context: draft.context,
        modelSelection,
@@ -112,7 +112,7 @@ index 278b9eb67599bcae9f32364fae092e732c12d4fd..8623b77b20532ba0b015a2a3331a7859
        runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
        ...(compactBeforeSend
-@@ -1082,6 +1090,7 @@ export function useThreadComposerState(input: {
+@@ -1076,6 +1084,7 @@ export function useThreadComposerState(input: {
      cancelQueuedRunEdit,
      onRemoveQueuedEditAttachment,
      modelSelection,
@@ -121,10 +121,10 @@ index 278b9eb67599bcae9f32364fae092e732c12d4fd..8623b77b20532ba0b015a2a3331a7859
      canSwitchThreadProvider,
      runtimeMode,
 diff --git a/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts b/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts
-index 2b97201512fcc47490d0b241d807e241b6c27564..ca169b5b3774ced71ef2ec86e8fce1bb9c454f39 100644
+index 0c0cfc465b3d0f9bfd5851fa0ff90e3650fd70c3..bd33422a6bb3c5812407608276aec9c86e5bfbcd 100644
 --- a/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts
 +++ b/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts
-@@ -1259,6 +1259,7 @@ it.effect(
+@@ -1262,6 +1262,7 @@ it.effect(
                text: id,
                attachments: [],
                modelSelection: selection,
@@ -132,7 +132,7 @@ index 2b97201512fcc47490d0b241d807e241b6c27564..ca169b5b3774ced71ef2ec86e8fce1bb
                dispatchMode: { type: "steer_active", targetRunId: started[0]!.runId },
                createdBy: "user",
                creationSource: "web",
-@@ -3191,6 +3192,7 @@ const scheduledDeliveryAfterClaudeSwitch = (name: string, text: string) =>
+@@ -3289,6 +3290,7 @@ const scheduledDeliveryAfterClaudeSwitch = (name: string, text: string) =>
          commandId: CommandId.make("select-claude"),
          threadId,
          modelSelection: claudeSelection,
@@ -141,21 +141,21 @@ index 2b97201512fcc47490d0b241d807e241b6c27564..ca169b5b3774ced71ef2ec86e8fce1bb
        return { threadId, queuedRun };
      });
 diff --git a/apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts b/apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts
-index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb527087326e7ce95 100644
+index 5b77aee7746dcacfe0a7a28fd546cd0146a6d952..d54d0fc37620d3ca0249bab5e2d2dcd58a8a212a 100644
 --- a/apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts
 +++ b/apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts
-@@ -32,6 +32,7 @@ import * as Effect from "effect/Effect";
- import * as Fiber from "effect/Fiber";
+@@ -34,6 +34,7 @@ import * as Fiber from "effect/Fiber";
+ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
  import * as Layer from "effect/Layer";
  import * as PubSub from "effect/PubSub";
 +import * as Redacted from "effect/Redacted";
  import * as Ref from "effect/Ref";
  import * as Stream from "effect/Stream";
  import * as Schema from "effect/Schema";
-@@ -143,10 +144,16 @@ function makeTestAdapter(input: {
-   // ACP cannot truncate, so its rollback answers with a fresh, empty native session.
+@@ -152,10 +153,16 @@ function makeTestAdapter(input: {
    readonly rollback?: "truncates" | "replaces_native_thread";
    readonly beforeForcedNativeThread?: Effect.Effect<void>;
+   readonly unloadThread?: ProviderAdapter.ProviderAdapterV2SessionRuntime["unloadThread"];
 +  /** Gives the instance a movable login and its sessions a switchAccount that records the target. */
 +  readonly switchedAccounts?: Ref.Ref<ReadonlyArray<string>>;
  }): ProviderAdapter.ProviderAdapterV2["Service"] {
@@ -169,7 +169,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
      getCapabilities: () => Effect.succeed(input.capabilities),
      planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
      openSession: (sessionInput) =>
-@@ -188,6 +195,14 @@ function makeTestAdapter(input: {
+@@ -198,6 +205,14 @@ function makeTestAdapter(input: {
            ...(input.backgroundTasksEndWithProcess === undefined
              ? {}
              : { backgroundTasksEndWithProcess: input.backgroundTasksEndWithProcess }),
@@ -184,7 +184,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
            ...(input.pendingBackgroundWork === undefined
              ? {}
              : {
-@@ -718,6 +733,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -753,6 +768,7 @@ describe("orchestration v2 provider switching", () => {
          const dispatch = (ordinal: number, text: string, selection: ModelSelection) =>
            orchestrator.dispatch({
              type: "message.dispatch",
@@ -192,7 +192,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              commandId: CommandId.make(`regression:${ordinal}`),
              threadId,
              messageId: MessageId.make(`regression:${ordinal}`),
-@@ -1214,6 +1230,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -1253,6 +1269,7 @@ describe("orchestration v2 provider switching", () => {
            const dispatch = (ordinal: number, text: string, selection: ModelSelection) =>
              orchestrator.dispatch({
                type: "message.dispatch",
@@ -200,7 +200,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                commandId: CommandId.make(`retry:${ordinal}`),
                threadId,
                messageId: MessageId.make(`retry:${ordinal}`),
-@@ -1394,6 +1411,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -1433,6 +1450,7 @@ describe("orchestration v2 provider switching", () => {
              attachments: [],
              modelSelection: selection,
              dispatchMode: { type: "start_immediately" },
@@ -208,7 +208,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
            });
          const wait = (ordinal: number) =>
            orchestrator.streamStoredEvents.pipe(
-@@ -1595,6 +1613,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -1634,6 +1652,7 @@ describe("orchestration v2 provider switching", () => {
            Effect.gen(function* () {
              yield* orchestrator.dispatch({
                type: "message.dispatch",
@@ -216,7 +216,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                commandId: CommandId.make(`imported-native:${ordinal}`),
                threadId,
                messageId: MessageId.make(`imported-native:${ordinal}`),
-@@ -1908,6 +1927,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -1958,6 +1977,7 @@ describe("orchestration v2 provider switching", () => {
            const runToCompletion = Effect.fn("runToCompletion")(function* (ordinal: number) {
              yield* orchestrator.dispatch({
                type: "message.dispatch",
@@ -224,7 +224,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                commandId: CommandId.make(`resume-fallback:${ordinal}`),
                threadId,
                messageId: MessageId.make(`resume-fallback:${ordinal}`),
-@@ -2063,6 +2083,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -2113,6 +2133,7 @@ describe("orchestration v2 provider switching", () => {
              dispatchRequest: (ordinal, selection) =>
                orchestrator.dispatch({
                  type: "message.dispatch",
@@ -232,7 +232,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                  commandId: CommandId.make(`unverified-replacement:${ordinal}`),
                  threadId,
                  messageId: MessageId.make(`unverified-replacement:${ordinal}`),
-@@ -2408,6 +2429,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -2611,6 +2632,7 @@ describe("orchestration v2 provider switching", () => {
              }
              yield* orchestrator.dispatch({
                type: "message.dispatch",
@@ -240,7 +240,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                commandId: CommandId.make(`handoff-order:${ordinal}`),
                threadId,
                messageId: MessageId.make(`handoff-order:${ordinal}`),
-@@ -2861,6 +2883,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -3064,6 +3086,7 @@ describe("orchestration v2 provider switching", () => {
          const run = Effect.fn("run")(function* (ordinal: number) {
            yield* orchestrator.dispatch({
              type: "message.dispatch",
@@ -248,7 +248,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              commandId: CommandId.make(`refused-start:${ordinal}`),
              threadId,
              messageId: MessageId.make(`refused-start:${ordinal}`),
-@@ -3025,6 +3048,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -3228,6 +3251,7 @@ describe("orchestration v2 provider switching", () => {
          ) =>
            orchestrator.dispatch({
              type: "message.dispatch",
@@ -256,7 +256,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              commandId: CommandId.make(`command:handoff:${key}`),
              threadId,
              messageId: MessageId.make(`message:handoff:${key}`),
-@@ -3299,6 +3323,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -3502,6 +3526,7 @@ describe("orchestration v2 provider switching", () => {
              const dispatch = (key: string, text: string, modelSelection: ModelSelection) =>
                orchestrator.dispatch({
                  type: "message.dispatch",
@@ -264,7 +264,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                  commandId: CommandId.make(`command:slash-handoff:${key}`),
                  threadId,
                  messageId: MessageId.make(`message:slash-handoff:${key}`),
-@@ -3430,6 +3455,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -3633,6 +3658,7 @@ describe("orchestration v2 provider switching", () => {
            });
            yield* orchestrator.dispatch({
              type: "message.dispatch",
@@ -272,7 +272,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              createdBy: "user",
              creationSource: "web",
              commandId: CommandId.make(`command:queued-capability:first:${key}`),
-@@ -3444,6 +3470,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -3647,6 +3673,7 @@ describe("orchestration v2 provider switching", () => {
            yield* worker.drain();
            const queue = orchestrator.dispatch({
              type: "message.dispatch",
@@ -280,7 +280,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              createdBy: "user",
              creationSource: "web",
              commandId: CommandId.make(`command:queued-capability:claude:${key}`),
-@@ -3601,6 +3628,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -3804,6 +3831,7 @@ describe("orchestration v2 provider switching", () => {
        const orchestrator = yield* Orchestrator.OrchestratorV2;
        return yield* orchestrator.dispatch({
          type: "message.dispatch",
@@ -288,7 +288,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
          createdBy: "user",
          creationSource: "web",
          commandId: CommandId.make(`command:steer-provider-switch:${key}:codex`),
-@@ -3707,6 +3735,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -3910,6 +3938,7 @@ describe("orchestration v2 provider switching", () => {
          // An explicit steer without a delivery intent, as thread tools send it.
          yield* orchestrator.dispatch({
            type: "message.dispatch",
@@ -296,7 +296,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
            createdBy: "user",
            creationSource: "web",
            commandId: CommandId.make("command:steer-provider-switch:goal:codex"),
-@@ -3814,6 +3843,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -4017,6 +4046,7 @@ describe("orchestration v2 provider switching", () => {
          ) =>
            orchestrator.dispatch({
              type: "message.dispatch",
@@ -304,9 +304,9 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              createdBy: "user",
              creationSource: "web",
              commandId: CommandId.make(`command:queued-steer-provider-switch:${key}`),
-@@ -4008,6 +4038,14 @@ describe("orchestration v2 provider switching", () => {
-           responseByRunOrdinal: { 2: "Alternate account complete" },
+@@ -4228,6 +4258,14 @@ describe("orchestration v2 provider switching", () => {
            capturedTurns,
+           runtimeStarts: destinationSessions,
          }),
 +        makeTestAdapter({
 +          instanceId: CLAUDE_MODEL_SELECTION.instanceId,
@@ -319,7 +319,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
        ];
        const layerRegistry = Layer.succeed(
          ProviderAdapterRegistry.ProviderAdapterRegistryV2,
-@@ -4016,7 +4054,9 @@ describe("orchestration v2 provider switching", () => {
+@@ -4236,7 +4274,9 @@ describe("orchestration v2 provider switching", () => {
              const adapter = adapters.find((candidate) => candidate.instanceId === instanceId);
              return adapter === undefined
                ? Effect.fail(
@@ -330,7 +330,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                  )
                : Effect.succeed(adapter);
            },
-@@ -4025,7 +4065,9 @@ describe("orchestration v2 provider switching", () => {
+@@ -4245,7 +4285,9 @@ describe("orchestration v2 provider switching", () => {
              const adapter = adapters.find((candidate) => candidate.instanceId === instanceId);
              return adapter === undefined
                ? Effect.fail(
@@ -341,7 +341,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                  )
                : Effect.succeed({
                    driver: CODEX_DRIVER,
-@@ -4071,6 +4113,50 @@ describe("orchestration v2 provider switching", () => {
+@@ -4292,6 +4334,50 @@ describe("orchestration v2 provider switching", () => {
            dispatchMode: { type: "start_immediately" },
          });
          yield* Deferred.await(started);
@@ -392,7 +392,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
          yield* orchestrator.dispatch({
            type: "message.dispatch",
            createdBy: "user",
-@@ -4197,6 +4283,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -4429,6 +4515,7 @@ describe("orchestration v2 provider switching", () => {
          const dispatch = (ordinal: number, modelSelection: ModelSelection) =>
            orchestrator.dispatch({
              type: "message.dispatch",
@@ -400,7 +400,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              createdBy: "user",
              creationSource: "web",
              commandId: CommandId.make(`command:queued-provider-switch:${ordinal}`),
-@@ -4399,242 +4486,332 @@ describe("orchestration v2 provider switching", () => {
+@@ -4631,267 +4718,346 @@ describe("orchestration v2 provider switching", () => {
    it.live.each([
      [
        "detaches the previous instance's session when a send hands off to another instance",
@@ -408,10 +408,15 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
 +      { background: false, queued: false, sharedHistory: false, hotSwap: false },
      ],
      [
--      "refuses the hand-off while the previous instance still runs background work",
+-      "keeps a busy previous session running when a hand-off starts",
 -      { background: true, queued: false, sharedHistory: false },
 +      "keeps a busy previous session running when an immediate hand-off starts",
 +      { background: true, queued: false, sharedHistory: false, hotSwap: false },
+     ],
+     [
+       "refuses an account switch while the replaced session still runs background work",
+-      { background: true, queued: false, sharedHistory: true },
++      { background: true, queued: false, sharedHistory: true, hotSwap: false },
      ],
      [
        "keeps a busy previous session running when a queued hand-off starts",
@@ -768,7 +773,17 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
 +            // Native subagents live only in the adapter's roster, so the projection's
 +            // pendingBackgroundTasks stays empty while the probe still reports work.
 +            assert.deepEqual(afterFirst.providerThreads[0]?.pendingBackgroundTasks ?? [], []);
-+            // Background work never blocks the send.
++            if (sharedHistory && !hotSwap) {
++              // Resuming the native thread beside the busy session would fork its history.
++              const refused = yield* send(2, secondSelection, ":refused").pipe(Effect.flip);
++              assert.include(String(refused.cause), "still running background agents or commands");
++              const unchanged = yield* orchestrator.getThreadProjection(handoffThreadId);
++              assert.lengthOf(unchanged.runs, 1);
++              assert.deepEqual(yield* Ref.get(closedSessions), []);
++              assert.equal(unchanged.thread.providerInstanceId, CLAUDE_MODEL_SELECTION.instanceId);
++              return;
++            }
++            // Other background work never blocks the send.
 +            yield* send(2, secondSelection);
 +            yield* worker.drain();
 +            const afterBusySend = yield* waitForIdle(handoffThreadId);
@@ -817,22 +832,15 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
 -            commandId: CommandId.make("command:handoff-releases-session:resume"),
 -            threadId: handoffThreadId,
 -          });
-+
-+          yield* send(2, secondSelection);
-+          yield* worker.drain();
-+          const afterSecond = yield* waitForIdle(handoffThreadId);
-           yield* worker.drain();
+-          yield* worker.drain();
 -          const resumed = yield* waitForIdle(handoffThreadId);
-+          const projection = yield* orchestrator.getThreadProjection(handoffThreadId);
-+
-           assert.deepEqual(
+-          assert.deepEqual(
 -            resumed.runs.map((run) => [run.providerInstanceId, run.status]),
-+            projection.runs.map((run) => [run.providerInstanceId, run.status]),
-             [
-               [CLAUDE_MODEL_SELECTION.instanceId, "completed"],
-               [secondSelection.instanceId, "completed"],
-             ],
-           );
+-            [
+-              [CLAUDE_MODEL_SELECTION.instanceId, "completed"],
+-              [secondSelection.instanceId, "completed"],
+-            ],
+-          );
 -          assert.deepEqual(yield* Ref.get(closedSessions), [firstSession!.id]);
 -          return;
 -        }
@@ -846,6 +854,32 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
 -          (session) => session.providerInstanceId === CLAUDE_MODEL_SELECTION.instanceId,
 -        );
 -        assert.equal(firstSession?.status, "ready");
+ 
+-        if (background && !sharedHistory) {
+           yield* send(2, secondSelection);
+           yield* worker.drain();
+-          const afterHandoff = yield* waitForIdle(handoffThreadId);
++          const afterSecond = yield* waitForIdle(handoffThreadId);
++          yield* worker.drain();
++          const projection = yield* orchestrator.getThreadProjection(handoffThreadId);
++
+           assert.deepEqual(
+-            afterHandoff.runs.map((run) => [run.providerInstanceId, run.status]),
++            projection.runs.map((run) => [run.providerInstanceId, run.status]),
+             [
+               [CLAUDE_MODEL_SELECTION.instanceId, "completed"],
+               [secondSelection.instanceId, "completed"],
+             ],
+           );
+-          // Detaching would end the background agents, so the busy session must stay up.
+-          assert.deepEqual(yield* Ref.get(closedSessions), []);
+-          assert.equal(
+-            afterHandoff.providerSessions.find((session) => session.id === firstSession!.id)
+-              ?.status,
+-            "ready",
+-          );
+-          return;
+-        }
 -
 -        if (background) {
 -          // Native subagents live only in the adapter's roster, so the projection's
@@ -864,7 +898,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
 +            projection.providerSessions.map((session) => session.providerInstanceId),
 +            [secondSelection.instanceId],
            );
--          yield* Ref.set(backgroundWork, false);
+-          return;
 -        }
 -
 -        yield* send(2, secondSelection);
@@ -932,7 +966,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
  
    // regression: #16000 thread setting changes must not end a Claude session's background work
    it.live.each([
-@@ -4776,6 +4953,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -5033,6 +5199,7 @@ describe("orchestration v2 provider switching", () => {
            const send = (ordinal: number, modelSelection: ModelSelection) =>
              orchestrator.dispatch({
                type: "message.dispatch",
@@ -940,7 +974,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                createdBy: "user",
                creationSource: "web",
                commandId: CommandId.make(`command:retained-session-background:${ordinal}`),
-@@ -4790,6 +4968,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -5047,6 +5214,7 @@ describe("orchestration v2 provider switching", () => {
              orchestrator.dispatch({
                type: "thread.model-selection.set",
                commandId: CommandId.make(`command:retained-session-background:select:${attempt}`),
@@ -948,7 +982,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                threadId,
                modelSelection: GROK_MODEL_SELECTION,
              });
-@@ -4958,6 +5137,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -5215,6 +5383,7 @@ describe("orchestration v2 provider switching", () => {
            ) =>
              orchestrator.dispatch({
                type: "message.dispatch",
@@ -956,7 +990,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                createdBy: "user",
                creationSource: "web",
                commandId: CommandId.make(`command:fresh-context:${key}:${name}`),
-@@ -5533,6 +5713,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -6131,6 +6300,7 @@ describe("orchestration v2 provider switching", () => {
          ) =>
            orchestrator.dispatch({
              type: "message.dispatch",
@@ -964,7 +998,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              createdBy: "user",
              creationSource: "web",
              commandId: CommandId.make(`command:fresh-context-reserved:${name}`),
-@@ -5700,6 +5881,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -6298,6 +6468,7 @@ describe("orchestration v2 provider switching", () => {
            const dispatch = (text: string, modelSelection: ModelSelection) =>
              orchestrator.dispatch({
                type: "message.dispatch",
@@ -972,7 +1006,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                commandId: CommandId.make(text),
                messageId: MessageId.make(text),
                threadId,
-@@ -5895,6 +6077,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -6493,6 +6664,7 @@ describe("orchestration v2 provider switching", () => {
          });
          yield* orchestrator.dispatch({
            type: "message.dispatch",
@@ -980,7 +1014,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
            createdBy: "user",
            creationSource: "web",
            commandId: CommandId.make("command:queued-handoff-rejection:first"),
-@@ -5946,6 +6129,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -6544,6 +6716,7 @@ describe("orchestration v2 provider switching", () => {
          });
          yield* orchestrator.dispatch({
            type: "message.dispatch",
@@ -988,7 +1022,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
            createdBy: "user",
            creationSource: "web",
            commandId: CommandId.make("command:queued-handoff-rejection:claude"),
-@@ -5958,6 +6142,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -6556,6 +6729,7 @@ describe("orchestration v2 provider switching", () => {
          });
          yield* orchestrator.dispatch({
            type: "message.dispatch",
@@ -996,7 +1030,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
            createdBy: "user",
            creationSource: "web",
            commandId: CommandId.make("command:queued-handoff-rejection:later"),
-@@ -6280,6 +6465,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -6879,6 +7053,7 @@ describe("orchestration v2 provider switching", () => {
  
            yield* orchestrator.dispatch({
              type: "message.dispatch",
@@ -1004,7 +1038,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              createdBy: "user",
              creationSource: "web",
              commandId: CommandId.make("command:provider-switch:legacy-import:failed"),
-@@ -6297,6 +6483,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -6896,6 +7071,7 @@ describe("orchestration v2 provider switching", () => {
            }
            yield* orchestrator.dispatch({
              type: "message.dispatch",
@@ -1012,7 +1046,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
              createdBy: "user",
              creationSource: "web",
              commandId: CommandId.make("command:provider-switch:legacy-import:recovery"),
-@@ -6435,6 +6622,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -7034,6 +7210,7 @@ describe("orchestration v2 provider switching", () => {
            const send = (threadId: ThreadId, name: string, modelSelection: ModelSelection) =>
              orchestrator.dispatch({
                type: "message.dispatch",
@@ -1020,7 +1054,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                createdBy: "user",
                creationSource: "web",
                commandId: CommandId.make(`command:fork-switch-history:${key}:${name}`),
-@@ -6620,6 +6808,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -7343,6 +7520,7 @@ describe("orchestration v2 provider switching", () => {
              step += 1;
              yield* orchestrator.dispatch({
                type: "message.dispatch",
@@ -1028,7 +1062,7 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                createdBy: "user",
                creationSource: "web",
                commandId: CommandId.make(`command:dropped-handoff:${variant}:msg-${step}`),
-@@ -6864,6 +7053,7 @@ describe("orchestration v2 provider switching", () => {
+@@ -7587,6 +7765,7 @@ describe("orchestration v2 provider switching", () => {
              step += 1;
              yield* orchestrator.dispatch({
                type: "message.dispatch",
@@ -1037,18 +1071,10 @@ index c48826f703f7ff9e7808707b57cee86f36806376..40acde8f66bb23226e8c420cb5270873
                creationSource: "web",
                commandId: CommandId.make(`command:carried-handoff-cut:msg-${step}`),
 diff --git a/apps/web/src/components/ChatView.logic.test.ts b/apps/web/src/components/ChatView.logic.test.ts
-index a79fed15935d0f57f5c273650076d42104058203..f6046f3661ec36bf6a74da7542ccce113c60c7f3 100644
+index 8a777ce0d7b956255c33a89ff96563540e54e5e3..138887c9b114af980079aca9c7cd2087c3d0de99 100644
 --- a/apps/web/src/components/ChatView.logic.test.ts
 +++ b/apps/web/src/components/ChatView.logic.test.ts
-@@ -72,6 +72,7 @@ import {
-   createLocalDispatchSnapshot,
-   deriveCommittedServerUserMessageIds,
-   deriveComposerSendState,
-+  relinkRewoundAttachmentReferences,
-   deriveLockedProvider,
-   hasCompactableConversation,
-   hasServerAcknowledgedLocalDispatch,
-@@ -150,6 +151,75 @@ describe("deriveComposerSendState", () => {
+@@ -154,6 +154,18 @@ describe("deriveComposerSendState", () => {
      expect(state.expiredTerminalContextCount).toBe(1);
      expect(state.hasSendableContent).toBe(true);
    });
@@ -1064,67 +1090,10 @@ index a79fed15935d0f57f5c273650076d42104058203..f6046f3661ec36bf6a74da7542ccce11
 +
 +    expect(state.unattachedLabels).toEqual(["image.png", "notes.txt"]);
 +  });
-+
-+  it("relinks a rewound message's two image.png chips by attachment, not by name", () => {
-+    const record = (contextId: string, attachmentId: string) => ({
-+      version: 1 as const,
-+      kind: "image" as const,
-+      contextId: contextId as never,
-+      label: "image.png",
-+      attachmentId,
-+      name: "image.png",
-+      mimeType: "image/png",
-+      sizeBytes: 4,
-+    });
-+    const image = (id: string) => ({
-+      type: "image" as const,
-+      id,
-+      name: "image.png",
-+      mimeType: "image/png",
-+      sizeBytes: 4,
-+    });
-+    const text =
-+      "second ![image.png](t3-context://v1/image/image_b) first ![image.png](t3-context://v1/image/image_a)";
-+    const message = {
-+      text,
-+      context: {
-+        version: 1 as const,
-+        records: [record("image_a", "srv-a"), record("image_b", "srv-b")],
-+      },
-+      attachments: [image("srv-a"), image("srv-b")],
-+    };
-+    const restored = [
-+      { type: "image" as const, id: "new-a", name: "image.png" },
-+      { type: "image" as const, id: "new-b", name: "image.png" },
-+    ];
-+    // An earlier chip in the draft with the same name keeps its own id.
-+    const stray = "![image.png](t3-context://v1/image/image_stray) ";
-+    const prompt = relinkRewoundAttachmentReferences(stray + text, message, restored);
-+
-+    expect(prompt).toBe(
-+      `${stray}second ![image.png](t3-context://v1/image/image_new-b) first ![image.png](t3-context://v1/image/image_new-a)`,
-+    );
-+    const state = deriveComposerSendState({
-+      prompt,
-+      imageCount: 2,
-+      attachments: restored,
-+      terminalContexts: [],
-+    });
-+    // The stray chip has no attachment, so the guard still names it.
-+    expect(state.unattachedLabels).toEqual(["image.png"]);
-+    expect(
-+      deriveComposerSendState({
-+        prompt: prompt.slice(stray.length),
-+        imageCount: 2,
-+        attachments: restored,
-+        terminalContexts: [],
-+      }).unattachedLabels,
-+    ).toEqual([]);
-+  });
  });
  
  describe("isThreadEnvironmentLocked", () => {
-@@ -720,6 +790,30 @@ describe("resolveComposerProviderSelection", () => {
+@@ -724,6 +736,30 @@ describe("resolveComposerProviderSelection", () => {
      },
    );
  
@@ -1156,10 +1125,10 @@ index a79fed15935d0f57f5c273650076d42104058203..f6046f3661ec36bf6a74da7542ccce11
      const signedOutEntry = entry("antigravity", "google_work", {
        status: "error",
 diff --git a/apps/web/src/components/ChatView.logic.ts b/apps/web/src/components/ChatView.logic.ts
-index ef3d87e8440d690959dfb1469338496952b92218..f33759881be298580f52a3a9c9b3839a2f71c732 100644
+index 65d93da19b08e3ae46334cce8e16d2970c4043c7..e3c8168f4184ac7da3f4013ee1c7f9eb17537e72 100644
 --- a/apps/web/src/components/ChatView.logic.ts
 +++ b/apps/web/src/components/ChatView.logic.ts
-@@ -91,8 +91,13 @@ import {
+@@ -91,6 +91,10 @@ import {
    removeInlineContextReference,
    stripInlineContextReferences,
  } from "~/lib/composerContextReferences";
@@ -1169,11 +1138,8 @@ index ef3d87e8440d690959dfb1469338496952b92218..f33759881be298580f52a3a9c9b3839a
 +} from "@t3tools/shared/composerContextReferences";
  import {
    previewAnnotationContextLabel,
-+  resolveUserMessageContext,
    reviewCommentContextLabel,
-   terminalContextReference,
- } from "../lib/composerContextRecords";
-@@ -500,6 +505,8 @@ export function resolveComposerProviderSelection(input: {
+@@ -500,6 +504,8 @@ export function resolveComposerProviderSelection(input: {
    candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
    lockedProvider: ProviderDriverKind | null;
    lockedInstanceId: ProviderInstanceId | null | undefined;
@@ -1182,7 +1148,7 @@ index ef3d87e8440d690959dfb1469338496952b92218..f33759881be298580f52a3a9c9b3839a
  }) {
    const requestedInstanceId = input.candidateInstanceIds.find(
      (candidate) => candidate != null && candidate !== NO_PROVIDER_MODEL_SELECTION.instanceId,
-@@ -524,7 +531,15 @@ export function resolveComposerProviderSelection(input: {
+@@ -524,7 +530,15 @@ export function resolveComposerProviderSelection(input: {
        (!lockedContinuationGroupKey || entry.continuationGroupKey === lockedContinuationGroupKey) &&
        (!requiresExactInstance || entry.instanceId === input.lockedInstanceId),
    );
@@ -1198,46 +1164,7 @@ index ef3d87e8440d690959dfb1469338496952b92218..f33759881be298580f52a3a9c9b3839a
      input.candidateInstanceIds
        .map((candidate) =>
          compatibleEntries.find(
-@@ -751,10 +766,47 @@ export function cloneComposerImageForRetry(
-   }
- }
- 
-+/**
-+ * A rewind restores a message's attachments under fresh ids, while its text still names the
-+ * sent ones. Maps each chip to its restored attachment through the message's context records
-+ * (contextId -> attachmentId), by attachment position, never by name.
-+ */
-+export function relinkRewoundAttachmentReferences(
-+  text: string,
-+  message: Pick<ChatMessage, "text" | "context" | "attachments">,
-+  restored: ReadonlyArray<{ type: "image" | "file"; id: string }>,
-+): string {
-+  const restoredByAttachmentId = new Map(
-+    (message.attachments ?? []).flatMap((attachment, index) => {
-+      const target = restored[index];
-+      return target ? [[attachment.id, target] as const] : [];
-+    }),
-+  );
-+  const relinked = new Map<string, string>();
-+  for (const record of resolveUserMessageContext(message).records) {
-+    if ((record.kind !== "image" && record.kind !== "file") || !("attachmentId" in record)) {
-+      continue;
-+    }
-+    const target = restoredByAttachmentId.get(record.attachmentId);
-+    if (target && target.type === record.kind) {
-+      relinked.set(record.contextId, toKindScopedComposerContextId(target.type, target.id));
-+    }
-+  }
-+  if (relinked.size === 0) return text;
-+  return replaceComposerContextReferences(text, (occurrence) => {
-+    const contextId = relinked.get(occurrence.contextId);
-+    return contextId === undefined
-+      ? occurrence.source
-+      : occurrence.source.replace(`/${occurrence.contextId})`, `/${contextId})`);
-+  });
-+}
-+
- export function deriveComposerSendState(options: {
+@@ -755,6 +769,8 @@ export function deriveComposerSendState(options: {
    prompt: string;
    imageCount: number;
    existingAttachmentCount?: number;
@@ -1246,7 +1173,7 @@ index ef3d87e8440d690959dfb1469338496952b92218..f33759881be298580f52a3a9c9b3839a
    terminalContexts: ReadonlyArray<TerminalContextDraft>;
    elementContextCount?: number;
  }): {
-@@ -762,13 +814,31 @@ export function deriveComposerSendState(options: {
+@@ -762,13 +778,31 @@ export function deriveComposerSendState(options: {
    sendableTerminalContexts: TerminalContextDraft[];
    expiredTerminalContextCount: number;
    hasSendableContent: boolean;
@@ -1347,10 +1274,10 @@ index a38800c38ecbf79e6c49f5f7398d5f59c9d46ca5..0f71257df1f03b2d27d1c9f28088d2d2
              messageId: newMessageId(),
              role: "user",
 diff --git a/apps/web/src/components/chat/useThreadLifecycle.tsx b/apps/web/src/components/chat/useThreadLifecycle.tsx
-index fb28a051c9fcb2317140207c70ae69b6ae43f498..520b71c89c5f42baf9e843666bda9d50c8367c1d 100644
+index 76a3978628a0c734d38974ab48b99a4187400841..4b3e79fb704764419b47584896fedbb8b901e008 100644
 --- a/apps/web/src/components/chat/useThreadLifecycle.tsx
 +++ b/apps/web/src/components/chat/useThreadLifecycle.tsx
-@@ -583,6 +583,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -584,6 +584,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
                threadId,
                message: { messageId, role: "user", text, attachments: [] },
                modelSelection: context.selectedModelSelection,
@@ -1397,10 +1324,10 @@ index 48a1227429312f786b4ee34f370cd9de2099d990..9c98d57678b81e4cd3af769da7e2a8a5
    const target = providers.find((provider) => provider.instanceId === selection.instanceId);
    const needsHandoff =
 diff --git a/packages/client-runtime/src/operations/commands.ts b/packages/client-runtime/src/operations/commands.ts
-index 17d6264c401879b1689b284e4b8335e54285296c..dc4faf7b537ccfb804f737a6f2a5fa971db2c39f 100644
+index d9a95c7ee5e50fb051c91ef95ca22e41eb852e74..816a98e401b869fa098d6b1154842093a232b965 100644
 --- a/packages/client-runtime/src/operations/commands.ts
 +++ b/packages/client-runtime/src/operations/commands.ts
-@@ -152,6 +152,8 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
+@@ -157,6 +157,8 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
    readonly limitRecovery?: import("@t3tools/contracts").OrchestrationV2LimitRecoveryUpdate | null;
    readonly title?: string;
    readonly modelSelection?: ModelSelection;
@@ -1409,7 +1336,7 @@ index 17d6264c401879b1689b284e4b8335e54285296c..dc4faf7b537ccfb804f737a6f2a5fa97
    readonly branch?: string | null;
    readonly worktreePath?: string | null;
    readonly regenerateTitle?: boolean;
-@@ -201,6 +203,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
+@@ -210,6 +212,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
      readonly idleCompaction?: import("@t3tools/contracts").OrchestrationV2IdleCompaction;
    };
    readonly modelSelection?: ModelSelection;
@@ -1418,7 +1345,7 @@ index 17d6264c401879b1689b284e4b8335e54285296c..dc4faf7b537ccfb804f737a6f2a5fa97
    readonly titleSeed?: string;
    readonly runtimeMode: RuntimeMode;
    readonly interactionMode: ProviderInteractionMode;
-@@ -747,6 +751,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
+@@ -782,6 +786,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
          commandId: result === null ? commandId : CommandId.make(`${commandId}:model-selection`),
          threadId: input.threadId,
          modelSelection: input.modelSelection,
@@ -1426,7 +1353,7 @@ index 17d6264c401879b1689b284e4b8335e54285296c..dc4faf7b537ccfb804f737a6f2a5fa97
        });
      }
      return result ?? { sequence: 0 };
-@@ -902,6 +907,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
+@@ -948,6 +953,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
        attachments,
        ...(input.titleSeed === undefined ? {} : { titleSeed: input.titleSeed }),
        ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
