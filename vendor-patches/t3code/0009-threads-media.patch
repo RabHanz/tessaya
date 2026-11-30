@@ -1619,6 +1619,30 @@ index 8261cc28780161eb6c1bf7ca11d9ccb8c2d8fc91..04d523e2363079b8063145ac2847cf11
    );
  }
  
+diff --git a/apps/web/src/components/chat/tablePng.browser.test.ts b/apps/web/src/components/chat/tablePng.browser.test.ts
+index 473fec67cd9d8ef498cf366ae54f42a2ec39f560..b829b1dea5b602e1e49429e1762cdce001581f49 100644
+--- a/apps/web/src/components/chat/tablePng.browser.test.ts
++++ b/apps/web/src/components/chat/tablePng.browser.test.ts
+@@ -154,11 +154,14 @@ describe("renderTablePng", () => {
+   it("draws an image the page loaded from another origin without CORS", async () => {
+     // Another loopback name for the same server is another origin, as desktop's asset URLs are.
+     // The server listens on one of the two loopback addresses, depending on the machine.
+-    const sources = ["127.0.0.1", "[::1]"].map((hostname) => {
+-      const url = new URL("/favicon-32x32.png", location.href);
+-      url.hostname = hostname;
+-      return url.href;
+-    });
++    // The page itself may be served from one of them, which is not another origin.
++    const sources = ["127.0.0.1", "[::1]", "localhost"]
++      .filter((hostname) => hostname !== location.hostname)
++      .map((hostname) => {
++        const url = new URL("/favicon-32x32.png", location.href);
++        url.hostname = hostname;
++        return url.href;
++      });
+     using mounted = mountTable(`<tr><td><img id="image" width="32" height="32"></td></tr>`);
+     const { table } = mounted;
+     const image = document.getElementById("image") as HTMLImageElement;
 diff --git a/apps/web/src/components/chat/timelineRowContext.ts b/apps/web/src/components/chat/timelineRowContext.ts
 index 39ca584595d22fa2c204be287aafe21872dbafd9..1d1f82ab58972737194ac409be0bfac302b48838 100644
 --- a/apps/web/src/components/chat/timelineRowContext.ts
