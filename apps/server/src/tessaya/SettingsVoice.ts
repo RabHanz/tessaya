@@ -240,6 +240,8 @@ export const SERVER_SETTINGS_VOICE: {
   defaultAppearance: free("the app's light or dark appearance"),
   defaultAppearanceSetAt: owner("when the appearance was last chosen"),
   usageHistoryRetentionDays: confirm("how long usage history is kept"),
+  mcpServers: owner("the MCP servers agents can use, and the commands they run"),
+  disabledSkills: confirm("which agent skills are turned off"),
 };
 
 export const DESKTOP_SETTINGS_VOICE: {

@@ -152,6 +152,18 @@ index 17ef4f233f82156170558e1e0e88d4992c14a3b8..af52b5ddb756c423d308e74a18b7663d
      return yield* new OrchestratorMcpFailure({
        code: "runtime_mode_escalation_denied",
        message: `Linked environment "${label}" was linked with ${access} access, so work there cannot run in ${requested}. Omit runtimeMode to run it at a mode up to ${access}, or link it again with broader access.`,
+diff --git a/apps/server/src/peer/handoff/ThreadHandoff.ts b/apps/server/src/peer/handoff/ThreadHandoff.ts
+index 2c2fcca79b3b7301a5d1694d17461cc177ae610c..caa780d797eb76403f2e75935fc5aee1fc613c9a 100644
+--- a/apps/server/src/peer/handoff/ThreadHandoff.ts
++++ b/apps/server/src/peer/handoff/ThreadHandoff.ts
+@@ -187,6 +187,7 @@ const make = Effect.gen(function* () {
+       Effect.map((link) =>
+         link === undefined ||
+         link.access === "read-only" ||
++        link.access === "body-only" ||
+         runtimeModeRank(mode) <= runtimeModeRank(link.access)
+           ? mode
+           : link.access,
 diff --git a/apps/server/src/provider/agentContextBudget.json b/apps/server/src/provider/agentContextBudget.json
 index d815f5ce493817c7ccd2a1eed5aebc51bb24c9fd..ae63e9b86bafd5b1008513b0281d23f2a44403f7 100644
 --- a/apps/server/src/provider/agentContextBudget.json

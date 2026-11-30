@@ -187,6 +187,7 @@ const make = Effect.gen(function* () {
       Effect.map((link) =>
         link === undefined ||
         link.access === "read-only" ||
+        link.access === "body-only" ||
         runtimeModeRank(mode) <= runtimeModeRank(link.access)
           ? mode
           : link.access,
