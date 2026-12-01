@@ -1805,6 +1805,7 @@ it.effect("prefers the provider-switch handoff item when a dispatch also consume
       text: "Continue on Claude",
       attachments: [],
       modelSelection: forkCases[1]!.modelSelection,
+      providerChangeApproved: true,
       dispatchMode: { type: "start_immediately" },
       createdBy: "user",
       creationSource: "web",

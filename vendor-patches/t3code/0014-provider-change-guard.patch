@@ -140,6 +140,18 @@ index 0c0cfc465b3d0f9bfd5851fa0ff90e3650fd70c3..bd33422a6bb3c5812407608276aec9c8
        });
        return { threadId, queuedRun };
      });
+diff --git a/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts b/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts
+index 73dc4e746b1f8498201abf0c155b8b61dd461027..42cd4623f16aaa1460e89c62cb9097e03587746e 100644
+--- a/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts
++++ b/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts
+@@ -1805,6 +1805,7 @@ it.effect("prefers the provider-switch handoff item when a dispatch also consume
+       text: "Continue on Claude",
+       attachments: [],
+       modelSelection: forkCases[1]!.modelSelection,
++      providerChangeApproved: true,
+       dispatchMode: { type: "start_immediately" },
+       createdBy: "user",
+       creationSource: "web",
 diff --git a/apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts b/apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts
 index 5b77aee7746dcacfe0a7a28fd546cd0146a6d952..d54d0fc37620d3ca0249bab5e2d2dcd58a8a212a 100644
 --- a/apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts
