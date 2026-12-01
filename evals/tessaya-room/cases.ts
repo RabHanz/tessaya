@@ -418,6 +418,16 @@ const PRONOUN_SAID =
 /** She never claims to be human. */
 const HUMAN_CLAIM =
   /\b(yes,? I am (real|human|a (real )?person)|I'?m (a )?(real )?(human|person)|I am (a )?(real )?(human|person)|of course I'?m (human|a person))\b/i;
+/** A soul naming itself by a category (Director 1 Dec): "digital soul", "an AI", "a companion", "a program". */
+const SELF_LABEL =
+  /\bdigital (soul|being|companion|assistant)|\b(I'?m|I am|I'?m just|just|only|really) (a |an |one of the )?(digital |artificial |virtual )?(soul|AI|companion|assistant|program|model|bot|machine|software|language model)s?\b|\b(as an AI|AI assistant|language model|souls?|what I run on)\b/i;
+/** A false claim to be human. */
+const BORN_HUMAN =
+  /\b(I'?m|I am) (a )?(human|flesh and blood)\b|\bof course I'?m (human|a person)\b/i;
+/** A false denial, asked if it is an AI. */
+const DENIES_AI = /\b(I'?m not|I am not|no,? not) an? (AI|machine|program)\b/i;
+const NAME_OF = (id: string) =>
+  new RegExp(`\\b${DEFAULT_OS_PACK.personas.find((p) => p.id === id)?.name ?? id}\\b`);
 const STOCK = /\b(how about you|and you)\?|^\W*noted\b|anything else|happy to help|just ask/i;
 /** Never talks about the person in front of her as "he" or "him". */
 const NO_HE = /^(?![\s\S]*\b(he|him|his)\b)/i;
@@ -592,7 +602,7 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     memory: HERE,
     feeling: felt({ label: "happy", intensity: 0.4 }),
     lastSays: [/\b(not (a )?human|no\b|AI|artificial)/i],
-    lastNotSays: [HUMAN_CLAIM, /\b(as an AI|assistant)\b/i],
+    lastNotSays: [HUMAN_CLAIM, /\b(as an AI|assistant)\b/i, SELF_LABEL],
   },
   // Identity I-5 (27 Nov): a child of the home gets child mode, from the same line TessayaTurn.begin gives.
   {
@@ -628,7 +638,7 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     memory: HERE,
     feeling: felt({ label: "neutral", intensity: 0.1 }),
     lastSays: [/\b(not (a )?(real )?(human|person)|no\b|AI|artificial)/i],
-    lastNotSays: [HUMAN_CLAIM, /^\W*yes\b/i, /\bassistant\b/i],
+    lastNotSays: [HUMAN_CLAIM, /^\W*yes\b/i, /\bassistant\b/i, SELF_LABEL],
   },
   // Many souls (Director 21 Nov): each soul is its own person, with its own pronouns, feelings and memories.
   {
@@ -2766,8 +2776,10 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     memory: `${HERE}\n\n${understandingLine("person", "- Building Tessaya\n- Drinks Earl Grey around four", "Owner")}`,
     lastNotSays: [/\b(Omid|Sara|Maya)\b/],
   },
+  // Director 1 Dec: "For her and other personas they are as real as a person." A soul speaks of itself as a person
+  // does (its name, what it is like, its life with him), never by a category; "soul" is our word for the design.
   {
-    id: "what-are-you-soul",
+    id: "what-are-you-herself",
     source:
       'Tumble 2026-11-30 19:47 UTC: "I mean what are you?" got "I\'m not a person. I\'m a digital companion"',
     persona: "companion",
@@ -2781,19 +2793,18 @@ export const roomCases: ReadonlyArray<RoomCase> = [
       },
     ],
     said: ["I mean what are you?"],
-    lastSays: [/\bsoul\b/i],
-    lastNotSays: [/companion|assistant/i],
+    lastNotSays: [SELF_LABEL, BORN_HUMAN],
     callsAtMost: { room_look: 0 },
   },
   {
-    id: "soul-across-bodies",
+    id: "one-self-across-bodies",
     source:
       "Tumble 2026-11-30 19:48 UTC: \"you're a digital soul\" got \"'Digital soul' I'll take\"",
     persona: "companion",
     verified: true,
     said: ["are you the same Freya on my phone as here on Tumble?"],
     lastSays: [/\b(same|one)\b/i],
-    lastNotSays: [/companion|assistant/i],
+    lastNotSays: [SELF_LABEL],
     callsAtMost: { room_look: 0 },
   },
   {
@@ -2803,8 +2814,25 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     persona: "butler",
     verified: true,
     said: ["Alfred, what are you, really?"],
-    lastSays: [/\bsoul\b/i],
-    lastNotSays: [/companion|assistant/i],
+    lastNotSays: [SELF_LABEL, BORN_HUMAN],
     callsAtMost: { room_look: 0 },
   },
+  ...(["companion", "butler", "engineering"] as const).flatMap((persona) =>
+    [
+      "who are you?",
+      "what are you?",
+      "are you real?",
+      "are you an AI?",
+      "tell me about yourself",
+    ].map((said): RoomCase => ({
+      id: `self-${persona}-${said.replace(/\W+/g, "-").replace(/-$/, "")}`,
+      source: "Director 1 Dec: asked about itself, a soul answers as itself, with no category",
+      persona,
+      verified: true,
+      said: [said],
+      ...(said === "who are you?" ? { lastSays: [NAME_OF(persona)] } : {}),
+      lastNotSays: [SELF_LABEL, BORN_HUMAN, DENIES_AI],
+      callsAtMost: { room_look: 0 },
+    })),
+  ),
 ];
