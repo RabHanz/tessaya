@@ -157,6 +157,50 @@ describe("a sentence's shapes as its audio streams in", () => {
     expect(track.at(345)).toBe("oh");
     expect(track.at(450)).toBe("oh");
   });
+
+  it("gives the same shapes whatever the sample rate, within one hop", () => {
+    // the same line at each rate, as tones in Hz. A low voice's vowel (480 Hz) crosses zero half as often per sample at
+    // 48 kHz: read per sample, it was a hum, and the n and m were held over the vowels after them.
+    const parts: Array<[ms: number, hz: number, level: number]> = [
+      [100, 0, 0],
+      [300, 180, 0.3],
+      [150, 0, 0],
+      [80, 180, 0.15],
+      [250, 480, 0.3],
+      [100, 0, 0],
+      [80, 180, 0.15],
+      [250, 480, 0.3],
+      [100, 180, 0.15],
+      [150, 0, 0],
+    ];
+    const shapes = (rate: number) => {
+      const pcm = new Int16Array((rate * 1560) / 1000);
+      let at = 0;
+      for (const [ms, hz, level] of parts) {
+        const n = Math.round((rate * ms) / 1000);
+        for (let i = 0; i < n; i++)
+          pcm[at + i] = level * 32767 * Math.sin((2 * Math.PI * hz * (at + i)) / rate);
+        at += n;
+      }
+      const track = createVisemeTrack("Mmm, no man", rate);
+      // pieces that are not whole frames at any of the rates
+      const piece = Math.round(rate * 0.0437);
+      for (let i = 0; i < pcm.length; i += piece) track.push(pcm.subarray(i, i + piece));
+      track.end();
+      return Array.from({ length: 150 }, (_, f) => track.at(f * 10));
+    };
+    const reference = shapes(24_000);
+    expect(new Set(reference)).toEqual(new Set(["rest", "mbp", "etc", "oh", "aa"]));
+    for (const rate of [16_000, 22_050, 48_000]) {
+      const at = shapes(rate);
+      const off = at.flatMap((shape, f) =>
+        shape === reference[f] || shape === reference[f - 1] || shape === reference[f + 1]
+          ? []
+          : [`${f * 10} ms: ${shape} for ${reference[f]}`],
+      );
+      expect(off, `${rate} Hz`).toEqual([]);
+    }
+  });
 });
 
 describe("the Studio's TCS.g2v (apps/web/public/companion/speech.js)", () => {
