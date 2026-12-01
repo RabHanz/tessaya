@@ -1,11 +1,11 @@
 {
-  "at": "2026-11-30T22:33:30.468Z",
+  "at": "2026-12-01T22:39:26.242Z",
   "result": "conflict",
   "ok": false,
   "pin": "bc0f04da94f64b5e487c598761a43b4cf06b2ac9",
-  "target": "f9ebc3ed29619dec6726d2063b6a6b246711df94",
-  "behindCommits": 1319,
-  "oldestUnsyncedDays": 4,
+  "target": "7e2b094714ae86c860590c2961a3f45b4af2613d",
+  "behindCommits": 1638,
+  "oldestUnsyncedDays": 5,
   "conflictingPatches": [
     "0001-build.patch",
     "0002-server-hooks.patch",
@@ -17,8 +17,11 @@
     "0011-baton-cloud-approve-scope.patch",
     "0013-one-picker.patch",
     "0014-provider-change-guard.patch",
+    "0015-live-instance-label.patch",
     "0016-accounts-settings.patch",
     "0023-home-settings.patch",
+    "0027-tessaya-guest.patch",
+    "0030-voice-app-commands.patch",
     "0031-tessaya-mobile.patch",
     "0032-usage-spine.patch",
     "0036-web-boot-stall.patch",
@@ -40,10 +43,11 @@
     "apps/mobile/src/features/usage/UsageLimitsPooled.tsx",
     "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
     "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts",
     "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
     "apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts",
     "apps/server/src/provider/agentContextBudget.json",
-    "apps/server/src/textGeneration/CodexTextGeneration.ts",
+    "apps/web/src/components/ReopenClosedViewShortcut.tsx",
     "apps/web/src/components/chat/MessagesTimeline.logic.test.ts",
     "apps/web/src/components/chat/MessagesTimeline.tsx",
     "apps/web/src/components/chat/ModelPickerSidebar.tsx",
@@ -53,6 +57,7 @@
     "apps/web/src/components/settings/LinkAccessPicker.tsx",
     "apps/web/src/components/settings/settingsSearch.test.ts",
     "apps/web/src/components/sidebar/SidebarThreadRow.tsx",
+    "apps/web/src/connection/platform.ts",
     "apps/web/vite.config.ts",
     "evals/mcp-tool-use/cases/orchestration.ndjson",
     "packages/client-runtime/package.json",
@@ -64,150 +69,158 @@
   ],
   "touching": {
     "apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts": [
-      "65f1ec8c79 fix(desktop): recover connection catalogs after safeStorage key loss (#23476)"
+      "65f1ec8c796 fix(desktop): recover connection catalogs after safeStorage key loss (#23476)"
     ],
     "apps/desktop/src/app/DesktopConnectionCatalogStore.ts": [
-      "65f1ec8c79 fix(desktop): recover connection catalogs after safeStorage key loss (#23476)"
+      "65f1ec8c796 fix(desktop): recover connection catalogs after safeStorage key loss (#23476)"
     ],
     "apps/desktop/src/window/DesktopWindow.ts": [
-      "3ab57d0b99 fix(desktop): keyboard-opened Cut/Copy/Paste menu focuses its first item (#45870)",
-      "eeac156179 fix(desktop): spellcheck follows your OS languages on Windows and Linux (#44857)",
-      "9ceb8bfbec fix(desktop): browser tabs keep their own zoom across navigations and sibling tabs (#43323)"
+      "3ab57d0b99a fix(desktop): keyboard-opened Cut/Copy/Paste menu focuses its first item (#45870)",
+      "eeac1561796 fix(desktop): spellcheck follows your OS languages on Windows and Linux (#44857)",
+      "9ceb8bfbecd fix(desktop): browser tabs keep their own zoom across navigations and sibling tabs (#43323)"
     ],
     "apps/mobile/package.json": [
-      "c959fac84c feat(mobile): configurable text and monospace fonts, SF by default on iOS (#43840)"
+      "c959fac84c3 feat(mobile): configurable text and monospace fonts, SF by default on iOS (#43840)"
     ],
     "apps/mobile/src/features/home/HomeScreen.tsx": [
-      "d0f29f9f6e perf(mobile): lift per-row scope subscriptions and defer cache writes while scrolling (#46300)",
-      "37474b44a7 perf(mobile): share inbox snooze presets across rows (#45828)",
-      "50a1a6366b perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
+      "d0f29f9f6e0 perf(mobile): lift per-row scope subscriptions and defer cache writes while scrolling (#46300)",
+      "37474b44a7d perf(mobile): share inbox snooze presets across rows (#45828)",
+      "50a1a6366be perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
     ],
     "apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx": [
-      "50a1a6366b perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
+      "50a1a6366be perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
     ],
     "apps/mobile/src/features/settings/SettingsRouteScreen.tsx": [
-      "50a1a6366b perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)",
-      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)"
+      "50a1a6366be perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)",
+      "3952ee33ec5 feat(web,mobile): customizable sidebar thread rows (#42576)"
     ],
     "apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx": [
-      "d0f29f9f6e perf(mobile): lift per-row scope subscriptions and defer cache writes while scrolling (#46300)",
-      "37474b44a7 perf(mobile): share inbox snooze presets across rows (#45828)",
-      "50a1a6366b perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
+      "d0f29f9f6e0 perf(mobile): lift per-row scope subscriptions and defer cache writes while scrolling (#46300)",
+      "37474b44a7d perf(mobile): share inbox snooze presets across rows (#45828)",
+      "50a1a6366be perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
     ],
     "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx": [
-      "d43f7db428 feat(mobile): add a collapsible Favorites section at the top of the model picker (#45505)",
-      "50a1a6366b perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
+      "d43f7db4281 feat(mobile): add a collapsible Favorites section at the top of the model picker (#45505)",
+      "50a1a6366be perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
     ],
     "apps/mobile/src/features/threads/thread-list-v2-items.tsx": [
-      "d0f29f9f6e perf(mobile): lift per-row scope subscriptions and defer cache writes while scrolling (#46300)",
-      "5dc6f2eafd fix(web): sidebar issue groups show +N so a count no longer reads as an issue number (#46064)",
-      "429478e8e0 perf(mobile): mount inbox swipe actions on demand (#45832)"
+      "d0f29f9f6e0 perf(mobile): lift per-row scope subscriptions and defer cache writes while scrolling (#46300)",
+      "5dc6f2eafdc fix(web): sidebar issue groups show +N so a count no longer reads as an issue number (#46064)",
+      "429478e8e0b perf(mobile): mount inbox swipe actions on demand (#45832)"
     ],
     "apps/mobile/src/features/usage/UsageLimitsPooled.tsx": [
-      "50a1a6366b perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
+      "50a1a6366be perf(mobile): Android taps and tab switches no longer stall with several environments (#45789)"
     ],
     "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts": [
-      "765cb86dc1 fix(server): Claude models tagged [1m] learn the window Claude Code reports (#46029)",
-      "661a9ed1a3 fix(claude): keep leading-dot fractional sleep timers awaited across restart (#46007)",
-      "e0d24d6bb9 fix(claude): keep tabs inside filenames in tool diffs (#45989)"
+      "abf106f196a fix(server): suppress prompt suggestions that repeat prompts with attachments (#46759)",
+      "2fa9cfc8104 feat(server): MCP servers can use an OAuth client you registered (#46510)",
+      "7c888d3368b fix(claude): keep sleep timers with multiple durations awaited across restart (#46488)"
     ],
     "apps/server/src/orchestration-v2/Orchestrator.ts": [
-      "8f3d067d13 perf(server): accepting a delegated completion no longer parses the whole thread (#46196)",
-      "6c54e7d9ec fix(server): a background wake completes the follow-up that started the work (#46141)",
-      "4ddd02d137 fix(server): keep worktree setup stopped during thread moves (#46075)"
+      "5c5dfbdeecc fix(server): Send now on a provider disabled for the project reports why instead of doing nothing (#46734)",
+      "dad11991316 fix: the branch's pull request stays unlinked once you unlink it (#46662)",
+      "b3a0a027ae8 fix(server): keep pull request watches from waking moved threads (#46571)"
+    ],
+    "apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts": [
+      "2576936451f Replace the Grok ACP adapter with the Grok Build SDK integration (#46363)"
     ],
     "apps/server/src/orchestration-v2/ProviderTurnStartService.ts": [
-      "bdb0068977 fix(server): ACP turns recover in a fresh session when session/load loses the agent's connection (#46058)",
-      "c344a05875 fix(server): resend every stopped request a closed session was carrying (#43274)",
-      "73c1866fc8 fix: retry interrupted worktree setup (#45897)"
+      "2576936451f Replace the Grok ACP adapter with the Grok Build SDK integration (#46363)",
+      "bdb00689773 fix(server): ACP turns recover in a fresh session when session/load loses the agent's connection (#46058)",
+      "c344a05875c fix(server): resend every stopped request a closed session was carrying (#43274)"
     ],
     "apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts": [
-      "bdb0068977 fix(server): ACP turns recover in a fresh session when session/load loses the agent's connection (#46058)",
-      "c344a05875 fix(server): resend every stopped request a closed session was carrying (#43274)",
-      "213cf2ae3c fix(provider-core): use singular counts in context handoff summaries (#45716)"
+      "bdb00689773 fix(server): ACP turns recover in a fresh session when session/load loses the agent's connection (#46058)",
+      "c344a05875c fix(server): resend every stopped request a closed session was carrying (#43274)",
+      "213cf2ae3ce fix(provider-core): use singular counts in context handoff summaries (#45716)"
     ],
     "apps/server/src/provider/agentContextBudget.json": [
-      "3f63afc1f8 feat(server): hand a thread off to a linked environment (#44774)",
-      "36ca39c516 feat(server): t3_thread_import brings a conversation from a linked environment (#44773)",
-      "0c0b96545a feat(server): pull_request_create adds labels when it opens the PR (#45533)"
+      "2fa9cfc8104 feat(server): MCP servers can use an OAuth client you registered (#46510)",
+      "772bc61c01e fix(devices): device_open no longer hands out a device an idle thread still holds (#46221)",
+      "d7a0bf6323f feat(server): agents can open a PR for a branch in another worktree (#46233)"
     ],
-    "apps/server/src/textGeneration/CodexTextGeneration.ts": [
-      "10d04d5d4a fix(server): tag Codex threads by their real source (#45780)"
+    "apps/web/src/components/ReopenClosedViewShortcut.tsx": [
+      "5c42b2efe22 fix(web): reopen closed workflow run tabs (#46786)"
     ],
     "apps/web/src/components/chat/MessagesTimeline.logic.test.ts": [
-      "ac0ea0f7e1 fix(web): a lone file read shows its path relative to the workspace (#45085)",
-      "a0ad0c6c79 fix(web): timeline rows update their spacing and setup collapse when only those change (#44037)"
+      "42444929089 fix(web): fold a stopped turn once a newer turn has run (#46443)",
+      "ac0ea0f7e16 fix(web): a lone file read shows its path relative to the workspace (#45085)",
+      "a0ad0c6c792 fix(web): timeline rows update their spacing and setup collapse when only those change (#44037)"
     ],
     "apps/web/src/components/chat/MessagesTimeline.tsx": [
-      "66cc44d75b fix(chat): improve tool call details and previews (#45877)",
-      "263d3488fd fix(web): share hover delays between adjacent subagent previews (#34145)",
-      "b312bc3c9b fix(web): minimap marks stay distinct in very long conversations (#44000)"
+      "498a3b6d772 fix(web): the syncing messages line no longer shifts the whole chat (#47022)",
+      "f5689ae8ee0 fix(web): long history load errors no longer overflow the timeline horizontally (#46835)",
+      "cd5733feec3 fix: jump directly to old thread search matches (#46285)"
     ],
     "apps/web/src/components/chat/ModelPickerSidebar.tsx": [
-      "6c5e9e3ee6 perf(web): memoize model picker provider rows (#44338)"
+      "6c5e9e3ee69 perf(web): memoize model picker provider rows (#44338)"
     ],
     "apps/web/src/components/chat/ThreadDetailsUsage.tsx": [
-      "9f887c5a39 feat(web): thread details can show the machine's CPU, memory and disk (#44714)",
-      "7fd04118be feat: ask before reading each agent's usage history and sign-in (#43948)",
-      "e19b84de74 fix(web): hub-backed usage rows draw the pace tick (#44160)"
+      "f875b27e5a0 fix(web): screen readers hear pace, reset time and error reason on usage rows (#46544)",
+      "9f887c5a394 feat(web): thread details can show the machine's CPU, memory and disk (#44714)",
+      "7fd04118be7 feat: ask before reading each agent's usage history and sign-in (#43948)"
     ],
     "apps/web/src/components/chat/chatViewSend.ts": [
-      "163ac53ffd fix(web): Edit from here keeps a message's inline image chips (#45369)"
+      "163ac53ffdc fix(web): Edit from here keeps a message's inline image chips (#45369)"
     ],
     "apps/web/src/components/chat/timelineRowContext.ts": [
-      "66cc44d75b fix(chat): improve tool call details and previews (#45877)"
+      "66cc44d75b9 fix(chat): improve tool call details and previews (#45877)"
     ],
     "apps/web/src/components/settings/LinkAccessPicker.tsx": [
-      "571203911c feat(web,mobile): continue a thread on another machine from its menu (#44775)"
+      "571203911c8 feat(web,mobile): continue a thread on another machine from its menu (#44775)"
     ],
     "apps/web/src/components/settings/settingsSearch.test.ts": [
-      "88c457d3fe fix(web): All projects settings show the machine-wide Actions again (#44743)",
-      "e0b50e2775 fix(web): settings search finds the Diagnostics and notices headings (#44678)",
-      "e8fd54a4f6 fix(web): settings search finds the project Pin switch (#44595)"
+      "acef1605fcb fix(web): find the shared voice dictionary by its Japanese label (#46849)",
+      "88c457d3fe9 fix(web): All projects settings show the machine-wide Actions again (#44743)",
+      "e0b50e27759 fix(web): settings search finds the Diagnostics and notices headings (#44678)"
     ],
     "apps/web/src/components/sidebar/SidebarThreadRow.tsx": [
-      "f072e60e3d fix(web): sidebar provider instance badges are no longer clipped (#46136)",
-      "5dc6f2eafd fix(web): sidebar issue groups show +N so a count no longer reads as an issue number (#46064)",
-      "082b7b96bf fix(web): sidebar draft card follows the thread card height (#46057)"
+      "9e2a512c04e fix(web): linked pull request tabs show the latest status (#46815)",
+      "e9da1b0920b fix(web): boring sidebar folder row actions keep their height and their clicks (#46818)",
+      "19094fd86d1 fix(web): boring sidebar folder rows offer snooze again (#46765)"
+    ],
+    "apps/web/src/connection/platform.ts": [
+      "e5384f2bb16 fix(issues): keep unsent comments when leaving an issue (#46405)",
+      "d46deae4714 fix(desktop): close the SSH tunnel when its first save fails (#45454)"
     ],
     "apps/web/vite.config.ts": [
-      "53bc5b5d17 perf(test): single-file test runs only set up the file's own project (#45941)",
-      "f22ff0003b feat(epub): add captions and read-along narration (#44015)",
-      "0404f700e8 feat(files): unlock password-protected previews (#44008)"
+      "facc02ea36a fix(web): browser tests no longer reach the live server through T3CODE_PORT (#46738)",
+      "53bc5b5d176 perf(test): single-file test runs only set up the file's own project (#45941)",
+      "f22ff0003be feat(epub): add captions and read-along narration (#44015)"
     ],
     "evals/mcp-tool-use/cases/orchestration.ndjson": [
-      "164587714c fix(server): linked environment errors tell agents what failed and whether to retry (#46225)",
-      "3f63afc1f8 feat(server): hand a thread off to a linked environment (#44774)",
-      "70709c4d4d feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)"
+      "164587714c8 fix(server): linked environment errors tell agents what failed and whether to retry (#46225)",
+      "3f63afc1f80 feat(server): hand a thread off to a linked environment (#44774)",
+      "70709c4d4d8 feat: warn when a machine is short on memory or disk, or overloaded, and tell agents its load (#44713)"
     ],
     "packages/client-runtime/package.json": [
-      "571203911c feat(web,mobile): continue a thread on another machine from its menu (#44775)",
-      "3952ee33ec feat(web,mobile): customizable sidebar thread rows (#42576)",
-      "0319f32a2c feat: machine load warnings can be hidden, and sit smaller on web and at the bottom on mobile (#45273)"
+      "7bf5d115253 fix(web): upper-case file extensions get syntax colours (#46844)",
+      "96d2a89d0a5 fix(web): the Uncommitted list updates after the Git menu commits (#46714)",
+      "2576936451f Replace the Grok ACP adapter with the Grok Build SDK integration (#46363)"
     ],
     "packages/client-runtime/src/state/threads.ts": [
-      "0f7ae4e8ae fix(client-runtime): close a removed environment's open thread (#46239)",
-      "e4c64c2a35 fix(client): reload re-imported threads after reconnecting (#45940)",
-      "d3b350537b fix(server): re-importing a deleted Claude Code or Codex session brings its thread back (#45078)"
+      "cd5733feec3 fix: jump directly to old thread search matches (#46285)",
+      "0f7ae4e8aea fix(client-runtime): close a removed environment's open thread (#46239)",
+      "e4c64c2a35b fix(client): reload re-imported threads after reconnecting (#45940)"
     ],
     "packages/client-runtime/src/work-log/presentation.test.ts": [
-      "1718e35111 fix(shared): count reads of filenames that differ by trailing whitespace separately (#45958)",
-      "66cc44d75b fix(chat): improve tool call details and previews (#45877)",
-      "a2332bc105 fix(client-runtime): an approved step no longer reads \"and used 1 tool\" (#45074)"
+      "1718e351117 fix(shared): count reads of filenames that differ by trailing whitespace separately (#45958)",
+      "66cc44d75b9 fix(chat): improve tool call details and previews (#45877)",
+      "a2332bc1055 fix(client-runtime): an approved step no longer reads \"and used 1 tool\" (#45074)"
     ],
     "packages/contracts/src/clientRpcPermissions.ts": [
-      "571203911c feat(web,mobile): continue a thread on another machine from its menu (#44775)",
-      "2551da47d2 fix(server): checking a secret source needs provider management (#43541)"
+      "571203911c8 feat(web,mobile): continue a thread on another machine from its menu (#44775)",
+      "2551da47d24 fix(server): checking a secret source needs provider management (#43541)"
     ],
     "scripts/check-changed.test.ts": [
-      "95b3b26647 perf(scripts): knip check takes ~3 s instead of ~15 s once warm (#46016)"
+      "95b3b266472 perf(scripts): knip check takes ~3 s instead of ~15 s once warm (#46016)"
     ],
     "vite.config.ts": [
-      "95b3b26647 perf(scripts): knip check takes ~3 s instead of ~15 s once warm (#46016)",
-      "53bc5b5d17 perf(test): single-file test runs only set up the file's own project (#45941)"
+      "95b3b266472 perf(scripts): knip check takes ~3 s instead of ~15 s once warm (#46016)",
+      "53bc5b5d176 perf(test): single-file test runs only set up the file's own project (#45941)"
     ]
   },
   "pr": null,
-  "log": "/home/dev/.t3/baton-autosync/20261130T223230Z.log",
+  "log": "/home/dev/.t3/baton-autosync/20261201T223829Z.log",
   "hint": "A patch no longer applies. Resolve the files below on a branch from main, run patches.sh refresh and verify, open the PR."
 }
