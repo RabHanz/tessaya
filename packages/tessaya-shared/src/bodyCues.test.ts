@@ -257,6 +257,21 @@ describe("cue wire", () => {
     expect(parseCue(raw)).toEqual(want === "same" ? raw : want);
   });
 
+  it("keeps a captured clip's own finger joints, so the hands are drawn as recorded", () => {
+    const cue = parseCue({
+      kind: "clip",
+      id: "take",
+      fps: 30,
+      frames: [
+        { leftIndexProximal: [0, 0, 0.4], rightThumbDistal: [0.1, 0, 0], leftPinky: [1, 0, 0] },
+      ],
+    });
+    expect(cue?.kind === "clip" ? cue.frames[0] : null).toEqual({
+      leftIndexProximal: [0, 0, 0.4],
+      rightThumbDistal: [0.1, 0, 0],
+    });
+  });
+
   it("keeps every touch region a pack sends, and counts any past the bound instead of losing them", () => {
     const zone = (i: number) => ({ id: `spot${i}`, bone: "spine", radius: 0.05 });
     const many = parseCue({ kind: "zones", zones: Array.from({ length: 83 }, (_, i) => zone(i)) });

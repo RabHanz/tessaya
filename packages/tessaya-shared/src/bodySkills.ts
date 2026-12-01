@@ -40,6 +40,9 @@ export const isTwoHandSkill = (s: unknown): s is TwoHandSkill =>
 /** Finger shape per hand as one clip entry, [curl 0..1, spread 0..1, thumb 0..1]: the renderer bends whatever finger bones the model has. */
 export const FINGER_KEYS = ["leftFingers", "rightFingers"] as const;
 export type FingerKey = (typeof FINGER_KEYS)[number];
+/** A VRM humanoid finger joint a captured clip may carry itself (leftIndexProximal...): drawn as given, not shaped. */
+export const FINGER_JOINT =
+  /^(left|right)(Thumb|Index|Middle|Ring|Little)(Metacarpal|Proximal|Intermediate|Distal)$/;
 /**
  * A clip frame's palms, [skin gap m, weight 0..1, offset kept along the palms 0..1]: the renderer closes her own palms
  * to that gap (handIk), since the arm angles are solved on the reference body and her arms are not its length.

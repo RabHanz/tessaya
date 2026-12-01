@@ -89,6 +89,7 @@ import type { BodyState } from "@t3tools/tessaya-shared/bodyControl";
 import { INVOLUNTARY, performCues } from "@t3tools/tessaya-shared/bodyPlanner";
 import { contactFeel } from "@t3tools/tessaya-shared/bodyContact";
 import {
+  FINGER_JOINT,
   FINGER_KEYS,
   fingerBones,
   PALM_CONTACT,
@@ -1696,6 +1697,7 @@ export function mountBody(
   let crown = 0;
   let camYaw = 0;
   let camPitch = 0;
+  let cameraHeld = false;
   let touchAs: string | null = null;
   // owner extensions: a playing clip, extra touch regions, and model expressions standing in for states and faces
   let clip: (Extract<BodyCue, { kind: "clip" }> & { start: number }) | null = null;
@@ -2091,11 +2093,24 @@ export function mountBody(
     vrm.scene.position.z = closer + travelZ;
     // a clip's finger shapes bend whatever finger bones this model has; they are not rig bones
     const shapes = bones as Record<string, Euler | undefined>;
+    // captured motion carries each finger joint itself (a co-speech take): drawn as given, relaxed again once it stops
+    const given = [false, false];
+    for (const [b, e] of Object.entries(shapes)) {
+      const finger = FINGER_JOINT.exec(b);
+      if (finger === null || e === undefined) continue;
+      vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(e[0], e[1], e[2]);
+      given[finger[1] === "left" ? 0 : 1] = true;
+      delete shapes[b];
+    }
     for (const [i, k] of FINGER_KEYS.entries()) {
       const shape = shapes[k];
       delete shapes[k];
       // with no clip shaping them her hands rest relaxed; set once, they hold until a shape changes
       const want = shape ?? RELAXED_FINGERS;
+      if (given[i]) {
+        fingersRelaxed[i] = false;
+        continue;
+      }
       if (shape === undefined && fingersRelaxed[i]) continue;
       const side = i === 0 ? "left" : "right";
       const bent = fingerBones(
@@ -2324,7 +2339,7 @@ export function mountBody(
   // where the camera aims and how far back it stands; eased so a posture change glides rather than cuts
   let camAim = { x: 0, y: 0, dist: 0 };
   const placeCamera = (f: number) => {
-    if (shared !== undefined && !shared.stage.leads(shared.id)) return false;
+    if (cameraHeld || (shared !== undefined && !shared.stage.leads(shared.id))) return false;
     let want: { x: number; y: number; dist: number };
     if (framing === "body" || shared !== undefined) {
       // all of her (all of them on a shared stage), whatever the posture: fit the joints (plus head room) into view
@@ -2342,7 +2357,10 @@ export function mountBody(
       const [x0, x1] = [Math.min(...xs) - pad, Math.max(...xs) + pad];
       const head = shared === undefined ? worldOf("head") : null;
       // the joints plus head room, or the crown plus a little when the model's head reaches higher than that
-      const y1 = Math.max(Math.max(...ys) + pad * 1.4, head ? head.y + crown + pad * 0.5 : -Infinity);
+      const y1 = Math.max(
+        Math.max(...ys) + pad * 1.4,
+        head ? head.y + crown + pad * 0.5 : -Infinity,
+      );
       // a panel over the bottom of the view: the view reaches lower, so all of her stays above it
       const y0 = y1 - (y1 - (Math.min(...ys) - pad * 0.6)) / (1 - insetBottom);
       const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -4313,6 +4331,30 @@ export function mountBody(
     orbit: (yaw: number, pitch = 0) => {
       camYaw = Math.max(-1.6, Math.min(1.6, yaw));
       camPitch = Math.max(0, Math.min(1.45, pitch));
+      lastMove = performance.now();
+      invalidate();
+    },
+    /**
+     * Holds the camera where it is (a rendered take: her hands moving must not reframe the shot), or lets it frame her
+     * again. `place` puts that shot at a share of the canvas (`x`, `y` its top-left, `scale` its size) and keeps the
+     * rest of the canvas drawn, so a hand leaving the shot is never cut at its edge.
+     */
+    holdCamera: (
+      on: boolean,
+      place?: { readonly x: number; readonly y: number; readonly scale: number },
+    ) => {
+      cameraHeld = on;
+      const size = renderer.getSize(new THREE.Vector2());
+      if (on && place)
+        camera.setViewOffset(
+          size.x * place.scale,
+          size.y * place.scale,
+          -size.x * place.x,
+          -size.y * place.y,
+          size.x,
+          size.y,
+        );
+      else camera.clearViewOffset();
       lastMove = performance.now();
       invalidate();
     },
