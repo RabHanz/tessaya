@@ -145,7 +145,8 @@ export const capturingApps = (regOutput: string, ownDir: string): ReadonlyArray<
  * the page keeps its PIN. One prompt at a time.
  */
 export const createLayerHello = (deps: {
-  readonly hello: () => Promise<"verified" | "declined" | "unavailable">;
+  /** `owner`: the native handle of the window asking, so the prompt opens in front of it. */
+  readonly hello: (owner?: string) => Promise<"verified" | "declined" | "unavailable">;
   /** The layer's POST `op`, on this desktop's session; the answer's JSON, or null when it refused. */
   readonly post: (op: string, body: unknown) => Promise<Record<string, unknown> | null>;
   /** This Windows account (`host\\user`), which the household maps to him. */
@@ -153,11 +154,11 @@ export const createLayerHello = (deps: {
 }) => {
   let busy = false;
   /** `soul`: the soul the asking window is for, so the moment Hello opens is that soul's, never the store's first one. */
-  return async (kind: string, soul?: string): Promise<boolean> => {
+  return async (kind: string, soul?: string, owner?: string): Promise<boolean> => {
     if (busy) return false;
     busy = true;
     try {
-      if ((await deps.hello()) !== "verified") return false;
+      if ((await deps.hello(owner)) !== "verified") return false;
       const stepUp = { hello: deps.account };
       if (kind === "lab") return (await deps.post("unlock", { stepUp })) !== null;
       const w = await deps.post("window", {

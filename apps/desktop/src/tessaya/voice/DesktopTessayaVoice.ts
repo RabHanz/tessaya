@@ -555,8 +555,10 @@ import type { BodyCue } from "@t3tools/tessaya-shared/bodyCues";
 import { mirrorBody } from "../companion/mirrorBody.ts";
 import { parsePillDesign, parsePillWave, type PillDesign, type PillWave } from "./pillLook.ts";
 import {
+  awayUntil,
   bodyOf,
   createDesktopMascot,
+  mascotAway,
   mascotChoices,
   parseMascotPersona,
   MASCOT_CHARACTERS,
@@ -572,6 +574,7 @@ import {
   type Crowd,
   type DesktopMascot,
   type MascotCharacter,
+  type MascotAway,
   type MascotHands,
   type MascotMorph,
   type MascotScreens,
@@ -817,6 +820,11 @@ interface VoiceSettings {
   /** Her body: her persona's own character or one from the Studio (EMOTION D10), and arms or floating hands. */
   readonly mascotCharacter: MascotCharacter;
   readonly mascotHands: MascotHands;
+  /** He picked her hands himself; until then she has none (his call, 2 Dec), whatever an older file says. */
+  readonly mascotHandsChosen: boolean;
+  /** Her menu's "Hide until tomorrow" and "Snooze for an hour" (epoch ms): here, so a restart keeps them. */
+  readonly mascotHiddenUntil: number;
+  readonly mascotSnoozeUntil: number;
   /** Her shapeshift between her character and her full body, in its look, or none. */
   readonly mascotMorph: MascotMorph;
   /** Her body's sounds (poked, squished, dropped) and the warm bed under her presence. */
@@ -1028,7 +1036,10 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   privateBodySize: "medium",
   mascotScreens: "span",
   mascotCharacter: "persona",
-  mascotHands: "arms",
+  mascotHands: "none",
+  mascotHandsChosen: false,
+  mascotHiddenUntil: 0,
+  mascotSnoozeUntil: 0,
   mascotMorph: "original",
   mascotSounds: "normal",
   mascotBed: "normal",
@@ -1138,6 +1149,11 @@ export const recognizersFrom = (value: unknown): ReadonlyArray<string> =>
     ? value.filter((url): url is string => typeof url === "string" && recognizerUrlAllowed(url))
     : [];
 
+const awaySettings = (away: MascotAway) => {
+  const at = awayUntil(away, Date.now());
+  return { mascotHiddenUntil: at.hiddenUntil, mascotSnoozeUntil: at.snoozeUntil };
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -1203,7 +1219,9 @@ export const readSettings = (path: string): VoiceSettings => {
       privateBodySize: parsePrivateBodySize(saved["privateBodySize"]),
       mascotScreens: parseMascotScreens(saved["mascotScreens"]),
       mascotCharacter: parseMascotCharacter(saved["mascotCharacter"]),
-      mascotHands: parseMascotHands(saved["mascotHands"]),
+      mascotHands:
+        saved["mascotHandsChosen"] === true ? parseMascotHands(saved["mascotHands"]) : "none",
+      mascotHandsChosen: saved["mascotHandsChosen"] === true,
       mascotMorph: parseMascotMorph(saved["mascotMorph"]),
       mascotSounds: parseMascotSound(saved["mascotSounds"]),
       mascotBed: parseMascotSound(saved["mascotBed"]),
@@ -5333,6 +5351,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         const pack = readPack(NodePath.join(input.stateDir, PACK_FOLDER)).personas;
         input.extras?.speak?.(text, persona().persona ?? (pack.find((p) => p.lead) ?? pack[0])?.id);
       },
+      away: (away) => save(awaySettings(away)),
     });
   const mascot = mirrorBody(
     makeMascot(() => mascotPersonaArg()),
@@ -5566,6 +5585,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       character: settings.mascotCharacter,
       hands: settings.mascotHands,
       morph: settings.mascotMorph,
+      hiddenUntil: settings.mascotHiddenUntil,
+      snoozeUntil: settings.mascotSnoozeUntil,
       sounds: settings.mascotSounds,
       bed: settings.mascotBed,
       hover: settings.mascotHover,
@@ -5595,6 +5616,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         character: "persona",
         hands: settings.mascotHands,
         sounds: settings.mascotSounds,
+        hiddenUntil: settings.mascotHiddenUntil,
+        snoozeUntil: settings.mascotSnoozeUntil,
         // one bed per desktop: hers
         bed: "off",
       });
@@ -8140,6 +8163,23 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         on: settings.mascot,
       },
       {
+        id: "v.mascotAway",
+        section: "Desktop companion",
+        label: "Here or away",
+        hint: "The same as her right-click menu: snooze her for an hour, or hide her until tomorrow morning. Either ends by itself, or pick Here to bring her back now.",
+        kind: "choice",
+        value: mascotAway(
+          { hiddenUntil: settings.mascotHiddenUntil, snoozeUntil: settings.mascotSnoozeUntil },
+          Date.now(),
+        ),
+        options: [
+          { value: "here", label: "Here" },
+          { value: "snoozed", label: "Snoozed for an hour" },
+          { value: "hidden", label: "Hidden until tomorrow" },
+        ],
+        disabled: !settings.mascot,
+      },
+      {
         id: "v.mascotMotion",
         section: "Desktop companion",
         label: "How much she moves",
@@ -8225,6 +8265,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         kind: "choice",
         value: settings.mascotHands,
         options: [
+          { value: "none", label: "No hands" },
           { value: "arms", label: "Arms" },
           { value: "float", label: "Floating hands" },
         ],
@@ -9560,14 +9601,22 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       void linkT3Theme(settings.palette);
     } else if (id === "v.pillDesign") save({ pillDesign: parsePillDesign(value) });
     else if (id === "v.pillWaveform") save({ pillWaveform: parsePillWave(value) });
-    else if (id === "v.mascot") save({ mascot: on, mascotChosen: true });
+    // turning her on, even while she already is, is his way back from a hide or snooze
+    else if (id === "v.mascot")
+      save({ mascot: on, mascotChosen: true, ...(on ? awaySettings("here") : {}) });
+    else if (
+      id === "v.mascotAway" &&
+      (value === "here" || value === "snoozed" || value === "hidden")
+    )
+      save(awaySettings(value));
     else if (id === "v.mascotMotion") save({ mascotMotion: parseCompanionMotion(value) });
     else if (id === "v.mascotPersona") save({ mascotPersona: parseMascotPersona(value) });
     else if (id === "v.mascotSize") save({ mascotSize: parseMascotSize(value) });
     else if (id === "v.privateBodySize") save({ privateBodySize: parsePrivateBodySize(value) });
     else if (id === "v.mascotScreens") save({ mascotScreens: parseMascotScreens(value) });
     else if (id === "v.mascotCharacter") save({ mascotCharacter: parseMascotCharacter(value) });
-    else if (id === "v.mascotHands") save({ mascotHands: parseMascotHands(value) });
+    else if (id === "v.mascotHands")
+      save({ mascotHands: parseMascotHands(value), mascotHandsChosen: true });
     else if (id === "v.mascotMorph") save({ mascotMorph: parseMascotMorph(value) });
     else if (id === "v.mascotSounds") save({ mascotSounds: parseMascotSound(value) });
     else if (id === "v.mascotBed") save({ mascotBed: parseMascotSound(value) });

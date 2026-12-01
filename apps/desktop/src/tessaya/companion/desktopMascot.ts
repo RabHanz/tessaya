@@ -208,10 +208,10 @@ export const parseMascotCharacter = (value: unknown): MascotCharacter =>
   value === "body" || (typeof value === "string" && Object.hasOwn(MASCOT_CHARACTERS, value))
     ? (value as MascotCharacter)
     : "persona";
-/** Arms with drawn hands (his pick, 13 Nov), or the hands floating beside her. */
-export type MascotHands = "arms" | "float";
+/** No hands (his call, 2 Dec), arms with drawn hands (his pick, 13 Nov), or the hands floating beside her. */
+export type MascotHands = "none" | "arms" | "float";
 export const parseMascotHands = (value: unknown): MascotHands =>
-  value === "float" ? "float" : "arms";
+  value === "arms" || value === "float" ? value : "none";
 /** Her shapeshift between her character and her full body: its look (formMorph), or straight across without one. */
 export type MascotMorph = "original" | "water" | "off";
 export const parseMascotMorph = (value: unknown): MascotMorph =>
@@ -405,6 +405,9 @@ export interface MascotOptions {
   readonly hover?: boolean;
   /** Her private body's own size on the desk (layerBody), apart from the mascot's. */
   readonly privateSize?: PrivateBodySize;
+  /** "Hide until tomorrow" and "Snooze for an hour" (epoch ms), kept in his settings so a restart keeps them. */
+  readonly hiddenUntil: number;
+  readonly snoozeUntil: number;
 }
 
 export interface DesktopMascot {
@@ -457,8 +460,6 @@ export interface DesktopMascot {
 
 interface Saved {
   readonly x?: number;
-  readonly snoozeUntil?: number;
-  readonly hiddenUntil?: number;
   /** He put her somewhere himself: she stays there instead of following his windows. */
   readonly placed?: boolean;
   /** Where he left her private body, per display id. */
@@ -503,12 +504,29 @@ const HOLD_AWAY_S = 60;
 /** A wander that also brings a remark of hers to herself: about one every 25 minutes he works quietly. */
 const REMARK_CHANCE = 1 / 4;
 
-const nextMorning = (now: number): number => {
+export const nextMorning = (now: number): number => {
   const at = new Date(now);
   at.setHours(6, 0, 0, 0);
   if (at.getTime() <= now) at.setDate(at.getDate() + 1);
   return at.getTime();
 };
+
+/** Whether she is away by his choice now: hidden until a time, snoozed, or here. */
+export type MascotAway = "here" | "snoozed" | "hidden";
+export const mascotAway = (
+  at: { readonly hiddenUntil: number; readonly snoozeUntil: number },
+  now: number,
+): MascotAway => (now < at.hiddenUntil ? "hidden" : now < at.snoozeUntil ? "snoozed" : "here");
+/** The times that put her where he asked (his menu pick, Settings or voice); "here" ends both. */
+export const awayUntil = (
+  away: MascotAway,
+  now: number,
+): { readonly hiddenUntil: number; readonly snoozeUntil: number } =>
+  away === "hidden"
+    ? { hiddenUntil: nextMorning(now), snoozeUntil: 0 }
+    : away === "snoozed"
+      ? { hiddenUntil: 0, snoozeUntil: now + SNOOZE_MS }
+      : { hiddenUntil: 0, snoozeUntil: 0 };
 
 const readSaved = (file: string): Saved => {
   try {
@@ -517,8 +535,6 @@ const readSaved = (file: string): Saved => {
       typeof value[key] === "number" ? (value[key] as number) : undefined;
     return {
       ...(num("x") === undefined ? {} : { x: num("x")! }),
-      ...(num("snoozeUntil") === undefined ? {} : { snoozeUntil: num("snoozeUntil")! }),
-      ...(num("hiddenUntil") === undefined ? {} : { hiddenUntil: num("hiddenUntil")! }),
       ...(value["placed"] === true ? { placed: true } : {}),
       ...(value["bodies"] !== null && typeof value["bodies"] === "object"
         ? { bodies: value["bodies"] as Record<string, BodyPlace> }
@@ -587,6 +603,8 @@ export const createDesktopMascot = (input: {
   readonly touch?: (t: MascotTouch) => Promise<unknown>;
   /** Her answer's words aloud, in her voice (the caller keeps quiet hours and Do not disturb). */
   readonly speak?: (text: string) => void;
+  /** His menu's snooze or hide, saved in his settings; they come back through setOptions. */
+  readonly away: (away: MascotAway) => void;
 }): DesktopMascot => {
   const file = NodePath.join(
     input.stateDir,
@@ -610,10 +628,13 @@ export const createDesktopMascot = (input: {
     reduced: false,
     screens: "span",
     character: "persona",
-    hands: "arms",
+    hands: "none",
     sounds: "normal",
     bed: "off",
+    hiddenUntil: 0,
+    snoozeUntil: 0,
   };
+  let configured = false;
   let win: Electron.BrowserWindow | null = null;
   let ready: Promise<void> = Promise.resolve();
   let fg: Rect | null = null;
@@ -648,8 +669,8 @@ export const createDesktopMascot = (input: {
   const box = (at: { readonly x: number; readonly y: number }) => windowAround(at, size());
   /** Her body's box on screen, inside her window's room. */
   const bodyBox = (target: Electron.BrowserWindow) => bodyWithin(target.getBounds(), size());
-  const snoozed = () => (saved.snoozeUntil ?? 0) > Date.now();
-  const hidden = () => (saved.hiddenUntil ?? 0) > Date.now();
+  const snoozed = () => mascotAway(options, Date.now()) === "snoozed";
+  const hidden = () => mascotAway(options, Date.now()) === "hidden";
   /**
    * Morphed out (M-122): another form stands for her (her private or full body), or the others step away from one. Her
    * window goes once the morph has played, so nothing invisible is left taking his clicks, wandering or sounding.
@@ -820,7 +841,12 @@ export const createDesktopMascot = (input: {
       const image = await target.webContents.capturePage().catch(() => null);
       if (image !== null && drawnShare(image.toBitmap()) > DRAWN_SHARE) {
         markVeil("seen drawn");
-        return morph("out", "worn", true);
+        morph("out", "worn", true);
+        // one change (2 Dec): her 3D cartoon turns into her body on the frame her character steps aside, no hold
+        void target.webContents
+          .executeJavaScript(`window.tessayaBodyCue?.({kind:"morph",dir:"in",desk:true})`)
+          .catch(() => undefined);
+        return;
       }
       await new Promise((ok) => setTimeout(ok, 250));
     }
@@ -1122,7 +1148,7 @@ export const createDesktopMascot = (input: {
   /** Snooze and hide end on their own: one timer for whichever ends first. */
   const scheduleWake = () => {
     if (wakeTimer !== null) clearTimeout(wakeTimer);
-    const until = Math.max(saved.snoozeUntil ?? 0, saved.hiddenUntil ?? 0) - Date.now();
+    const until = Math.max(options.snoozeUntil, options.hiddenUntil) - Date.now();
     if (until <= 0) return;
     wakeTimer = setTimeout(() => {
       wakeTimer = null;
@@ -1173,24 +1199,15 @@ export const createDesktopMascot = (input: {
             { type: "separator" as const },
           ]),
       snoozed()
-        ? { label: "End the snooze", click: () => (save({ snoozeUntil: 0 }), apply()) }
+        ? { label: "End the snooze", click: () => input.away("here") }
         : {
             label: "Snooze for an hour",
             click: () => {
-              save({ snoozeUntil: Date.now() + SNOOZE_MS });
               call(`window.mascot.play("yawn")`);
-              scheduleWake();
-              apply();
+              input.away("snoozed");
             },
           },
-      {
-        label: "Hide until tomorrow",
-        click: () => {
-          save({ hiddenUntil: nextMorning(Date.now()) });
-          scheduleWake();
-          apply();
-        },
-      },
+      { label: "Hide until tomorrow", click: () => input.away("hidden") },
       { type: "separator" },
       ...(edges().some((e) => e.kind === "window")
         ? [
@@ -1672,10 +1689,10 @@ export const createDesktopMascot = (input: {
   return {
     setOptions: (next) => {
       const rebuild = next.size !== options.size || next.motion !== options.motion;
-      // Turning her on in Settings is his way back from "Hide until tomorrow" and a snooze.
-      if (next.on && !options.on && (hidden() || snoozed()))
-        save({ hiddenUntil: 0, snoozeUntil: 0 });
-      const resized = (next.privateSize ?? "medium") !== (options.privateSize ?? "medium");
+      // the first options are his saved ones arriving at start-up, not a change: his dragged heights stay
+      const resized =
+        configured && (next.privateSize ?? "medium") !== (options.privateSize ?? "medium");
+      configured = true;
       options = next;
       if (rebuild && win !== null && !win.isDestroyed()) win.destroy();
       // a new size for her private body ("make her bigger") replaces the heights he dragged; where he put her stays
@@ -1690,6 +1707,7 @@ export const createDesktopMascot = (input: {
         });
         placeVeil();
       }
+      scheduleWake();
       apply();
     },
     turn: (next) => {

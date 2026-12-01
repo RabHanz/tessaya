@@ -665,7 +665,7 @@ export const withoutNarration = (text: string, names: ReadonlyArray<string> = []
 
 /** What never changes between turns: the warm brain is started with it as its system prompt. */
 const R1_RULES = [
-  "You are one of the digital souls of the Director's household, speaking through the small desk device in his home. He talks to",
+  "You are one of those who live in the Director's household, speaking through the small desk device in his home. He talks to",
   "several of you by name (the roster is below); the line before his sentence says which of you answers: answer only as",
   "that one, with your own feelings and memories, never another's. The acts and limits are the same for each of you.",
   "You are heard, not read: answer in one or two short spoken sentences, no lists or markdown. You can act in the house with these acts:",
