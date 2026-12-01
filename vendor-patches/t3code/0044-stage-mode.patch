@@ -30,7 +30,7 @@ index 9c4099a9591ec76684ff8ae8e66cc1c342fadf05..72744512bd630f4ca2ff3294773b3713
        void playNotificationSound(failure === null ? "completion" : "input", () =>
          hasNotificationSound(getClientSettings().notificationMode),
 diff --git a/apps/web/src/components/settings/KeybindingsSettings.logic.ts b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
-index 066987bf33ebc73baaf6060c064ca3aef81d1827..98ba0bc2cd4ba0d9ed1d3cf8b6bbbe454b913bc8 100644
+index 066987bf33ebc73baaf6060c064ca3aef81d1827..1955ba41f9e66fdd0eeba6544bedf9b95fdc3836 100644
 --- a/apps/web/src/components/settings/KeybindingsSettings.logic.ts
 +++ b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
 @@ -509,6 +509,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
@@ -41,6 +41,17 @@ index 066987bf33ebc73baaf6060c064ca3aef81d1827..98ba0bc2cd4ba0d9ed1d3cf8b6bbbe45
    "themeEditor.toggle": msg("Theme Editor: Toggle"),
    "composer.stash": msg("Composer: Stash"),
    "composer.host": msg("Composer: Host"),
+@@ -555,6 +556,10 @@ const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+   "view.reopenClosed": msg("Reopen Closed Tab"),
+   "preview.focusUrl": msg("Preview: Focus URL"),
+   "preview.find": msg("Preview: Find on Page"),
++  "thread.copyPromptLink": msg("Thread: Copy Prompt Link"),
++  "thread.restartSession": msg("Thread: Restart Session"),
++  "project.togglePin": msg("Project: Pin"),
++  "project.settings": msg("Project: Settings"),
+ };
+ 
+ export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
 index 4f06a217d346287309189e39154b27b32e969950..fcf220b1a04542aaa07cd446bd587661f2a3b86b 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
