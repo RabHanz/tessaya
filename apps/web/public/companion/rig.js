@@ -759,7 +759,7 @@
   let expr = "neutral", clips = [], fxs = [], props = {}, propT = {}, speech = null, loopT0 = 0, loopFrame = 0, nextLoopAct = 0;
   const hands = {L: {x: 0, y: 0, r: 0, s: 0, vx: 0, vy: 0, vr: 0, vs: 0, pose: "open"}, R: {x: 0, y: 0, r: 0, s: 0, vx: 0, vy: 0, vr: 0, vs: 0, pose: "open"}};
   const sec = {x: 0, y: 0, vx: 0, vy: 0, px: 0, py: 0};
-  let handMode = opts.hands || "arms"; // arms by default (Director, 13 Nov); floating hands are a hidden option
+  let handMode = opts.hands || "arms"; // arms in the Studio (Director, 13 Nov); "none" draws no hands (his desk default, 2 Dec)
   let raf = 0, last = 0, frames = 0, running = false, beatOnly = false, beatFrame = 0, destroyed = false, blinkTimer = 0, idleTimer = 0, lastVariant = {}, dyn = "";
   const stats = {frames: 0, since: performance.now()};
   let B = null, F = null;
@@ -887,7 +887,7 @@
    } else if (props[name] && !props[name].out) props[name].out = performance.now();
    wake();
   }
-  function use(name) { const P = TCS.PROPS[name]; if (!P || !props[name] || props[name].out || !P.use || ch.noHands) return; props[name].use = performance.now(); props[name].useDur = TCS.USES[P.use].dur; const fx = TCS.USES[P.use].fn(.5).fx; if (fx) spawn(fx); wake(); }
+  function use(name) { const P = TCS.PROPS[name]; if (!P || !props[name] || props[name].out || !P.use || ch.noHands || handMode === "none") return; props[name].use = performance.now(); props[name].useDur = TCS.USES[P.use].dur; const fx = TCS.USES[P.use].fn(.5).fx; if (fx) spawn(fx); wake(); }
   function clearProps() { for (const k in props) prop(k, false); }
 
   // ── speech: the mouth follows the syllable envelope; gestures fire on their words ──
@@ -1219,12 +1219,13 @@
    for (const id in props) { const st = props[id]; if (st.k && st.k.flash && !st.flashed) { st.flashed = true; spawn("flash"); } if (!st.use) st.flashed = false; }
    let hs = "", both = "", backHands = "", overs = "", rimCut = "";
    const LS = ch.limbs || {limb: "arms", shoulderY: .58, armLen: .38, hand: 1.2, reach: ["chest", "face", "head"]};
+   const noHands = ch.noHands || handMode === "none";
    // stub arms cannot reach round to hold a two-handed object below the mouth, so for that the hands float free
    // a body whose mouth sits too low to hold a two-handed object below it carries the object beside it instead
    const bothRoom = pr.held.both && pr.held.both.grip ? (-6 - (F.cy + F.mY + F.mw * .35 + 4)) / ((pr.held.both.grip.top || 40) * .55) : 1;
    const besideBody = bothRoom < 1;
    // stub arms cannot reach round a two-handed object, so for that the hands float free (as they do beside the body)
-   const floatMode = handMode === "float" || LS.limb === "float" || LS.limb === "none" || (!!(pr.held.both && pr.held.both.grip) && (LS.limb === "stub" || besideBody));
+   const floatMode = handMode !== "arms" || LS.limb === "float" || LS.limb === "none" || (!!(pr.held.both && pr.held.both.grip) && (LS.limb === "stub" || besideBody));
    const prof = profileOf(ch), hScale = B.h / prof.h, wScale = B.hw / prof.hw;
    const edgeAt = (side, y) => { const f = clamp(-y / B.h, 0, 1) * (prof.n - 1), i = Math.floor(f), t = f - i, xs = side > 0 ? prof.R : prof.L; return side * lerp(xs[i], xs[Math.min(prof.n - 1, i + 1)], t) * wScale; };
    // the character's own eye spacing at rest, not this frame's (a head turn or squint must not resize her hands)
@@ -1247,7 +1248,7 @@
    for (const s of ["L", "R"]) {
     const side = s === "L" ? -1 : 1, h = hands[s], hp = pr.held[s] || (pr.held.both && bothG ? pr.held.both : null);
     let q = handReq[s];
-    if (ch.noHands && !pr.held[s]) continue;
+    if (noHands && !pr.held[s]) continue;
     // a floating hand has no arm to put behind the back: it simply goes away
     if (floatMode && q && /^(behind|cross)$/.test(q[0])) q = null;
     // the shoulder sits on this character's silhouette edge at its own height (limb spec); nowhere else
@@ -1318,7 +1319,7 @@
      h.x = lerp(h.x, tx, w); h.y = lerp(h.y, ty, w); h.r = lerp(h.r, tr, w); h.s = ts;
     }
     else if (q && q[5]) { h.vis = true; h.capUntil = now + 1200; h.x = tx; h.y = ty; h.r = tr; const g = q[6] ?? 1; h.s = ts * (.6 + .4 * g); h.vx = h.vy = h.vr = h.vs = 0; } // on its path it pops in (60 % to full size) where it is needed, never fades
-    else if (snap || ch.noHands) { h.x = tx; h.y = ty; h.r = tr; h.s = ts; }
+    else if (snap || noHands) { h.x = tx; h.y = ty; h.r = tr; h.s = ts; }
     else if (stepHand(h, tx, ty, tr, ts, dt * (hp && hp.grip && hp.grip.weight === "heavy" ? .6 : !q && !hp ? .6 : 1))) moving = true; // heavy props and returns to rest are slower (slow out)
     // a hand on (or just off) an authored path, or carrying a prop on an arm, is speed-capped by the wall clock, 3.7 units
     // per 30 fps frame: what it carries rides it (a teacup never swings), and it leaves slowly (slow out)
@@ -1403,10 +1404,10 @@
      propSvg = `<g data-l="prop" data-p="${own.id}" data-u="${own.use || ""}" data-phase="${own.enter > .02 ? "enter" : own.exit > .02 ? "exit" : "held"}" data-gx="${f1(hx + ox)}" data-gy="${f1(hy + oy)}" data-hx="${f1(hx)}" data-hy="${f1(hy)}" data-rot="${f1(pRot)}" data-rmin="${g.rot ? g.rot[0] : -180}" data-rmax="${g.rot ? g.rot[1] : 180}" transform="translate(${f1(hx + ox)} ${f1(hy + oy)}) rotate(${f1(pRot)}) scale(${f1(h.s * 100) / 100})"><g transform="scale(${side} 1) translate(${-g.pt[0]} ${-g.pt[1]})">${own.svg}</g></g>`;
     }
     let one = arm + propSvg;
-    if (!ch.noHands) one += `<g data-hand="${s}" data-hs="${Math.round(h.s * 100) / 100}"${Math.abs(h.s - ts) > .01 ? " data-settling" : ""}${floatMode && (!q && !hp || h.y > 20) ? " data-leaving" : ""}${meta} transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(hr)}) scale(${f1(h.s * 100) / 100})"><g transform="scale(${side} 1)">`
+    if (!noHands) one += `<g data-hand="${s}" data-hs="${Math.round(h.s * 100) / 100}"${Math.abs(h.s - ts) > .01 ? " data-settling" : ""}${floatMode && (!q && !hp || h.y > 20) ? " data-leaving" : ""}${meta} transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(hr)}) scale(${f1(h.s * 100) / 100})"><g transform="scale(${side} 1)">`
      + renderHand(pose, look, side, uid) + `</g></g>`;
     // parts drawn over what the hand holds (the thumb over a watch in the palm) go above everything carried
-    if (!ch.noHands && HANDS[pose] && HANDS[pose].over) overs += `<g transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(hr)}) scale(${f1(h.s * 100) / 100})"><g transform="scale(${side} 1)">${renderHand(pose, look, side, uid, true)}</g></g>`;
+    if (!noHands && HANDS[pose] && HANDS[pose].over) overs += `<g transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(hr)}) scale(${f1(h.s * 100) / 100})"><g transform="scale(${side} 1)">${renderHand(pose, look, side, uid, true)}</g></g>`;
     // a counting hand shows its number in a small bubble above it
     if (q && q[9]) one += `<g data-l="count" transform="translate(${f1(hx + side * 18 * h.s)} ${f1(hy - 26 * h.s)})"><circle r="${f1(8 * h.s)}" fill="#fffdf7" stroke="${edge}" stroke-width="1.2"/><text text-anchor="middle" dy="${f1(3.6 * h.s)}" font-size="${f1(10 * h.s)}" font-weight="700" font-family="system-ui, sans-serif" fill="${edge}">${q[9]}</text></g>`;
     if (q && q[0] === "behind") backHands += armBack + one; else { hs += one; backHands += armBack; }
@@ -1515,7 +1516,7 @@
    setIntensity(v) { intensity = v; retarget(); wake(); },
    /** True while nobody is watching: her blinks and idle acts wait; anything asked of her still plays. */
    hold(on) { held = !!on; },
-   setHandMode(m) { handMode = m === "float" ? "float" : "arms"; hands.L.vis = hands.R.vis = false; wake(); },
+   setHandMode(m) { handMode = m === "float" || m === "none" ? m : "arms"; hands.L.vis = hands.R.vis = false; wake(); },
    get handMode() { return handMode; },
    get expression() { return expr; }, get character() { return ch.id; }, get personality() { return Object.assign({}, T); },
    get props() { return Object.keys(props).filter((k) => !props[k].out); },
