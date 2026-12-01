@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  awayUntil,
   bodyPlaceOf,
+  mascotAway,
+  nextMorning,
+  parseMascotHands,
   drawnShare,
   privateBodyBounds,
   readBodyAsk,
@@ -66,5 +70,30 @@ describe("drawnShare", () => {
     expect(drawnShare(px([0, 0, 0, 0]))).toBe(0);
     expect(drawnShare(px([0, 255, 3, 200]))).toBe(0.5);
     expect(drawnShare(new Uint8Array(0))).toBe(0);
+  });
+});
+
+describe("her snooze and hide", () => {
+  // 2 Dec 2026, early morning
+  const now = 1_796_170_000_000;
+
+  it("hides her until the next morning and snoozes her for an hour, each ending by itself", () => {
+    const hidden = awayUntil("hidden", now);
+    expect(hidden.hiddenUntil).toBe(nextMorning(now));
+    expect(mascotAway(hidden, now)).toBe("hidden");
+    expect(mascotAway(hidden, hidden.hiddenUntil)).toBe("here");
+    const snoozed = awayUntil("snoozed", now);
+    expect(mascotAway(snoozed, now + 59 * 60_000)).toBe("snoozed");
+    expect(mascotAway(snoozed, now + 60 * 60_000)).toBe("here");
+  });
+
+  it("brings her back with Here, whatever she was", () => {
+    expect(mascotAway(awayUntil("here", now), now)).toBe("here");
+  });
+
+  it("has no hands unless he picks arms or floating hands", () => {
+    expect(parseMascotHands(undefined)).toBe("none");
+    expect(parseMascotHands("arms")).toBe("arms");
+    expect(parseMascotHands("float")).toBe("float");
   });
 });

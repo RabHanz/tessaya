@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
+import { awayUntil, mascotAway } from "../companion/desktopMascot.ts";
 import { readSettings, recognizersFrom } from "./DesktopTessayaVoice.ts";
 import {
   addEntry,
@@ -132,6 +133,35 @@ describe("the vocabulary", () => {
     // a saved "off" from the old default was never his choice
     expect(at({ mascot: false })).toBe(true);
     expect(at({ mascot: false, mascotChosen: true })).toBe(false);
+  });
+
+  it("keeps her hidden until tomorrow across a restart, and her hands off until he picks them", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "voice-settings-"));
+    const file = NodePath.join(dir, "fabric-voice.json");
+    const now = 1_796_170_000_000;
+    const hidden = awayUntil("hidden", now);
+    // what save() writes: the whole settings, his hide among them
+    NodeFS.writeFileSync(
+      file,
+      JSON.stringify({
+        ...readSettings(file),
+        mascotHiddenUntil: hidden.hiddenUntil,
+        mascotSnoozeUntil: hidden.snoozeUntil,
+      }),
+    );
+    const restarted = readSettings(file);
+    expect(
+      mascotAway(
+        { hiddenUntil: restarted.mascotHiddenUntil, snoozeUntil: restarted.mascotSnoozeUntil },
+        now + 60_000,
+      ),
+    ).toBe("hidden");
+    // an older file's "arms" was the old default, not his pick
+    expect(restarted.mascotHands).toBe("none");
+    NodeFS.writeFileSync(file, JSON.stringify({ mascotHands: "arms" }));
+    expect(readSettings(file).mascotHands).toBe("none");
+    NodeFS.writeFileSync(file, JSON.stringify({ mascotHands: "arms", mascotHandsChosen: true }));
+    expect(readSettings(file).mascotHands).toBe("arms");
   });
 
   it("keeps only well-formed recogniser addresses, never a token, from settings", () => {
