@@ -29,7 +29,11 @@ import {
   type TessayaProfileLink,
   type TessayaVoiceProfile,
 } from "@t3tools/tessaya-contracts";
-import type { AuthClientSession, AuthEnvironmentScope } from "@t3tools/contracts";
+import {
+  mcpClientScopes,
+  type AuthClientSession,
+  type AuthEnvironmentScope,
+} from "@t3tools/contracts";
 import * as NodeCrypto from "node:crypto";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -44,6 +48,7 @@ import * as Random from "effect/Random";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { HttpServerRequest } from "effect/http";
 
 import { EnvironmentAuth } from "../auth/EnvironmentAuth.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
@@ -1655,5 +1660,23 @@ export const homeLink = Effect.gen(function* () {
     ? null
     : yield* links.resolve(link.environmentId).pipe(Effect.option, Effect.map(Option.getOrNull));
 });
+
+/**
+ * The scopes of whoever calls one of the home's HTTP routes: a paired session, or another of his servers with the
+ * token `homeLink` sends. That token is the peer link's MCP client session, which plain HTTP auth refuses outside /mcp.
+ */
+export const homeCallerScopes = (
+  auth: EnvironmentAuth["Service"],
+  request: HttpServerRequest.HttpServerRequest,
+) =>
+  auth.authenticateHttpRequest(request).pipe(
+    Effect.map((session): ReadonlyArray<string> | null => session.scopes),
+    Effect.catch(() =>
+      auth
+        .authenticateMcpClient(request)
+        .pipe(Effect.map((client) => (client.peerLink ? mcpClientScopes(client.access) : null))),
+    ),
+    Effect.orElseSucceed(() => null),
+  );
 
 export const layer = Layer.effect(TessayaHousehold, make);

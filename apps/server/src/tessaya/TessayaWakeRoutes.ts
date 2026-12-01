@@ -17,6 +17,7 @@ import { HomeAssistantService } from "../home/HomeAssistantService.ts";
 import { deviceCaller } from "../home/R1Hub.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { TessayaRuntime } from "./TessayaRpcHandlers.ts";
+import { homeCallerScopes } from "./TessayaHousehold.ts";
 import { TessayaWake } from "./TessayaWake.ts";
 
 const WAKE_PATH = "/api/tessaya/wake/";
@@ -109,10 +110,7 @@ export const routes = HttpRouter.use((router) =>
     if (Option.isNone(wake)) return;
     const service = wake.value;
     const scopesOf = (request: HttpServerRequest.HttpServerRequest) =>
-      auth.authenticateHttpRequest(request).pipe(
-        Effect.map((s) => new Set<string>(s.scopes)),
-        Effect.orElseSucceed(() => null),
-      );
+      homeCallerScopes(auth, request).pipe(Effect.map((s) => (s === null ? null : new Set(s))));
     const isR1 = (request: HttpServerRequest.HttpServerRequest) =>
       Effect.flatMap(HomeAssistantService, (h) => h.devices).pipe(
         Effect.flatMap((all) => deviceCaller(all, request)),

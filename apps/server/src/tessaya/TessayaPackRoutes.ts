@@ -17,6 +17,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import { TessayaRuntime } from "./TessayaRpcHandlers.ts";
 import { PACK_DIR_NAME } from "./OperatingSystemPack.ts";
 import * as ServerConfig from "../config.ts";
+import { homeCallerScopes } from "./TessayaHousehold.ts";
 import { acceptPackPush, readPackFiles, syncPackWithHome } from "./TessayaPack.ts";
 
 const decodePush = Schema.decodeUnknownOption(
@@ -36,14 +37,14 @@ export const routes = HttpRouter.use((router) =>
     const dir = NodePath.join(NodePath.dirname(config.dbPath), PACK_DIR_NAME);
     const handle = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
-      const session = yield* auth.authenticateHttpRequest(request).pipe(Effect.option);
-      if (Option.isNone(session))
+      const scopes = yield* homeCallerScopes(auth, request);
+      if (scopes === null)
         return HttpServerResponse.jsonUnsafe({ message: "Not paired." }, { status: 401 });
       if (request.method === "GET")
         return HttpServerResponse.jsonUnsafe({
           files: yield* Effect.sync(() => readPackFiles(dir)),
         });
-      if (!session.value.scopes.includes(AuthSettingsWriteScope))
+      if (!scopes.includes(AuthSettingsWriteScope))
         return HttpServerResponse.jsonUnsafe(
           { message: "Only a session that may change settings can change the pack." },
           { status: 403 },
