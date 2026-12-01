@@ -2919,6 +2919,10 @@ export function mountBody(
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
     VRMUtils.combineSkeletons(gltf.scene);
     VRMUtils.rotateVRM0(next);
+    // a skinned part's bounds are its bind pose: a hand raised to her face in a close shot was culled whole
+    next.scene.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) o.frustumCulled = false;
+    });
     baseYaw = next.scene.rotation.y;
     if (vrm !== null) {
       root.remove(vrm.scene);
