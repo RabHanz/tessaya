@@ -22,5 +22,13 @@ beforeEach(async () => {
   await commands.resetPointer();
 });
 
+// Every test file's frame shares one origin, so another file's saved drafts (localStorage, and
+// Tessaya's draft image backup in IndexedDB) would load into this file's stores.
+localStorage.clear();
+await new Promise<void>((resolve) => {
+  const request = indexedDB.deleteDatabase("t3code:composer-images");
+  request.onsuccess = request.onerror = request.onblocked = () => resolve();
+});
+
 // The app initializes GT at startup; components using its hooks need the same here.
 initializeI18n(() => {});

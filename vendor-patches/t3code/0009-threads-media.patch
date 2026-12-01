@@ -2166,6 +2166,24 @@ index 644e90da72870588c83c8cc0053d2840b46fabb0..ede3eadcd106a910ebc494035d366592
          case "project-settings": {
            const project = projects.find(
              (candidate) =>
+diff --git a/apps/web/test/browserSetup.ts b/apps/web/test/browserSetup.ts
+index ad22fcfd24b6d3f54b5125fdfa54471b4da1e6e1..df8aade7147b43e6845a14f174b7720f45b700b8 100644
+--- a/apps/web/test/browserSetup.ts
++++ b/apps/web/test/browserSetup.ts
+@@ -22,5 +22,13 @@ beforeEach(async () => {
+   await commands.resetPointer();
+ });
+ 
++// Every test file's frame shares one origin, so another file's saved drafts (localStorage, and
++// Tessaya's draft image backup in IndexedDB) would load into this file's stores.
++localStorage.clear();
++await new Promise<void>((resolve) => {
++  const request = indexedDB.deleteDatabase("t3code:composer-images");
++  request.onsuccess = request.onerror = request.onblocked = () => resolve();
++});
++
+ // The app initializes GT at startup; components using its hooks need the same here.
+ initializeI18n(() => {});
 diff --git a/docs/user/thread-sidebar.md b/docs/user/thread-sidebar.md
 index af437e4a3bb8eb7f83aa05325d4300bc13af8e56..7541aaf9a30ea8feaefb2e1e15732300d9d261fe 100644
 --- a/docs/user/thread-sidebar.md
