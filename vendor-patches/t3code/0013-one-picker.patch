@@ -3,7 +3,7 @@ Usage details (ComposerPickerFooter children, onUsageLimitsCommand), and on mobi
 provider with account rows (BatonAccountRow), the session's real effort, and the header's limit chip.
 
 diff --git a/apps/mobile/src/features/threads/ThreadComposer.tsx b/apps/mobile/src/features/threads/ThreadComposer.tsx
-index 0965902fd38c2f34873e2608a8c75f7d6af91e1b..b662a5739b4de834d6d8f915f5393cce86856c56 100644
+index 0965902fd38c2f34873e2608a8c75f7d6af91e1b..1a84b8d5a0a3a61e004f571986a4a6c935dce5de 100644
 --- a/apps/mobile/src/features/threads/ThreadComposer.tsx
 +++ b/apps/mobile/src/features/threads/ThreadComposer.tsx
 @@ -30,7 +30,7 @@ import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/n
@@ -57,7 +57,7 @@ index 0965902fd38c2f34873e2608a8c75f7d6af91e1b..b662a5739b4de834d6d8f915f5393cce
  
    useFocusEffect(() => {
      if (!settingsRoutePresentedRef.current) {
-@@ -1116,28 +1119,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
+@@ -1116,28 +1119,30 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                  paddingTop={0}
                  style={{ gap: 0 }}
                >
@@ -71,6 +71,17 @@ index 0965902fd38c2f34873e2608a8c75f7d6af91e1b..b662a5739b4de834d6d8f915f5393cce
 +                  dark={dark}
 +                  levels={voiceInput.audioLevels}
 +                  label={voicePresentation.statusLabel ?? gt("Dictation")}
++                  ear={
++                    voiceInput.ear === "tessaya"
++                      ? "Tessaya"
++                      : voiceInput.ear === "environment"
++                        ? gt("Your server")
++                        : voiceInput.ear === "cloud"
++                          ? gt("Cloud")
++                          : Platform.OS === "ios"
++                            ? "Apple Speech"
++                            : gt("This phone")
++                  }
 +                  confirmable={voicePresentation.confirmationEnabled}
                    onCancel={voiceInput.cancel}
 -                />

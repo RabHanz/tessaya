@@ -28,6 +28,7 @@ export {
   getSpeechModelDownloadOutcome,
   installEnvironmentSpeechModel,
   linkEnvironmentSpeechModels,
+  cleanupDraftContext,
   postProcessEnvironmentTranscript,
   removeEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,

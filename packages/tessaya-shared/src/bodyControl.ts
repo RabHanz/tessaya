@@ -61,6 +61,7 @@ const FACE_PRESETS = [
   "oh",
   "blink",
   "blinkLeft",
+  "blinkRight",
 ] as const satisfies ReadonlyArray<VrmPreset>;
 const MAX_STEPS = 8;
 const STREAMABLE: ReadonlySet<string> = new Set(["stream", "bones", "look", "face", "ms"]);

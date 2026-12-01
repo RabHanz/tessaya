@@ -183,6 +183,8 @@ export const wordUnits = (word: string): SpeechUnit[] => {
   if (/^e+r+m+$/.test(said)) return [{ viseme: "er", kind: "V" }, hum];
   let w = word
     .toLowerCase()
+    // the pronoun (I, I'm, I'll, I'd, I've) and "hi" say the open "eye" glide, which their spelling reads as a small "ee"
+    .replace(/^(h?)i(?=$|['’][a-z]*$|[^a-z']*$)/, "$1igh")
     .replace(/\d/g, (d) => NUMBERS[Number(d)]!)
     .replace(/[^a-z]/g, "")
     .replace(/([^aeiou])\1+/g, "$1");
@@ -235,19 +237,34 @@ export interface SoundFrame {
   readonly zcr: number;
 }
 
-/** 16-bit mono samples in ALIGN_HOP_MS frames: loudness and how often the wave crosses zero (hiss). */
-export const soundFrames = (samples: Int16Array, rate: number): SoundFrame[] => {
-  const step = Math.max(1, Math.round((rate * ALIGN_HOP_MS) / 1000));
+/** The rate the hiss thresholds below were read at: `zcr` is crossings per sample at this rate, whatever the audio's. */
+const ZCR_RATE = 24_000;
+
+/** Where frame `k` starts, in samples: on the ms, so a rate whose hop is not a whole sample (22.05 kHz) does not drift. */
+const frameStart = (k: number, rate: number) => Math.round((k * rate * ALIGN_HOP_MS) / 1000);
+
+/**
+ * 16-bit mono samples in ALIGN_HOP_MS frames: loudness and how often the wave crosses zero (hiss). `first` is the
+ * frame the samples start at, for audio that arrives in pieces.
+ */
+export const soundFrames = (samples: Int16Array, rate: number, first = 0): SoundFrame[] => {
   const frames: SoundFrame[] = [];
-  for (let at = 0; at + step <= samples.length; at += step) {
+  const origin = frameStart(first, rate);
+  for (let k = first; frameStart(k + 1, rate) - origin <= samples.length; k++) {
+    const at = frameStart(k, rate) - origin;
+    const end = frameStart(k + 1, rate) - origin;
     let sum = 0;
     let crossings = 0;
-    for (let i = at; i < at + step; i++) {
+    for (let i = at; i < end; i++) {
       const v = samples[i]! / 32768;
       sum += v * v;
       if (i > at && samples[i]! >= 0 !== samples[i - 1]! >= 0) crossings++;
     }
-    frames.push({ rms: Math.sqrt(sum / step), zcr: crossings / step });
+    // per second, not per sample: the same voice crosses zero half as often per sample at 48 kHz as at 24 kHz
+    frames.push({
+      rms: Math.sqrt(sum / (end - at)),
+      zcr: (crossings * rate) / ((end - at) * ZCR_RATE),
+    });
   }
   return frames;
 };
@@ -528,7 +545,7 @@ export const TRUST_MS = 60;
 export const createVisemeTrack = (text: string, rate: number) => {
   const units = speechUnits(text);
   const aligner = createAligner(units);
-  const step = Math.max(1, Math.round((rate * ALIGN_HOP_MS) / 1000));
+  let framed = 0;
   let pending = new Int16Array(0);
   let track: VisemeSegment[] = [];
   let trusted = 0;
@@ -551,9 +568,10 @@ export const createVisemeTrack = (text: string, rate: number) => {
       const all = new Int16Array(pending.length + samples.length);
       all.set(pending);
       all.set(samples, pending.length);
-      const whole = all.length - (all.length % step);
-      aligner.push(soundFrames(all.subarray(0, whole), rate));
-      pending = all.slice(whole);
+      const frames = soundFrames(all, rate, framed);
+      aligner.push(frames);
+      pending = all.slice(frameStart(framed + frames.length, rate) - frameStart(framed, rate));
+      framed += frames.length;
     },
     end: () => {
       if (!live) return;

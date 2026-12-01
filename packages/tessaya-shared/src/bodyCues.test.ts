@@ -37,6 +37,10 @@ describe("body faces", () => {
     for (const v of [undefined, "aa", "oh", "oo", "ee", "uh", "l", "etc"] as const)
       for (const level of [0.3, 0.7, 1])
         for (const w of Object.values(mouthWeights(v, level))) expect(w).toBeLessThanOrEqual(0.35);
+    // an offline render may give a small-mouthed model more reach, still eased under it
+    const wide = mouthWeights("aa", 1, 0.8).aa!;
+    expect(wide).toBeGreaterThan(0.6);
+    expect(wide).toBeLessThanOrEqual(0.8);
   });
 
   it("eases a face's jaw past what it asks for, reaching full only for a strong act, and says what it eased", () => {
@@ -251,10 +255,39 @@ describe("cue wire", () => {
       },
       { kind: "expressions", map: { blush: [{ name: "Cheek", weight: 0.8 }] } },
     ],
+    [
+      {
+        kind: "face",
+        weights: { blinkRight: 1, happy: 0.4 },
+        expressions: { sheepish: 0.9, "bad name": 1, happy: 1, browUp: 2 },
+        ms: 600,
+      },
+      {
+        kind: "face",
+        weights: { blinkRight: 1, happy: 0.4 },
+        expressions: { sheepish: 0.9, browUp: 1 },
+        ms: 600,
+      },
+    ],
     [{ kind: "nope" }, null],
     ["show", null],
   ])("%j", (raw, want) => {
     expect(parseCue(raw)).toEqual(want === "same" ? raw : want);
+  });
+
+  it("keeps a captured clip's own finger joints, so the hands are drawn as recorded", () => {
+    const cue = parseCue({
+      kind: "clip",
+      id: "take",
+      fps: 30,
+      frames: [
+        { leftIndexProximal: [0, 0, 0.4], rightThumbDistal: [0.1, 0, 0], leftPinky: [1, 0, 0] },
+      ],
+    });
+    expect(cue?.kind === "clip" ? cue.frames[0] : null).toEqual({
+      leftIndexProximal: [0, 0, 0.4],
+      rightThumbDistal: [0.1, 0, 0],
+    });
   });
 
   it("keeps every touch region a pack sends, and counts any past the bound instead of losing them", () => {

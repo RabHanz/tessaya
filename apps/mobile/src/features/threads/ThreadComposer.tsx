@@ -1126,6 +1126,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   dark={dark}
                   levels={voiceInput.audioLevels}
                   label={voicePresentation.statusLabel ?? gt("Dictation")}
+                  ear={
+                    voiceInput.ear === "tessaya"
+                      ? "Tessaya"
+                      : voiceInput.ear === "environment"
+                        ? gt("Your server")
+                        : voiceInput.ear === "cloud"
+                          ? gt("Cloud")
+                          : Platform.OS === "ios"
+                            ? "Apple Speech"
+                            : gt("This phone")
+                  }
                   confirmable={voicePresentation.confirmationEnabled}
                   onCancel={voiceInput.cancel}
                   onConfirm={voiceInput.stop}

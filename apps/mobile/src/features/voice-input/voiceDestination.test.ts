@@ -45,6 +45,10 @@ vi.mock("../../lib/protectedData", () => ({ whenProtectedDataAvailable: async ()
 vi.mock("../../connection/runtime", async () => ({
   connectionAtomRuntime: Atom.runtime((await import("effect/http")).FetchHttpClient.layer),
 }));
+const her = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock("../../state/tessayaHousehold", async () => ({
+  tessayaEnvironmentIdAtom: (await import("effect/reactivity")).Atom.make(() => her.id),
+}));
 vi.mock("../../state/presentation", () => ({
   environmentPresentations: {
     presentationAtom: Atom.family((id: string) => {
@@ -55,6 +59,7 @@ vi.mock("../../state/presentation", () => ({
           environment: {
             capabilities: { voiceTranscription: true, cloudVoiceTranscription: true },
           },
+          settings: { dictationCleanup: { enabled: id === "her-server" } },
         },
       });
     }),
@@ -132,7 +137,12 @@ it("keeps local as the default and never reuses consent for an offline or resele
     expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
     expect(mocks.probe).not.toHaveBeenCalled();
     chooseVoiceDestination(EnvironmentId.make("offline"));
-    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({ live: true, transcriber: null });
+    expect(appAtomRegistry.get(voiceRouteAtom)).toEqual({
+      live: true,
+      ear: "environment",
+      transcriber: null,
+      postProcess: null,
+    });
     const host = EnvironmentId.make("my-server");
     chooseVoiceDestination(host);
     const first = appAtomRegistry.get(voiceRouteAtom)?.transcriber;
@@ -256,6 +266,45 @@ it("a late cloud key save cannot override a newer destination choice", () => {
     expect(appAtomRegistry.get(voiceGrantAtom)).toBe(grant);
     expect(grant?.destination).toEqual({ kind: "cloud", environmentId: host, provider: "xai" });
   } finally {
+    appAtomRegistry.reset();
+  }
+});
+
+it("hears him with her ear and cleans up there until he chooses another, and falls back to the phone when she is away", async () => {
+  her.id = "her-server";
+  appAtomRegistry.reset();
+  const unmount = appAtomRegistry.mount(voiceRouteAtom);
+  try {
+    const route = appAtomRegistry.get(voiceRouteAtom)!;
+    expect(route.ear).toBe("tessaya");
+    expect(route.transcriber).toBeTruthy();
+    mocks.fetch.mockReset();
+    mocks.fetch.mockResolvedValueOnce(Response.json({ text: "Cleaned." }));
+    const draft = {
+      ownerKey: "composer",
+      text: "x".repeat(2_000),
+      selection: { start: 2_000, end: 2_000 },
+    };
+    await expect(route.postProcess!("cleaned", draft, new AbortController().signal)).resolves.toBe(
+      "Cleaned.",
+    );
+    const [url, init] = mocks.fetch.mock.lastCall!;
+    expect(new URL(String(url)).pathname).toBe("/api/voice/post-process");
+    // Only the draft near the caret leaves the phone.
+    expect(JSON.parse(String(init?.body)).draft.text).toHaveLength(1_024);
+    chooseVoiceDestination(EnvironmentId.make("my-server"));
+    expect(appAtomRegistry.get(voiceRouteAtom)).toMatchObject({
+      ear: "environment",
+      postProcess: null,
+    });
+    chooseVoiceDestination(null);
+    her.id = "offline";
+    appAtomRegistry.reset();
+    expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
+  } finally {
+    unmount();
+    her.id = null;
+    mocks.fetch.mockReset();
     appAtomRegistry.reset();
   }
 });

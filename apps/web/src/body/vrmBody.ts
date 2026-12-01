@@ -15,6 +15,7 @@ import {
   beastkin,
   faceWeights,
   limitMouth,
+  MOUTH_REACH,
   mouthIntentOf,
   mouthWeights,
   parseCue,
@@ -89,6 +90,7 @@ import type { BodyState } from "@t3tools/tessaya-shared/bodyControl";
 import { INVOLUNTARY, performCues } from "@t3tools/tessaya-shared/bodyPlanner";
 import { contactFeel } from "@t3tools/tessaya-shared/bodyContact";
 import {
+  FINGER_JOINT,
   FINGER_KEYS,
   fingerBones,
   PALM_CONTACT,
@@ -328,7 +330,9 @@ const FACE_PRESETS = [
   "oh",
   "blink",
   "blinkLeft",
+  "blinkRight",
 ] as const;
+const PRESET_SET: ReadonlySet<string> = new Set(FACE_PRESETS);
 /** Spring bones (hair, cloth) settle for this long after the last move. */
 const SETTLE_MS = 600;
 const LEVEL_HOLD_MS = 400;
@@ -952,6 +956,7 @@ export function mountBody(
   // shape keys by name on this model, the ones held by direct control, and this frame's from his mappings
   let shapeKeys = new Map<string, Array<{ mesh: THREE.Mesh; i: number }>>();
   let morphHold: Record<string, number> = {};
+  let customFaces: ReadonlyArray<string> = [];
   let shapes: Record<string, number> = {};
   // the face's part shapes this frame (faceRecipes), added over what the expressions put on the same keys, and the
   // ones put last frame, cleared before the next so a mood's shape never outlives it
@@ -1692,10 +1697,15 @@ export function mountBody(
   // how much of the view a panel over her bottom edge covers (0..0.6): the framing keeps her above it
   let insetBottom = 0;
   let headY = 1.4;
+  // an offline render's own light (`stageLight`); the live stage never asks, so neither is ever made there
+  let accentRim: THREE.DirectionalLight | null = null;
+  let contactShadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   // how far the model reaches above its head bone at rest (a big-headed doll's crown sits far over it), for "body" framing
   let crown = 0;
   let camYaw = 0;
   let camPitch = 0;
+  let cameraHeld = false;
+  let speechReach: number = MOUTH_REACH.speech;
   let touchAs: string | null = null;
   // owner extensions: a playing clip, extra touch regions, and model expressions standing in for states and faces
   let clip: (Extract<BodyCue, { kind: "clip" }> & { start: number }) | null = null;
@@ -2091,11 +2101,24 @@ export function mountBody(
     vrm.scene.position.z = closer + travelZ;
     // a clip's finger shapes bend whatever finger bones this model has; they are not rig bones
     const shapes = bones as Record<string, Euler | undefined>;
+    // captured motion carries each finger joint itself (a co-speech take): drawn as given, relaxed again once it stops
+    const given = [false, false];
+    for (const [b, e] of Object.entries(shapes)) {
+      const finger = FINGER_JOINT.exec(b);
+      if (finger === null || e === undefined) continue;
+      vrm.humanoid.getNormalizedBoneNode(b as VRMHumanBoneName)?.rotation.set(e[0], e[1], e[2]);
+      given[finger[1] === "left" ? 0 : 1] = true;
+      delete shapes[b];
+    }
     for (const [i, k] of FINGER_KEYS.entries()) {
       const shape = shapes[k];
       delete shapes[k];
       // with no clip shaping them her hands rest relaxed; set once, they hold until a shape changes
       const want = shape ?? RELAXED_FINGERS;
+      if (given[i]) {
+        fingersRelaxed[i] = false;
+        continue;
+      }
       if (shape === undefined && fingersRelaxed[i]) continue;
       const side = i === 0 ? "left" : "right";
       const bent = fingerBones(
@@ -2324,7 +2347,7 @@ export function mountBody(
   // where the camera aims and how far back it stands; eased so a posture change glides rather than cuts
   let camAim = { x: 0, y: 0, dist: 0 };
   const placeCamera = (f: number) => {
-    if (shared !== undefined && !shared.stage.leads(shared.id)) return false;
+    if (cameraHeld || (shared !== undefined && !shared.stage.leads(shared.id))) return false;
     let want: { x: number; y: number; dist: number };
     if (framing === "body" || shared !== undefined) {
       // all of her (all of them on a shared stage), whatever the posture: fit the joints (plus head room) into view
@@ -2342,7 +2365,10 @@ export function mountBody(
       const [x0, x1] = [Math.min(...xs) - pad, Math.max(...xs) + pad];
       const head = shared === undefined ? worldOf("head") : null;
       // the joints plus head room, or the crown plus a little when the model's head reaches higher than that
-      const y1 = Math.max(Math.max(...ys) + pad * 1.4, head ? head.y + crown + pad * 0.5 : -Infinity);
+      const y1 = Math.max(
+        Math.max(...ys) + pad * 1.4,
+        head ? head.y + crown + pad * 0.5 : -Infinity,
+      );
       // a panel over the bottom of the view: the view reaches lower, so all of her stays above it
       const y0 = y1 - (y1 - (Math.min(...ys) - pad * 0.6)) / (1 - insetBottom);
       const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -2416,7 +2442,7 @@ export function mountBody(
       // an effect's face lasts until the end of the speech (G7 `until: endOfSpeech`)
       const until = speech.start + speech.end;
       if (ms > speech.end) speech = null;
-      else mouth = mouthWeights(visemeAt(speech.track, ms) ?? "rest");
+      else mouth = mouthWeights(visemeAt(speech.track, ms) ?? "rest", 1, speechReach);
       for (const e of effects.filter((e) => now >= e.at)) {
         if (e.gesture !== undefined) gestures.push({ name: e.gesture, start: now });
         if (e.act !== undefined) doAct(e.act, now);
@@ -2432,7 +2458,7 @@ export function mountBody(
       effects = effects.filter((e) => now < e.at);
     } else if (level !== null) {
       if (now - level.at > LEVEL_HOLD_MS) level = null;
-      else mouth = mouthWeights(level.viseme, level.value);
+      else mouth = mouthWeights(level.viseme, level.value, speechReach);
     }
     // a gesture's whole-face act (a yawn, a laugh) rises and falls with it, at its full natural reach
     let jawOpen = 0;
@@ -2659,6 +2685,13 @@ export function mountBody(
               (p === "blink" ? blink + lids : 0),
           ),
         );
+      // a face's custom expressions (not presets) the model ships, and those it left this frame back to rest
+      const custom = Object.entries(face as Record<string, number>).filter(
+        ([n]) => !PRESET_SET.has(n) && em.getExpression(n) !== null,
+      );
+      for (const n of customFaces) if (!custom.some(([c]) => c === n)) em.setValue(n, 0);
+      for (const [n, w] of custom) em.setValue(n, Math.min(1, w));
+      customFaces = custom.map(([n]) => n);
       if (look !== null) em.setValue(look, 1);
       // his own mappings: a state or face drawn with the model's expressions
       for (const [target, use] of Object.entries(expMap)) {
@@ -2788,6 +2821,11 @@ export function mountBody(
         morph.done = null;
       }
     }
+    if (contactShadow !== null) {
+      const hips = worldOf("hips");
+      if (hips !== undefined) contactShadow.position.set(hips.x, 0.002, hips.z);
+      contactShadow.scale.setScalar(headY / 1.4);
+    }
     if (shared === undefined) renderer.render(scene, camera);
     frames++;
     const spent = performance.now() - t0;
@@ -2881,6 +2919,10 @@ export function mountBody(
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
     VRMUtils.combineSkeletons(gltf.scene);
     VRMUtils.rotateVRM0(next);
+    // a skinned part's bounds are its bind pose: a hand raised to her face in a close shot was culled whole
+    next.scene.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) o.frustumCulled = false;
+    });
     baseYaw = next.scene.rotation.y;
     if (vrm !== null) {
       root.remove(vrm.scene);
@@ -3731,8 +3773,10 @@ export function mountBody(
           ...e,
           why: `more than a ${intent} face opens her jaw`,
         }));
-        override = { face: limited.weights, until: now + c.ms };
-        setFace(limited.weights, now);
+        // the model's own custom expressions ride in the face, blended like it and drawn by name (customFaces)
+        const face = { ...limited.weights, ...c.expressions } as Weights;
+        override = { face, until: now + c.ms };
+        setFace(face, now);
         seqTimers.push(setTimeout(invalidate, c.ms));
         return;
       }
@@ -4292,6 +4336,52 @@ export function mountBody(
     manifest,
   });
 
+  /**
+   * An offline render's own light (a reel's host, so she separates from the ground): `rim` adds a
+   * warm back light of that intensity, `shadow` a soft contact shadow of that opacity under her feet. null takes them
+   * away again. Off unless asked, so the live body draws exactly as before.
+   */
+  const stageLight = (look: { readonly rim?: number; readonly shadow?: number } | null) => {
+    if (accentRim !== null) scene.remove(accentRim);
+    if (contactShadow !== null) {
+      scene.remove(contactShadow);
+      contactShadow.geometry.dispose();
+      contactShadow.material.map?.dispose();
+      contactShadow.material.dispose();
+    }
+    accentRim = null;
+    contactShadow = null;
+    if (look?.rim !== undefined && look.rim > 0) {
+      accentRim = new THREE.DirectionalLight(0xfff2e0, look.rim);
+      // low behind her side, opposite the stage's cool rim: it grazes her outline instead of her back
+      accentRim.position.set(2, 1.6, -1.2);
+      scene.add(accentRim);
+    }
+    if (look?.shadow !== undefined && look.shadow > 0) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d")!;
+      const fall = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      fall.addColorStop(0, "rgba(0,0,0,1)");
+      fall.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = fall;
+      g.fillRect(0, 0, 64, 64);
+      contactShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.8, 0.45),
+        new THREE.MeshBasicMaterial({
+          map: new THREE.CanvasTexture(c),
+          transparent: true,
+          opacity: Math.min(1, look.shadow),
+          depthWrite: false,
+        }),
+      );
+      contactShadow.rotation.x = -Math.PI / 2;
+      scene.add(contactShadow);
+    }
+    lastMove = performance.now();
+    invalidate();
+  };
+
   return {
     cue,
     /** Her body now (proprioception): posture, every posed bone, face, gaze, contacts, corrections and manifest. */
@@ -4316,6 +4406,38 @@ export function mountBody(
       lastMove = performance.now();
       invalidate();
     },
+    /**
+     * Holds the camera where it is (a rendered take: her hands moving must not reframe the shot), or lets it frame her
+     * again. `place` puts that shot at a share of the canvas (`x`, `y` its top-left, `scale` its size) and keeps the
+     * rest of the canvas drawn, so a hand leaving the shot is never cut at its edge.
+     */
+    holdCamera: (
+      on: boolean,
+      place?: { readonly x: number; readonly y: number; readonly scale: number },
+    ) => {
+      cameraHeld = on;
+      const size = renderer.getSize(new THREE.Vector2());
+      if (on && place)
+        camera.setViewOffset(
+          size.x * place.scale,
+          size.y * place.scale,
+          -size.x * place.x,
+          -size.y * place.y,
+          size.x,
+          size.y,
+        );
+      else camera.clearViewOffset();
+      lastMove = performance.now();
+      invalidate();
+    },
+    /**
+     * How far speech opens her jaw (0..1 of its range), for an offline render of a model whose mouth reads small at
+     * reel size (a big-headed doll); null is the live default, MOUTH_REACH.speech.
+     */
+    mouthReach: (reach: number | null) => {
+      speechReach = reach === null ? MOUTH_REACH.speech : Math.max(0, Math.min(1, reach));
+    },
+    stageLight,
     /** Kiss and hug can't be read off a pointer: the page says the next touches are one. null reads them again. */
     touchAs: (kind: TouchKind | (string & {}) | null) => {
       touchAs = kind;
@@ -4580,6 +4702,7 @@ export function mountBody(
     dispose: () => {
       disposed = true;
       if (lapse !== null) clearTimeout(lapse);
+      stageLight(null);
       beast?.swap.dispose();
       morph?.player.dispose();
       hideNow();

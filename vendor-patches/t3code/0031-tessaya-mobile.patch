@@ -1409,7 +1409,7 @@ index f6e5ae62836c3c67f7187aa957940b78d1ab295e..a744edbf8867f5373186d56f9126f6d3
  // composer that stays mounted under display: none (e.g. behind an agent question) must unfocus.
  it("unfocuses a hidden composer so the global dictation controls can show", () => {
 diff --git a/apps/mobile/src/features/voice-input/useVoiceInputController.ts b/apps/mobile/src/features/voice-input/useVoiceInputController.ts
-index 98188b0becdc8d3772b1dd0d58344aa04560aae4..fdf51059124915a6f7dceb5fea262aa7186a0443 100644
+index 98188b0becdc8d3772b1dd0d58344aa04560aae4..c52967cae15343da50df58bb144c85e47dcbb4ac 100644
 --- a/apps/mobile/src/features/voice-input/useVoiceInputController.ts
 +++ b/apps/mobile/src/features/voice-input/useVoiceInputController.ts
 @@ -1,5 +1,5 @@
@@ -1465,7 +1465,7 @@ index 98188b0becdc8d3772b1dd0d58344aa04560aae4..fdf51059124915a6f7dceb5fea262aa7
  
    const start = useCallback(() => {
      const captured = latestInput.current;
-@@ -64,10 +80,17 @@ export function useVoiceInputController(input: {
+@@ -64,10 +80,18 @@ export function useVoiceInputController(input: {
    }, [session]);
    const state = global.ownerKey === input.ownerKey ? global.state : IDLE_STATE;
    const isBusy = voiceInputBlocksSubmission(state);
@@ -1480,6 +1480,7 @@ index 98188b0becdc8d3772b1dd0d58344aa04560aae4..fdf51059124915a6f7dceb5fea262aa7
      state,
      audioLevels: global.audioLevels,
 +    liveWords,
++    ear: global.ear,
      elapsedSeconds: global.elapsedSeconds,
      isBusy,
      freezesEditor: isBusy,

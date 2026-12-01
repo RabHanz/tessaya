@@ -14,7 +14,7 @@ import {
 } from "./bodyLocomotion.ts";
 import { HAND_MOTIONS, type HandMotion } from "./bodyHand.ts";
 import { decodeHold, decodePerform, type Perform } from "./bodyPlanner.ts";
-import { HAND_KEYS } from "./bodySkills.ts";
+import { FINGER_JOINT, HAND_KEYS } from "./bodySkills.ts";
 import { fireAtMs, type EffectWhen } from "./speechEffects.ts";
 import {
   isAct,
@@ -45,7 +45,8 @@ export type VrmPreset =
   | "ee"
   | "oh"
   | "blink"
-  | "blinkLeft";
+  | "blinkLeft"
+  | "blinkRight";
 export type Weights = Partial<Record<VrmPreset, number>>;
 
 /**
@@ -129,13 +130,19 @@ const MOUTH: Readonly<Record<Viseme, Weights>> = {
 };
 
 /** The mouth for a viseme, opened by the voice's level when the vessel hears one (0..1), else fully. */
-export const mouthWeights = (viseme: Viseme | undefined, open = 1): Weights => {
+export const mouthWeights = (
+  viseme: Viseme | undefined,
+  open = 1,
+  reach: number = MOUTH_REACH.speech,
+): Weights => {
   const o = Math.max(0, Math.min(1, open));
   // no aligned shape yet: the level alone opens the jaw; either way, speaking stays within speaking's reach
-  if (viseme === undefined) return o > 0.05 ? limitMouth({ aa: 0.7 * o }, "speech").weights : {};
+  if (viseme === undefined)
+    return o > 0.05 ? limitMouth({ aa: 0.7 * o }, "speech", reach).weights : {};
   return limitMouth(
     Object.fromEntries(Object.entries(MOUTH[viseme]).map(([p, w]) => [p, w * o])),
     "speech",
+    reach,
   ).weights;
 };
 
@@ -154,6 +161,7 @@ const JAW_SHAPES: ReadonlySet<string> = new Set(["aa", "oh", "ou", "ee", "ih"]);
 export const limitMouth = (
   w: Weights,
   intent: MouthIntent,
+  reach: number = MOUTH_REACH[intent],
 ): {
   readonly weights: Weights;
   readonly eased: ReadonlyArray<{
@@ -162,7 +170,6 @@ export const limitMouth = (
     readonly shown: number;
   }>;
 } => {
-  const reach = MOUTH_REACH[intent];
   const knee = 0.6 * reach;
   const eased: Array<{ key: string; asked: number; shown: number }> = [];
   const weights = Object.fromEntries(
@@ -494,8 +501,16 @@ export type BodyCue =
     }
   /** The model's own shape keys by name (0..1), held until set again; 0 lets one go. */
   | { readonly kind: "morphs"; readonly weights: Readonly<Record<string, number>> }
-  /** Face weights held for `ms` over her mood's face. */
-  | { readonly kind: "face"; readonly weights: Weights; readonly ms: number }
+  /**
+   * Face weights held for `ms` over her mood's face. `expressions`: the model's own custom VRM expressions by name
+   * (e.g. a "sheepish" it ships), drawn only when the model has them.
+   */
+  | {
+      readonly kind: "face";
+      readonly weights: Weights;
+      readonly ms: number;
+      readonly expressions?: Readonly<Record<string, number>>;
+    }
   /** A whole performance the body composes over its current posture (bodyPlanner.ts), `bones` part of its base. */
   | {
       readonly kind: "perform";
@@ -587,6 +602,7 @@ const FACE_PRESET_NAMES = new Set<string>([
   "oh",
   "blink",
   "blinkLeft",
+  "blinkRight",
 ]);
 const BONES = new Set<string>([
   "head",
@@ -757,7 +773,9 @@ export const parseCue = (raw: unknown): BodyCue | null => {
         Object.fromEntries(
           Object.entries((f ?? {}) as Record<string, unknown>).flatMap(([b, r]) => {
             const e = Array.isArray(r) && r.length === 3 ? r.map(angle) : null;
-            return bones.has(b) && e !== null && e.every((x) => x !== null)
+            return (bones.has(b) || FINGER_JOINT.test(b)) &&
+              e !== null &&
+              e.every((x) => x !== null)
               ? [[b, e as unknown as Euler]]
               : [];
           }),
@@ -902,7 +920,24 @@ export const parseCue = (raw: unknown): BodyCue | null => {
           return FACE_PRESET_NAMES.has(k) && n !== null ? [[k, n]] : [];
         }),
       );
-      return { kind: "face", weights, ms: num(c["ms"], 100, 20_000) ?? 3000 };
+      const x = c["expressions"];
+      const expressions =
+        x !== null && typeof x === "object"
+          ? Object.fromEntries(
+              Object.entries(x as Record<string, unknown>).flatMap(([k, v]) => {
+                const n = num(v, 0, 1);
+                return /^[A-Za-z][\w-]{0,47}$/.test(k) && !FACE_PRESET_NAMES.has(k) && n !== null
+                  ? [[k, n]]
+                  : [];
+              }),
+            )
+          : {};
+      return {
+        kind: "face",
+        weights,
+        ms: num(c["ms"], 100, 20_000) ?? 3000,
+        ...(Object.keys(expressions).length > 0 ? { expressions } : {}),
+      };
     }
     case "morphs": {
       const w = c["weights"];
