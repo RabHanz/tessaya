@@ -4333,7 +4333,7 @@ export function mountBody(
   });
 
   /**
-   * An offline render's own light (a reel's host, VentureOS spec H9: she separates from the ground): `rim` adds a
+   * An offline render's own light (a reel's host, so she separates from the ground): `rim` adds a
    * warm back light of that intensity, `shadow` a soft contact shadow of that opacity under her feet. null takes them
    * away again. Off unless asked, so the live body draws exactly as before.
    */
