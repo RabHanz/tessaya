@@ -4349,8 +4349,8 @@ export function mountBody(
     contactShadow = null;
     if (look?.rim !== undefined && look.rim > 0) {
       accentRim = new THREE.DirectionalLight(0xfff2e0, look.rim);
-      // behind her and to the other side from the stage's cool rim, so both edges of her lift off
-      accentRim.position.set(1.4, 1.8, -1.8);
+      // low behind her side, opposite the stage's cool rim: it grazes her outline instead of her back
+      accentRim.position.set(2, 1.6, -1.2);
       scene.add(accentRim);
     }
     if (look?.shadow !== undefined && look.shadow > 0) {
