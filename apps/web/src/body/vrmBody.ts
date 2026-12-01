@@ -1697,6 +1697,9 @@ export function mountBody(
   // how much of the view a panel over her bottom edge covers (0..0.6): the framing keeps her above it
   let insetBottom = 0;
   let headY = 1.4;
+  // an offline render's own light (`stageLight`); the live stage never asks, so neither is ever made there
+  let accentRim: THREE.DirectionalLight | null = null;
+  let contactShadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   // how far the model reaches above its head bone at rest (a big-headed doll's crown sits far over it), for "body" framing
   let crown = 0;
   let camYaw = 0;
@@ -2817,6 +2820,11 @@ export function mountBody(
         morph.done?.();
         morph.done = null;
       }
+    }
+    if (contactShadow !== null) {
+      const hips = worldOf("hips");
+      if (hips !== undefined) contactShadow.position.set(hips.x, 0.002, hips.z);
+      contactShadow.scale.setScalar(headY / 1.4);
     }
     if (shared === undefined) renderer.render(scene, camera);
     frames++;
@@ -4324,6 +4332,52 @@ export function mountBody(
     manifest,
   });
 
+  /**
+   * An offline render's own light (a reel's host, VentureOS spec H9: she separates from the ground): `rim` adds a
+   * warm back light of that intensity, `shadow` a soft contact shadow of that opacity under her feet. null takes them
+   * away again. Off unless asked, so the live body draws exactly as before.
+   */
+  const stageLight = (look: { readonly rim?: number; readonly shadow?: number } | null) => {
+    if (accentRim !== null) scene.remove(accentRim);
+    if (contactShadow !== null) {
+      scene.remove(contactShadow);
+      contactShadow.geometry.dispose();
+      contactShadow.material.map?.dispose();
+      contactShadow.material.dispose();
+    }
+    accentRim = null;
+    contactShadow = null;
+    if (look?.rim !== undefined && look.rim > 0) {
+      accentRim = new THREE.DirectionalLight(0xfff2e0, look.rim);
+      // behind her and to the other side from the stage's cool rim, so both edges of her lift off
+      accentRim.position.set(1.4, 1.8, -1.8);
+      scene.add(accentRim);
+    }
+    if (look?.shadow !== undefined && look.shadow > 0) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d")!;
+      const fall = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      fall.addColorStop(0, "rgba(0,0,0,1)");
+      fall.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = fall;
+      g.fillRect(0, 0, 64, 64);
+      contactShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.8, 0.45),
+        new THREE.MeshBasicMaterial({
+          map: new THREE.CanvasTexture(c),
+          transparent: true,
+          opacity: Math.min(1, look.shadow),
+          depthWrite: false,
+        }),
+      );
+      contactShadow.rotation.x = -Math.PI / 2;
+      scene.add(contactShadow);
+    }
+    lastMove = performance.now();
+    invalidate();
+  };
+
   return {
     cue,
     /** Her body now (proprioception): posture, every posed bone, face, gaze, contacts, corrections and manifest. */
@@ -4379,6 +4433,7 @@ export function mountBody(
     mouthReach: (reach: number | null) => {
       speechReach = reach === null ? MOUTH_REACH.speech : Math.max(0, Math.min(1, reach));
     },
+    stageLight,
     /** Kiss and hug can't be read off a pointer: the page says the next touches are one. null reads them again. */
     touchAs: (kind: TouchKind | (string & {}) | null) => {
       touchAs = kind;
@@ -4643,6 +4698,7 @@ export function mountBody(
     dispose: () => {
       disposed = true;
       if (lapse !== null) clearTimeout(lapse);
+      stageLight(null);
       beast?.swap.dispose();
       morph?.player.dispose();
       hideNow();
