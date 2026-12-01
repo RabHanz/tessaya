@@ -208,7 +208,7 @@ var VISEMES = (() => {
     if (said.length > 1 && /^[hm]*m[hm]*$/.test(said)) return [hum];
     if (/^u+m+$/.test(said)) return [{ viseme: "uh", kind: "V" }, hum];
     if (/^e+r+m+$/.test(said)) return [{ viseme: "er", kind: "V" }, hum];
-    let w = word.toLowerCase().replace(/\d/g, (d) => NUMBERS[Number(d)]).replace(/[^a-z]/g, "").replace(/([^aeiou])\1+/g, "$1");
+    let w = word.toLowerCase().replace(/^(h?)i(?=$|['’][a-z]*$|[^a-z']*$)/, "$1igh").replace(/\d/g, (d) => NUMBERS[Number(d)]).replace(/[^a-z]/g, "").replace(/([^aeiou])\1+/g, "$1");
     w = w.replace(/(^|[^aeiouy])([aeiou][^aeiouy])e$/, "$1$2").replace(/mb$/, "m");
     const out = [];
     for (let i = 0; i < w.length; ) {

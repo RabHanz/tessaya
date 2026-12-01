@@ -37,6 +37,10 @@ describe("body faces", () => {
     for (const v of [undefined, "aa", "oh", "oo", "ee", "uh", "l", "etc"] as const)
       for (const level of [0.3, 0.7, 1])
         for (const w of Object.values(mouthWeights(v, level))) expect(w).toBeLessThanOrEqual(0.35);
+    // an offline render may give a small-mouthed model more reach, still eased under it
+    const wide = mouthWeights("aa", 1, 0.8).aa!;
+    expect(wide).toBeGreaterThan(0.6);
+    expect(wide).toBeLessThanOrEqual(0.8);
   });
 
   it("eases a face's jaw past what it asks for, reaching full only for a strong act, and says what it eased", () => {
