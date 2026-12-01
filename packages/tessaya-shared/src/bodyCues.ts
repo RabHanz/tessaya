@@ -129,13 +129,19 @@ const MOUTH: Readonly<Record<Viseme, Weights>> = {
 };
 
 /** The mouth for a viseme, opened by the voice's level when the vessel hears one (0..1), else fully. */
-export const mouthWeights = (viseme: Viseme | undefined, open = 1): Weights => {
+export const mouthWeights = (
+  viseme: Viseme | undefined,
+  open = 1,
+  reach: number = MOUTH_REACH.speech,
+): Weights => {
   const o = Math.max(0, Math.min(1, open));
   // no aligned shape yet: the level alone opens the jaw; either way, speaking stays within speaking's reach
-  if (viseme === undefined) return o > 0.05 ? limitMouth({ aa: 0.7 * o }, "speech").weights : {};
+  if (viseme === undefined)
+    return o > 0.05 ? limitMouth({ aa: 0.7 * o }, "speech", reach).weights : {};
   return limitMouth(
     Object.fromEntries(Object.entries(MOUTH[viseme]).map(([p, w]) => [p, w * o])),
     "speech",
+    reach,
   ).weights;
 };
 
@@ -154,6 +160,7 @@ const JAW_SHAPES: ReadonlySet<string> = new Set(["aa", "oh", "ou", "ee", "ih"]);
 export const limitMouth = (
   w: Weights,
   intent: MouthIntent,
+  reach: number = MOUTH_REACH[intent],
 ): {
   readonly weights: Weights;
   readonly eased: ReadonlyArray<{
@@ -162,7 +169,6 @@ export const limitMouth = (
     readonly shown: number;
   }>;
 } => {
-  const reach = MOUTH_REACH[intent];
   const knee = 0.6 * reach;
   const eased: Array<{ key: string; asked: number; shown: number }> = [];
   const weights = Object.fromEntries(

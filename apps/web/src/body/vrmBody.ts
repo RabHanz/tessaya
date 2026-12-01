@@ -15,6 +15,7 @@ import {
   beastkin,
   faceWeights,
   limitMouth,
+  MOUTH_REACH,
   mouthIntentOf,
   mouthWeights,
   parseCue,
@@ -1698,6 +1699,7 @@ export function mountBody(
   let camYaw = 0;
   let camPitch = 0;
   let cameraHeld = false;
+  let speechReach: number = MOUTH_REACH.speech;
   let touchAs: string | null = null;
   // owner extensions: a playing clip, extra touch regions, and model expressions standing in for states and faces
   let clip: (Extract<BodyCue, { kind: "clip" }> & { start: number }) | null = null;
@@ -2434,7 +2436,7 @@ export function mountBody(
       // an effect's face lasts until the end of the speech (G7 `until: endOfSpeech`)
       const until = speech.start + speech.end;
       if (ms > speech.end) speech = null;
-      else mouth = mouthWeights(visemeAt(speech.track, ms) ?? "rest");
+      else mouth = mouthWeights(visemeAt(speech.track, ms) ?? "rest", 1, speechReach);
       for (const e of effects.filter((e) => now >= e.at)) {
         if (e.gesture !== undefined) gestures.push({ name: e.gesture, start: now });
         if (e.act !== undefined) doAct(e.act, now);
@@ -2450,7 +2452,7 @@ export function mountBody(
       effects = effects.filter((e) => now < e.at);
     } else if (level !== null) {
       if (now - level.at > LEVEL_HOLD_MS) level = null;
-      else mouth = mouthWeights(level.viseme, level.value);
+      else mouth = mouthWeights(level.viseme, level.value, speechReach);
     }
     // a gesture's whole-face act (a yawn, a laugh) rises and falls with it, at its full natural reach
     let jawOpen = 0;
@@ -4357,6 +4359,13 @@ export function mountBody(
       else camera.clearViewOffset();
       lastMove = performance.now();
       invalidate();
+    },
+    /**
+     * How far speech opens her jaw (0..1 of its range), for an offline render of a model whose mouth reads small at
+     * reel size (a big-headed doll); null is the live default, MOUTH_REACH.speech.
+     */
+    mouthReach: (reach: number | null) => {
+      speechReach = reach === null ? MOUTH_REACH.speech : Math.max(0, Math.min(1, reach));
     },
     /** Kiss and hug can't be read off a pointer: the page says the next touches are one. null reads them again. */
     touchAs: (kind: TouchKind | (string & {}) | null) => {

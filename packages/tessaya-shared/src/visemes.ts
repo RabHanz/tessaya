@@ -183,6 +183,8 @@ export const wordUnits = (word: string): SpeechUnit[] => {
   if (/^e+r+m+$/.test(said)) return [{ viseme: "er", kind: "V" }, hum];
   let w = word
     .toLowerCase()
+    // the pronoun (I, I'm, I'll, I'd, I've) and "hi" say the open "eye" glide, which their spelling reads as a small "ee"
+    .replace(/^(h?)i(?=$|['’][a-z]*$|[^a-z']*$)/, "$1igh")
     .replace(/\d/g, (d) => NUMBERS[Number(d)]!)
     .replace(/[^a-z]/g, "")
     .replace(/([^aeiou])\1+/g, "$1");

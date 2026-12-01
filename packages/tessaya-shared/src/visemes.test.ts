@@ -37,6 +37,13 @@ describe("the mouth shapes a word asks for", () => {
     ["Hmm", ["mbp"]],
     ["Mhm", ["mbp"]],
     ["Umm", ["uh", "mbp"]],
+    // the pronoun and "hi" open into the "eye" glide; other words spelled with an i keep it
+    ["I", ["aa", "ee"]],
+    ["I'm", ["aa", "ee", "mbp"]],
+    ["I’ll", ["aa", "ee", "l"]],
+    ["Hi,", ["aa", "ee"]],
+    ["ill", ["ee", "l"]],
+    ["him", ["ee", "mbp"]],
   ])("%s", (word, visemes) => {
     expect(wordUnits(word).map((u) => u.viseme)).toEqual(visemes);
   });
