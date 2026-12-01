@@ -45,7 +45,8 @@ export type VrmPreset =
   | "ee"
   | "oh"
   | "blink"
-  | "blinkLeft";
+  | "blinkLeft"
+  | "blinkRight";
 export type Weights = Partial<Record<VrmPreset, number>>;
 
 /**
@@ -500,8 +501,16 @@ export type BodyCue =
     }
   /** The model's own shape keys by name (0..1), held until set again; 0 lets one go. */
   | { readonly kind: "morphs"; readonly weights: Readonly<Record<string, number>> }
-  /** Face weights held for `ms` over her mood's face. */
-  | { readonly kind: "face"; readonly weights: Weights; readonly ms: number }
+  /**
+   * Face weights held for `ms` over her mood's face. `expressions`: the model's own custom VRM expressions by name
+   * (e.g. a "sheepish" it ships), drawn only when the model has them.
+   */
+  | {
+      readonly kind: "face";
+      readonly weights: Weights;
+      readonly ms: number;
+      readonly expressions?: Readonly<Record<string, number>>;
+    }
   /** A whole performance the body composes over its current posture (bodyPlanner.ts), `bones` part of its base. */
   | {
       readonly kind: "perform";
@@ -593,6 +602,7 @@ const FACE_PRESET_NAMES = new Set<string>([
   "oh",
   "blink",
   "blinkLeft",
+  "blinkRight",
 ]);
 const BONES = new Set<string>([
   "head",
@@ -910,7 +920,24 @@ export const parseCue = (raw: unknown): BodyCue | null => {
           return FACE_PRESET_NAMES.has(k) && n !== null ? [[k, n]] : [];
         }),
       );
-      return { kind: "face", weights, ms: num(c["ms"], 100, 20_000) ?? 3000 };
+      const x = c["expressions"];
+      const expressions =
+        x !== null && typeof x === "object"
+          ? Object.fromEntries(
+              Object.entries(x as Record<string, unknown>).flatMap(([k, v]) => {
+                const n = num(v, 0, 1);
+                return /^[A-Za-z][\w-]{0,47}$/.test(k) && !FACE_PRESET_NAMES.has(k) && n !== null
+                  ? [[k, n]]
+                  : [];
+              }),
+            )
+          : {};
+      return {
+        kind: "face",
+        weights,
+        ms: num(c["ms"], 100, 20_000) ?? 3000,
+        ...(Object.keys(expressions).length > 0 ? { expressions } : {}),
+      };
     }
     case "morphs": {
       const w = c["weights"];

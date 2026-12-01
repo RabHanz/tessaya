@@ -330,7 +330,9 @@ const FACE_PRESETS = [
   "oh",
   "blink",
   "blinkLeft",
+  "blinkRight",
 ] as const;
+const PRESET_SET: ReadonlySet<string> = new Set(FACE_PRESETS);
 /** Spring bones (hair, cloth) settle for this long after the last move. */
 const SETTLE_MS = 600;
 const LEVEL_HOLD_MS = 400;
@@ -954,6 +956,7 @@ export function mountBody(
   // shape keys by name on this model, the ones held by direct control, and this frame's from his mappings
   let shapeKeys = new Map<string, Array<{ mesh: THREE.Mesh; i: number }>>();
   let morphHold: Record<string, number> = {};
+  let customFaces: ReadonlyArray<string> = [];
   let shapes: Record<string, number> = {};
   // the face's part shapes this frame (faceRecipes), added over what the expressions put on the same keys, and the
   // ones put last frame, cleared before the next so a mood's shape never outlives it
@@ -2679,6 +2682,13 @@ export function mountBody(
               (p === "blink" ? blink + lids : 0),
           ),
         );
+      // a face's custom expressions (not presets) the model ships, and those it left this frame back to rest
+      const custom = Object.entries(face as Record<string, number>).filter(
+        ([n]) => !PRESET_SET.has(n) && em.getExpression(n) !== null,
+      );
+      for (const n of customFaces) if (!custom.some(([c]) => c === n)) em.setValue(n, 0);
+      for (const [n, w] of custom) em.setValue(n, Math.min(1, w));
+      customFaces = custom.map(([n]) => n);
       if (look !== null) em.setValue(look, 1);
       // his own mappings: a state or face drawn with the model's expressions
       for (const [target, use] of Object.entries(expMap)) {
@@ -3751,8 +3761,10 @@ export function mountBody(
           ...e,
           why: `more than a ${intent} face opens her jaw`,
         }));
-        override = { face: limited.weights, until: now + c.ms };
-        setFace(limited.weights, now);
+        // the model's own custom expressions ride in the face, blended like it and drawn by name (customFaces)
+        const face = { ...limited.weights, ...c.expressions } as Weights;
+        override = { face, until: now + c.ms };
+        setFace(face, now);
         seqTimers.push(setTimeout(invalidate, c.ms));
         return;
       }
