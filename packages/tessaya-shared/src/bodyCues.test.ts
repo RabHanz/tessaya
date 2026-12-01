@@ -255,6 +255,20 @@ describe("cue wire", () => {
       },
       { kind: "expressions", map: { blush: [{ name: "Cheek", weight: 0.8 }] } },
     ],
+    [
+      {
+        kind: "face",
+        weights: { blinkRight: 1, happy: 0.4 },
+        expressions: { sheepish: 0.9, "bad name": 1, happy: 1, browUp: 2 },
+        ms: 600,
+      },
+      {
+        kind: "face",
+        weights: { blinkRight: 1, happy: 0.4 },
+        expressions: { sheepish: 0.9, browUp: 1 },
+        ms: 600,
+      },
+    ],
     [{ kind: "nope" }, null],
     ["show", null],
   ])("%j", (raw, want) => {
