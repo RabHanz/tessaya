@@ -888,6 +888,10 @@ export function mountBody(
   };
 
   let vrm: VRM | null = null;
+  // her cartoon's skin fetched while her model still loads (preloadMorph), taken once by the next morph that wants it
+  const cartoonSkins = new Map<string, ReturnType<typeof loadCartoonSkin>>();
+  const skinKey = (base: string, spec: CartoonSpec, hands: CartoonHandsMode) =>
+    `${base}/${spec.id}/${hands}`;
   // her shapeshift to and from her cartoon (formMorph.ts): built on first use, for the model then worn
   let morph: {
     readonly of: VRM;
@@ -4555,6 +4559,14 @@ export function mountBody(
      * her floating hands unless `hands` is "none". `instant` lands the change at once (she stands as it ends).
      * Resolves when the change has played; frames are drawn only while it runs, and none while she stands as her cartoon.
      */
+    /** Starts loading her cartoon's skin before her model stands (2 Dec: loading it after held her change 2.5 s). */
+    preloadMorph: (base: string, spec: CartoonSpec, hands: CartoonHandsMode = "floating") => {
+      const key = skinKey(base, spec, hands);
+      if (cartoonSkins.has(key)) return;
+      const loading = loadCartoonSkin(base, spec, hands);
+      void loading.catch(() => cartoonSkins.delete(key));
+      cartoonSkins.set(key, loading);
+    },
     morph: async (
       dir: MorphDir,
       look: MorphLook,
@@ -4574,7 +4586,10 @@ export function mountBody(
         morph.base !== cartoon.base ||
         morph.hands !== hands
       ) {
-        const skin = await loadCartoonSkin(cartoon.base, cartoon.spec, hands);
+        const key = skinKey(cartoon.base, cartoon.spec, hands);
+        const early = cartoonSkins.get(key);
+        cartoonSkins.delete(key);
+        const skin = await (early ?? loadCartoonSkin(cartoon.base, cartoon.spec, hands));
         if (vrm !== her) return;
         morph?.player.dispose();
         morph = {

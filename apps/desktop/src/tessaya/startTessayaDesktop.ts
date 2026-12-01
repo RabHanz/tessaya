@@ -94,7 +94,8 @@ import { createOnnxHost, type OnnxReply } from "./voice/onnxHost.ts";
 import { publishPaletteThemes } from "./home/palette.ts";
 import { makeRotatingLogFileWriter } from "../app/DesktopObservability.ts";
 import { windowsAccountOf, type HouseholdCall } from "./memory/householdTab.ts";
-import { coolHello, warmHello, windowsHello } from "./vault/hello.ts";
+import { askHello, cancelHello, coolHello, warmHello, windowsHello } from "./vault/hello.ts";
+import { activateWindowsForeground } from "../electron/WindowsForeground.ts";
 import type { CommsCall } from "./home/intercomTab.ts";
 import { createPrivateMemory } from "./memory/privateMemoryClient.ts";
 import { freyaPlanWaiting, importedLine, runFreyaImport } from "./memory/freyaImport.ts";
@@ -715,7 +716,10 @@ export const startTessayaDesktop = Effect.gen(function* () {
     // private chat (his written threads) at tessaya://layer/chat.
     // Windows Hello for a layer page: this app runs the prompt and sends the step-up on its own session.
     const layerHello = createLayerHello({
-      hello: () => windowsHello("Open Freya's private window", environment.platform),
+      hello: (owner) =>
+        windowsHello("Open Freya's private window", environment.platform, (m) =>
+          askHello(m, owner),
+        ),
       post: async (op, body) => {
         const page = layerLink.page();
         const token = await Effect.runPromiseWith(context)(localAuth.getBearerToken);
@@ -745,6 +749,15 @@ export const startTessayaDesktop = Effect.gen(function* () {
       const { origin, session } = at;
       // the soul he is with on his desk unless he named one: never the store's own first soul (28 Nov)
       const soul = named ?? voice?.leadPersona() ?? undefined;
+      session.webRequest.onBeforeRequest(
+        { urls: [`${origin}${page}/activate`, `${origin}${page}/unlock`] },
+        (details, done) => {
+          turnLog.note("layer_unlock_sent", {
+            path: new URL(details.url).pathname.split("/").pop(),
+          });
+          done({});
+        },
+      );
       // his PIN opened it: hear it now, so her form starts on the desk without waiting for the next 10 s report
       session.webRequest.onCompleted(
         { urls: [`${origin}${page}/activate`, `${origin}${page}/unlock`] },
@@ -753,6 +766,8 @@ export const startTessayaDesktop = Effect.gen(function* () {
           turnLog.note("layer_unlock_answered", {
             path: new URL(details.url).pathname.split("/").pop(),
           });
+          // in another way than Hello: its prompt goes (2 Dec: it stayed up over the open layer)
+          cancelHello();
           void layerLink.report();
         },
       );
@@ -765,14 +780,26 @@ export const startTessayaDesktop = Effect.gen(function* () {
         height: chat ? 760 : 820,
         title: "Tessaya",
         autoHideMenuBar: true,
+        show: false,
         webPreferences: { session, contextIsolation: true, sandbox: true },
       });
       win.setContentProtection(true);
+      // opened from her menu or a link, Windows keeps a new window behind (2 Dec: it opened "minimized"): it comes forward
+      win.once("ready-to-show", () => {
+        win.show();
+        win.focus();
+        if (environment.platform === "win32")
+          void activateWindowsForeground(win.getNativeWindowHandle()).catch(() => undefined);
+      });
       win.webContents.setWindowOpenHandler(({ url }) => {
         const asked = new URL(url);
         if (asked.origin !== origin || asked.pathname !== `${page}/hello`)
           return { action: "allow" };
-        void layerHello(asked.searchParams.get("for") ?? "chat", soul).then((opened) => {
+        const handle = win.getNativeWindowHandle();
+        const owner = String(
+          handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE(),
+        );
+        void layerHello(asked.searchParams.get("for") ?? "chat", soul, owner).then((opened) => {
           if (win.isDestroyed()) return;
           // ready again for when he locks it and opens it again from this window
           warmHello();
@@ -786,7 +813,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
       void win.loadURL(
         `${origin}${page}${chat ? "/chat" : ""}${soul === undefined ? "" : `?soul=${encodeURIComponent(soul)}`}`,
       );
-      win.on("closed", coolHello);
+      win.on("closed", () => (coolHello(), cancelHello()));
       layerWindows.opened();
       // closed, or its page died: counted once either way
       let gone = false;

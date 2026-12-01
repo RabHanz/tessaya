@@ -841,7 +841,12 @@ export const createDesktopMascot = (input: {
       const image = await target.webContents.capturePage().catch(() => null);
       if (image !== null && drawnShare(image.toBitmap()) > DRAWN_SHARE) {
         markVeil("seen drawn");
-        return morph("out", "worn", true);
+        morph("out", "worn", true);
+        // one change (2 Dec): her 3D cartoon turns into her body on the frame her character steps aside, no hold
+        void target.webContents
+          .executeJavaScript(`window.tessayaBodyCue?.({kind:"morph",dir:"in",desk:true})`)
+          .catch(() => undefined);
+        return;
       }
       await new Promise((ok) => setTimeout(ok, 250));
     }
