@@ -19,7 +19,7 @@ index 3046a19e71074549b35680938f5548fe15a6e904..7bb9d0a107d07b83df48d61b8408b2f9
      </SettingsScreen>
    );
 diff --git a/apps/web/src/speech/useDictationShortcut.ts b/apps/web/src/speech/useDictationShortcut.ts
-index 72c0fb7bae7f44d0c10bc976b85d151b73aa22fe..8c77f0b61bd0ea2e9541e23f7ea09cc1a8ced349 100644
+index 87657443b69c8364aabb20918895c4b11990ea3e..0079f088586e19700142975297810e644a44e290 100644
 --- a/apps/web/src/speech/useDictationShortcut.ts
 +++ b/apps/web/src/speech/useDictationShortcut.ts
 @@ -6,6 +6,7 @@ import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -38,7 +38,7 @@ index 72c0fb7bae7f44d0c10bc976b85d151b73aa22fe..8c77f0b61bd0ea2e9541e23f7ea09cc1
        if (shouldFinishDictationOnRelease(press.mode, performance.now() - press.startedAt)) {
          void press.starting.then(() => {
            if (!disposed && generation.current === press.generation)
-@@ -179,6 +181,7 @@ export function useDictationShortcut(input: ShortcutInput) {
+@@ -184,6 +186,7 @@ export function useDictationShortcut(input: ShortcutInput) {
          mode,
          starting: speech.start(),
        };

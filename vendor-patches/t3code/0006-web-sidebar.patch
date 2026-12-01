@@ -8138,16 +8138,24 @@ index 0b11a6c7f1242acb77be369e19f8d10074d4a5cb..f223b1b828995048a31ce502c49d6630
      </div>
    );
 diff --git a/apps/web/src/components/chat/ModelPickerSidebar.tsx b/apps/web/src/components/chat/ModelPickerSidebar.tsx
-index 15efbbeae0a9d05b934fef07a4d2b87b414283d9..53ceb47a1f37df81c553bca06a2045b91fcd29be 100644
+index 66e41b9e2476a115b8baa3260448430843210c86..baa96843a8d7637c5fb95959ee9cc12643de4ab7 100644
 --- a/apps/web/src/components/chat/ModelPickerSidebar.tsx
 +++ b/apps/web/src/components/chat/ModelPickerSidebar.tsx
-@@ -1,9 +1,13 @@
+@@ -1,9 +1,21 @@
  import { Toolbar } from "@base-ui/react/toolbar";
  import { type ProviderInstanceId } from "@t3tools/contracts";
--import { memo, useLayoutEffect, useRef, useState } from "react";
+-import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
 +import { distinctInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
 +import { LIVE_INSTANCE } from "@t3tools/tessaya-shared/liveThread";
-+import { Fragment, memo, useLayoutEffect, useRef, useState } from "react";
++import {
++  Fragment,
++  memo,
++  type Dispatch,
++  type SetStateAction,
++  useLayoutEffect,
++  useRef,
++  useState,
++} from "react";
  import { msg, T, useMessages } from "gt-react";
  import { StarIcon } from "lucide-react";
  import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -8156,7 +8164,48 @@ index 15efbbeae0a9d05b934fef07a4d2b87b414283d9..53ceb47a1f37df81c553bca06a2045b9
  import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
  import { cn } from "~/lib/utils";
  import type { MessageResolver } from "../../i18n/messages";
-@@ -58,10 +62,18 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
+@@ -50,6 +62,8 @@ const PICKER_TOOLTIP_SIDE_OFFSET = 8;
+ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+   entry: ProviderInstanceEntry;
+   instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
++  badgeText: string | undefined;
++  now: number;
+   selected: boolean;
+   hovered: boolean;
+   disabledInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
+@@ -70,6 +84,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+     : isContextDisabled
+       ? (props.getDisabledInstanceTooltip?.(props.entry) ?? props.entry.displayName)
+       : props.entry.displayName;
++  const room = isUnavailable || isContextDisabled ? null : instanceRoom(props.entry, props.now);
+ 
+   const button = (
+     <Toolbar.Button
+@@ -104,6 +119,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+         acpRegistryAgentId={props.entry.acpRegistryAgentId}
+         acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
+         showBadge={showInstanceBadge}
++        badgeText={props.badgeText}
+         className="size-6 z-30"
+         iconClassName="size-5"
+         indicatorBackground={
+@@ -115,6 +131,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+         }
+         {...(props.entry.accentColor ? { badgeClassName: "h-3 min-w-3 px-0.5 text-5xs" } : {})}
+       />
++      {room?.onLimit ? <RailLimitMark /> : null}
+     </Toolbar.Button>
+   );
+ 
+@@ -130,6 +147,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+           align="center"
+         >
+           {tooltip}
++          {room ? <div className="text-muted-foreground">{room.text}</div> : null}
+         </TooltipPopup>
+       </Tooltip>
+     </div>
+@@ -147,7 +165,15 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
    getDisabledInstanceTooltip?: (entry: ProviderInstanceEntry) => string;
  }) {
    const m = useMessages();
@@ -8167,88 +8216,52 @@ index 15efbbeae0a9d05b934fef07a4d2b87b414283d9..53ceb47a1f37df81c553bca06a2045b9
 +    ...props.instanceEntries.filter((e) => e.instanceId !== LIVE_INSTANCE),
 +  ];
 +  const badgeLetters = distinctInstanceInitials(instanceEntries.map((e) => e.displayName));
-   const handleSelect = (instanceId: ProviderInstanceId | "favorites") => {
-     props.onSelectInstance(instanceId);
-   };
    const showFavorites = props.showFavorites ?? true;
 +  const now = Date.parse(`${useNowMinute()}:00Z`);
    const [hoveredInstanceId, setHoveredInstanceId] = useState<ProviderInstanceId | null>(null);
    const sidebarContentRef = useRef<HTMLDivElement>(null);
    const [selectedIndicatorTop, setSelectedIndicatorTop] = useState<number | null>(null);
-@@ -142,7 +154,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
+@@ -228,20 +254,26 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
              </>
            ) : null}
  
--          {props.instanceEntries.map((entry) => {
-+          {instanceEntries.map((entry, entryIndex) => {
-             const isUnavailable = !isProviderInstancePickerReady(entry);
-             const isContextDisabled = props.disabledInstanceIds?.has(entry.instanceId) ?? false;
-             const unavailableSelectionIsReachable =
-@@ -158,6 +170,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
-               : isContextDisabled
-                 ? (props.getDisabledInstanceTooltip?.(entry) ?? entry.displayName)
-                 : entry.displayName;
-+            const room = isUnavailable || isContextDisabled ? null : instanceRoom(entry, now);
- 
-             const button = (
-               <Toolbar.Button
-@@ -188,6 +201,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
-                   acpRegistryAgentId={entry.acpRegistryAgentId}
-                   acpRegistryIconUrl={entry.acpRegistryIconUrl}
-                   showBadge={showInstanceBadge}
-+                  badgeText={badgeLetters[entryIndex]}
-                   className="size-6 z-30"
-                   iconClassName="size-5"
-                   indicatorBackground={
-@@ -199,6 +213,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
-                   }
-                   {...(entry.accentColor ? { badgeClassName: "h-3 min-w-3 px-0.5 text-5xs" } : {})}
-                 />
-+                {room?.onLimit ? <RailLimitMark /> : null}
-               </Toolbar.Button>
-             );
- 
-@@ -209,22 +224,24 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
-             );
- 
-             return (
--              <div
--                key={entry.instanceId}
--                className="relative w-full"
--                data-model-picker-provider={entry.instanceId}
--              >
--                <Tooltip>
--                  <TooltipTrigger render={trigger} />
--                  <TooltipPopup
--                    side={PICKER_TOOLTIP_SIDE}
--                    sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
--                    align="center"
--                  >
--                    {tooltip}
--                  </TooltipPopup>
--                </Tooltip>
--              </div>
-+              <Fragment key={entry.instanceId}>
-+                {entryIndex === liveEntries.length && entryIndex > 0 ? (
-+                  <div className="border-b border-border/70" aria-hidden="true" />
-+                ) : null}
-+                <div className="relative w-full" data-model-picker-provider={entry.instanceId}>
-+                  <Tooltip>
-+                    <TooltipTrigger render={trigger} />
-+                    <TooltipPopup
-+                      side={PICKER_TOOLTIP_SIDE}
-+                      sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
-+                      align="center"
-+                    >
-+                      {tooltip}
-+                      {room ? <div className="text-muted-foreground">{room.text}</div> : null}
-+                    </TooltipPopup>
-+                  </Tooltip>
-+                </div>
-+              </Fragment>
-             );
-           })}
+-          {props.instanceEntries.map((entry) => (
+-            <ModelPickerSidebarItem
+-              key={entry.instanceId}
+-              entry={entry}
+-              instanceEntries={props.instanceEntries}
+-              selected={props.selectedInstanceId === entry.instanceId}
+-              hovered={hoveredInstanceId === entry.instanceId}
+-              disabledInstanceIds={props.disabledInstanceIds}
+-              selectableUnavailableInstanceIds={props.selectableUnavailableInstanceIds}
+-              getDisabledInstanceTooltip={props.getDisabledInstanceTooltip}
+-              messageResolver={m}
+-              onSelectInstance={props.onSelectInstance}
+-              setHoveredInstanceId={setHoveredInstanceId}
+-            />
++          {instanceEntries.map((entry, entryIndex) => (
++            <Fragment key={entry.instanceId}>
++              {entryIndex === liveEntries.length && entryIndex > 0 ? (
++                <div className="border-b border-border/70" aria-hidden="true" />
++              ) : null}
++              <ModelPickerSidebarItem
++                entry={entry}
++                instanceEntries={props.instanceEntries}
++                badgeText={badgeLetters[entryIndex]}
++                now={now}
++                selected={props.selectedInstanceId === entry.instanceId}
++                hovered={hoveredInstanceId === entry.instanceId}
++                disabledInstanceIds={props.disabledInstanceIds}
++                selectableUnavailableInstanceIds={props.selectableUnavailableInstanceIds}
++                getDisabledInstanceTooltip={props.getDisabledInstanceTooltip}
++                messageResolver={m}
++                onSelectInstance={props.onSelectInstance}
++                setHoveredInstanceId={setHoveredInstanceId}
++              />
++            </Fragment>
+           ))}
          </div>
+       </div>
 diff --git a/apps/web/src/components/chat/ProviderInstanceIcon.tsx b/apps/web/src/components/chat/ProviderInstanceIcon.tsx
 index e7e3253d2c4fe11234153583d50508a6bccfcd2b..a1b6ff017967310d49236cec21902beefa4d44a9 100644
 --- a/apps/web/src/components/chat/ProviderInstanceIcon.tsx
@@ -8274,10 +8287,10 @@ index e7e3253d2c4fe11234153583d50508a6bccfcd2b..a1b6ff017967310d49236cec21902bee
        ) : null}
      </span>
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index 0be1b2cb3a127fe1a4ee5fb244e85c5018d154e3..5a8952bc284d44bc93fab9945007054c037cb825 100644
+index 704a95830129d81aecce23496af129170d341c58..ddd175cc828853a0ab24c2b16c1e8087abdb7919 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-@@ -129,6 +129,8 @@ import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
+@@ -133,6 +133,8 @@ import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
  import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
  import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
  import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
@@ -8286,16 +8299,16 @@ index 0be1b2cb3a127fe1a4ee5fb244e85c5018d154e3..5a8952bc284d44bc93fab9945007054c
  import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
  import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
  import { InlineButton } from "../ui/button";
-@@ -606,6 +608,8 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className:
+@@ -648,6 +650,8 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className:
  
  type SidebarThreadRowProps = {
    thread: SidebarThreadSummary;
 +  /** Tessaya: a live session running now (P5), decided once for the whole list. */
 +  batonLive?: boolean;
    // "folder" is a one-line row inside a boring sidebar project folder;
-   // "folder-multiline" adds the card's environment and PR line under it.
+   // "folder-multiline" adds the card's top and bottom line items under it.
    variant: "card" | "slim" | "folder" | "folder-multiline";
-@@ -1141,7 +1145,11 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
+@@ -1245,7 +1249,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        )}
        dir={textDirection(thread.title)}
      >
@@ -8308,27 +8321,29 @@ index 0be1b2cb3a127fe1a4ee5fb244e85c5018d154e3..5a8952bc284d44bc93fab9945007054c
        {isRegeneratingTitle ? (
          <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
        ) : null}
-@@ -1318,6 +1326,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
-         aria-hidden
-         className="pointer-events-none ml-auto inline-flex shrink-0 items-center gap-1"
-       >
-+        <TessayaLiveBadge live={props.batonLive === true} />
-         <SidebarProviderStack
-           thread={thread}
-           providerEntryByInstanceId={props.providerEntryByInstanceId}
-@@ -1327,6 +1336,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
-   );
-   const titleLineIcons = metaLineEmpty ? (
-     <span aria-hidden className="inline-flex shrink-0 items-center gap-1">
+@@ -1461,10 +1469,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+     <MiddleTruncate value={checkoutThread.branch} showTitle={false} />
+   ) : null;
+   const providerIcon = (
+-    <SidebarProviderStack
+-      thread={thread}
+-      providerEntryByInstanceId={props.providerEntryByInstanceId}
+-    />
++    <>
 +      <TessayaLiveBadge live={props.batonLive === true} />
-       <SidebarProviderStack
-         thread={thread}
-         providerEntryByInstanceId={props.providerEntryByInstanceId}
++      <SidebarProviderStack
++        thread={thread}
++        providerEntryByInstanceId={props.providerEntryByInstanceId}
++      />
++    </>
+   );
+   const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
+   const runningSubagents = thread.pendingBackgroundTasks.filter(
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
-index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653c293bdbd 100644
+index 50c7f0e6484e2ea8c781ddd155b362558fbb0c29..8e968f16b28a68d2511c67e2b887207f5a14dd40 100644
 --- a/apps/web/src/routes/__root.tsx
 +++ b/apps/web/src/routes/__root.tsx
-@@ -22,6 +22,7 @@ import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
+@@ -23,6 +23,7 @@ import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog"
  import { UseInAnotherAppDialogHost } from "../components/mcp/UseInAnotherAppDialog";
  import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
  import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
@@ -8336,7 +8351,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653
  import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
  import { DevReplayHost } from "../components/DevReplayHost";
  import { FirstRunGate } from "../components/onboarding/FirstRunGate";
-@@ -29,6 +30,9 @@ import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDi
+@@ -30,6 +31,9 @@ import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDi
  import { RelayClientInstallDialog } from "../components/cloud/RelayClientInstallDialog";
  import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
  import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
@@ -8346,7 +8361,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653
  import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
  import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
  import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
-@@ -163,6 +167,8 @@ function RootRouteBranch() {
+@@ -164,6 +168,8 @@ function RootRouteBranch() {
    // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
    const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
    if (pathname === "/welcome" && !returningFromWelcome) setReturningFromWelcome(true);
@@ -8355,7 +8370,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653
    const hostedPromptLinkLanding = useHostedPromptLinkLanding(
      authGateState.status === "hosted-static",
    );
-@@ -187,6 +193,8 @@ function RootRouteBranch() {
+@@ -188,6 +194,8 @@ function RootRouteBranch() {
    if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
      return <Outlet />;
    }
@@ -8364,7 +8379,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653
  
    // Settings can reopen /welcome mid-session, so it mounts everything the app does except the
    // first-run gate and the event router, whose first navigation would leave the page.
-@@ -202,7 +210,8 @@ function RootRouteBranch() {
+@@ -203,7 +211,8 @@ function RootRouteBranch() {
        <RelayClientInstallDialog />
        <ConnectOnboardingDialog />
        <SshPasswordPromptDialog />
@@ -8374,7 +8389,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653
        <ReopenClosedViewShortcut />
        <ConfirmDialogHost />
        <WorktreeLayoutApprovalDialogHost />
-@@ -213,6 +222,7 @@ function RootRouteBranch() {
+@@ -215,6 +224,7 @@ function RootRouteBranch() {
        <AddProjectToMachineDialogHost />
        <UseInAnotherAppDialogHost />
        {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
@@ -8383,7 +8398,7 @@ index 4ddab939ab7d3cb6fc20ac314a3bc367ec34f989..d64bff3809978cc8d64e86dca1742653
    );
    const appShell = (
 diff --git a/packages/client-runtime/src/state/providerInstanceDisplay.test.ts b/packages/client-runtime/src/state/providerInstanceDisplay.test.ts
-index 161e6113c03bd9082383963155720bfab05b4de5..5674623b42d73acd3fc102e326013a2c3eca2cfd 100644
+index 22400bdae4c6493b793f4cca7ea18ecced998021..314bfa949ad90d6e4517c2bc91e4d566e72c02f9 100644
 --- a/packages/client-runtime/src/state/providerInstanceDisplay.test.ts
 +++ b/packages/client-runtime/src/state/providerInstanceDisplay.test.ts
 @@ -2,6 +2,7 @@ import { ProviderDriverKind } from "@t3tools/contracts";
@@ -8394,7 +8409,7 @@ index 161e6113c03bd9082383963155720bfab05b4de5..5674623b42d73acd3fc102e326013a2c
    normalizeProviderAccentColor,
    providerAccentForegroundColor,
    providerInstanceInitials,
-@@ -88,3 +89,25 @@ describe("shouldShowInstanceBadge", () => {
+@@ -98,3 +99,25 @@ describe("shouldShowInstanceBadge", () => {
      expect(shouldShowInstanceBadge(disabled, [disabled])).toBe(false);
    });
  });
@@ -8421,10 +8436,10 @@ index 161e6113c03bd9082383963155720bfab05b4de5..5674623b42d73acd3fc102e326013a2c
 +  });
 +});
 diff --git a/packages/client-runtime/src/state/providerInstanceDisplay.ts b/packages/client-runtime/src/state/providerInstanceDisplay.ts
-index ba090beb3fd369c508c6894310ebdb32b237172e..4b1e3ed31c66146d9eeb3547abf48c114c7ac30a 100644
+index adacb733b460ba144539c561e309c682156cd70c..fb058c371755ae7c890cb970f21dad33a7ac2b0b 100644
 --- a/packages/client-runtime/src/state/providerInstanceDisplay.ts
 +++ b/packages/client-runtime/src/state/providerInstanceDisplay.ts
-@@ -46,6 +46,28 @@ export function providerInstanceInitials(label: string): string {
+@@ -49,6 +49,28 @@ export function providerInstanceInitials(label: string): string {
      .join("");
  }
  

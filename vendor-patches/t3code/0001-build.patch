@@ -17,7 +17,7 @@ index 1637f475fbbd0718954fe0f6981e71bb616b6bbd..67ffeca1059fde23fc660f3b851ed5ac
 +# An internal build stages an owner-only persona layer here; it is never committed.
 +apps/desktop/persona-layers/
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index 92a67f29471e23b1adeb764060f7874df2efd15f..59663f2ee3809daf9a323db7262ead8499ab5d34 100644
+index 0a3285108ce9be0140efc2e6f3e8345886d49dc9..c17ec3e5606018af437330269e9880ac7e76bbae 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -21,6 +21,9 @@
@@ -39,10 +39,10 @@ index 92a67f29471e23b1adeb764060f7874df2efd15f..59663f2ee3809daf9a323db7262ead84
      "react-grab": "^0.1.32",
      "tldts": "catalog:"
 diff --git a/apps/desktop/resources/installer.nsh b/apps/desktop/resources/installer.nsh
-index 7f277fdcbf9c294049c9b981bd4de697ee3bc353..06c264c558f3b638ef723cc68a82f78afba301d2 100644
+index 5cd65ec710ad5bd8937f2202d3d53336cfbcd569..a6eb4c678d429237f4fba0e5775b24eef96b96b6 100644
 --- a/apps/desktop/resources/installer.nsh
 +++ b/apps/desktop/resources/installer.nsh
-@@ -31,6 +31,17 @@
+@@ -35,6 +35,17 @@
  !macroend
  
  !macro customInstall
@@ -102,7 +102,7 @@ index 4866dd32d08f9c244ec848d6d4751162a89ff78c..83712aa67979c53efc914c864ba5593e
    test: {
      // The Windows lane runs workspace suites concurrently; filesystem-heavy
 diff --git a/apps/mobile/package.json b/apps/mobile/package.json
-index 8bef7492c5b0f84e6b8f4fe81f8b6b6ffb0b5aa8..276d0094ef9a642a1df2055359c4d5b0b41b8204 100644
+index 01a10bdbea5bbb2f002ec3cee9e4ef118c3a9749..6e9548512787026521082ef3ec0acb7cd5b283e1 100644
 --- a/apps/mobile/package.json
 +++ b/apps/mobile/package.json
 @@ -79,6 +79,8 @@
@@ -146,7 +146,7 @@ index 8bef7492c5b0f84e6b8f4fe81f8b6b6ffb0b5aa8..276d0094ef9a642a1df2055359c4d5b0
      "react-dom": "catalog:",
      "react-native": "0.88.1",
 +    "react-native-ble-plx": "3.5.1",
-     "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-t3.19-3757a449.tgz",
+     "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-t3.19-9a8bc858.tgz",
      "react-native-gesture-handler": "~3.5.0",
      "react-native-image-viewing": "^0.2.2",
      "react-native-keyboard-controller": "1.23.0",
@@ -155,10 +155,10 @@ index 8bef7492c5b0f84e6b8f4fe81f8b6b6ffb0b5aa8..276d0094ef9a642a1df2055359c4d5b0
      "react-native-pdf-jsi": "6.1.0",
      "react-native-reanimated": "4.8.0",
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 033a4e5dd726ab0014d36030f366d45d4458da8e..49ff10e8da60755f2ac7939c42332e84f2c32e05 100644
+index 9d205a2d81bfaa091b315528ac90a843b86ccf7d..b1c99548d0e03f6fd00b3f3736f32fd840ecb36e 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
-@@ -62,17 +62,21 @@
+@@ -63,18 +63,22 @@
      "@t3tools/source-control-github": "workspace:*",
      "@t3tools/source-control-gitlab": "workspace:*",
      "@t3tools/source-control-tanstack-source": "workspace:*",
@@ -166,6 +166,7 @@ index 033a4e5dd726ab0014d36030f366d45d4458da8e..49ff10e8da60755f2ac7939c42332e84
 +    "@t3tools/tessaya-shared": "workspace:*",
 +    "@t3tools/tessaya-voice": "workspace:*",
      "character-entities": "2.0.2",
+     "character-entities-legacy": "3.0.0",
      "diff": "8.0.3",
      "effect": "catalog:",
      "ffi-rs": "1.3.2",
@@ -182,7 +183,7 @@ index 033a4e5dd726ab0014d36030f366d45d4458da8e..49ff10e8da60755f2ac7939c42332e84
      "yaml": "catalog:",
      "yauzl": "^3.4.0",
 diff --git a/apps/server/vite.config.ts b/apps/server/vite.config.ts
-index 2bec8830d86c51b2fff6883b2e8d232741fa8800..a34dcdac4c95ad76f272610ad2f7e91a44e69336 100644
+index f8969481c3b200a37768b65e97909b0480e60782..13e6dae99951e35d57a3e322ccd7c793932dfb19 100644
 --- a/apps/server/vite.config.ts
 +++ b/apps/server/vite.config.ts
 @@ -1,4 +1,6 @@
@@ -219,10 +220,10 @@ index 2bec8830d86c51b2fff6883b2e8d232741fa8800..a34dcdac4c95ad76f272610ad2f7e91a
          __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
          __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index b659755c899bd98db4c6d532d5c9ff902abb8932..80332c295b1e3a6cac136bc954cd928e8e99cec0 100644
+index b4f9e912b7be316d8a5e679875be2fe3562de8e5..e3f18da93ed08bd6b5e35c4b17170c84e031b394 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
-@@ -35,12 +35,16 @@
+@@ -36,12 +36,16 @@
      "@pierre/diffs": "catalog:",
      "@pierre/trees": "catalog:",
      "@pierre/words": "file:deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz",
@@ -239,7 +240,7 @@ index b659755c899bd98db4c6d532d5c9ff902abb8932..80332c295b1e3a6cac136bc954cd928e
      "@tanstack/react-pacer": "^0.19.4",
      "@tanstack/react-router": "^1.160.2",
      "@tiptap/core": "^3.31.3",
-@@ -83,6 +87,8 @@
+@@ -86,6 +90,8 @@
      "saxes": "6.0.0",
      "sql.js": "1.15.0",
      "tailwind-merge": "^3.4.0",
@@ -248,7 +249,7 @@ index b659755c899bd98db4c6d532d5c9ff902abb8932..80332c295b1e3a6cac136bc954cd928e
      "tiff": "7.1.3",
      "use-sync-external-store": "^1.6.0",
      "zustand": "^5.0.11"
-@@ -99,6 +105,7 @@
+@@ -102,6 +108,7 @@
      "@types/react": "catalog:",
      "@types/react-dom": "catalog:",
      "@types/sql.js": "1.4.11",
@@ -331,7 +332,7 @@ index 21f022a680466bb95e149436f070cafd284207e8..24813624d2ebb92a2950209b50756170
    "dependencies": {
      "@effect/platform-node": "catalog:",
 diff --git a/knip.jsonc b/knip.jsonc
-index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109dcee83df1 100644
+index 421f1b2a549dcee73519a7344472d8213db50c35..c0db0fa61de0ba5e021543c9cfb62fb4509b36aa 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
 @@ -45,6 +45,9 @@
@@ -344,9 +345,9 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109d
        ],
        "ignoreDependencies": ["esbuild"],
        // The `t3` npm package's files: copied into the package, never imported.
-@@ -59,36 +62,57 @@
+@@ -58,36 +61,57 @@
+         "src/bin.ts!",
          "src/claude-history-worker.ts!",
-         "src/process-launcher.ts!",
          "scripts/cli.ts",
 +        // Baton's proofs run by hand against a live server.
 +        "scripts/baton-*.ts",
@@ -403,7 +404,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109d
          "src/boot.ts!",
          "src/compileCache.ts!",
          "src/serverCompileCache.ts!",
-@@ -101,7 +125,8 @@
+@@ -100,7 +124,8 @@
        ],
        // The injected runtime resolves Playwright by string; release tooling runs
        // electron-builder from this workspace, outside its package scripts.
@@ -413,7 +414,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109d
      },
      "apps/web": {
        // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
-@@ -110,13 +135,27 @@
+@@ -109,13 +134,27 @@
        // UI component modules are copied and adapted as cohesive sets. Keep their
        // named subcomponents even before they have callers; the file audit still
        // reports an entire component module when nothing imports it.
@@ -442,7 +443,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109d
        // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
        "entry": [
          "index.ts!",
-@@ -125,6 +164,8 @@
+@@ -124,6 +163,8 @@
          "scripts/generate-device-stream.mts",
          "src/features/devices/device-stream.browser.ts!",
          "src/features/browser/preview-stream.browser.ts!",
@@ -451,7 +452,7 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109d
        ],
        // Fonts are configured as asset paths; Expo autolinks the native packages.
        "ignoreDependencies": [
-@@ -162,6 +203,19 @@
+@@ -161,6 +202,19 @@
        // These workspace packages are private to this monorepo.
        "includeEntryExports": true,
      },
@@ -472,17 +473,17 @@ index dafe7ba4fd21e86dc9116f40431825aa0fc3ea06..0720ec40c0b8311e27e853ac9c42109d
        "includeEntryExports": true,
        "entry": ["test/fixtures/*.ts"],
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index 38b1e6bf2b72c8f5cdd46246562ada3417b83443..aa748253691f4c0488607380a36d7f95d549ffa1 100644
+index b1c38e118cd215d41f286fb72f761a4cddc1b741..0191ea7e444aac53b8f3e56cfa0431a7782e8dc4 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
-@@ -693,6 +693,7 @@
+@@ -705,6 +705,7 @@
      "@t3tools/shared": "workspace:*",
      "@t3tools/source-control-core": "workspace:*",
      "@t3tools/source-control-definitions": "workspace:*",
 +    "@t3tools/tessaya-contracts": "workspace:*",
+     "@zip.js/zip.js": "2.25.0",
      "effect": "catalog:",
      "gt-i18n": "1.0.40",
-     "jszip": "3.10.1",
 diff --git a/packages/shared/src/t3ProjectFile.ts b/packages/shared/src/t3ProjectFile.ts
 index 910e78420f46d1656291fd35d726c14381c46582..65144e632ca6ef44c4a15b2e3194b62c8eab6cf3 100644
 --- a/packages/shared/src/t3ProjectFile.ts
@@ -496,7 +497,7 @@ index 910e78420f46d1656291fd35d726c14381c46582..65144e632ca6ef44c4a15b2e3194b62c
    const document = Schema.toJsonSchemaDocument(T3ProjectFile, { onExcessProperty: "error" });
    const jsonSchema: Record<string, unknown> = {
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index eca09cf47a865dc17c3288180263f6f6192d728f..b38a1d3309e076abff542860a08e5b0919664c1d 100644
+index e2011db8902c1cdfc1f629cc4610bc7198040884..98e98562b698402ee04df162770ee345371704fe 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
 @@ -21,6 +21,8 @@ allowBuilds:
@@ -507,16 +508,16 @@ index eca09cf47a865dc17c3288180263f6f6192d728f..b38a1d3309e076abff542860a08e5b09
 +  onnxruntime-node: false
    # Ships N-API prebuilds; its install script only rebuilds from source.
    objc-js: false
-   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.19-3757a449.tgz": true
-@@ -111,6 +113,7 @@ overrides:
+   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.19-9a8bc858.tgz": true
+@@ -114,6 +116,7 @@ overrides:
    mdast-util-to-hast: 13.2.1
    alchemy: "catalog:"
    expo-audio: 58.0.12
 +  onnxruntime-react-native: 1.24.3
    expo-network: 58.0.5
    "@clerk/expo-native-components": 0.4.8
-   "@cursor/sdk": 1.5.0
-@@ -241,9 +244,12 @@ patchedDependencies:
+   "@cursor/sdk": 1.5.2
+@@ -246,9 +249,12 @@ patchedDependencies:
    micromark@4.0.2: patches/micromark@4.0.2.patch
    mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
    expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
@@ -527,7 +528,7 @@ index eca09cf47a865dc17c3288180263f6f6192d728f..b38a1d3309e076abff542860a08e5b09
    "@clerk/expo-native-components@0.4.8": patches/@clerk__expo-native-components@0.4.8.patch
 +  "@clerk/electron@0.1.20": patches/clerk-electron-webview-guest.patch
    "@alchemy.run/test@2.0.0-beta.85": patches/@alchemy.run__test@2.0.0-beta.85.patch
-   "@effect/vitest@4.1.5": patches/@effect__vitest@4.1.5.patch
+   "@effect/vitest@4.1.6": patches/@effect__vitest@4.1.6.patch
    expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
 diff --git a/scripts/build-cli-archive.ts b/scripts/build-cli-archive.ts
 index d55d8799f6c95a615324b914646b27d78ee755c3..75a20fc13d24c8d041cfa506e012d4aa02dfffc4 100644
@@ -585,7 +586,7 @@ index d55d8799f6c95a615324b914646b27d78ee755c3..75a20fc13d24c8d041cfa506e012d4aa
      repoRoot,
      stageDir: contentDir,
 diff --git a/scripts/build-desktop-artifact.test.ts b/scripts/build-desktop-artifact.test.ts
-index 69520b75fb4e451c3ea766254eba9db8c96b2e9b..e2b9e633979a87ba5c7eda2e025b80c170c4a178 100644
+index d9a8ab2ac95eb5597f4f6aa60ed216f2a9d87f0b..35e4ac5c7c3e21a6a8fc107c40662bb6c66ba905 100644
 --- a/scripts/build-desktop-artifact.test.ts
 +++ b/scripts/build-desktop-artifact.test.ts
 @@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
@@ -646,7 +647,7 @@ index 69520b75fb4e451c3ea766254eba9db8c96b2e9b..e2b9e633979a87ba5c7eda2e025b80c1
    yield* fs.makeDirectory(path.join(resourcesDir, "resource-monitor"), { recursive: true });
    yield* fs.copyFile(generatedAsarPath, path.join(resourcesDir, WINDOWS_SERVER_ASAR_RESOURCE));
    if (input.copyUnpackedNatives) {
-@@ -1395,6 +1430,105 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+@@ -1426,6 +1461,105 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
          assert.deepStrictEqual(resourceMonitorError.missingFiles, [
            "resource-monitor/t3-resource-monitor.exe",
          ]);
@@ -752,7 +753,7 @@ index 69520b75fb4e451c3ea766254eba9db8c96b2e9b..e2b9e633979a87ba5c7eda2e025b80c1
        }),
      ),
    );
-@@ -2009,3 +2143,29 @@ it.effect.skipIf(!symlinksSupported)("preserves relative links when replacing di
+@@ -2040,3 +2174,29 @@ it.effect.skipIf(!symlinksSupported)("preserves relative links when replacing di
      assert.equal(yield* fs.readFileString(path.join(output, app, "Current")), "rebuilt-app");
    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
  );
@@ -783,7 +784,7 @@ index 69520b75fb4e451c3ea766254eba9db8c96b2e9b..e2b9e633979a87ba5c7eda2e025b80c1
 +  );
 +});
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index b6bb677fb41b2c5bcc6d1527e970df8a3fdfe224..a5ea9f9265d4a42d476e61b63327a8e2b4eb5359 100644
+index 860be1f5c646b315a0af73ad2e259b59bd835716..4d7e82dcf6ccdf5e4b84fabd4798980f9ee4fdd9 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -15,6 +15,7 @@ import {
@@ -1141,7 +1142,7 @@ index b6bb677fb41b2c5bcc6d1527e970df8a3fdfe224..a5ea9f9265d4a42d476e61b63327a8e2
      ],
      directories: {
        buildResources: "apps/desktop/resources",
-@@ -3214,6 +3490,19 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
+@@ -3222,6 +3498,19 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
      }),
      { label: "vp install --prod (server sidecar)", verbose: input.verbose },
    );
@@ -1161,7 +1162,7 @@ index b6bb677fb41b2c5bcc6d1527e970df8a3fdfe224..a5ea9f9265d4a42d476e61b63327a8e2
  
    yield* Effect.log("[desktop-artifact] Packing server.asar...");
    yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
-@@ -3477,6 +3766,78 @@ export const validateWindowsPackagedPayload = Effect.fn(
+@@ -3485,6 +3774,78 @@ export const validateWindowsPackagedPayload = Effect.fn(
      });
    }
  
@@ -1240,7 +1241,7 @@ index b6bb677fb41b2c5bcc6d1527e970df8a3fdfe224..a5ea9f9265d4a42d476e61b63327a8e2
    const wslArchivePath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_NAME);
    const wslArchiveHashPath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_HASH_NAME);
    const [hasWslArchive, hasWslArchiveHash] = yield* Effect.all([
-@@ -3867,6 +4228,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -3875,6 +4236,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
      arch: options.arch,
      verbose: options.verbose,
    });
@@ -1254,7 +1255,7 @@ index b6bb677fb41b2c5bcc6d1527e970df8a3fdfe224..a5ea9f9265d4a42d476e61b63327a8e2
    if (options.platform === "linux") {
      for (const backend of ["kde", "hyprland"] as const)
        yield* stageLinuxCaptureHelper({
-@@ -3906,6 +4274,25 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -3914,6 +4282,25 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
    // electron-builder is filtering out stageResourcesDir directory in the AppImage for production
    const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
    yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
@@ -1281,7 +1282,7 @@ index b6bb677fb41b2c5bcc6d1527e970df8a3fdfe224..a5ea9f9265d4a42d476e61b63327a8e2
    const configuredMacPasskeySigning =
      options.platform === "mac" && options.signed
 diff --git a/scripts/check-changed.test.ts b/scripts/check-changed.test.ts
-index 5874eef8de5159e88a263f2faef14f49d31f6a86..c24a27be2467d8c0befd82340e2ce66ff1c4f062 100644
+index a2ab27f9dcd08fbeaa83db9e80893270a25c9c87..6cf23198407c9bdc584b14b554cb039f4ea950ad 100644
 --- a/scripts/check-changed.test.ts
 +++ b/scripts/check-changed.test.ts
 @@ -19,6 +19,7 @@ import {
@@ -1322,10 +1323,10 @@ index 5874eef8de5159e88a263f2faef14f49d31f6a86..c24a27be2467d8c0befd82340e2ce66f
    write(".gitignore", "node_modules/\nrecords/\n");
    write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
 +  write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
-   write(
-     "package.json",
-     JSON.stringify({
-@@ -408,7 +428,7 @@ function launcherFixture() {
+   write("package.json", JSON.stringify({ type: "module" }));
+   write("packages/example/package.json", JSON.stringify({ name: "example" }));
+   const source = "packages/example/space & (draft) %PATH% ! 研究.ts";
+@@ -399,7 +419,7 @@ function launcherFixture() {
      import fs from 'node:fs';
      import path from 'node:path';
      const args = process.argv.slice(2);
@@ -1334,7 +1335,7 @@ index 5874eef8de5159e88a263f2faef14f49d31f6a86..c24a27be2467d8c0befd82340e2ce66f
      console.log('fixture stdout: ' + args[0]);
      console.error('fixture stderr: ' + args[0]);
      process.exit(args[0] === process.env.FAIL_STEP ? 23 : 0);
-@@ -461,7 +481,7 @@ function launcherFixture() {
+@@ -452,7 +472,7 @@ function launcherFixture() {
          env: { ...env, TEMP: NodeOS.tmpdir(), RECORDS: records, FAIL_STEP: failStep },
        });
      },
@@ -1343,7 +1344,7 @@ index 5874eef8de5159e88a263f2faef14f49d31f6a86..c24a27be2467d8c0befd82340e2ce66f
        NodeFS.readdirSync(records).map((file) =>
          JSON.parse(NodeFS.readFileSync(NodePath.join(records, file), "utf8")),
        ),
-@@ -477,7 +497,7 @@ it("checks changed source paths through the Windows launcher", () => {
+@@ -468,7 +488,7 @@ it("checks changed source paths through the Windows launcher", () => {
    const result = project.run();
    expect(result.status, result.stdout + result.stderr).toBe(0);
    const calls = project.calls();
@@ -1352,7 +1353,7 @@ index 5874eef8de5159e88a263f2faef14f49d31f6a86..c24a27be2467d8c0befd82340e2ce66f
      args: ["lint", "--no-error-on-unmatched-pattern", project.source],
      cwd: project.root,
    });
-@@ -521,6 +541,8 @@ it.each(["install", "lint"])("reports a failing %s step with its output", (step)
+@@ -510,6 +530,8 @@ it.each(["install", "lint"])("reports a failing %s step with its output", (step)
      "--ignore-scripts",
    ]);
    expect(install?.cwd).not.toBe(project.root);
@@ -1362,10 +1363,10 @@ index 5874eef8de5159e88a263f2faef14f49d31f6a86..c24a27be2467d8c0befd82340e2ce66f
    expect(result.stdout + result.stderr).toContain(`fixture stderr: ${step}`);
    expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  lint");
 diff --git a/scripts/check-changed.ts b/scripts/check-changed.ts
-index d5881661f4cdc0d0a7f5d8002a5ac6b95eed0899..6345aaeaa84684c34ce96e64020226f4682adf29 100644
+index 016106af4c85045d1eed65c5789e3c263685444e..1d0ed41c365bfd4c690b147fe519a555add831ba 100644
 --- a/scripts/check-changed.ts
 +++ b/scripts/check-changed.ts
-@@ -255,6 +255,23 @@ export const docReaderTests = (files: ReadonlyArray<string>) =>
+@@ -245,6 +245,23 @@ export const docReaderTests = (files: ReadonlyArray<string>) =>
      ? ["apps/server/src/cloud/ConnectReachability.test.ts"]
      : [];
  
@@ -1389,7 +1390,7 @@ index d5881661f4cdc0d0a7f5d8002a5ac6b95eed0899..6345aaeaa84684c34ce96e64020226f4
  const checkChanged = Effect.fn("checkChanged")(function* (input: {
    readonly ref: Option.Option<string>;
    readonly concurrency: Option.Option<number>;
-@@ -364,6 +381,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
+@@ -354,6 +371,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
      }
    }
    for (const test of docReaderTests(files)) tests.add(test);
@@ -1397,7 +1398,7 @@ index d5881661f4cdc0d0a7f5d8002a5ac6b95eed0899..6345aaeaa84684c34ce96e64020226f4
    // It reads files other than the ones beside it, so no changed file selects it.
    if (affected.includes("t3")) tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
    const { vitestTests, nodeTests } = splitTests(tests);
-@@ -480,7 +498,14 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
+@@ -455,7 +473,14 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
            if (yield* fs.exists(inRoot(manifest))) yield* copy(manifest);
          }
        }
@@ -1522,7 +1523,7 @@ index 61307d2992e025a13693a423d81907bc2d645487..3552cff95908c0faefda81e458c9fb80
 +  "exclude": ["tessaya/**"]
  }
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 3f5ed2ff2c4de8646ee8914184d98d8d4847df3c..98ea6ff428c57af31a513743c4e3ee5711e39c4f 100644
+index 527dfb6666baf03156f24cf249c1890ba6e84840..4909350052723fe0f76ffb3db71fe4849d570e5b 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
 @@ -256,6 +256,30 @@

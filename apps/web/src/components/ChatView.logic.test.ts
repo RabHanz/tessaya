@@ -5,7 +5,11 @@ import {
   environmentContextReference,
   threadContextReference,
 } from "../lib/composerContextRecords";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+import {
+  formatComposerContextReference,
+  threadContextRecord,
+  toKindScopedComposerContextId,
+} from "@t3tools/shared/composerContextReferences";
 import {
   prepareRevertedMessageAttachments,
   boundAttachmentIds,
@@ -72,7 +76,6 @@ import {
   createLocalDispatchSnapshot,
   deriveCommittedServerUserMessageIds,
   deriveComposerSendState,
-  relinkRewoundAttachmentReferences,
   deriveLockedProvider,
   hasCompactableConversation,
   hasServerAcknowledgedLocalDispatch,
@@ -162,63 +165,6 @@ describe("deriveComposerSendState", () => {
     });
 
     expect(state.unattachedLabels).toEqual(["image.png", "notes.txt"]);
-  });
-
-  it("relinks a rewound message's two image.png chips by attachment, not by name", () => {
-    const record = (contextId: string, attachmentId: string) => ({
-      version: 1 as const,
-      kind: "image" as const,
-      contextId: contextId as never,
-      label: "image.png",
-      attachmentId,
-      name: "image.png",
-      mimeType: "image/png",
-      sizeBytes: 4,
-    });
-    const image = (id: string) => ({
-      type: "image" as const,
-      id,
-      name: "image.png",
-      mimeType: "image/png",
-      sizeBytes: 4,
-    });
-    const text =
-      "second ![image.png](t3-context://v1/image/image_b) first ![image.png](t3-context://v1/image/image_a)";
-    const message = {
-      text,
-      context: {
-        version: 1 as const,
-        records: [record("image_a", "srv-a"), record("image_b", "srv-b")],
-      },
-      attachments: [image("srv-a"), image("srv-b")],
-    };
-    const restored = [
-      { type: "image" as const, id: "new-a", name: "image.png" },
-      { type: "image" as const, id: "new-b", name: "image.png" },
-    ];
-    // An earlier chip in the draft with the same name keeps its own id.
-    const stray = "![image.png](t3-context://v1/image/image_stray) ";
-    const prompt = relinkRewoundAttachmentReferences(stray + text, message, restored);
-
-    expect(prompt).toBe(
-      `${stray}second ![image.png](t3-context://v1/image/image_new-b) first ![image.png](t3-context://v1/image/image_new-a)`,
-    );
-    const state = deriveComposerSendState({
-      prompt,
-      imageCount: 2,
-      attachments: restored,
-      terminalContexts: [],
-    });
-    // The stray chip has no attachment, so the guard still names it.
-    expect(state.unattachedLabels).toEqual(["image.png"]);
-    expect(
-      deriveComposerSendState({
-        prompt: prompt.slice(stray.length),
-        imageCount: 2,
-        attachments: restored,
-        terminalContexts: [],
-      }).unattachedLabels,
-    ).toEqual([]);
   });
 });
 
@@ -1081,6 +1027,83 @@ describe("waitForRevertedMessage", () => {
       threadContexts: [drafted, mentioned],
       environmentContexts: [machine],
     });
+  });
+
+  it("restores the rewound message's inline image chip pointing at the restored image", async () => {
+    const { state, projection } = projectionAtom();
+    vi.spyOn(session, "readPreparedConnection").mockReturnValue({
+      httpBaseUrl: "http://localhost",
+    } as never);
+    using _fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
+    useComposerDraftStore.setState({ draftsByThreadKey: {}, draftThreadsByThreadKey: {} });
+    const record = {
+      version: 1 as const,
+      kind: "image" as const,
+      contextId: toKindScopedComposerContextId("image", "draft-image"),
+      label: "red.png",
+      attachmentId: "sent-image",
+      name: "red.png",
+      mimeType: "image/png",
+      sizeBytes: 3,
+    };
+    const result = await rewindToMessage({
+      message: {
+        id: messageId,
+        role: "user",
+        runId: projection.messages[0]!.runId,
+        streaming: false,
+        createdAt: "2026-03-29T00:00:10.000Z",
+        updatedAt: "2026-03-29T00:00:10.000Z",
+        text: `Look at this image ${formatComposerContextReference(record)} and describe it`,
+        attachments: [
+          {
+            type: "image",
+            id: "sent-image",
+            name: "red.png",
+            mimeType: "image/png",
+            sizeBytes: 3,
+          },
+        ],
+        context: { version: 1, records: [record] },
+      },
+      environmentId: threadRef.environmentId,
+      routeThreadRef: threadRef,
+      threadId: threadRef.threadId,
+      turnCount: 1,
+      restoreFiles: false,
+      checkpoint: undefined,
+      draftTarget: threadRef,
+      composerHasPendingAttachments: false,
+      createAssetUrl: async () =>
+        AsyncResult.success({ relativeUrl: "/attachment/red.png", expiresAt: 0 }),
+      revertThreadCheckpoint: async () => {
+        appAtomRegistry.set(state, {
+          data: Option.some({
+            ...projection,
+            providerThreads: projection.providerThreads.map((providerThread) => ({
+              ...providerThread,
+              lastRunOrdinal: 1,
+            })),
+            runs: projection.runs.map((run) =>
+              run.ordinal > 1 ? { ...run, status: "rolled_back" as const } : run,
+            ),
+          }),
+        });
+        return AsyncResult.success(undefined);
+      },
+    });
+
+    const draft = useComposerDraftStore.getState().getComposerDraft(threadRef)!;
+    const [image] = draft.images;
+    const prompt = `Look at this image ${formatComposerContextReference({
+      kind: "image",
+      contextId: toKindScopedComposerContextId("image", image!.id),
+      label: "red.png",
+    })} and describe it`;
+    expect(result).toEqual({ error: null, prompt });
+    expect(draft.prompt).toBe(prompt);
   });
 
   it("rejects with the projected reason when the rollback fails for good", async () => {

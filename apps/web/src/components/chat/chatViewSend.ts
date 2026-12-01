@@ -46,10 +46,11 @@ import {
   readFileAsDataUrl,
   prepareRevertedMessageAttachments,
   waitForRevertedMessage,
-  relinkRewoundAttachmentReferences,
 } from "../ChatView.logic";
 import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
+import { fileContextReference, imageContextReference } from "../../lib/composerContextRecords";
+import { formatInlineContextReference } from "../../lib/composerContextReferences";
 
 // Kept per route so a send in flight, and the multiple-model selections, survive
 // ChatView remounting while the user navigates.
@@ -250,10 +251,9 @@ export async function rewindToMessage(input: {
         ),
       });
     }
-    const { prompt: recalledPrompt, mentions } = recallComposerMessage(message);
     const images: ComposerImageAttachment[] = [];
     const restoredFiles: ComposerFileAttachment[] = [];
-    const restored: Array<ComposerImageAttachment | ComposerFileAttachment> = [];
+    const chipsByAttachmentId = new Map<string, string>();
     files.forEach((file, index) => {
       const attachment = {
         id: randomUUID(),
@@ -262,22 +262,35 @@ export async function rewindToMessage(input: {
         sizeBytes: file.size,
         file,
       };
-      if (message.attachments?.[index]?.type === "image") {
+      const original = message.attachments?.[index];
+      let reference;
+      if (original?.type === "image") {
         const image = {
           ...attachment,
           type: "image" as const,
           previewUrl: URL.createObjectURL(file),
         };
         images.push(image);
-        restored.push(image);
+        reference = imageContextReference(image);
       } else {
         const restoredFile = { ...attachment, type: "file" as const };
         restoredFiles.push(restoredFile);
-        restored.push(restoredFile);
+        reference = fileContextReference(restoredFile);
       }
+      if (original) chipsByAttachmentId.set(original.id, formatInlineContextReference(reference));
     });
+    // The sent text names attachments by their old chip ids; point those chips at the copies.
+    const attachmentChips = new Map(
+      (message.context?.records ?? []).flatMap((record) => {
+        const chip =
+          (record.kind === "image" || record.kind === "file") && "attachmentId" in record
+            ? chipsByAttachmentId.get(record.attachmentId)
+            : undefined;
+        return chip === undefined ? [] : [[record.contextId, chip] as const];
+      }),
+    );
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
-    const restoredPrompt = relinkRewoundAttachmentReferences(recalledPrompt, message, restored);
+    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message, attachmentChips);
     const nextPrompt =
       restoredPrompt.length === 0
         ? currentPrompt

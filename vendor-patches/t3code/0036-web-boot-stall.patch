@@ -51,6 +51,27 @@ index bf5b76f0dd1b7a4dd698ea943eaa0cc0520c2b82..75e671b24598801c5623c19aad69926f
  export const APP_STAGE_LABEL =
    injectedDesktopAppBranding?.stageLabel ??
    resolveWebAppStageLabel({
+diff --git a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
+index 5d1dc6a2611d74c9177864979017998e65d59af9..d15719c83a64cd25e9e7b511bd6c5f07106a4f74 100644
+--- a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
++++ b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
+@@ -73,6 +73,7 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
+   }),
+ }));
+ 
++import { APP_BASE_NAME } from "~/branding";
+ import { McpAppFrame } from "./McpAppFrame";
+ 
+ const nextInitializedFrom = () =>
+@@ -179,7 +180,7 @@ describe("McpAppFrame", () => {
+     await expect
+       .element(
+         screen.getByText(
+-          "The Demo app needs a newer T3 Code server on this environment. Update the server to use it.",
++          `The Demo app needs a newer ${APP_BASE_NAME} server on this environment. Update the server to use it.`,
+         ),
+       )
+       .toBeInTheDocument();
 diff --git a/apps/web/src/lib/bootError.test.ts b/apps/web/src/lib/bootError.test.ts
 index 60d655cccadc0e9bbe61fcfca9aaa26423de2f65..75709d4a878131f421150185f678bb53cc3e107d 100644
 --- a/apps/web/src/lib/bootError.test.ts
@@ -234,10 +255,10 @@ index d2852e2d70efb48f88fb15ecefa8915ea93a99d6..5c28330e94cc85fe0d8b901c54b00a61
        element("div", { id: "boot-error-command" }, [command, copyCommand]),
      ]),
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd6e696de1 100644
+index 690e7962101960cc573342a478715a82ebabe511..721be9bef45d9ca35e0e394473a379b61dcdc95d 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -18,7 +18,12 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
+@@ -19,7 +19,12 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
  import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
  import { tailwindPlugins } from "./vite/tailwind";
  import { warmBundledDevPlugin } from "./vite/warmBundledDev";
@@ -251,7 +272,7 @@ index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd
  
  const repoEnv = loadRepoEnv();
  Object.assign(process.env, repoEnv);
-@@ -260,7 +265,7 @@ function bootstrapTitlePlugin(): Plugin {
+@@ -274,7 +279,7 @@ function bootstrapTitlePlugin(): Plugin {
          hostedAppChannel: configuredHostedAppChannel,
          development,
        });
@@ -260,7 +281,7 @@ index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd
        return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
      },
    };
-@@ -295,6 +300,7 @@ export default defineConfig(({ command }) => {
+@@ -309,6 +314,7 @@ export default defineConfig(({ command }) => {
      plugins: [
        bootstrapTitlePlugin(),
        devCompressionPlugin(),
@@ -268,13 +289,15 @@ index c88106c8d56b7a8dfbf81258055292723967f57b..70387693a557a5896a50319f139d3cbd
        chunkCycleGuardPlugin(),
        builtDev
          ? undefined
-@@ -406,7 +412,26 @@ export default defineConfig(({ command }) => {
+@@ -421,8 +427,27 @@ export default defineConfig(({ command }) => {
        sourcemap: buildSourcemap,
        ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
        rolldownOptions: {
+-        input: ["index.html", "epub-preview.html"],
 +        // The light body as a fixed-name script, for owner-only layer pages that load only same-origin scripts.
 +        input: {
 +          index: new URL("./index.html", import.meta.url).pathname,
++          "epub-preview": new URL("./epub-preview.html", import.meta.url).pathname,
 +          "tessaya-body": new URL("./src/body/entry.ts", import.meta.url).pathname,
 +          "tessaya-playground": new URL("./src/body/playground.ts", import.meta.url).pathname,
 +        },

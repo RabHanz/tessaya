@@ -13,6 +13,7 @@ import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
 import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
 
+import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
@@ -100,6 +101,12 @@ const unitTestProject = {
   },
 } satisfies TestProjectInlineConfiguration;
 
+// Starting the browser project costs several seconds; skip whichever project
+// a run of named test files does not need.
+const namedTestFiles = await cliTestFiles();
+const namesBrowserTest = namedTestFiles?.some((file) => /\.browser\.test\.tsx?$/.test(file));
+const namesUnitTest = namedTestFiles?.some((file) => !/\.browser\.test\.tsx?$/.test(file));
+
 // Hash checkout paths to ports 20000-23999; Vitest's fixed port collides under inherited strictPort.
 // Stay below ephemeral ranges: Windows reserves Hyper-V/WSL blocks there and EACCES is not skipped.
 const browserTestApiPort = 20_000 + ((Hash.string(import.meta.dirname) >>> 0) % 4_000);
@@ -115,6 +122,12 @@ const browserTestProject = {
       "@pierre/diffs/ssr",
       "effect/testing",
       "saxes",
+      "@noble/ciphers/aes.js",
+      "@noble/hashes/hmac.js",
+      "@noble/hashes/legacy.js",
+      "@noble/hashes/pbkdf2.js",
+      "@noble/hashes/sha2.js",
+      "@noble/hashes/utils.js",
       "@betteroffice/docx/editor",
       "@betteroffice/docx/layout",
       "@betteroffice/docx/layout/render",
@@ -124,6 +137,7 @@ const browserTestProject = {
       "@betteroffice/xlsx",
       "@betteroffice/xlsx/headless",
       "fast-xml-parser",
+      "parse5",
       "entities",
       "dompurify",
       "heic-to/csp",
@@ -327,6 +341,7 @@ export default defineConfig(({ command }) => {
         "@pierre/diffs/edit",
         "@pierre/diffs/react",
         "@pierre/diffs/worker/worker.js",
+        "@t3tools/client-runtime > @zip.js/zip.js/index-native.cjs",
         "effect/Array",
         "effect/Order",
         "react-dom/client",
@@ -415,6 +430,7 @@ export default defineConfig(({ command }) => {
         // The light body as a fixed-name script, for owner-only layer pages that load only same-origin scripts.
         input: {
           index: new URL("./index.html", import.meta.url).pathname,
+          "epub-preview": new URL("./epub-preview.html", import.meta.url).pathname,
           "tessaya-body": new URL("./src/body/entry.ts", import.meta.url).pathname,
           "tessaya-playground": new URL("./src/body/playground.ts", import.meta.url).pathname,
         },
@@ -442,7 +458,10 @@ export default defineConfig(({ command }) => {
     },
     worker: { format: "es" },
     test: {
-      projects: [defineProject(unitTestProject), defineProject(browserTestProject)],
+      projects: [
+        ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),
+        ...(namesBrowserTest === false ? [] : [defineProject(browserTestProject)]),
+      ],
     },
   };
 });

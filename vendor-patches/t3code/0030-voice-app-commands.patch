@@ -21,7 +21,7 @@ index d8a748b8797bb597e9ac1c9af0f927c3f50a87e0..ccdd9fc93a4f18af02f55e343414a82d
    }, [keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
  
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index b0b042f3a6cbbcb9c4dd7259fe121682a9f758c4..0d47fead49378366da039bc3b0123eb36d50e7ff 100644
+index 9f71f9003758e64d208bf1cce152218093d687c2..8d89c93819cf62b51bbba1bfa1c4736e2e2ae0e7 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -66,6 +66,7 @@ import {
@@ -32,7 +32,7 @@ index b0b042f3a6cbbcb9c4dd7259fe121682a9f758c4..0d47fead49378366da039bc3b0123eb3
    ChevronRightIcon,
    CornerLeftUpIcon,
    FileSearchIcon,
-@@ -118,7 +119,7 @@ import {
+@@ -119,7 +120,7 @@ import {
    copyPromptLink,
    promptLinkRepositoryOf,
  } from "./promptLinks/copyPromptLink";
@@ -41,7 +41,7 @@ index b0b042f3a6cbbcb9c4dd7259fe121682a9f758c4..0d47fead49378366da039bc3b0123eb3
  import { useStableCallback } from "../hooks/useStableCallback";
  import { readLocalApi } from "../localApi";
  import { configuredHostedAppUrl } from "../hostedPairing";
-@@ -285,6 +286,7 @@ import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindin
+@@ -286,6 +287,7 @@ import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindin
  import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
  import { Button } from "./ui/button";
  import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -49,7 +49,7 @@ index b0b042f3a6cbbcb9c4dd7259fe121682a9f758c4..0d47fead49378366da039bc3b0123eb3
  import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
  import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
  import type { ChatComposerHandle } from "./chat/ChatComposer";
-@@ -1593,32 +1595,13 @@ function OpenCommandPaletteDialog(props: {
+@@ -1651,32 +1653,13 @@ function OpenCommandPaletteDialog(props: {
        searchTerms: ["restart", "reset", "reload", "agent", "session", "skills", "plugins", "mcp"],
        title: gt("Restart agent session"),
        icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
@@ -89,7 +89,7 @@ index b0b042f3a6cbbcb9c4dd7259fe121682a9f758c4..0d47fead49378366da039bc3b0123eb3
      });
    }
  
-@@ -1813,6 +1796,24 @@ function OpenCommandPaletteDialog(props: {
+@@ -1871,6 +1854,24 @@ function OpenCommandPaletteDialog(props: {
      },
    });
  
@@ -143,10 +143,10 @@ index 40b5d40b44cce31e3384cafec053ce859e904843..9997e8b5e2646bd1ceceba57631f5ae0
    }, [keybindings, previewOpen, terminalOpen]);
  
 diff --git a/apps/web/src/components/preview/PreviewView.browser.test.tsx b/apps/web/src/components/preview/PreviewView.browser.test.tsx
-index 115aec44c5ab3c3bbee35edd1d04997321cf85a7..70b87dc31a27ce58a32a1fa3986440b9739daf5d 100644
+index 5e232a8e6ffa932392f9f7bf88f2db4217a3a583..1f674d63d4821024bc750a9bfa715fe7919abf56 100644
 --- a/apps/web/src/components/preview/PreviewView.browser.test.tsx
 +++ b/apps/web/src/components/preview/PreviewView.browser.test.tsx
-@@ -448,7 +448,7 @@ describe("PreviewView", () => {
+@@ -468,7 +468,7 @@ describe("PreviewView", () => {
      );
      await forward();
      await expect.element(address).not.toHaveFocus();
@@ -156,10 +156,10 @@ index 115aec44c5ab3c3bbee35edd1d04997321cf85a7..70b87dc31a27ce58a32a1fa3986440b9
  
    it("focuses the address bar each time the focus-url shortcut fires", async () => {
 diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
-index 00fd1f05441be9432e389b99e8438f80717619f0..e5fad4d17ddfb1b7fe48ee1d1529d4bdcc3bd602 100644
+index 2bdb996ecf00f9eff2db1e8d49861820e5e206dc..0950c53124c8af3fd5e72d8c1741507da97ef87e 100644
 --- a/apps/web/src/components/preview/PreviewView.tsx
 +++ b/apps/web/src/components/preview/PreviewView.tsx
-@@ -113,6 +113,7 @@ import {
+@@ -110,6 +110,7 @@ import {
  import { stackedThreadToast, toastManager } from "~/components/ui/toast";
  import { observeResize } from "~/lib/observeResize";
  import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -167,7 +167,7 @@ index 00fd1f05441be9432e389b99e8438f80717619f0..e5fad4d17ddfb1b7fe48ee1d1529d4bd
  
  interface Props {
    threadRef: ScopedThreadRef;
-@@ -983,16 +984,18 @@ export function PreviewView({
+@@ -968,16 +969,18 @@ export function PreviewView({
      const unsubscribeAction = subscribePreviewAction((action) => onPreviewAction(action));
      // A focused page swallows its own keydowns, so the desktop forwards these
      // shortcuts from the guest as menu actions instead.
@@ -262,7 +262,7 @@ index db477b9acedd0eb3ff86507bceee1813276c8849..be00f2b9d7532364f5e51460a8362376
 +  });
  });
 diff --git a/apps/web/src/shortcuts/dispatcher.ts b/apps/web/src/shortcuts/dispatcher.ts
-index c52f254cce68befba38f913b9b91d591c6159e53..778f84058f1861f1fe8199b43f01a702377bc21b 100644
+index 6e654ecc6ac88dcb936ca414740fe4ff4ce7794a..37d4be8f1d2a530a9f117f5b3b2d2d8e742e6903 100644
 --- a/apps/web/src/shortcuts/dispatcher.ts
 +++ b/apps/web/src/shortcuts/dispatcher.ts
 @@ -2,6 +2,7 @@ import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/cont

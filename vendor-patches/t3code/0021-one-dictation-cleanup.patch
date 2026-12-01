@@ -32,10 +32,10 @@ index 6e18e2146dd92f15f4b59ab63564ede0d9a27fca..15d284be5872211f023f9eb1d3214aaf
      </SettingsScreen>
    );
 diff --git a/apps/server/src/serverSettings.ts b/apps/server/src/serverSettings.ts
-index 1484df35853212461acd962cb2906c6a60dc1d57..0a7cc34627ad2305d1a474e56e217137e19426e3 100644
+index bb928e457a4fe4535a18daede6a7e00981314f9d..d527e1a8a774c778680f289780be5e472d2ab940 100644
 --- a/apps/server/src/serverSettings.ts
 +++ b/apps/server/src/serverSettings.ts
-@@ -18,6 +18,7 @@ import {
+@@ -20,6 +20,7 @@ import {
    type ServerSettingsPatch,
    type ManagedPolicySummary,
    globalIdleCompaction,
@@ -43,7 +43,7 @@ index 1484df35853212461acd962cb2906c6a60dc1d57..0a7cc34627ad2305d1a474e56e217137
    isSecretReference,
    type SecretReference,
    withIdleCompaction,
-@@ -604,6 +605,8 @@ const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
+@@ -700,6 +701,8 @@ const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
    "textGenerationModelSelection",
    "fallbackModelSelection",
    "pullRequestMergeMethod",
@@ -52,7 +52,7 @@ index 1484df35853212461acd962cb2906c6a60dc1d57..0a7cc34627ad2305d1a474e56e217137
    // Empty by default, these hold one whole value, which a managed policy can default.
    ...Object.entries(DEFAULT_SERVER_SETTINGS).flatMap(([key, value]) =>
      value === null ? [key] : [],
-@@ -865,6 +868,7 @@ const make = Effect.gen(function* () {
+@@ -978,6 +981,7 @@ const make = Effect.gen(function* () {
      // it to `idleCompaction`, so that switch goes to clients as a boolean. The
      // defaults gain the field too, which tells clients this server reads modes.
      settings = withIdleCompaction(settings, globalIdleCompaction(settings));
@@ -108,7 +108,7 @@ index df7cd77df41150627f937ffc4657a18a7d21788a..3cf1bf326fb34eb6b797a3f529a9db7e
    if (isElectron) startElectronBrowserHost();
    startPreviewTitleRecording();
 diff --git a/apps/web/src/components/settings/VoiceSettingsPanel.tsx b/apps/web/src/components/settings/VoiceSettingsPanel.tsx
-index 9798c471fb418f6d8aefcf4859af32e913772c15..46c58aa6389c2ad94e5f414254233260704dea8f 100644
+index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd816657615bfce 100644
 --- a/apps/web/src/components/settings/VoiceSettingsPanel.tsx
 +++ b/apps/web/src/components/settings/VoiceSettingsPanel.tsx
 @@ -60,6 +60,8 @@ import {
@@ -301,7 +301,7 @@ index 9798c471fb418f6d8aefcf4859af32e913772c15..46c58aa6389c2ad94e5f414254233260
    const [microphones, setMicrophones] = useState<BrowserMicrophone[]>([]);
    const prepared = destination.cloudProvider ? null : destination.prepared;
    const catalog = useVoiceModels(prepared);
-@@ -1831,13 +1870,16 @@ export function VoiceSettingsPanel() {
+@@ -1834,13 +1873,16 @@ export function VoiceSettingsPanel() {
          <SettingsRow
            title={gt("Clean up transcripts")}
            description={gt(
@@ -320,7 +320,7 @@ index 9798c471fb418f6d8aefcf4859af32e913772c15..46c58aa6389c2ad94e5f414254233260
              />
            }
          />
-@@ -1927,6 +1969,10 @@ export function VoiceSettingsPanel() {
+@@ -1930,6 +1972,10 @@ export function VoiceSettingsPanel() {
            />
          ) : null}
        </SettingsSection>
@@ -404,7 +404,7 @@ index d607b32aad355a9e70c1cbd8f7f9bdc2e89f043d..cc1284091c9947ac083360e6bd8b4069
    removeEnvironmentSpeechModel,
    selectEnvironmentSpeechModel,
 diff --git a/packages/shared/src/serverSettings.test.ts b/packages/shared/src/serverSettings.test.ts
-index 9836fe10fc77f382cfdc37562403d44c75cc61a0..8d3251e73cda415b2c32b824c64ba9be09f32b79 100644
+index d9f2047fb0acf5cea80c837cea141689d329d769..b97bd50962108a9e33813b7c31231989ed0fcfa2 100644
 --- a/packages/shared/src/serverSettings.test.ts
 +++ b/packages/shared/src/serverSettings.test.ts
 @@ -1,5 +1,7 @@
@@ -496,7 +496,7 @@ index 9836fe10fc77f382cfdc37562403d44c75cc61a0..8d3251e73cda415b2c32b824c64ba9be
 +  });
  });
 diff --git a/packages/shared/src/serverSettings.ts b/packages/shared/src/serverSettings.ts
-index 023c6eb74333e5d5b73cf4900b490f81c377615a..5692288ffca502a173455d16eb122f11eaa89681 100644
+index 6c05434ca552bbace06e5158ffb4e6538550cbc6..5b8d1dc428f53375cdf0a74ea57295eeea4ef18b 100644
 --- a/packages/shared/src/serverSettings.ts
 +++ b/packages/shared/src/serverSettings.ts
 @@ -12,6 +12,7 @@ import {
@@ -507,7 +507,7 @@ index 023c6eb74333e5d5b73cf4900b490f81c377615a..5692288ffca502a173455d16eb122f11
    isProviderTextGenerationCapable,
    type ModelSelection,
    type ProjectId,
-@@ -166,7 +167,7 @@ export function resolveSpeechPostProcessingModelSelection(
+@@ -168,7 +169,7 @@ export function resolveSpeechPostProcessingModelSelection(
    settings: ServerSettings,
    providers?: ReadonlyArray<ServerProvider>,
  ): ModelSelection {
@@ -516,7 +516,7 @@ index 023c6eb74333e5d5b73cf4900b490f81c377615a..5692288ffca502a173455d16eb122f11
    return selection &&
      isModelSelectionProviderEnabled(settings, selection) &&
      isTextGenerationTargetUsable(settings, providers, selection.instanceId)
-@@ -400,6 +401,8 @@ export function applyServerSettingsPatch(
+@@ -402,6 +403,8 @@ export function applyServerSettingsPatch(
      backgroundActivityProfile,
      backgroundActivity,
      worktreeCleanup: worktreeCleanupPatch,
@@ -525,8 +525,8 @@ index 023c6eb74333e5d5b73cf4900b490f81c377615a..5692288ffca502a173455d16eb122f11
      // Merged per entry below; its `null` removals must not reach deepMerge.
      usageLimitSources: usageLimitSourcesPatch,
      textGenerators: textGeneratorsPatch,
-@@ -409,6 +412,10 @@ export function applyServerSettingsPatch(
-     usageModelAliases: usageModelAliasesPatch,
+@@ -412,6 +415,10 @@ export function applyServerSettingsPatch(
+     mcpServers: mcpServersPatch,
      // Entry replacement: deepMerge would keep keys the client meant to clear.
      projectSettingsOverrides: projectSettingsOverridesPatch,
 +    // Tessaya: replaced whole, so a word taken off the list stays off.
@@ -536,7 +536,7 @@ index 023c6eb74333e5d5b73cf4900b490f81c377615a..5692288ffca502a173455d16eb122f11
      projectAgentBrowserAccessOverrides: _legacyBrowserAccess,
      projectAutoPullOverrides: _legacyAutoPull,
      projectScriptOverrides: _legacyScripts,
-@@ -504,6 +511,8 @@ export function applyServerSettingsPatch(
+@@ -507,6 +514,8 @@ export function applyServerSettingsPatch(
    const next = deepMerge(current, patchForMerge);
    const nextWithReplacementsBase = {
      ...next,
@@ -545,7 +545,7 @@ index 023c6eb74333e5d5b73cf4900b490f81c377615a..5692288ffca502a173455d16eb122f11
      favorites,
      providerModelPreferences: nextModelPreferences,
      ...(worktreeCleanupPatch === undefined
-@@ -544,6 +553,10 @@ export function applyServerSettingsPatch(
+@@ -547,6 +556,10 @@ export function applyServerSettingsPatch(
      ...(patch.providerInstances !== undefined
        ? { providerInstances: patch.providerInstances }
        : {}),

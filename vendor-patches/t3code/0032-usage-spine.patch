@@ -807,10 +807,10 @@ index 92cc86b89605456ef5cf7b1f85762a8a4200ec67..7742a1b19515dffbdd51cc4dff7b5252
    it.effect("sends image attachments to Claude, not only their metadata", () =>
      withFakeClaudeEnv(
 diff --git a/apps/server/src/textGeneration/ClaudeTextGeneration.ts b/apps/server/src/textGeneration/ClaudeTextGeneration.ts
-index 0d1c5eb54f38e0a33995e957e118cd9b7d84f2c2..f665ecacaf73e3e370d8d491064816461474edb0 100644
+index 51b27ac1097ecb311c67047a089cee5b92629c12..479a657b5034201f91b3ccea3344857ba8f48b4a 100644
 --- a/apps/server/src/textGeneration/ClaudeTextGeneration.ts
 +++ b/apps/server/src/textGeneration/ClaudeTextGeneration.ts
-@@ -40,6 +40,7 @@ import { readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
+@@ -41,6 +41,7 @@ import { readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
  import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
  import { resolveAttachmentPath } from "../attachmentStore.ts";
  import * as ServerConfig from "../config.ts";
@@ -818,7 +818,7 @@ index 0d1c5eb54f38e0a33995e957e118cd9b7d84f2c2..f665ecacaf73e3e370d8d49106481646
  
  const CLAUDE_TIMEOUT_MS = 180_000;
  /** `--tools` takes bare names; patterns go in the allow list. */
-@@ -473,6 +474,13 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
+@@ -475,6 +476,13 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
      const envelope = isClaudeOutputEnvelope(output)
        ? output
        : output.findLast((message) => message.type === "result");
@@ -833,7 +833,7 @@ index 0d1c5eb54f38e0a33995e957e118cd9b7d84f2c2..f665ecacaf73e3e370d8d49106481646
      const decodeOutput = Schema.decodeEffect(outputSchemaJson);
      return yield* decodeOutput(envelope?.structured_output).pipe(
 diff --git a/apps/server/src/textGeneration/CodexTextGeneration.test.ts b/apps/server/src/textGeneration/CodexTextGeneration.test.ts
-index 11c4c2c3513066b42968da51903a44c72ea716de..c71730005b20ea39f5ef209e98594a567750e899 100644
+index f05a27024dc67887ce19e661c7f39769e2e90a09..b5307d08876378e7e375e671228e3c26010ff2bc 100644
 --- a/apps/server/src/textGeneration/CodexTextGeneration.test.ts
 +++ b/apps/server/src/textGeneration/CodexTextGeneration.test.ts
 @@ -6,6 +6,7 @@ import {
@@ -864,7 +864,7 @@ index 11c4c2c3513066b42968da51903a44c72ea716de..c71730005b20ea39f5ef209e98594a56
          "process.exitCode = check.exitCode;",
          "",
        ].join("\n"),
-@@ -323,8 +326,9 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
+@@ -325,8 +328,9 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
        ),
    );
  
@@ -876,7 +876,7 @@ index 11c4c2c3513066b42968da51903a44c72ea716de..c71730005b20ea39f5ef209e98594a56
        {
          output: JSON.stringify({ title: "Live title" }),
          models: ["gpt-6-astra"],
-@@ -332,16 +336,29 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
+@@ -334,16 +338,29 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
          forbidArg: 'service_tier="priority"',
        },
        (textGeneration) =>
@@ -916,7 +916,7 @@ index 11c4c2c3513066b42968da51903a44c72ea716de..c71730005b20ea39f5ef209e98594a56
  
    it.effect("sends a configured custom model the managed snapshot leaves out", () =>
      withFakeCodexEnv(
-@@ -934,3 +951,86 @@ it.effect(
+@@ -982,3 +999,86 @@ it.effect(
        );
      }),
  );
@@ -1004,13 +1004,13 @@ index 11c4c2c3513066b42968da51903a44c72ea716de..c71730005b20ea39f5ef209e98594a56
 +  }),
 +);
 diff --git a/apps/server/src/textGeneration/CodexTextGeneration.ts b/apps/server/src/textGeneration/CodexTextGeneration.ts
-index d1db00f7690f865b97f6d19343c3c8eacd3f594e..42cd98d2eac18a561138346b0cf207634d37b53b 100644
+index 018d0f062344d2e5d08a01ce04de4cf97e8c3ec0..f10a489d87c26e0ba839beda73b46ea7fc1496d4 100644
 --- a/apps/server/src/textGeneration/CodexTextGeneration.ts
 +++ b/apps/server/src/textGeneration/CodexTextGeneration.ts
-@@ -65,6 +65,23 @@ const codexMcpServerOffFlags = (names: ReadonlyArray<string>) =>
-     .filter((name) => !name.includes(".") && !name.includes("="))
-     .flatMap((name) => ["--config", `mcp_servers.${name}.enabled=false`]);
- const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+@@ -89,6 +89,23 @@ const codexThreadSourceArgs = (
+     ? ["--thread-source", CODEX_THREAD_SOURCE[operation]]
+     : [];
+ };
 +
 +/** `codex exec --json`'s `turn.completed` usage, whose input counts the cached part. */
 +const codexExecTokens = (stdout: string): ReadonlyArray<TextGenerationOperations.Tokens> =>
@@ -1031,15 +1031,15 @@ index d1db00f7690f865b97f6d19343c3c8eacd3f594e..42cd98d2eac18a561138346b0cf20763
  export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(function* (
    codexConfig: CodexSettings,
    environment?: NodeJS.ProcessEnv,
-@@ -323,6 +340,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
-           // After launch args, so a launch arg's enabled=true cannot turn a server back on.
+@@ -352,6 +369,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
            ...codexMcpServerOffFlags(enabledMcpServers),
            "--ephemeral",
+           ...codexThreadSourceArgs(snapshot, operation),
 +          "--json",
            "--skip-git-repo-check",
            "-s",
            "read-only",
-@@ -388,6 +406,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
+@@ -417,6 +435,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
                : `Codex CLI command failed with code ${exitCode}.`,
          });
        }
@@ -1134,7 +1134,7 @@ index 0436c552a6b7b7d5269a419f2acb3db1388683e2..ee5a25c392b5796ccb6e5ba983b280a9
      );
    });
 diff --git a/apps/server/src/textGeneration/textGeneratorDrivers.ts b/apps/server/src/textGeneration/textGeneratorDrivers.ts
-index ef7860c84dbc9a01757b58ae918962c0c7f3c258..b55fa7b45b9d277558d2b86eca0f160325f331b8 100644
+index 086c8562cab29b0ece970095aa60a49b2b856801..855f9c088f87e839b42a87d7d38524c0fddcbd49 100644
 --- a/apps/server/src/textGeneration/textGeneratorDrivers.ts
 +++ b/apps/server/src/textGeneration/textGeneratorDrivers.ts
 @@ -1,6 +1,9 @@
@@ -1147,8 +1147,8 @@ index ef7860c84dbc9a01757b58ae918962c0c7f3c258..b55fa7b45b9d277558d2b86eca0f1603
  import {
    FetchHttpClient,
    HttpClient,
-@@ -130,11 +133,27 @@ const ChatCompletion = Schema.Struct({
-       message: Schema.Struct({ content: Schema.NullOr(Schema.String) }),
+@@ -142,11 +145,27 @@ const ChatCompletion = Schema.Struct({
+       message: Schema.Struct({ content: Schema.optional(Schema.NullOr(Schema.String)) }),
      }),
    ),
 +  usage: Schema.optional(Schema.NullOr(Schema.Unknown)),
@@ -1175,7 +1175,7 @@ index ef7860c84dbc9a01757b58ae918962c0c7f3c258..b55fa7b45b9d277558d2b86eca0f1603
  const openAICompatible: TextGeneratorDriver = {
    kind: "openaiCompatible",
    generate: (connection, model, prompt) => {
-@@ -144,6 +163,9 @@ const openAICompatible: TextGeneratorDriver = {
+@@ -156,6 +175,9 @@ const openAICompatible: TextGeneratorDriver = {
      );
      if (connection.apiKey) request = HttpClientRequest.bearerToken(request, connection.apiKey);
      return sendJson(label, request, ChatCompletion).pipe(
@@ -1185,7 +1185,7 @@ index ef7860c84dbc9a01757b58ae918962c0c7f3c258..b55fa7b45b9d277558d2b86eca0f1603
        Effect.flatMap((completion) => {
          const choice = completion.choices[0];
          const text = choice?.message.content?.trim();
-@@ -176,6 +198,7 @@ const AnthropicMessage = Schema.Struct({
+@@ -188,6 +210,7 @@ const AnthropicMessage = Schema.Struct({
    content: Schema.Array(
      Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) }),
    ),
@@ -1193,7 +1193,7 @@ index ef7860c84dbc9a01757b58ae918962c0c7f3c258..b55fa7b45b9d277558d2b86eca0f1603
  });
  const AnthropicModelPage = Schema.Struct({
    data: Schema.Array(
-@@ -206,6 +229,11 @@ const anthropic: TextGeneratorDriver = {
+@@ -218,6 +241,11 @@ const anthropic: TextGeneratorDriver = {
        connection.apiKey,
      );
      return sendJson(label, request, AnthropicMessage).pipe(
@@ -1206,10 +1206,10 @@ index ef7860c84dbc9a01757b58ae918962c0c7f3c258..b55fa7b45b9d277558d2b86eca0f1603
          if (message.stop_reason === "max_tokens") {
            return Effect.fail(
 diff --git a/apps/server/src/usage/UsageService.test.ts b/apps/server/src/usage/UsageService.test.ts
-index 850b74984de7b14c220638a734726c900c04b0fc..d34c45639494737d65b785f9d263356ee133176b 100644
+index b8b0c82c6f7b21242016e408a517d90bbe7ec1d5..e799a78fd279db3627d9f6bd706eab5cb048e979 100644
 --- a/apps/server/src/usage/UsageService.test.ts
 +++ b/apps/server/src/usage/UsageService.test.ts
-@@ -53,6 +53,9 @@ import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
+@@ -54,6 +54,9 @@ import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
  import { totalTokens, type UsageRecord } from "@t3tools/provider-core/server/usage";
  import * as UsageService from "./UsageService.ts";
  import { DESKTOP_HOST_SCOPE_ENV, physicalSourceIdOf } from "./usageTranscriptReader.ts";
@@ -1219,7 +1219,7 @@ index 850b74984de7b14c220638a734726c900c04b0fc..d34c45639494737d65b785f9d263356e
  import * as MuseSdk from "../../../../packages/provider-muse/src/server/sdk.ts";
  import { MuseUsageHome } from "@t3tools/provider-muse/server";
  import { makeScanCacheWriter, SCAN_CACHE_FILE_NAME } from "./usageScanCache.ts";
-@@ -2353,6 +2356,72 @@ describe("UsageService", () => {
+@@ -2416,6 +2419,72 @@ describe("UsageService", () => {
        }),
    );
  
@@ -1293,10 +1293,10 @@ index 850b74984de7b14c220638a734726c900c04b0fc..d34c45639494737d65b785f9d263356e
      Effect.gen(function* () {
        const { settings, home } = yield* setup;
 diff --git a/apps/server/src/usage/UsageService.ts b/apps/server/src/usage/UsageService.ts
-index 3ff200426665150fa150e11202fb8ed94fa034e2..321ddc7fe80c9033cfccd2032297351d3841e54f 100644
+index 7c8d9c638b3024b7104e09b150c19f57d90583bf..390751f5cd1791d31e6196494023c826f68b3526 100644
 --- a/apps/server/src/usage/UsageService.ts
 +++ b/apps/server/src/usage/UsageService.ts
-@@ -39,6 +39,7 @@ import type {
+@@ -41,6 +41,7 @@ import type {
    TranscriptUsageFormat,
    UsageRecord,
  } from "@t3tools/provider-core/server/usage";
@@ -1304,7 +1304,7 @@ index 3ff200426665150fa150e11202fb8ed94fa034e2..321ddc7fe80c9033cfccd2032297351d
  import {
    canonicalModelFilter,
    resolveModelAliases,
-@@ -196,6 +197,7 @@ export const make = Effect.gen(function* () {
+@@ -198,6 +199,7 @@ export const make = Effect.gen(function* () {
      });
    const hostname = yield* HostProcess.Hostname;
    const readerContext = yield* Effect.context<BuiltInUsageReadersEnv>();
@@ -1312,7 +1312,7 @@ index 3ff200426665150fa150e11202fb8ed94fa034e2..321ddc7fe80c9033cfccd2032297351d
  
    const fileCache: ScanCache = new Map();
    // Reads from concurrent windows can still hold the original record after it is corrected.
-@@ -1163,6 +1165,19 @@ export const make = Effect.gen(function* () {
+@@ -1202,6 +1204,19 @@ export const make = Effect.gen(function* () {
        });
      }
  
@@ -1588,10 +1588,10 @@ index cb74c645e12eaf3af7bdae516c7b2f508603b30f..bcab90feeb2a8432021a7d8f585621ab
              rememberCompletedXAiPromptId(completedXAiPromptIdsRef, response, fallback.promptId),
            ),
 diff --git a/packages/provider-opencode/src/server/textGeneration.ts b/packages/provider-opencode/src/server/textGeneration.ts
-index 05b0d0d2c4a236921dbced8aecdd56e65f0f7827..58e595d469aa64ab896c711f4433fb2af6128e51 100644
+index 0346d3634bb19282ca3d0f7601a0176b954845bc..ab4b6c2d0ab8b889279dd534d4e27a12f20dc961 100644
 --- a/packages/provider-opencode/src/server/textGeneration.ts
 +++ b/packages/provider-opencode/src/server/textGeneration.ts
-@@ -315,6 +315,17 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
+@@ -318,6 +318,17 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
              cause: promptError,
            });
          }
@@ -1634,10 +1634,10 @@ index c7664c630508e99462684c054379aa7efad0e756..619ede29a6bd966389d9500403ba06d1
            return client.permission
              .reply({
 diff --git a/packages/provider-pi/src/server/adapter.ts b/packages/provider-pi/src/server/adapter.ts
-index 7d117bcdfaa922c698a981ced23e158741f8073d..a2cf9174562e8a3437aa63d5f3e0f6e77a69bab5 100644
+index 4386ea4f74eb4aa728a7fe587f11c841480fb010..bc6bd344b8d5e391aeca5a1129090ac0418ddc30 100644
 --- a/packages/provider-pi/src/server/adapter.ts
 +++ b/packages/provider-pi/src/server/adapter.ts
-@@ -25,6 +25,7 @@ import {
+@@ -26,6 +26,7 @@ import {
    type ProviderInstanceId,
    type MessageId,
    type OrchestrationV2ProviderTurnTokenUsage,
@@ -1645,7 +1645,7 @@ index 7d117bcdfaa922c698a981ced23e158741f8073d..a2cf9174562e8a3437aa63d5f3e0f6e7
  } from "@t3tools/contracts";
  import { PiSettings } from "../settings.ts";
  import * as Cause from "effect/Cause";
-@@ -398,6 +399,15 @@ interface ActivePiTurn {
+@@ -399,6 +400,15 @@ interface ActivePiTurn {
    stopTreeRefs?: PiTurnTreeRefs | null;
    /** The provider/model Pi reported on its latest assistant message. */
    reportedModel?: string;
@@ -1661,7 +1661,7 @@ index 7d117bcdfaa922c698a981ced23e158741f8073d..a2cf9174562e8a3437aa63d5f3e0f6e7
  }
  
  interface PiTurnTreeRefs {
-@@ -1054,6 +1064,26 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -1055,6 +1065,26 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
          return { usedTokens, maxTokens, ...messageUsage, updatedAt: DateTime.formatIso(updatedAt) };
        };
  
@@ -1688,7 +1688,7 @@ index 7d117bcdfaa922c698a981ced23e158741f8073d..a2cf9174562e8a3437aa63d5f3e0f6e7
        const readTokenUsage = (turn: ActivePiTurn, updatedAt: DateTime.Utc) =>
          request({ type: "get_session_stats" }, 2_000).pipe(
            Effect.map((stats) =>
-@@ -1522,6 +1552,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -1523,6 +1553,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
            },
          });
          if (toolName === "subagent") {
@@ -1696,7 +1696,7 @@ index 7d117bcdfaa922c698a981ced23e158741f8073d..a2cf9174562e8a3437aa63d5f3e0f6e7
            yield* emitSubagentTasks(turn, toolCallId, resultRecord, completed);
          }
        });
-@@ -2139,6 +2170,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -2140,6 +2171,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                : { nativeThreadRef: state.providerThread.nativeThreadRef }),
              status: interrupted ? "interrupted" : failure !== null ? "failed" : "completed",
              completedAt,
@@ -1704,7 +1704,7 @@ index 7d117bcdfaa922c698a981ced23e158741f8073d..a2cf9174562e8a3437aa63d5f3e0f6e7
              ...(tokenUsage === undefined ? {} : { tokenUsage }),
              ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
            },
-@@ -2423,6 +2455,24 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -2424,6 +2456,24 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
              if (reportedProvider && reportedModelId) {
                turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
              }
@@ -1729,7 +1729,7 @@ index 7d117bcdfaa922c698a981ced23e158741f8073d..a2cf9174562e8a3437aa63d5f3e0f6e7
              if (recordString(message, "stopReason") === "error" && turn.failure === null) {
                turn.failure = makeProviderFailure({
                  message: recordString(message, "errorMessage") ?? "Pi reported a model error.",
-@@ -3586,6 +3636,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -3587,6 +3637,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                latestCompactionAfterTokens: null,
                lastLiveUsedTokens: null,
                lastMessageUsage: undefined,

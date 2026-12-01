@@ -139,6 +139,7 @@ const SITES: Readonly<Record<string, Site>> = {
   "apps/server/src/cli/triage.ts": { excluded: "T3's triage command runs the CLI the user picks" },
   "apps/server/src/provider/ClaudeModelCatalog.ts": { excluded: "T3's provider model list" },
   "apps/server/src/provider/claudeResetCredits.ts": { excluded: "T3's provider usage" },
+  "apps/server/src/provider/ClaudeTurnTokenUsage.ts": { excluded: "T3's provider usage" },
   "apps/server/src/provider/Drivers/antigravityUsageReader.ts": { excluded: "T3's provider usage" },
   "apps/server/src/provider/Drivers/ClaudeSkills.ts": { excluded: "T3's provider driver" },
   "apps/server/src/telemetry/ProviderDimensions.ts": { excluded: "T3's telemetry labels" },

@@ -3,10 +3,10 @@ Overload resilience (laptop incident, 2026-11-11): a Windows backend notices its
 refreshing query does not cancel and re-send a read still in flight on its interval.
 
 diff --git a/apps/server/integration/transferBudgetV2.integration.test.ts b/apps/server/integration/transferBudgetV2.integration.test.ts
-index 4aaac3b9e30e9a599c438b8a37bb00e8a3cff6e5..ec2e83a2446db1cb090cf024120b0260fefa0c86 100644
+index 8188d4a55db2879ac94950e50342d007756a2990..463918bc62babf45b4c403abeec4ccb8fe413b01 100644
 --- a/apps/server/integration/transferBudgetV2.integration.test.ts
 +++ b/apps/server/integration/transferBudgetV2.integration.test.ts
-@@ -123,6 +123,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
+@@ -124,6 +124,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
    requestCompletionMarker: true,
    omitIdleSubagents: true,
    omitOlderSettled: true,
@@ -103,18 +103,18 @@ index fc2479e2e297abca72d63815250ae1da5dc02f7d..b16a71cebd629d68684084fad6beef8d
        : Effect.logWarning("desktop launcher is gone; shutting down the backend", {
            launcherPid,
 diff --git a/apps/server/src/orchestration-v2/ShellStream.test.ts b/apps/server/src/orchestration-v2/ShellStream.test.ts
-index fbc610235dd01d5f9441f6afcac9aab644ab2d9a..5ae2be2f878951a53e645fb4510719156dc718db 100644
+index e06b7cba1e0f428cef8a0e43bc89cd512d9ca4c8..2993e3af0e3897ffac2fa2f1b7c17fb3a43e083a 100644
 --- a/apps/server/src/orchestration-v2/ShellStream.test.ts
 +++ b/apps/server/src/orchestration-v2/ShellStream.test.ts
-@@ -23,6 +23,7 @@ import {
+@@ -24,6 +24,7 @@ import {
    dedupeShellEnrichment,
    omitIdleSubagentShells,
    omitOlderSettledShells,
 +  omitUnchangedPullRequests,
    shellStreamItemFromEnrichmentRefresh,
+   shellStreamItemFromThreadShell,
    shellStreamItemsFromInitialSnapshot,
-   shouldPublishShellApplicationEvent,
-@@ -684,6 +685,94 @@ describe("skipUnchangedThreadShells", () => {
+@@ -702,6 +703,94 @@ describe("skipUnchangedThreadShells", () => {
        Effect.map((items) => Array.from(items, (item) => ("sequence" in item ? item.sequence : -1))),
      );
  
@@ -210,10 +210,10 @@ index fbc610235dd01d5f9441f6afcac9aab644ab2d9a..5ae2be2f878951a53e645fb451071915
      Effect.gen(function* () {
        const sent = yield* run([
 diff --git a/apps/server/src/orchestration-v2/ShellStream.ts b/apps/server/src/orchestration-v2/ShellStream.ts
-index 5ee1005b16830aa1704672a18143f133816edbbb..f6445f7f7b7485e3eb44e25915fe2ed511f2678e 100644
+index 2cdf7ce48d02cd2b2a05416a60e2027600e055ba..0e3efa7850757cd1476a4586972054b12c93f703 100644
 --- a/apps/server/src/orchestration-v2/ShellStream.ts
 +++ b/apps/server/src/orchestration-v2/ShellStream.ts
-@@ -788,6 +788,51 @@ export function skipUnchangedThreadShells<A extends OrchestrationV2ShellStreamIt
+@@ -817,6 +817,51 @@ export function skipUnchangedThreadShells<A extends OrchestrationV2ShellStreamIt
    });
  }
  
@@ -371,11 +371,78 @@ index b4674a07cb469fbfe4b7fa5a1731cb03feb5edc5..26d398728cf7c21774c97ae92de41e78
            // @effect-diagnostics-next-line globalTimers:off - Mirrors `Atom.withRefresh`, outside an Effect runtime.
            const handle = setTimeout(() => get.refresh(self), intervalMs);
            get.addFinalizer(() => clearTimeout(handle));
+diff --git a/packages/client-runtime/src/state/shell-sync.test.ts b/packages/client-runtime/src/state/shell-sync.test.ts
+index 1fdb4a5b6b0fa51cc82d5d805198f7e771e770ae..ee0d765c549cb3ed973df00c00de5aaf04de4ee3 100644
+--- a/packages/client-runtime/src/state/shell-sync.test.ts
++++ b/packages/client-runtime/src/state/shell-sync.test.ts
+@@ -1673,7 +1673,11 @@ describe("environment shell cold start", () => {
+       yield* Deferred.await(claimed);
+       yield* TestClock.adjust("30 millis");
+       const first = yield* Queue.take(h.subscriptions);
+-      expect(first.input).toEqual({ ...FAMILY_FLAGS, requestCompletionMarker: true });
++      expect(first.input).toEqual({
++        ...FAMILY_FLAGS,
++        omitUnchangedPullRequests: true,
++        requestCompletionMarker: true,
++      });
+       yield* Queue.offerAll(first.events, [
+         { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: HTTP_SEQUENCE + 1 } },
+         { kind: "synchronized" },
+@@ -1939,7 +1943,11 @@ describe("environment shell cold start", () => {
+         const wrongConfig = yield* Deferred.make<never>();
+         const wrong = yield* makeOpeningHarness(Deferred.await(wrongConfig) as never);
+         const wrongSub = yield* Queue.take(wrong.subscriptions);
+-        expect(wrongSub.input).toEqual({ ...FAMILY_FLAGS, requestCompletionMarker: true });
++        expect(wrongSub.input).toEqual({
++          ...FAMILY_FLAGS,
++          omitUnchangedPullRequests: true,
++          requestCompletionMarker: true,
++        });
+         yield* Queue.offerAll(wrongSub.events, [
+           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 99 } },
+           { kind: "synchronized" },
+@@ -1976,7 +1984,10 @@ describe("environment shell cold start", () => {
+         yield* TestClock.adjust("1 millis");
+         yield* Deferred.succeed(preMismatch.releaseLoad, undefined);
+         const liveSub = yield* Queue.take(preMismatch.subscriptions);
+-        expect(liveSub.input).toEqual({ requestCompletionMarker: true });
++        expect(liveSub.input).toEqual({
++          omitUnchangedPullRequests: true,
++          requestCompletionMarker: true,
++        });
+         yield* Queue.offerAll(liveSub.events, [
+           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 42 } },
+           { kind: "synchronized" },
+@@ -1994,7 +2005,11 @@ describe("environment shell cold start", () => {
+         const lateMismatchConfig = yield* Deferred.make<never>();
+         const lateMismatch = yield* makeOpeningHarness(Deferred.await(lateMismatchConfig) as never);
+         const firstSub = yield* Queue.take(lateMismatch.subscriptions);
+-        expect(firstSub.input).toEqual({ ...FAMILY_FLAGS, requestCompletionMarker: true });
++        expect(firstSub.input).toEqual({
++          ...FAMILY_FLAGS,
++          omitUnchangedPullRequests: true,
++          requestCompletionMarker: true,
++        });
+         yield* Queue.offerAll(firstSub.events, [
+           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 55 } },
+           { kind: "synchronized" },
+@@ -2013,7 +2028,10 @@ describe("environment shell cold start", () => {
+           shellOlderSettled: false,
+         } as never);
+         const reloadedSub = yield* Queue.take(lateMismatch.subscriptions);
+-        expect(reloadedSub.input).toEqual({ requestCompletionMarker: true });
++        expect(reloadedSub.input).toEqual({
++          omitUnchangedPullRequests: true,
++          requestCompletionMarker: true,
++        });
+         yield* Queue.offerAll(reloadedSub.events, [
+           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 56 } },
+           { kind: "synchronized" },
 diff --git a/packages/client-runtime/src/state/shell.ts b/packages/client-runtime/src/state/shell.ts
-index 24fe257d582850289b7f037cb80665db022c5d59..85756eecd980b4bfe4a2378cce5f02bac202f270 100644
+index c1929d9f08e757d7a33aa4be9bc1589ec5091266..8fc732f9fd30e46c44e8adf549f0d6a4c398965b 100644
 --- a/packages/client-runtime/src/state/shell.ts
 +++ b/packages/client-runtime/src/state/shell.ts
-@@ -704,6 +704,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
+@@ -935,6 +935,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
          const omission = {
            ...(omitIdleSubagents ? { omitIdleSubagents: true as const } : {}),
            ...(omitOlderSettled ? { omitOlderSettled: true as const } : {}),
@@ -464,12 +531,12 @@ index 2ef7dea533f3cafa276b0992ff6c489591a61d0b..5529473eca41de1ee44bf9ee421765aa
            threads.remove(id);
          }
 diff --git a/packages/client-runtime/src/state/vcs.ts b/packages/client-runtime/src/state/vcs.ts
-index d5c16b434eb7f92bb0c8265a09b6b8d202c03a89..37dd84dbc087d0ca319f65068f7b00f1f66b25b9 100644
+index a33d816421be9b7c85187fe4fbc5aaa1a1030658..7427f3d36de184b732cc08596bf8e2acd7e6d076 100644
 --- a/packages/client-runtime/src/state/vcs.ts
 +++ b/packages/client-runtime/src/state/vcs.ts
-@@ -356,6 +356,11 @@ export function createVcsEnvironmentAtoms<R, E>(
+@@ -369,6 +369,11 @@ export function createVcsEnvironmentAtoms<R, E>(
        concurrency: vcsCommandConcurrency,
-       onSettled: invalidateRefsIfChanged,
+       ...refreshStatusInvalidation,
      }),
 +    // Re-reads local status into the open status stream, which then sends only what changed.
 +    refreshLocalStatus: createEnvironmentRpcCommand(runtime, {

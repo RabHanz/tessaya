@@ -4,7 +4,7 @@ The route view renders panes/BatonPanes around its ChatView; unfocused panes sta
 focus and shortcuts through BackgroundThreadContext. The rest is in components/panes.
 
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267be9beb54a 100644
+index d449211eb96d1770ac10ec9e547089e2359c4c50..8d2650ceacb74317b40055dba5544a5d530f23bb 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -1,6 +1,6 @@
@@ -23,7 +23,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
  import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
  import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
  import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
-@@ -181,6 +182,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
+@@ -183,6 +184,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
  import { useTheme } from "../hooks/useTheme";
  import { copyThreadReference } from "../lib/copyThreadReference";
  import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
@@ -31,7 +31,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
  import { useMediaQuery } from "../hooks/useMediaQuery";
  import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
  import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
-@@ -303,7 +305,13 @@ import {
+@@ -310,7 +312,13 @@ import {
    useThreadHistory,
    useQuietThreadShell,
    useThreadCheckpointSummaries,
@@ -45,7 +45,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
  import { useEnvironmentShellHasSnapshot } from "../state/shell";
  import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
  import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
-@@ -394,7 +402,11 @@ import {
+@@ -401,7 +409,11 @@ import {
    hasCompactableConversation,
  } from "./ChatView.logic";
  import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -58,7 +58,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
  import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
  import { appAtomRegistry } from "../rpc/atomRegistry";
  import { assetEnvironment } from "../state/assets";
-@@ -426,6 +438,7 @@ import {
+@@ -434,6 +446,7 @@ import {
  } from "./ChatView.logic";
  
  const EMPTY_PROVIDERS: ServerProvider[] = [];
@@ -66,7 +66,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
  const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
    "preparing",
    "queued",
-@@ -452,6 +465,8 @@ type ChatViewProps =
+@@ -460,6 +473,8 @@ type ChatViewProps =
        threadId: ThreadId;
        onDiffPanelOpen?: () => void;
        reserveTitleBarControlInset?: boolean;
@@ -75,7 +75,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
        forceExpandedMobileComposer?: boolean;
        /** A side chat in its parent's right panel; the parent keeps the keyboard and workspace UI. */
        embedded?: SideChatParentPanel;
-@@ -463,6 +478,7 @@ type ChatViewProps =
+@@ -471,6 +486,7 @@ type ChatViewProps =
        threadId: ThreadId;
        onDiffPanelOpen?: () => void;
        reserveTitleBarControlInset?: boolean;
@@ -83,7 +83,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
        forceExpandedMobileComposer?: boolean;
        embedded?: never;
        routeKind: "draft";
-@@ -482,6 +498,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -490,6 +506,7 @@ export default function ChatView(props: ChatViewProps) {
      routeKind,
      onDiffPanelOpen,
      reserveTitleBarControlInset = true,
@@ -91,7 +91,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
      forceExpandedMobileComposer = false,
      embedded: parentPanel,
    } = props;
-@@ -525,6 +542,13 @@ export default function ChatView(props: ChatViewProps) {
+@@ -533,6 +550,13 @@ export default function ChatView(props: ChatViewProps) {
      label: "load earlier thread history",
      reportFailure: false,
    });
@@ -105,7 +105,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    const { environments } = useEnvironments();
    const providersByEnvironment = useEnvironmentProviders();
    const primaryEnvironment = usePrimaryEnvironment();
-@@ -560,7 +584,10 @@ export default function ChatView(props: ChatViewProps) {
+@@ -568,7 +592,10 @@ export default function ChatView(props: ChatViewProps) {
          });
    const promptRef = useRef("");
    const localComposerRef = useRef<ChatComposerHandle | null>(null);
@@ -117,7 +117,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    const queuedRunEdit = useQueuedRunEdit({
      environmentId,
      routeThreadRef,
-@@ -1451,6 +1478,10 @@ export default function ChatView(props: ChatViewProps) {
+@@ -1460,6 +1487,10 @@ export default function ChatView(props: ChatViewProps) {
      ],
      lockedProvider,
      lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
@@ -128,7 +128,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    });
    const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
    const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
-@@ -1984,8 +2015,9 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2006,8 +2037,9 @@ export default function ChatView(props: ChatViewProps) {
      sendInFlightRef,
    });
  
@@ -139,7 +139,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    const canInterruptRunningThread =
      canOperateThread && deriveCanInterruptRunningThread(activeThread !== undefined, activeRuntime);
    const onInterrupt = async () => {
-@@ -2754,6 +2786,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2781,6 +2813,7 @@ export default function ChatView(props: ChatViewProps) {
      );
      return item ? [item] : [];
    });
@@ -147,7 +147,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    const limitRecoveryBanner = useUsageLimitRecoveryBannerItem(
      limitRecoveryRun !== null && activeThreadShell !== null
        ? {
-@@ -2826,7 +2859,9 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2855,7 +2888,9 @@ export default function ChatView(props: ChatViewProps) {
              ),
            ]
          : [];
@@ -158,7 +158,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
      const extensionStatusBanner = extensionStatusBannerItem(
        deriveProviderExtensionStatuses(serverProjection),
      );
-@@ -2956,6 +2991,55 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2997,6 +3032,55 @@ export default function ChatView(props: ChatViewProps) {
        "thread.copyReference": ({ event }) => {
          if (!event.repeat) copyActiveThreadReference();
        },
@@ -214,7 +214,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
        "chat.find": () => {
          if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
            return false;
-@@ -2998,11 +3082,14 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3034,11 +3118,14 @@ export default function ChatView(props: ChatViewProps) {
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to desktop bridge menu actions that toggle or close the right panel
    useEffect(() => {
      if (embedded || backgroundThread) return;
@@ -234,7 +234,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    }, [
      embedded,
      backgroundThread,
-@@ -3011,7 +3098,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3047,7 +3134,7 @@ export default function ChatView(props: ChatViewProps) {
      closeActiveRightPanelSurfaceStable,
    ]);
  
@@ -243,7 +243,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    // A delegated task is a remote thread's subagent.
    const isSubagentThread =
      activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
-@@ -3524,8 +3611,10 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3565,8 +3652,10 @@ export default function ChatView(props: ChatViewProps) {
      />
    );
    const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
@@ -255,7 +255,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
        showMaximizeControl={!shouldUsePlanSidebarSheet}
        rightPanelOpen={rightPanelOpen}
        animationsActive={panelAnimationsActive}
-@@ -3553,7 +3642,9 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3595,7 +3684,9 @@ export default function ChatView(props: ChatViewProps) {
            state={deviceState}
          />
        )}
@@ -266,7 +266,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
        <div
          className={cn(
            "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
-@@ -3586,13 +3677,12 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3628,13 +3719,12 @@ export default function ChatView(props: ChatViewProps) {
                COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
              )}
            >
@@ -281,7 +281,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
              {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
              <ChatHeader
                activeThreadEnvironmentId={activeThread.environmentId}
-@@ -3610,6 +3700,9 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3652,6 +3742,9 @@ export default function ChatView(props: ChatViewProps) {
                  : {})}
                {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
              />
@@ -291,7 +291,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
            </header>
          )}
  
-@@ -3946,6 +4039,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3989,6 +4082,7 @@ export default function ChatView(props: ChatViewProps) {
                                  runtimeMode={runtimeMode}
                                  defaultRuntimeMode={defaultRuntimeMode}
                                  lockedProvider={modelPickerLockedProvider}
@@ -299,7 +299,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
                                  providerStatuses={providerStatuses as ServerProvider[]}
                                  providerCatalogKnown={serverConfig !== null}
                                  activeProjectDefaultModelSelection={
-@@ -4323,7 +4417,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4374,7 +4468,7 @@ export default function ChatView(props: ChatViewProps) {
        checkpoints={serverProjection?.checkpoints}
        checkpointScopes={serverProjection?.checkpointScopes}
      >
@@ -309,7 +309,7 @@ index bca4f3563d60ce8306db10cd48925e892fee5bed..502279d5fb4b633e5b43fa8af89f267b
    );
  }
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c3723bf32d4 100644
+index 1243c892e0ae88da7ac47420b923292ac9a89b91..31513ce6db7f6e763beaf11649bf4876e2cf0b27 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -4,6 +4,21 @@ import { m } from "../i18n/messages";
@@ -334,7 +334,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
  import {
    dropThreadContext,
    endThreadContextDrag,
-@@ -430,6 +445,7 @@ function routeThreadOnly(
+@@ -439,6 +454,7 @@ function routeThreadOnly(
  
  // Separate hooks cache maps independently of later Sidebar hooks and preserve dnd-kit inputs.
  function useSidebarThreads(input: {
@@ -342,7 +342,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
    readonly projectScopeKey: string | null;
    readonly scopedProjectKeys: ReadonlySet<string> | null;
    readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
-@@ -445,6 +461,7 @@ function useSidebarThreads(input: {
+@@ -454,6 +470,7 @@ function useSidebarThreads(input: {
    readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
  }) {
    const {
@@ -350,7 +350,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
      projectScopeKey,
      scopedProjectKeys,
      serverConfigs,
-@@ -496,8 +513,9 @@ function useSidebarThreads(input: {
+@@ -506,8 +523,9 @@ function useSidebarThreads(input: {
    const settledVisibleCount =
      settledTail.scopeKey === projectScopeKey ? settledTail.count : SETTLED_TAIL_INITIAL_COUNT;
  
@@ -361,7 +361,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
      scopedProjectKeys,
      delegatedUnderParent,
      serverConfigs,
-@@ -512,7 +530,7 @@ function useSidebarThreads(input: {
+@@ -522,7 +540,7 @@ function useSidebarThreads(input: {
      partition;
    // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
    const olderSettledShelf = useOlderSettledShelf({
@@ -370,7 +370,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
      expanded: settledShelfExpanded,
      visibleCount: settledVisibleCount,
    });
-@@ -1332,6 +1350,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1360,6 +1378,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      },
    );
  
@@ -379,7 +379,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
    const {
      workingShelfEnabled,
      pinnedThreads,
-@@ -1369,6 +1389,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1398,6 +1418,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      pinnedKeysById,
      activeKeysById,
    } = useSidebarThreads({
@@ -387,7 +387,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
      projectScopeKey,
      scopedProjectKeys,
      serverConfigs,
-@@ -1621,6 +1642,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1649,6 +1670,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        routeRowThreadKey !== null && orderedThreadKeysRef.current.includes(routeRowThreadKey)
          ? routeRowThreadKey
          : null;
@@ -399,7 +399,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
      if (isModClick) {
        event.preventDefault();
        toggleThreadSelection(threadKey, openThreadKey);
-@@ -2719,7 +2745,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2762,7 +2788,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
              ),
            ) ?? null;
          const clicked = await settlePromise(() =>
@@ -408,7 +408,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
              buildThreadActionMenuItems({
                canOperate: readEnvironmentScope(
                  threadRef.environmentId,
-@@ -2762,6 +2788,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2808,6 +2834,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            ),
          );
          if (clicked._tag === "Failure" || clicked.value === null) return;
@@ -428,7 +428,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
          if (
            threadActionRequiresOperate(clicked.value) &&
            !checkThreadOperations([thread], isThreadTriageAction(clicked.value))
-@@ -3343,6 +3382,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3416,6 +3455,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            </SidebarGroup>
          }
        >
@@ -439,7 +439,7 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
          <SidebarGroup className="flex-1" role="presentation">
            {isSearchingThreads ? (
              threadSearchResults.length > 0 ? (
-@@ -3445,6 +3488,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3518,6 +3561,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                      <T>Add project</T>
                    </button>
                  </>
@@ -448,14 +448,14 @@ index 5d9e0310afd53005c0cea77293ba67c90ec86ad9..f3b22f2391d37f244e48607a8efd7c37
                ) : scopedProjectGroups.length > 0 ? (
                  <>
                    <span>
-@@ -3529,6 +3574,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3602,6 +3647,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                              optimisticDrop !== null
                            }
                            thread={thread}
 +                          batonLive={isRunningLive(batonRunningLive, thread)}
                            variant={rowVariant}
+                           layout={rowLayout}
                            navigationParent={
-                             folderRow ??
 diff --git a/apps/web/src/components/ThreadRouteView.tsx b/apps/web/src/components/ThreadRouteView.tsx
 index f9a1aca77daa64f833182dfa48fd9697d7daf1d9..39571aff5cf12918436dd75b43993dc51beb7a2a 100644
 --- a/apps/web/src/components/ThreadRouteView.tsx
@@ -490,10 +490,10 @@ index f9a1aca77daa64f833182dfa48fd9697d7daf1d9..39571aff5cf12918436dd75b43993dc5
      </SidebarInset>
    );
 diff --git a/apps/web/src/components/chat/PanelLayoutControls.tsx b/apps/web/src/components/chat/PanelLayoutControls.tsx
-index 85a1b9f4b7cca0edf112722e5a7890625cab4fca..66c2adbdedde7948f2d40ef1a8674a83f0d6c73c 100644
+index e4591822aa85169e04506e27a02249723055d16c..da1b16a0d6bc5cb4d256a4be82847df26be43ea5 100644
 --- a/apps/web/src/components/chat/PanelLayoutControls.tsx
 +++ b/apps/web/src/components/chat/PanelLayoutControls.tsx
-@@ -195,8 +195,13 @@ export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
+@@ -216,8 +216,13 @@ export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
    );
  }
  
@@ -508,7 +508,7 @@ index 85a1b9f4b7cca0edf112722e5a7890625cab4fca..66c2adbdedde7948f2d40ef1a8674a83
    readonly showMaximizeControl: boolean;
    readonly rightPanelOpen: boolean;
    readonly animationsActive: boolean;
-@@ -231,7 +236,11 @@ export function WorkspaceTitlebarControls(props: {
+@@ -253,7 +258,11 @@ export function WorkspaceTitlebarControls(props: {
      <div
        ref={controlsRef}
        className={cn(

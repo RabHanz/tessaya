@@ -6,6 +6,7 @@ apps/web/src/i18n/translations/es.json
 apps/web/src/i18n/translations/fr.json
 apps/web/src/i18n/translations/ja.json
 apps/web/src/i18n/translations/ko.json
+apps/web/src/i18n/translations/pl.json
 apps/web/src/i18n/translations/pt-BR.json
 apps/web/src/i18n/translations/ru.json
 apps/web/src/i18n/translations/sv.json
@@ -16,6 +17,7 @@ apps/mobile/src/i18n/translations/es.json
 apps/mobile/src/i18n/translations/fr.json
 apps/mobile/src/i18n/translations/ja.json
 apps/mobile/src/i18n/translations/ko.json
+apps/mobile/src/i18n/translations/pl.json
 apps/mobile/src/i18n/translations/pt-BR.json
 apps/mobile/src/i18n/translations/ru.json
 apps/mobile/src/i18n/translations/sv.json

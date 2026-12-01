@@ -2,7 +2,7 @@ Dictation cleanup through his own Anthropic key: the secret settings field dicta
 status/save/test endpoints in the voice HTTP group, the client calls, and Settings -> APIs -> Anthropic.
 
 diff --git a/apps/server/src/serverSettings.test.ts b/apps/server/src/serverSettings.test.ts
-index 9b47604910885748cf93e2b42dc8cd7f0df3b5ae..99be4c75c9d619f6c00a2ac3ee44e579789cc8ff 100644
+index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0d07183b8 100644
 --- a/apps/server/src/serverSettings.test.ts
 +++ b/apps/server/src/serverSettings.test.ts
 @@ -1116,6 +1116,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
@@ -1093,10 +1093,10 @@ index 2a6c0dc43d50c83126e71d74f489a833538615cc..133c9fe0042028f7c5b9eac109968371
      // Public catalog; carries no credential and no audio.
      HttpApiEndpoint.get("cloudModels", "/api/voice/cloud/openrouter/models", {
 diff --git a/packages/contracts/src/speech.ts b/packages/contracts/src/speech.ts
-index 0784c92be4ab64fbd497e34528adc02ebbd1183e..952b86560fefed1b21cc1bcb113f531a810c2046 100644
+index 4ab399155ca19ed2b3634c6103de772dbbeb5f3f..2bef9125648c4692dcb03ec9ad7d7b9317bf599c 100644
 --- a/packages/contracts/src/speech.ts
 +++ b/packages/contracts/src/speech.ts
-@@ -364,3 +364,24 @@ export const SpeechStreamEvent = Schema.Union([
+@@ -365,3 +365,24 @@ export const SpeechStreamEvent = Schema.Union([
    Schema.Struct({ type: Schema.Literal("error"), message: Schema.String }),
  ]);
  export type SpeechStreamEvent = typeof SpeechStreamEvent.Type;
