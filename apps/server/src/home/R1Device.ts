@@ -1235,6 +1235,29 @@ const CLEANUP_WAIT = "1500 millis";
 /** The kinds of device he tells to do things by name: their names put a misheard one right. */
 const HOUSE_DOMAINS = ["fan", "light", "switch", "cover", "climate", "media_player", "vacuum"];
 
+/** Those devices, as Home Assistant has them; none when it is not linked. */
+const houseDevices = Effect.flatMap(HomeAssistantService, (h) =>
+  Effect.forEach(
+    HOUSE_DOMAINS,
+    (domain) => h.find({ domain, limit: 50 }).pipe(Effect.orElseSucceed(() => [])),
+    { concurrency: "unbounded" },
+  ),
+).pipe(Effect.map((all) => all.flat()));
+
+/** His one dictionary with the house's device and room names, so the room's recogniser and bias hear them too. */
+export const roomVocabulary = Effect.gen(function* () {
+  const entries = yield* vocabularyEntries;
+  const known = new Set(entries.map((e) => (e.replacement ?? e.phrase).toLowerCase()));
+  const house = (yield* houseDevices).flatMap((e) =>
+    e.area === null ? [e.name] : [e.name, e.area],
+  );
+  // Two words or more: a one-word room ("Study") would take the capital onto the ordinary word everywhere.
+  const added = [...new Set(house)].filter(
+    (n) => /\S\s+\S/u.test(n.trim()) && !known.has(n.toLowerCase()),
+  );
+  return [...entries, ...added.map((phrase) => ({ phrase, replacement: null }))];
+});
+
 export const contextCleaned = Effect.fn("R1Device.contextCleaned")(function* (
   heard: string,
   before: ReadonlyArray<{ readonly role: string; readonly content: string }>,
@@ -1285,17 +1308,7 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
   const ordinary = yield* ordinaryHere;
   const pack = yield* r1Pack;
   // A device he named, misheard ("the battle van"), put right against the house's own names.
-  const houseNames = withHouse
-    ? (yield* Effect.flatMap(HomeAssistantService, (h) =>
-        Effect.forEach(
-          HOUSE_DOMAINS,
-          (domain) => h.find({ domain, limit: 50 }).pipe(Effect.orElseSucceed(() => [])),
-          { concurrency: "unbounded" },
-        ),
-      ))
-        .flat()
-        .map((e) => e.name)
-    : [];
+  const houseNames = withHouse ? (yield* houseDevices).map((e) => e.name) : [];
   const input = {
     ...raw,
     heard: yield* contextCleaned(
@@ -2428,7 +2441,7 @@ export const routes = HttpRouter.use((router) =>
       return HttpServerResponse.jsonUnsafe({ home: (yield* home.status).state });
     }).pipe(Effect.catchCause(() => Effect.succeed(error(500, "That did not work."))));
     for (const root of DEVICE_API_ROOTS) yield* router.add("GET", `${root}/ready`, ready);
-    // His one dictionary, for the room loop's own correction before it addresses anyone (ONE-EAR-AUDIT §7a).
+    // His one dictionary and the house's names, for the room's recogniser and its correction (ONE-EAR-AUDIT §7a).
     const vocabulary = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const all = yield* Effect.flatMap(HomeAssistantService, (h) => h.devices).pipe(
@@ -2437,7 +2450,7 @@ export const routes = HttpRouter.use((router) =>
       if ((yield* deviceCaller(all, request).pipe(Effect.provideContext(context))) === null)
         return refused(all);
       return HttpServerResponse.jsonUnsafe({
-        entries: yield* vocabularyEntries.pipe(Effect.provideContext(context)),
+        entries: yield* roomVocabulary.pipe(Effect.provideContext(context)),
         ordinary: [...(yield* ordinaryHere.pipe(Effect.provideContext(context)))],
       });
     }).pipe(Effect.catchCause(() => Effect.succeed(error(500, "That did not work."))));
