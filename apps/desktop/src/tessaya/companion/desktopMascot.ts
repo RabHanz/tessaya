@@ -2011,6 +2011,9 @@ export const createDesktopMascot = (input: {
             });
           }
           shown.showInactive();
+          // beside layer_unlock_sent in the turn log: his PIN to her private body on the desk
+          if (page.private === true)
+            input.onNote?.("layer_body_shown", { ms: Math.round(performance.now() - madeAt) });
           sendPlaces();
           // shortcut: every 2 s, not on each crew move; a walk aims at where she was then
           if (placesTimer === null) placesTimer = setInterval(sendPlaces, 2_000);
