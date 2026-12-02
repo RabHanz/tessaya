@@ -743,4 +743,14 @@ describe("joinSplitTerms", () => {
       "By the way, LaunchPad is up. And by the way it works.",
     );
   });
+
+  it("keeps his term as he spells it when a rarer spelling of it was learned", () => {
+    const his = parseVocabulary([
+      { phrase: "Quill Deck", replacement: null, source: "added", count: 40 },
+      { phrase: "Quilldeck", replacement: null, source: "learned", count: 1 },
+    ]);
+    expect(joinSplitTerms("Open Quill Deck now.", his)).toBe("Open Quill Deck now.");
+    expect(joinSplitTerms("Open QuillDeck now.", his)).toBe("Open QuillDeck now.");
+    expect(joinSplitTerms("Open quill deck now.", his)).toBe("Open Quill Deck now.");
+  });
 });
