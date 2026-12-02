@@ -27,12 +27,22 @@ export const MEMORY_LIST_COPY = {
   everyone: msg("Shared by all of them"),
 } as const;
 
-/** A persona id ("alfred") as its name ("Alfred"). */
-const nameOf = (persona: string) => persona.charAt(0).toUpperCase() + persona.slice(1);
+/** A persona as the one persona list (`personasList`) has it: its id and the name he knows. */
+export interface NamedPersona {
+  readonly id: string;
+  readonly name: string;
+}
 
-/** One row: the memory's words and whose it is. */
-export const memoryRow = (item: ListedMemory, resolve: MFunctionType = mFallback) => {
+/** One row: the memory's words and whose it is, named from `personas` (an id no longer there shows as itself). */
+export const memoryRow = (
+  item: ListedMemory,
+  personas: ReadonlyArray<NamedPersona>,
+  resolve: MFunctionType = mFallback,
+) => {
   const persona = item.persona ?? null;
+  // Some older memories carry the persona's name ("freya") where its id belongs.
+  const nameOf = (id: string) =>
+    personas.find((p) => p.id === id || p.name.toLowerCase() === id.toLowerCase())?.name ?? id;
   return {
     id: item.id,
     text: item.text,

@@ -3,7 +3,12 @@
  * to forget it into the bin; the toast's Undo restores it. The server decides what this caller sees.
  */
 import type { EnvironmentId } from "@t3tools/contracts";
-import { MEMORY_LIST_COPY, memoryRow } from "@t3tools/client-runtime/tessaya-memory-list";
+import {
+  type ListedMemory,
+  MEMORY_LIST_COPY,
+  type NamedPersona,
+  memoryRow,
+} from "@t3tools/client-runtime/tessaya-memory-list";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { type TextInputInstance, View, useWindowDimensions } from "react-native";
@@ -15,8 +20,6 @@ import { tessayaWorkSessions } from "../../state/tessayaWorkSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { SettingsSection } from "./components/SettingsSection";
-
-type Row = ReturnType<typeof memoryRow>;
 
 const UNREACHABLE = "Couldn't reach this environment. Try again.";
 
@@ -41,7 +44,9 @@ export function MemoriesSection(props: {
   const search = useAtomCommand(tessayaWorkSessions.memorySearch, { reportFailure: false });
   const forget = useAtomCommand(tessayaWorkSessions.memoryForget, { reportFailure: false });
   const household = useAtomCommand(tessayaWorkSessions.householdCall, { reportFailure: false });
-  const [rows, setRows] = useState<ReadonlyArray<Row> | null>(null);
+  const listPersonas = useAtomCommand(tessayaWorkSessions.personasList, { reportFailure: false });
+  const [items, setItems] = useState<ReadonlyArray<ListedMemory> | null>(null);
+  const [personas, setPersonas] = useState<ReadonlyArray<NamedPersona>>([]);
   const [query, setQuery] = useState("");
   const [line, setLine] = useState("");
   const inputRef = useRef<TextInputInstance | null>(null);
@@ -53,20 +58,24 @@ export function MemoriesSection(props: {
       text.trim() === ""
         ? await list({ environmentId, input: { limit: 200, admin: true } })
         : await search({ environmentId, input: { text, limit: 50, admin: true } });
-    if (result._tag !== "Success") return setLine(UNREACHABLE);
-    const items =
-      "items" in result.value ? result.value.items : result.value.hits.map((h) => h.item);
-    setLine("");
-    setRows(items.map((item) => memoryRow(item, m)));
+    // A failed read leaves no list behind: the one shown answered something else.
+    setItems(
+      result._tag !== "Success"
+        ? null
+        : "items" in result.value
+          ? result.value.items
+          : result.value.hits.map((h) => h.item),
+    );
+    setLine(result._tag === "Success" ? "" : UNREACHABLE);
   };
   const onQuery = (text: string) => {
     setQuery(text);
     if (typing.current !== null) clearTimeout(typing.current);
     typing.current = setTimeout(() => void read(text), 250);
   };
-  const onForget = async (row: Row) => {
+  const onForget = async (row: { readonly id: string; readonly text: string }) => {
     // Gone from the list at once; a refusal reads it back.
-    setRows((current) => current?.filter((r) => r.id !== row.id) ?? null);
+    setItems((current) => current?.filter((i) => i.id !== row.id) ?? null);
     const result = await forget({ environmentId, input: { id: row.id } });
     if (result._tag !== "Success") setLine(UNREACHABLE);
     if (result._tag !== "Success" || !result.value.forgotten) return void (await read(query));
@@ -86,9 +95,14 @@ export function MemoriesSection(props: {
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the environment's memories once per environment
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect, react/exhaustive-effect-dependencies -- one read per environment
+    // oxlint-disable-next-line react/set-state-in-effect -- one read per environment
     void read("");
+    void listPersonas({ environmentId, input: {} }).then((r) => {
+      if (r._tag === "Success") setPersonas(r.value.personas);
+    });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read per environment; the commands are stable
   }, [environmentId]);
+  const rows = items?.map((item) => memoryRow(item, personas, m)) ?? null;
 
   const section = m(MEMORY_LIST_COPY.section);
   return (
@@ -105,6 +119,7 @@ export function MemoriesSection(props: {
         />
       </View>
       <Muted>{m(MEMORY_LIST_COPY.hint)}</Muted>
+      {line === "" ? null : <Muted>{line}</Muted>}
       {rows?.map((row) => (
         <ThreadSwipeable
           key={row.id}
@@ -142,7 +157,6 @@ export function MemoriesSection(props: {
       {rows?.length === 0 ? (
         <Muted>{m(query.trim() === "" ? MEMORY_LIST_COPY.empty : MEMORY_LIST_COPY.noMatch)}</Muted>
       ) : null}
-      {line === "" ? null : <Muted>{line}</Muted>}
     </SettingsSection>
   );
 }

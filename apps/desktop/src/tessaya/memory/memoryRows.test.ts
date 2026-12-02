@@ -35,10 +35,19 @@ const state = (over: Partial<MemoryTabState>): MemoryTabState => ({
   peers: [],
   pullOn: false,
   status: "",
+  team: [],
   ...over,
 });
 
 describe("memoryControls", () => {
+  it("names a persona's own memory by the name he knows, not its role id", () => {
+    const own = item({ id: "p", visibility: "persona", persona: "keeper" });
+    const [, row] = memoryControls(state({ items: [own], team: [{ id: "keeper", name: "Wren" }] }));
+    expect(row?.hint).toContain("only Wren");
+    expect(row?.hint).not.toContain("keeper");
+    expect(row).toMatchObject({ personaOnly: "Wren" });
+  });
+
   const items = [
     item({
       id: "1",
