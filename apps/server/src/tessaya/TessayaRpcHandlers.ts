@@ -249,6 +249,27 @@ export const runtimeLayer = Layer.effect(TessayaRuntime, Effect.context<TessayaS
   Layer.provide(TessayaDatabase.layer),
 );
 
+/**
+ * Settings > Memory's forget. The owner forgets any of his memories, a persona's own too, from any surface he signed in
+ * (phone, web, a remote desktop) into the same bin as `t3 memory unlearn`; anyone else only what they can see.
+ */
+export const forgetFromSettings = Effect.fn("fabric.memory.forgetFromSettings")(function* (
+  id: string,
+) {
+  const memory = yield* TessayaMemoryService;
+  const caller = yield* HouseholdCaller;
+  // The bar People holds for his forgets: him, not an agent's token, signed in (A2), on a turn that read nothing outside.
+  const owner =
+    caller.member === OWNER_MEMBER_ID &&
+    caller.service !== true &&
+    caller.assurance >= 2 &&
+    caller.tainted !== true;
+  if (!owner) return yield* memory.forget(id, { kind: "member", id: "settings", certainty: 1 });
+  return yield* memory
+    .forget(id, { kind: "owner", id: "settings", certainty: 1 })
+    .pipe(Effect.provideService(MemoryViewer, "server"));
+});
+
 const unavailable = () => new Error("Tessaya's services are not running on this server.");
 
 /** §6.1 through upstream's provider.switch (D80): same thread, upstream's context handoff. */
@@ -933,17 +954,7 @@ export const makeHandlers = Effect.gen(function* () {
         ),
       ),
     [BATON_MEMORY_WS_METHODS.forget]: (input) =>
-      run(
-        Effect.flatMap(TessayaMemoryService, (memory) =>
-          // A client signed in to memory forgets as him, from his Memory settings.
-          Effect.map(
-            memory.forget(input.id, { kind: "owner", id: "settings", certainty: 1 }),
-            (forgotten) => ({
-              forgotten,
-            }),
-          ),
-        ),
-      ),
+      run(Effect.map(forgetFromSettings(input.id), (forgotten) => ({ forgotten }))),
     [BATON_MEMORY_WS_METHODS.accept]: (input) =>
       run(
         Effect.flatMap(TessayaMemoryService, (memory) =>
