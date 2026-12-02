@@ -26,6 +26,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [tessaya-group](tessaya-group/)                   | Who speaks next in a group of personas: turn-taking, addressing by name, and the stop at the speaker budget.                    |
 | [tessaya-hire](tessaya-hire/)                     | Whether a persona drafted from one sentence keeps his name and words, fits its dials, and obeys nothing inside them.            |
 | [tessaya-wish](tessaya-wish/)                     | Whether her rare wish of her own, with nobody talking to her, fits how she feels and stays calm in ordinary moments.            |
+| [tessaya-felt-memory](tessaya-felt-memory/)       | Whether she recalls what her body felt (a pat, being picked up, a hurt) and never claims a touch that did not happen.           |
 
 ## Run an eval
 

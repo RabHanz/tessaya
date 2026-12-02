@@ -27,6 +27,7 @@ import {
 } from "@t3tools/tessaya-shared/bodyScene";
 import { REFERENCE_RIG } from "@t3tools/tessaya-shared/bodyRig";
 import {
+  feltOf,
   feltTone,
   feltWords,
   fire,
@@ -65,6 +66,7 @@ import * as Schedule from "effect/Schedule";
 import * as Option from "effect/Option";
 
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
+import { feltEpisodeText } from "@t3tools/tessaya-shared/memoryLearning";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { emitAction } from "../provenance/ActionLog.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
@@ -73,6 +75,7 @@ import { isBrain } from "./BrainHost.ts";
 import { PersonaLayers } from "./PersonaLayers.ts";
 import { SessionMember, TessayaTurn } from "./TessayaTurn.ts";
 import { TessayaCast } from "./TessayaCast.ts";
+import { TessayaMemoryService } from "./TessayaMemoryService.ts";
 import { TessayaMood } from "./TessayaMood.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { houseZone } from "./houseZone.ts";
@@ -856,8 +859,63 @@ const nervesFor = (f: Felt, form: TessayaBodyForm, now: number) => {
         words: feltWords(f.part, r, step.state, cmPerS),
         tone: feltTone(r),
         reflexes: reflexesOf(map, step.levels).map((x) => x.action),
+        intensity: feltOf({ [f.part]: r })[0]?.intensity ?? 0,
+        used: (step.state.sites[f.part]?.habit ?? 0) > 0.5,
       };
 };
+
+/** Felt moments she kept, by soul and kind (and where, for a strong one): a repeat in the same stretch is not new. */
+const kept = new Map<string, string>();
+/** Her nerves' 0..1 (`feltOf`): a pat or a stroke is ~0.45-0.55, a light touch ~0.15, a hard squeeze ~0.56+. */
+const NOTICED = 0.3;
+const STRONG = 0.55;
+/**
+ * A felt moment into her one memory for the soul wearing that body (REQ-05-115): the first of each kind of touch in
+ * a day, and a strong one (a hurt, being handled whole, a firm touch she is not used to) once per part of the day.
+ * Habituation lowers what she feels, so a hand that keeps going stops being new.
+ */
+const remember = Effect.fn("TessayaBody.remember")(function* (
+  f: Felt,
+  event: string,
+  what: string,
+  nerves: ReturnType<typeof nervesFor>,
+  speaker: string | null,
+) {
+  const memory = yield* Effect.serviceOption(TessayaMemoryService);
+  if (memory._tag === "None") return;
+  const strong =
+    f.part === "body" ||
+    nerves?.tone === "hurt" ||
+    (nerves !== null && !nerves.used && nerves.intensity >= STRONG);
+  if (!strong && (nerves === null || nerves.used || nerves.intensity < NOTICED)) return;
+  const text = feltEpisodeText(
+    yield* Clock.currentTimeMillis,
+    WHERE[f.vessel] ?? `on ${f.vessel}`,
+    what,
+    yield* houseZone(),
+  );
+  const soul = f.persona ?? "her";
+  // strong: once per part of the day and place; ordinary: the day's first of its kind
+  const key = strong ? `${soul}|${f.kind}|${f.part}|${f.vessel}` : `${soul}|${f.kind}`;
+  // the text opens with the day ("Sunday, 29 November 2026"), then its part and the place
+  const stamp = strong ? text.slice(0, text.indexOf(": ")) : (/^.*?\d{4}/.exec(text)?.[0] ?? text);
+  if (kept.get(key) === stamp) return;
+  const item = yield* memory.value
+    .add({
+      kind: "episode",
+      text,
+      source: "felt",
+      sourceRef: `body.felt:${event}`,
+      // how strongly she felt it is how much it weighs in recall
+      confidence: 0.5 + 0.4 * (strong ? 1 : (nerves?.intensity ?? 0)),
+      persona: f.persona ?? null,
+      ...(f.persona == null ? {} : { visibility: "persona" as const }),
+      surface: f.vessel,
+      speaker,
+    })
+    .pipe(Effect.orElseSucceed(() => null));
+  if (item !== null) kept.set(key, stamp);
+});
 
 /** Whose body a touch landed on: the one the vessel named, else the soul wearing it (REQ-05-113), else the lead. */
 export const wearerOf = Effect.fn("TessayaBody.wearerOf")(function* (
@@ -875,7 +933,7 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
   const hand = f.self === true ? "self" : (f.by ?? f.agent);
   const member = hand === undefined ? (f.member ?? (yield* SessionMember)) : null;
   const owner = hand === undefined && (member === null || member === OWNER_MEMBER_ID);
-  yield* emitAction({
+  const event = yield* emitAction({
     kind: "body.felt",
     actor:
       f.self === true
@@ -922,8 +980,6 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
     yield* mood.value.note(f.persona ?? undefined, { kind: "seen" }, OWNER_MEMBER_ID);
   const answer: FeltAnswer =
     nerves === null ? none : { tone: nerves.tone, reflexes: nerves.reflexes };
-  const live = yield* Effect.serviceOption(TurnLiveContext);
-  if (live._tag === "None") return answer;
   const who =
     f.self === true
       ? "your own hand"
@@ -934,12 +990,18 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
           : owner
             ? "he"
             : "someone in the household";
+  const did = `${f.self === true && f.kind === "clap" ? "you clapped your hands" : `${who} ${FELT_VERB[f.kind]} ${f.part === "body" ? "your body" : `your ${f.part}`}`}${nerves === null ? "" : ` (you felt ${nerves.words})`}`;
+  // someone's hand on her, a person's or another soul's: her own and an agent's moves are her acts, not memories
+  if (f.self !== true && f.agent === undefined)
+    yield* remember(f, event, did, nerves, owner ? OWNER_MEMBER_ID : member);
+  const live = yield* Effect.serviceOption(TurnLiveContext);
+  if (live._tag === "None") return answer;
   yield* live.value.inject({
     key: `felt:${f.vessel}`,
     ...(f.by === undefined && f.self !== true ? {} : { persona: f.persona ?? undefined }),
     source: "touch",
     expiresAfterTurns: 3,
-    line: `A moment ago ${WHERE[f.vessel] ?? `on ${f.vessel}`}, ${f.self === true && f.kind === "clap" ? "you clapped your hands" : `${who} ${FELT_VERB[f.kind]} ${f.part === "body" ? "your body" : `your ${f.part}`}`}${nerves === null ? "" : ` (you felt ${nerves.words})`}: mention it only if it fits.`,
+    line: `A moment ago ${WHERE[f.vessel] ?? `on ${f.vessel}`}, ${did}: mention it only if it fits.`,
   });
   return answer;
 });

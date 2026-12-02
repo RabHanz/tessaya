@@ -6,6 +6,7 @@ import {
   planSweep,
   episodePrompt,
   episodeText,
+  feltEpisodeText,
   extractionPrompt,
   planMerges,
   planRewrites,
@@ -276,5 +277,18 @@ describe("planSweep", () => {
         { pair: 2, verdict: "unrelated" },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("felt episodes (REQ-05-115)", () => {
+  it("name the part of his day, in his zone, before where and what", () => {
+    const at = (iso: string) =>
+      feltEpisodeText(Date.parse(iso), "on his desktop", "he held you", "Asia/Karachi");
+    expect(at("2026-11-29T04:00:00Z")).toBe(
+      "Sunday, 29 November 2026, in the morning on his desktop: he held you",
+    );
+    expect(at("2026-11-29T13:00:00Z")).toMatch(/, in the evening on/);
+    // 23:30 UTC is 04:30 the next day in Karachi: that night, on his calendar
+    expect(at("2026-11-29T23:30:00Z")).toMatch(/^Monday, 30 November 2026, at night on/);
   });
 });
