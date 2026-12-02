@@ -583,6 +583,31 @@ describe("recognition bias", () => {
     for (const [heard, meant] of cases) expect(biasTranscript(heard, his)).toBe(meant);
   });
 
+  it("puts right his names heard by sound, his web address heard as another, and keeps the rest (Canto-2 audit)", () => {
+    const his = parseVocabulary([
+      { phrase: "Baqarah", replacement: null },
+      { phrase: "Bloomzart", replacement: null },
+      { phrase: "deplok", replacement: null },
+      { phrase: "Meliura", replacement: null },
+      { phrase: "NorthwindOS", replacement: null },
+      { phrase: "lumen.dev", replacement: null },
+      { phrase: "btw", replacement: "by the way" },
+    ]);
+    const ordinary = new Set(["blooms", "art"]);
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ["The page for Bacara Blueprint.", "The page for Baqarah Blueprint."],
+      ["Post the blooms art as well.", "Post the Bloomzart as well."],
+      ["Ask loomin.dev, lumin.dev and Luman.dev.", "Ask lumen.dev, lumen.dev and lumen.dev."],
+      ["Give one key to lumen.tev.", "Give one key to lumen.dev."],
+      ["Fix Meliura's page and Northwind's job.", "Fix Meliura's page and NorthwindOS job."],
+      // Ordinary words stay: a lower-case term is never joined by sound, another address is someone else's.
+      ["Take a deep look at lumen.org.", "Take a deep look at lumen.org."],
+      ["By the way, it works.", "By the way, it works."],
+    ];
+    for (const [heard, meant] of cases)
+      expect(biasTranscript(heard, his, { ordinary })).toBe(meant);
+  });
+
   it("makes a name the recogniser made up his word when it is on screen and sounds like it", () => {
     const his = parseVocabulary([{ phrase: "Zohaib", replacement: null }]);
     const screen = { screen: ["Tessaya", "Zohaib"] };

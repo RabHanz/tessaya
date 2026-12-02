@@ -440,6 +440,9 @@ const consonants = (word: string) =>
     .replace(/(?!^)[aeiouhwy]/g, "")
     .replace(/(.)\1+/g, "$1");
 /** The same consonants in the same order, four or more: "whisperfull" and Wispr Flow, where vowels and spelling differ. */
+/** Voiced and unvoiced pairs folded too: recognisers swap them most ("lumen.tev" for lumen.dev). */
+const consonantSkeleton = (word: string) =>
+  consonants(word).replace(/[dbvgz]/g, (c) => ({ d: "t", b: "p", v: "f", g: "k", z: "s" })[c]!);
 export const sameConsonants = (heard: string, term: string): boolean => {
   const key = consonants(term);
   return key.length >= 4 && consonants(heard) === key;
@@ -923,6 +926,8 @@ export const applyKnownNames = (text: string, entries: ReadonlyArray<VocabularyE
         );
       });
       if (!fits || exact === 0) continue;
+      // His phrase in small letters, said as itself: a sentence's capital ("By the way") stays.
+      if (name === name.toLowerCase() && text.slice(start, end).toLowerCase() === name) continue;
       fixes.push({ from: start, to: end, name: name + tail });
       i += parts.length - 1;
       break;
@@ -968,6 +973,12 @@ export const joinSplitTerms = (heard: string, entries: ReadonlyArray<VocabularyE
       terms.set(key, term);
   }
   if (terms.size === 0) return text;
+  // Split and spelled by sound ("blooms art" for Bloomzart): long names only; "deep look" is never deplok.
+  const sounds = new Map(
+    [...terms]
+      .filter(([k, t]) => k.length >= 6 && t !== t.toLowerCase())
+      .map(([k, t]) => [soundKey(k), t]),
+  );
   // The split form with a dotted acronym ("venture O.S.") is his word too, where the letters complete it.
   text = text.replace(
     /([\p{L}\p{N}]+) ((?:\p{L}\.){2,})/gu,
@@ -987,7 +998,8 @@ export const joinSplitTerms = (heard: string, entries: ReadonlyArray<VocabularyE
       const end = run.at(-1)!.index + run.at(-1)![0].length;
       const found = text.slice(start, end);
       if (found !== run.map((w) => w[0]).join(" ")) continue;
-      const term = terms.get(found.replace(/ /g, "").toLowerCase());
+      const key = found.replace(/ /g, "").toLowerCase();
+      const term = terms.get(key) ?? sounds.get(soundKey(key));
       // A phrase in small letters ("by the way") never takes a sentence's capital away.
       if (term === undefined || (term === term.toLowerCase() && found.toLowerCase() === term))
         continue;
@@ -1174,6 +1186,25 @@ export const ordinaryWords = (
   return new Set([...seen].filter(([, n]) => n >= min).map(([w]) => w));
 };
 
+/** His web address heard as another of the same shape ("loomin.dev", "lumin.dev" for lumen.dev): the same consonants. */
+const applyAddresses = (text: string, entries: ReadonlyArray<VocabularyEntry>): string => {
+  const shape = /^[\p{L}\p{N}-]+\.\p{L}{2,}$/u;
+  const addresses = entries.map((e) => e.replacement ?? e.phrase).filter((t) => shape.test(t));
+  if (addresses.length === 0) return text;
+  return text.replace(
+    new RegExp(`${WORD_START}[\\p{L}\\p{N}-]+\\.\\p{L}{2,}${WORD_END}`, "gu"),
+    (found) =>
+      addresses.find(
+        (a) =>
+          a.toLowerCase() !== found.toLowerCase() &&
+          a[0]!.toLowerCase() === found[0]!.toLowerCase() &&
+          Math.abs(a.length - found.length) <= 2 &&
+          consonantSkeleton(a).length >= 3 &&
+          consonantSkeleton(a) === consonantSkeleton(found),
+      ) ?? found,
+  );
+};
+
 export const biasTranscript = (
   heardText: string,
   entries: ReadonlyArray<VocabularyEntry>,
@@ -1188,7 +1219,10 @@ export const biasTranscript = (
   const text = applyKnownNames(
     joinSplitTerms(
       applyScreenNames(
-        applyTaughtForms(applyCalledNames(applyOwnNames(heardText), context.names ?? []), entries),
+        applyTaughtForms(
+          applyAddresses(applyCalledNames(applyOwnNames(heardText), context.names ?? []), entries),
+          entries,
+        ),
         entries,
         context.screen ?? [],
       ),
@@ -1204,34 +1238,57 @@ export const biasTranscript = (
         (/\p{Lu}/u.test(term.slice(1)) || /\p{N}/u.test(term) || /^\p{Lu}/u.test(term)),
     );
   if (terms.length === 0) return text;
-  return text.replace(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (word) => {
-    // A real first name ("Tessa") is someone, not a near-miss of his word.
-    if (word.length < 5 || FIRST_NAMES.has(word.toLowerCase())) return word;
-    for (const term of terms) {
-      if (word === term || word[0]!.toLowerCase() !== term[0]!.toLowerCase()) continue;
-      // A whole part of a compound term ("Alpha" of AlphaOS, up to its capital) is an ordinary word: "a new alpha"
-      // is never AlphaOS, though "alphas" still is. A clipped spelling ("claud" for Claude) is not a part.
-      const w = word.toLowerCase();
-      const bare = term.toLowerCase();
-      // A word he writes himself ("optimal", "blooms") is not a near-miss of a term (Optima, Bloomz): this rule alone
-      // put a term into 1 in 100 of a user's held-out dictations that never had it (ML-015).
-      if (word === w && w !== bare && context.ordinary?.has(w) === true) continue;
-      const boundary = (at: number) =>
-        at > 0 && at < term.length && /[\p{Lu}\p{N}]/u.test(term[at]!);
-      if (
-        (bare.startsWith(w) && boundary(w.length)) ||
-        (bare.endsWith(w) && boundary(term.length - w.length))
-      )
-        continue;
-      if (
-        similar(word, term) >= 1 - (term.length >= 8 ? 2 : 1) / term.length &&
-        Math.abs(word.length - term.length) <= 2
-      ) {
-        return term;
-      }
-    }
-    return word;
+  // A near-miss put right can complete a split term ("blooms art" is Bloomz art, so Bloomzart).
+  return joinSplitTerms(nearMisses(text, terms, context.ordinary), entries);
+};
+
+const nearMisses = (
+  text: string,
+  terms: ReadonlyArray<string>,
+  ordinary: ReadonlySet<string> | undefined,
+): string =>
+  text.replace(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (said) => {
+    // "Meliura's" keeps its possessive; "Northwind's" may still be the whole of NorthwindOS.
+    const tail = /['’]s$/i.exec(said)?.[0] ?? "";
+    const bare = said.slice(0, said.length - tail.length);
+    if (tail !== "" && terms.includes(bare)) return said;
+    const fixed = tail === "" ? undefined : nearMiss(bare, terms, ordinary);
+    return fixed === undefined ? (nearMiss(said, terms, ordinary) ?? said) : fixed + tail;
   });
+
+const nearMiss = (
+  word: string,
+  terms: ReadonlyArray<string>,
+  ordinary: ReadonlySet<string> | undefined,
+): string | undefined => {
+  // A real first name ("Tessa") is someone, not a near-miss of his word.
+  if (word.length < 5 || FIRST_NAMES.has(word.toLowerCase())) return undefined;
+  for (const term of terms) {
+    if (word === term || word[0]!.toLowerCase() !== term[0]!.toLowerCase()) continue;
+    // A whole part of a compound term ("Alpha" of AlphaOS, up to its capital) is an ordinary word: "a new alpha"
+    // is never AlphaOS, though "alphas" still is. A clipped spelling ("claud" for Claude) is not a part.
+    const w = word.toLowerCase();
+    const bare = term.toLowerCase();
+    // A word he writes himself ("optimal", "blooms") is not a near-miss of a term (Optima, Bloomz): this rule alone
+    // put a term into 1 in 100 of a user's held-out dictations that never had it (ML-015).
+    if (word === w && w !== bare && ordinary?.has(w) === true) continue;
+    const boundary = (at: number) => at > 0 && at < term.length && /[\p{Lu}\p{N}]/u.test(term[at]!);
+    if (
+      (bare.startsWith(w) && boundary(w.length)) ||
+      (bare.endsWith(w) && boundary(term.length - w.length))
+    )
+      continue;
+    // A name spelled apart but the same sound ("Bacara" for Baqarah) is as near as one spelled alike; only a
+    // capitalised word and a long name, so "button" never sounds its way to Baton.
+    const sound = /^\p{Lu}/u.test(word) && soundKey(term).length >= 6;
+    const near = Math.max(similar(word, term), sound ? similar(soundKey(word), soundKey(term)) : 0);
+    if (
+      near >= 1 - (term.length >= 8 ? 2 : 1) / term.length &&
+      Math.abs(word.length - term.length) <= 2
+    )
+      return term;
+  }
+  return undefined;
 };
 
 /** One row of Wispr Flow's `Dictionary` table, as read from its database. */
