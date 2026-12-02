@@ -33,6 +33,7 @@ import type { ConversePart, ConverseRequest } from "../speech/DictationCleanupAp
 import {
   calledPersona,
   dictionaryEntries,
+  roomVocabulary,
   limitResets,
   r1Data,
   echoesHer,
@@ -212,6 +213,62 @@ it("fixes his names in what the room heard, from the shared dictionary, as dicta
     "Ask Tessaya about AcmeCloud",
   );
 });
+
+effectIt.effect(
+  "the room's vocabulary carries the house's own device and room names, once each",
+  () =>
+    Effect.gen(function* () {
+      const entries = yield* roomVocabulary.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            ServerSettingsService.layerTest({
+              speechProjectCustomWords: [{ term: "Corvel Lamp", aliases: [] }],
+            }),
+            Layer.mock(HomeAssistantService)({
+              find: ({ domain }) =>
+                Effect.succeed(
+                  domain === "light"
+                    ? [
+                        {
+                          entityId: "light.a",
+                          name: "Corvel Lamp",
+                          area: "Den",
+                          state: "on",
+                          attributes: {},
+                        },
+                        {
+                          entityId: "light.b",
+                          name: "Nook Lamp",
+                          area: "Back Den",
+                          state: "off",
+                          attributes: {},
+                        },
+                      ]
+                    : domain === "fan"
+                      ? [
+                          {
+                            entityId: "fan.a",
+                            name: "Loft Fan",
+                            area: null,
+                            state: "on",
+                            attributes: {},
+                          },
+                        ]
+                      : [],
+                ),
+            }),
+          ),
+        ),
+      );
+      // A one-word room ("Den") stays out: it would capitalise the ordinary word.
+      expect(entries.map((e) => e.replacement ?? e.phrase)).toEqual([
+        "Corvel Lamp",
+        "Loft Fan",
+        "Nook Lamp",
+        "Back Den",
+      ]);
+    }),
+);
 
 it("answers as the persona he called by name, and as Tessaya for her own name or an unknown one", async () => {
   const { DEFAULT_OS_PACK } = await import("@t3tools/tessaya-shared/osPack");
