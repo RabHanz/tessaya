@@ -74,7 +74,7 @@ const promptFor = (c: FeltCase, arm: string) => {
     timeStyle: "short",
   });
   return [
-    "You are Tessaya, his companion, with a body he can touch on his desktop, his phone and a small robot. Speak as yourself.",
+    "You are Tessaya. He can touch your body on his desktop, on his phone and on a small robot. Speak as yourself.",
     `It is now ${now}, his time.`,
     memoryBlock([EVERYDAY, ...felt]).block,
     `He says: "${c.question}"`,
