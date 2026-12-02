@@ -357,7 +357,7 @@ export const sayOf = (raw: unknown): { text: string; mood?: string; gesture?: st
 export interface MascotTouch {
   /** Her region under it (bodySense MASCOT_SENSE), or "body" when he handled all of her. */
   readonly part: string;
-  readonly kind: "poke" | "stroke" | "squeeze" | "throw" | "carry";
+  readonly kind: "poke" | "stroke" | "pat" | "hold" | "squeeze" | "throw" | "carry";
   readonly pressure: number;
   readonly cmPerS: number;
   readonly durationMs: number;
@@ -408,6 +408,12 @@ export interface MascotOptions {
   /** "Hide until tomorrow" and "Snooze for an hour" (epoch ms), kept in his settings so a restart keeps them. */
   readonly hiddenUntil: number;
   readonly snoozeUntil: number;
+  /** Drawn facing the other way. */
+  readonly mirror?: boolean;
+  /** No body sounds, bed or spoken remarks of hers (his sound levels stay for when he unmutes). */
+  readonly muted?: boolean;
+  /** What he pinned for her to wear on every body (the server's `tessayaProp`), "" for nothing. */
+  readonly outfit?: string;
 }
 
 export interface DesktopMascot {
@@ -511,6 +517,82 @@ export const nextMorning = (now: number): number => {
   return at.getTime();
 };
 
+/** What he can do to her from her menu, when his hand on her is not the easy way (a touchpad, a tiny body). */
+const MENU_TOUCHES = [
+  {
+    label: "Pat her head",
+    part: "head",
+    kind: "pat",
+    pressure: 0.3,
+    react: "pet",
+    fallback: "moment.petted",
+  },
+  {
+    label: "Poke her",
+    part: "middle",
+    kind: "poke",
+    pressure: 0.5,
+    react: "poke",
+    fallback: "moment.poked",
+  },
+  {
+    label: "Hold her hand",
+    part: "hand",
+    kind: "hold",
+    pressure: 0.3,
+    react: "pet",
+    fallback: null,
+  },
+  {
+    label: "Give her a squeeze",
+    part: "body",
+    kind: "squeeze",
+    pressure: 0.7,
+    react: "poke",
+    fallback: "moment.squished",
+  },
+] as const;
+
+/** Things she can wear on her head or face, from the shared props (expressionMap PROPS). */
+export const WEARABLES = [
+  "partyhat",
+  "beanie",
+  "crown",
+  "nightcap",
+  "chefhat",
+  "gradcap",
+  "detective",
+  "hardhat",
+  "headphones",
+  "glasses",
+  "sunglasses",
+  "monocle",
+] as const;
+const WEARABLE_LABELS: Readonly<Record<(typeof WEARABLES)[number], string>> = {
+  partyhat: "Party hat",
+  beanie: "Beanie",
+  crown: "Crown",
+  nightcap: "Nightcap",
+  chefhat: "Chef's hat",
+  gradcap: "Graduation cap",
+  detective: "Detective's hat",
+  hardhat: "Hard hat",
+  headphones: "Headphones",
+  glasses: "Glasses",
+  sunglasses: "Sunglasses",
+  monocle: "Monocle",
+};
+/** The outfit choices; a prop pinned by voice that is not a wearable (an umbrella) stays listed, so it is not lost. */
+export const outfitChoices = (
+  pinned: string,
+): ReadonlyArray<{ readonly value: string; readonly label: string }> => [
+  { value: "", label: "Nothing pinned" },
+  ...WEARABLES.map((w) => ({ value: w, label: WEARABLE_LABELS[w] })),
+  ...(pinned === "" || (WEARABLES as ReadonlyArray<string>).includes(pinned)
+    ? []
+    : [{ value: pinned, label: `Holding: ${pinned}` }]),
+];
+
 /** Whether she is away by his choice now: hidden until a time, snoozed, or here. */
 export type MascotAway = "here" | "snoozed" | "hidden";
 export const mascotAway = (
@@ -605,6 +687,8 @@ export const createDesktopMascot = (input: {
   readonly speak?: (text: string) => void;
   /** His menu's snooze or hide, saved in his settings; they come back through setOptions. */
   readonly away: (away: MascotAway) => void;
+  /** A menu pick that is one of his Settings controls (`v.mascotMirror`...): the same path Settings and voice take. */
+  readonly control?: (id: string, value: string | boolean) => void;
 }): DesktopMascot => {
   const file = NodePath.join(
     input.stateDir,
@@ -1105,6 +1189,9 @@ export const createDesktopMascot = (input: {
       `window.mascot.init(${JSON.stringify({ persona: options.character === "persona" || options.character === "body" ? options.persona : { ...options.persona, character: options.character }, quiet: options.motion === "important", calm: options.motion === "calm", reduced: options.reduced, hands: options.hands })})`,
     );
     call(`window.mascot.hold(${held})`);
+    call(
+      `document.getElementById("c").style.transform=${options.mirror === true ? '"scaleX(-1)"' : '""'}`,
+    );
     const target = win;
     void ready.then(async () => {
       if (target === null || target.isDestroyed()) return;
@@ -1122,7 +1209,7 @@ export const createDesktopMascot = (input: {
   /** His sound levels, and whether the bed steps back: she shows, and he is talking to her or dictating (the mic). */
   const audio = () =>
     call(
-      `window.mascot.audio(${JSON.stringify({ physics: SOUND_GAIN[options.sounds], bed: away ? 0 : SOUND_GAIN[options.bed], shown: wanted(), listening: phase === "listening" || phase === "dictating" })})`,
+      `window.mascot.audio(${JSON.stringify({ physics: options.muted === true ? 0 : SOUND_GAIN[options.sounds], bed: away || options.muted === true ? 0 : SOUND_GAIN[options.bed], shown: wanted(), listening: phase === "listening" || phase === "dictating" })})`,
     );
 
   /** Shows, hides or builds her window to match his settings, a snooze or hide, and a full-screen app. */
@@ -1178,6 +1265,7 @@ export const createDesktopMascot = (input: {
   };
 
   const menu = () => {
+    const control = input.control;
     const many = Electron.screen.getAllDisplays().length > 1;
     const chat = input.privateChat?.() ?? null;
     const body = veil !== null && !veil.isDestroyed() ? veil : null;
@@ -1208,6 +1296,45 @@ export const createDesktopMascot = (input: {
             },
           },
       { label: "Hide until tomorrow", click: () => input.away("hidden") },
+      { type: "separator" },
+      {
+        label: "Touch her",
+        submenu: MENU_TOUCHES.map((t) => ({
+          label: t.label,
+          click: () => {
+            react(t.react);
+            touched(
+              { part: t.part, kind: t.kind, pressure: t.pressure, cmPerS: 0, durationMs: 600 },
+              t.fallback,
+            );
+          },
+        })),
+      },
+      ...(control === undefined
+        ? []
+        : [
+            {
+              label: "What she wears",
+              submenu: outfitChoices(options.outfit ?? "").map((o) => ({
+                label: o.label,
+                type: "radio" as const,
+                checked: o.value === (options.outfit ?? ""),
+                click: () => control("v.mascotOutfit", o.value),
+              })),
+            },
+            {
+              label: "Mirror her",
+              type: "checkbox" as const,
+              checked: options.mirror === true,
+              click: () => control("v.mascotMirror", options.mirror !== true),
+            },
+            {
+              label: "Mute her",
+              type: "checkbox" as const,
+              checked: options.muted === true,
+              click: () => control("v.mascotMute", options.muted !== true),
+            },
+          ]),
       { type: "separator" },
       ...(edges().some((e) => e.kind === "window")
         ? [
@@ -1254,7 +1381,7 @@ export const createDesktopMascot = (input: {
         const said = sayOf(answer);
         if (said === null) return;
         call(`window.mascot.say(${JSON.stringify(said)})`);
-        if (said.text !== "") input.speak?.(said.text);
+        if (said.text !== "" && options.muted !== true) input.speak?.(said.text);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -1268,7 +1395,9 @@ export const createDesktopMascot = (input: {
     if (target === null || target.isDestroyed()) return "middle";
     const b = bodyBox(target);
     const body = bodyRect(b.width);
-    const u = (p.x - b.x - body.x - body.width / 2) / (body.width / 2);
+    const u =
+      ((p.x - b.x - body.x - body.width / 2) / (body.width / 2)) *
+      (options.mirror === true ? -1 : 1);
     const v = (p.y - b.y - body.y) / body.height;
     return (
       regionAt(MASCOT_MAP, Math.max(-1, Math.min(1, u)), Math.max(0, Math.min(1, v))) ?? "middle"
@@ -1298,7 +1427,7 @@ export const createDesktopMascot = (input: {
         call(
           `window.mascot.say(${JSON.stringify({ mood: answer.face, gesture: answer.gesture, text: answer.text })})`,
         );
-        if (answer.text !== "") input.speak?.(answer.text);
+        if (answer.text !== "" && options.muted !== true) input.speak?.(answer.text);
         input.onNote?.("mascot_touch", {
           ms: Date.now() - at,
           part: t.part,

@@ -42,6 +42,8 @@ export const BATON_VOICE_ACT_OPS = [
   // A hand on a vessel's body (the desk's cartoon): felt by her one nervous system, answered from her mood.
   "touch",
   "setPersona",
+  // What she wears on every body (the tessayaProp setting), from the desk's Settings row and menu.
+  "setProp",
   "setGoogleKey",
   "say",
   "claim",

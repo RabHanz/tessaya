@@ -31,8 +31,9 @@ import {
 } from "@t3tools/tessaya-contracts";
 import { cloneGrant, stands } from "@t3tools/tessaya-shared/consent";
 import { isLineEvent } from "@t3tools/tessaya-shared/expression";
-import { toneStyle } from "@t3tools/tessaya-shared/expressionMap";
+import { PROPS, toneStyle } from "@t3tools/tessaya-shared/expressionMap";
 import { touchReaction } from "@t3tools/tessaya-shared/touchReaction";
+import { ServerSettingsService } from "../serverSettings.ts";
 import { AffectCause } from "./AffectCause.ts";
 import { setPersonaField } from "@t3tools/tessaya-shared/personaFile";
 import { pronounce } from "@t3tools/tessaya-shared/pronounce";
@@ -52,6 +53,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+
 import * as Clock from "effect/Clock";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -1306,6 +1308,15 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
         }),
       );
       return Option.isNone(a) ? bad : yield* answer(voices.setPersona(a.value));
+    }
+    case "setProp": {
+      // the desk's Settings row and menu for what she wears: the same one setting voice sets (tessayaProp)
+      const a = decode(Schema.Struct({ prop: Text(32) }));
+      if (Option.isNone(a) || (a.value.prop !== "" && !PROPS.includes(a.value.prop))) return bad;
+      const settings = yield* Effect.serviceOption(ServerSettingsService);
+      if (Option.isNone(settings)) return { ok: false, error: "No settings here." };
+      yield* settings.value.updateSettings({ tessayaProp: a.value.prop }).pipe(Effect.orDie);
+      return { ok: true, value: null };
     }
     case "setGoogleKey": {
       const a = decode(Schema.Struct({ key: Schema.NullOr(Text(400)) }));

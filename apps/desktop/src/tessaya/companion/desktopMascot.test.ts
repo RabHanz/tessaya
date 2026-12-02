@@ -4,6 +4,8 @@ import {
   awayUntil,
   bodyPlaceOf,
   mascotAway,
+  outfitChoices,
+  WEARABLES,
   nextMorning,
   parseMascotHands,
   drawnShare,
@@ -11,6 +13,7 @@ import {
   readBodyAsk,
   shapeOnScreen,
 } from "./desktopMascot.ts";
+import { PROPS } from "@t3tools/tessaya-shared/expressionMap";
 
 // a 1920×1080 screen with a 48 px taskbar along the bottom
 const work = { x: 0, y: 0, width: 1920, height: 1032 };
@@ -85,6 +88,16 @@ describe("her snooze and hide", () => {
     const snoozed = awayUntil("snoozed", now);
     expect(mascotAway(snoozed, now + 59 * 60_000)).toBe("snoozed");
     expect(mascotAway(snoozed, now + 60 * 60_000)).toBe("here");
+  });
+
+  it("lists what she can wear, keeping a held prop pinned by voice", () => {
+    expect(outfitChoices("")[0]).toEqual({ value: "", label: "Nothing pinned" });
+    expect(outfitChoices("crown").filter((o) => o.value === "crown")).toHaveLength(1);
+    expect(outfitChoices("umbrella").at(-1)).toEqual({
+      value: "umbrella",
+      label: "Holding: umbrella",
+    });
+    expect(WEARABLES.every((w) => PROPS.includes(w))).toBe(true);
   });
 
   it("brings her back with Here, whatever she was", () => {
