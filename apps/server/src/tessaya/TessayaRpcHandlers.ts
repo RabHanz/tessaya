@@ -71,6 +71,7 @@ import {
   type WorkSessionHandoffInput,
   tessayaSpelling,
   type TessayaSpelling,
+  type TessayaMemoryQuery,
 } from "@t3tools/tessaya-contracts";
 import { TessayaDoor } from "./TessayaDoor.ts";
 import { fleetForOutside } from "@t3tools/tessaya-shared/fleetForOutside";
@@ -249,6 +250,43 @@ export const runtimeLayer = Layer.effect(TessayaRuntime, Effect.context<TessayaS
   Layer.provide(TessayaDatabase.layer),
 );
 
+/** The bar People holds for his forgets: him, not an agent's token, signed in (A2), on a turn that read nothing outside. */
+const settingsOwner = Effect.map(
+  HouseholdCaller,
+  (caller) =>
+    caller.member === OWNER_MEMBER_ID &&
+    caller.service !== true &&
+    caller.assurance >= 2 &&
+    caller.tainted !== true,
+);
+
+/**
+ * His own view (`admin`) from a phone or web page he signed in, as the desktop's Memory tab sees it; sealed private items
+ * are never here. The desktop's own session keeps its viewer, so a persona's turn there still sees only its own.
+ */
+const ownView = Effect.fn("fabric.memory.ownView")(function* (query: TessayaMemoryQuery) {
+  return query.admin === true && (yield* MemoryViewer) === "client" && (yield* settingsOwner);
+});
+
+/** Settings > Memories' list: the owner sees every memory, a persona's own too, on his phone or web; anyone else only theirs. */
+export const listFromSettings = Effect.fn("fabric.memory.listFromSettings")(function* (
+  query: TessayaMemoryQuery,
+) {
+  const list = (yield* TessayaMemoryService).list(query);
+  return yield* (yield* ownView(query))
+    ? list.pipe(Effect.provideService(MemoryViewer, "server"))
+    : list;
+});
+
+export const searchFromSettings = Effect.fn("fabric.memory.searchFromSettings")(function* (
+  query: TessayaMemoryQuery,
+) {
+  const search = (yield* TessayaMemoryService).search(query);
+  return yield* (yield* ownView(query))
+    ? search.pipe(Effect.provideService(MemoryViewer, "server"))
+    : search;
+});
+
 /**
  * Settings > Memory's forget. The owner forgets any of his memories, a persona's own too, from any surface he signed in
  * (phone, web, a remote desktop) into the same bin as `t3 memory unlearn`; anyone else only what they can see.
@@ -257,14 +295,8 @@ export const forgetFromSettings = Effect.fn("fabric.memory.forgetFromSettings")(
   id: string,
 ) {
   const memory = yield* TessayaMemoryService;
-  const caller = yield* HouseholdCaller;
-  // The bar People holds for his forgets: him, not an agent's token, signed in (A2), on a turn that read nothing outside.
-  const owner =
-    caller.member === OWNER_MEMBER_ID &&
-    caller.service !== true &&
-    caller.assurance >= 2 &&
-    caller.tainted !== true;
-  if (!owner) return yield* memory.forget(id, { kind: "member", id: "settings", certainty: 1 });
+  if (!(yield* settingsOwner))
+    return yield* memory.forget(id, { kind: "member", id: "settings", certainty: 1 });
   return yield* memory
     .forget(id, { kind: "owner", id: "settings", certainty: 1 })
     .pipe(Effect.provideService(MemoryViewer, "server"));
@@ -909,17 +941,9 @@ export const makeHandlers = Effect.gen(function* () {
     [BATON_CONSENT_WS_METHODS.set]: (input) =>
       run(Effect.map(setGrant(input.key, input.allow), (keys) => ({ keys }))),
     [BATON_MEMORY_WS_METHODS.list]: (input) =>
-      run(
-        Effect.flatMap(TessayaMemoryService, (memory) =>
-          Effect.map(memory.list(input), (items) => ({ items })),
-        ),
-      ),
+      run(Effect.map(listFromSettings(input), (items) => ({ items }))),
     [BATON_MEMORY_WS_METHODS.search]: (input) =>
-      run(
-        Effect.flatMap(TessayaMemoryService, (memory) =>
-          Effect.map(memory.search(input), (hits) => ({ hits })),
-        ),
-      ),
+      run(Effect.map(searchFromSettings(input), (hits) => ({ hits }))),
     [BATON_MEMORY_WS_METHODS.add]: (input) =>
       run(
         Effect.flatMap(TessayaMemoryService, (memory) =>

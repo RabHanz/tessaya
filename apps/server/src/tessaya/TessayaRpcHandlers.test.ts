@@ -10,7 +10,7 @@ import {
   TessayaMemoryService,
   layer as memoryLayer,
 } from "./TessayaMemoryService.ts";
-import { forgetFromSettings } from "./TessayaRpcHandlers.ts";
+import { forgetFromSettings, listFromSettings, searchFromSettings } from "./TessayaRpcHandlers.ts";
 
 const layer = it.layer(memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)));
 
@@ -69,6 +69,78 @@ layer("forgetFromSettings", (it) => {
           .pipe(Effect.provideService(MemoryViewer, "server"))).find((i) => i.id === walled.id);
         assert.strictEqual(back?.visibility, "persona");
         assert.strictEqual(back?.persona, "alfred");
+      }),
+  );
+
+  it.effect(
+    "the owner sees a persona's own memory in Settings > Memory on his phone, named for its persona; a guest and an agent token don't",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const walled = yield* memory
+          .add({
+            kind: "fact",
+            text: "Borin waters the fern on the landing every Tuesday",
+            source: "thread",
+            persona: "borin",
+            visibility: "persona",
+          })
+          .pipe(Effect.provideService(MemoryViewer, "server"));
+        const seenFromPhone = (caller: typeof HouseholdCaller.Service) =>
+          Effect.all([
+            listFromSettings({ admin: true }),
+            searchFromSettings({ text: "fern landing", admin: true }),
+          ]).pipe(
+            Effect.map(([items, hits]) => ({
+              listed: items.find((i) => i.id === walled.id),
+              found: hits.some((h) => h.item.id === walled.id),
+            })),
+            Effect.provideService(MemoryViewer, "client"),
+            Effect.provideService(HouseholdCaller, caller),
+          );
+
+        const guest = yield* seenFromPhone({
+          member: memberOfSubject("member:guest-2"),
+          assurance: 2,
+          via: "a guest's phone",
+        });
+        assert.isUndefined(guest.listed);
+        assert.isFalse(guest.found);
+        const agent = yield* seenFromPhone({
+          member: OWNER_MEMBER_ID,
+          service: true,
+          assurance: 2,
+          via: "agent",
+        });
+        assert.isUndefined(agent.listed);
+        assert.isFalse(agent.found);
+        const outside = yield* seenFromPhone({
+          member: OWNER_MEMBER_ID,
+          assurance: 2,
+          tainted: true,
+          via: "a paired device",
+        });
+        assert.isUndefined(outside.listed);
+
+        const owner = yield* seenFromPhone({
+          member: OWNER_MEMBER_ID,
+          assurance: 2,
+          via: "a paired device",
+        });
+        assert.strictEqual(owner.listed?.persona, "borin");
+        assert.strictEqual(owner.listed?.visibility, "persona");
+        assert.isTrue(owner.found);
+
+        // The desktop's own session naming another persona keeps that persona's wall.
+        const otherPersona = yield* listFromSettings({ agent: "tessaya", admin: false }).pipe(
+          Effect.provideService(MemoryViewer, "desktop"),
+          Effect.provideService(HouseholdCaller, {
+            member: OWNER_MEMBER_ID,
+            assurance: 2,
+            via: "his desktop",
+          }),
+        );
+        assert.isFalse(otherPersona.some((i) => i.id === walled.id));
       }),
   );
 });

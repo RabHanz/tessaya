@@ -240,7 +240,7 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   SettingsHardware: msg("Tessels"),
   SettingsTeam: msg("Team"),
   SettingsPersonas: msg("Personas"),
-  SettingsForgotten: msg("Recently forgotten"),
+  SettingsForgotten: msg("Memories"),
   SettingsProfileLinks: msg("Link my profiles"),
   SettingsUpcoming: msg("Coming up"),
   SettingsCast: msg("Cast"),
