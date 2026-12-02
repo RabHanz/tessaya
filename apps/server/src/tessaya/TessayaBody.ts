@@ -75,9 +75,10 @@ import { isBrain } from "./BrainHost.ts";
 import { PersonaLayers } from "./PersonaLayers.ts";
 import { SessionMember, TessayaTurn } from "./TessayaTurn.ts";
 import { TessayaCast } from "./TessayaCast.ts";
-import { TessayaMemoryService } from "./TessayaMemoryService.ts";
+import { MemoryViewer, TessayaMemoryService } from "./TessayaMemoryService.ts";
 import { TessayaMood } from "./TessayaMood.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
+import { PrivateCaller, TessayaPrivateMemoryService } from "./TessayaPrivateMemoryService.ts";
 import { houseZone } from "./houseZone.ts";
 import { TurnLiveContext } from "./TurnLiveContext.ts";
 
@@ -762,7 +763,10 @@ export interface Felt {
     | "squeeze"
     | "throw"
     | "carry"
-    | "clap";
+    | "clap"
+    | "lift"
+    | "shake"
+    | "drop";
   /** Her own hands on herself (a clap): her own act, never anyone's touch on her. */
   readonly self?: true | undefined;
   /** An agent's hand names the agent; a person's is the session's member (SessionMember) unless given. */
@@ -778,6 +782,8 @@ export interface Felt {
   /** How long the hand stayed (ms), when the vessel knows. */
   readonly durationMs?: number | undefined;
   readonly private?: boolean | undefined;
+  /** A motion sensor's moment (picked up, shaken, dropped): whose hand is unknown unless `member` says, and the vessel says its own line. */
+  readonly sensed?: true | undefined;
 }
 /** What her nerves made of a touch: its tone for her mood, and the reflexes it set off (strongest first). */
 export interface FeltAnswer {
@@ -795,6 +801,9 @@ const FELT_VERB: Readonly<Record<Felt["kind"], string>> = {
   throw: "threw",
   carry: "carried",
   clap: "clapped",
+  lift: "picked up",
+  shake: "shook",
+  drop: "dropped",
 };
 const WHERE: Readonly<Record<string, string>> = {
   desktop: "on his desktop",
@@ -864,8 +873,11 @@ const nervesFor = (f: Felt, form: TessayaBodyForm, now: number) => {
       };
 };
 
-/** Felt moments she kept, by soul and kind (and where, for a strong one): a repeat in the same stretch is not new. */
-const kept = new Map<string, string>();
+/**
+ * Felt moments she kept, per memory service, by soul and kind (and where, for a strong one): a repeat in the same
+ * stretch is not new. Only a cache: after a restart, what she kept is read back from her memory itself.
+ */
+const keptBy = new WeakMap<object, Map<string, string>>();
 /** Her nerves' 0..1 (`feltOf`): a pat or a stroke is ~0.45-0.55, a light touch ~0.15, a hard squeeze ~0.56+. */
 const NOTICED = 0.3;
 const STRONG = 0.55;
@@ -899,7 +911,21 @@ const remember = Effect.fn("TessayaBody.remember")(function* (
   const key = strong ? `${soul}|${f.kind}|${f.part}|${f.vessel}` : `${soul}|${f.kind}`;
   // the text opens with the day ("Sunday, 29 November 2026"), then its part and the place
   const stamp = strong ? text.slice(0, text.indexOf(": ")) : (/^.*?\d{4}/.exec(text)?.[0] ?? text);
+  const kept = keptBy.get(memory.value) ?? new Map<string, string>();
+  keptBy.set(memory.value, kept);
   if (kept.get(key) === stamp) return;
+  // the words this text was made from: its stretch, then the verb (and the part, for a strong one)
+  const verb = ` ${FELT_VERB[f.kind]} your ${strong ? `${f.part === "body" ? "body" : f.part} ` : ""}`;
+  const already = (yield* memory.value
+    .list({ kinds: ["episode"] })
+    .pipe(Effect.provideService(MemoryViewer, "server"))).some(
+    (i) =>
+      i.source === "felt" &&
+      (i.persona ?? null) === (f.persona ?? null) &&
+      i.text.startsWith(strong ? `${stamp}: ` : stamp) &&
+      `${i.text} `.includes(verb),
+  );
+  if (already) return void kept.set(key, stamp);
   const item = yield* memory.value
     .add({
       kind: "episode",
@@ -917,6 +943,49 @@ const remember = Effect.fn("TessayaBody.remember")(function* (
   if (item !== null) kept.set(key, stamp);
 });
 
+// shortcut: his sealed tier can't be read back while it is locked, so this is per process; a restart may keep a
+// second of a day's kind. Read the open store back if that matters.
+const keptPrivately = new Map<string, string>();
+/**
+ * A private moment's touch as a felt memory (REQ-05-115), sealed in his private store like the moment's own notes
+ * (REQ-23-088): only the Private Layer reads it, only for the soul it was with. The day's first of each kind.
+ */
+const rememberPrivately = Effect.fn("TessayaBody.rememberPrivately")(function* (
+  f: Felt,
+  what: string,
+) {
+  const stores = yield* Effect.serviceOption(TessayaPrivateMemoryService);
+  if (stores._tag === "None") return;
+  const text = feltEpisodeText(
+    yield* Clock.currentTimeMillis,
+    WHERE[f.vessel] ?? `on ${f.vessel}`,
+    what,
+    yield* houseZone(),
+  );
+  const key = `${f.persona ?? "her"}|${f.kind}`;
+  const day = /^.*?\d{4}/.exec(text)?.[0] ?? text;
+  if (keptPrivately.get(key) === day) return;
+  const kept = yield* stores.value
+    .remember({
+      // a private moment's touch is his, through the layer's gate (as PersonaLayers keeps the moment's notes)
+      turn: { route: "assistant", typed: true, tainted: false, speaker: null },
+      text,
+      kind: "episode",
+      moment: true,
+      ...(f.persona == null ? {} : { persona: f.persona }),
+    })
+    .pipe(
+      Effect.provideService(PrivateCaller, {
+        session: null,
+        desktop: true,
+        member: OWNER_MEMBER_ID,
+      }),
+      Effect.map((r) => r.stored),
+      Effect.orElseSucceed(() => false),
+    );
+  if (kept) keptPrivately.set(key, day);
+});
+
 /** Whose body a touch landed on: the one the vessel named, else the soul wearing it (REQ-05-113), else the lead. */
 export const wearerOf = Effect.fn("TessayaBody.wearerOf")(function* (
   vessel: string,
@@ -931,8 +1000,10 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
   const f: Felt = { ...felt, persona: yield* wearerOf(felt.vessel, felt.persona) };
   const none: FeltAnswer = { tone: null, reflexes: [] };
   const hand = f.self === true ? "self" : (f.by ?? f.agent);
-  const member = hand === undefined ? (f.member ?? (yield* SessionMember)) : null;
-  const owner = hand === undefined && (member === null || member === OWNER_MEMBER_ID);
+  // a motion sensor feels no hand: nobody's, unless the vessel knew whose face it was for (never "he" for everyone)
+  const nobody = hand === undefined && f.sensed === true && f.member == null;
+  const member = hand === undefined && !nobody ? (f.member ?? (yield* SessionMember)) : null;
+  const owner = hand === undefined && !nobody && (member === null || member === OWNER_MEMBER_ID);
   const event = yield* emitAction({
     kind: "body.felt",
     actor:
@@ -942,9 +1013,11 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
           ? { kind: "persona", id: f.by, certainty: 1 }
           : f.agent !== undefined
             ? { kind: "agent", id: f.agent, certainty: 1 }
-            : owner
-              ? { kind: "owner", certainty: 1 }
-              : { kind: "member", id: member!, certainty: 1 },
+            : nobody
+              ? { kind: "device", id: f.vessel, certainty: 1 }
+              : owner
+                ? { kind: "owner", certainty: 1 }
+                : { kind: "member", id: member!, certainty: 1 },
     persona: f.persona ?? null,
     subject: f.part,
     outcome: f.kind,
@@ -956,7 +1029,24 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
     },
     ...(f.private === true ? { private: true } : {}),
   });
-  if (f.private === true) return none;
+  const who =
+    f.self === true
+      ? "your own hand"
+      : f.by !== undefined
+        ? `${f.by}'s hand`
+        : f.agent !== undefined
+          ? "an agent's hand"
+          : owner
+            ? "he"
+            : nobody
+              ? "someone"
+              : "someone in the household";
+  const touched = `${who} ${FELT_VERB[f.kind]} ${f.part === "body" ? "your body" : `your ${f.part}`}`;
+  if (f.private === true) {
+    // his hand or another soul's in a private moment: kept sealed in his private tier, never in her shared memory
+    if (owner || f.by !== undefined) yield* rememberPrivately(f, touched);
+    return none;
+  }
   // read through the form that vessel shows (Cast); an agent's move ("window") lands on her full body
   const cast = yield* Effect.serviceOption(TessayaCast);
   const form =
@@ -980,22 +1070,12 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
     yield* mood.value.note(f.persona ?? undefined, { kind: "seen" }, OWNER_MEMBER_ID);
   const answer: FeltAnswer =
     nerves === null ? none : { tone: nerves.tone, reflexes: nerves.reflexes };
-  const who =
-    f.self === true
-      ? "your own hand"
-      : f.by !== undefined
-        ? `${f.by}'s hand`
-        : f.agent !== undefined
-          ? "an agent's hand"
-          : owner
-            ? "he"
-            : "someone in the household";
-  const did = `${f.self === true && f.kind === "clap" ? "you clapped your hands" : `${who} ${FELT_VERB[f.kind]} ${f.part === "body" ? "your body" : `your ${f.part}`}`}${nerves === null ? "" : ` (you felt ${nerves.words})`}`;
+  const did = `${f.self === true && f.kind === "clap" ? "you clapped your hands" : touched}${nerves === null ? "" : ` (you felt ${nerves.words})`}`;
   // someone's hand on her, a person's or another soul's: her own and an agent's moves are her acts, not memories
   if (f.self !== true && f.agent === undefined)
     yield* remember(f, event, did, nerves, owner ? OWNER_MEMBER_ID : member);
   const live = yield* Effect.serviceOption(TurnLiveContext);
-  if (live._tag === "None") return answer;
+  if (live._tag === "None" || f.sensed === true) return answer;
   yield* live.value.inject({
     key: `felt:${f.vessel}`,
     ...(f.by === undefined && f.self !== true ? {} : { persona: f.persona ?? undefined }),

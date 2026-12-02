@@ -28,6 +28,7 @@ import {
   TessayaMemoryService,
 } from "./TessayaMemoryService.ts";
 import { TessayaMood } from "./TessayaMood.ts";
+import { TessayaPrivateMemoryService } from "./TessayaPrivateMemoryService.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { SessionMember, TessayaTurn } from "./TessayaTurn.ts";
@@ -675,6 +676,65 @@ withMemory("felt moments become memories (REQ-05-115)", (it) => {
           ),
         );
         expect(yield* recall("sebastian")).toEqual([]);
+      }),
+  );
+
+  it.effect(
+    "what she kept today outlives a restart; a motion sensor's moment is nobody's; a private touch is sealed only",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        yield* memory.setMeta("timeZone", "Asia/Karachi");
+        // 10:00 in his zone on Saturday 5 December 2026
+        yield* TestClock.setTime(Date.parse("2026-12-05T05:00:00.000Z"));
+        // kept before the server restarted: today's pat is already in her memory
+        yield* memory.add({
+          kind: "episode",
+          text: "Saturday, 5 December 2026, in the early hours by the bed: he patted your back while you both read",
+          source: "felt",
+          persona: "mira",
+          visibility: "persona",
+        });
+        yield* feel({ vessel: "desktop", part: "head", kind: "pat", persona: "mira" });
+        // picked up and shaken, as the phone's or Tumble's motion sensor says, nobody in particular holding her
+        yield* feel({ vessel: "r1-a", part: "body", kind: "lift", persona: "mira", sensed: true });
+        // a private moment's touch, twice
+        const sealed: Array<Parameters<TessayaPrivateMemoryService["Service"]["remember"]>[0]> = [];
+        const stores = Layer.mock(TessayaPrivateMemoryService)({
+          remember: (input) =>
+            Effect.sync(() => {
+              sealed.push(input);
+              return { stored: true, whose: "yours", reason: null };
+            }),
+        });
+        const hold = feel({
+          vessel: "window",
+          part: "hand",
+          kind: "hold",
+          persona: "mira",
+          private: true,
+        }).pipe(Effect.provide(stores));
+        yield* hold;
+        yield* hold;
+        const today = (yield* memory
+          .list({ kinds: ["episode"] })
+          .pipe(Effect.provideService(MemoryViewer, "server"))).filter(
+          (i) => i.source === "felt" && i.text.startsWith("Saturday, 5 December"),
+        );
+        expect(today.map((i) => i.text).toSorted()).toEqual([
+          "Saturday, 5 December 2026, in the early hours by the bed: he patted your back while you both read",
+          "Saturday, 5 December 2026, in the morning on r1-a: someone picked up your body",
+        ]);
+        expect(today.find((i) => i.text.includes("picked up"))?.speaker).toBeNull();
+        expect(sealed).toEqual([
+          {
+            turn: { route: "assistant", typed: true, tainted: false, speaker: null },
+            text: "Saturday, 5 December 2026, in the morning in her window: he held your hand",
+            kind: "episode",
+            moment: true,
+            persona: "mira",
+          },
+        ]);
       }),
   );
 });

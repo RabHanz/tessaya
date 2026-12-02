@@ -2247,17 +2247,28 @@ it.effect(
       listen: () => Effect.void,
       told: () => Effect.succeed(null as never),
       wearing: () => Effect.succeed("alfred"),
+      form: () => Effect.succeed("tumble"),
     });
     const { layer } = setup(undefined, Layer.mergeAll(mood, cast));
     return Effect.gen(function* () {
       const devices = yield* HomeDevices.HomeDevices;
       yield* devices.tick;
       yield* devices.receive(`${root}/state/online`, "1");
+      const felt: Array<unknown> = [];
+      const off = onAction(
+        (e) =>
+          void (e.kind === "body.felt" && felt.push([e.persona, e.subject, e.outcome, e.actor])),
+      );
       yield* devices.receive(
         `${root}/event/motion`,
         JSON.stringify({ kind: "shake", conf: 0.6, intensity: 20, in: { session: false } }),
       );
+      off();
       assert.deepStrictEqual(noted, [["alfred", { kind: "handled", how: "shaken" }, "member-sam"]]);
+      // and her body felt it, through the one feel(): shaken whole, by the person its face is for
+      assert.deepStrictEqual(felt, [
+        ["alfred", "body", "shake", { kind: "member", id: "member-sam", certainty: 1 }],
+      ]);
     }).pipe(Effect.provide(layer));
   },
 );

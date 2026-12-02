@@ -88,7 +88,7 @@ import { DeviceRefusedError, DeviceRegistry, offlineWhy } from "./DeviceRegistry
 import { HomeAssistantService, type R1Device } from "./HomeAssistantService.ts";
 import { connectMqtt } from "@t3tools/tessaya-shared/mqtt";
 import { expressOr } from "../tessaya/TessayaExpression.ts";
-import { feel, interruptBody, noteTesselHandled } from "../tessaya/TessayaBody.ts";
+import { type Felt, feel, interruptBody, noteTesselHandled } from "../tessaya/TessayaBody.ts";
 import { AffectCause } from "../tessaya/AffectCause.ts";
 import { CurrentPersona } from "../tessaya/CurrentPersona.ts";
 import { TessayaCast } from "../tessaya/TessayaCast.ts";
@@ -557,6 +557,13 @@ export const PHONE = "phone:";
 export const PHONE_VESSEL = "phone-";
 /** Tumble's pad gestures in every body's touch words: a tap a pat, a long touch a hand resting, a slide across pads a stroke. */
 const TUMBLE_FELT = { tap: "pat", long: "rest", stroke: "stroke" } as const;
+/** Handled whole, as a phone's or Tumble's motion sensor says: set down and turned over are where she is, not a touch. */
+const HANDLED_FELT: Readonly<Partial<Record<HandledHow, Felt["kind"]>>> = {
+  lifted: "lift",
+  carried: "carry",
+  shaken: "shake",
+  dropped: "drop",
+};
 const isPhone = (o: string) => o.startsWith(PHONE);
 
 /** One phone's live link to an R1 (PhoneLink.ts); gone when its app lets go. */
@@ -1815,13 +1822,24 @@ const make = Effect.gen(function* () {
     if (!m.strong && now - last.at < 4_000) return;
     const quiet = yield* quietNow(now);
     if (quiet && m.how !== "dropped") return;
-    if (mood._tag === "Some") {
-      // the persona this body wears, toward whoever its face is for here (one person, else no one in particular)
-      const persona = (cast._tag === "Some" ? yield* cast.value.wearing(id) : null) ?? undefined;
-      const face = yield* mood.value.atDevice(id, persona, undefined);
-      const member = face.faceFor === "room" || face.faceFor === "general" ? null : face.faceFor;
+    // the persona this body wears, toward whoever its face is for here (one person, else no one in particular)
+    const persona = (cast._tag === "Some" ? yield* cast.value.wearing(id) : null) ?? undefined;
+    const face = mood._tag === "Some" ? yield* mood.value.atDevice(id, persona, undefined) : null;
+    const member =
+      face === null || face.faceFor === "room" || face.faceFor === "general" ? null : face.faceFor;
+    if (mood._tag === "Some")
       yield* mood.value.note(persona, { kind: "handled", how: m.how }, member);
-    }
+    // her whole body handled is felt like any touch: provenance, and a felt memory for the soul wearing it
+    const felt = m.forMin === undefined ? HANDLED_FELT[m.how] : undefined;
+    if (felt !== undefined)
+      yield* feel({
+        vessel: id,
+        part: "body",
+        kind: felt,
+        persona: persona ?? null,
+        sensed: true,
+        ...(member === null ? {} : { member }),
+      });
     // Her next two turns on this body know it just happened; the third never reads it as now (G6).
     if (liveContext._tag === "Some")
       yield* liveContext.value.inject({
@@ -1834,8 +1852,8 @@ const make = Effect.gen(function* () {
             ? `A moment ago your body was ${HANDLED_WORDS[m.how]} (its motion sensor): mention it only if it fits.`
             : `Your body has been ${HANDLED_WORDS[m.how]} for ${m.forMin} minutes now (its motion sensor), and it is getting uncomfortable: mention it only if it fits.`,
       });
-    const feel = MOMENT_HAPTICS[m.how];
-    if (feel !== null && !buzzed) yield* buzz(id, feel, "reactions", quiet);
+    const haptic = MOMENT_HAPTICS[m.how];
+    if (haptic !== null && !buzzed) yield* buzz(id, haptic, "reactions", quiet);
     const event = MOTION_LINE[m.how];
     // Said only into a session already open, and over it only when strong: a moment never opens one, so handling her
     // is eyes and a buzz (16 Nov 12:36Z: carried and set down after "talk to you later", she spoke and listened twice).
