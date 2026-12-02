@@ -21,6 +21,7 @@ import { describe, expect, vi } from "vite-plus/test";
 
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 import { changePersona } from "./PersonaChanges.ts";
 import { BrainUsage, type UsageRow } from "./BrainUsage.ts";
 import { Consent } from "./consent.ts";
@@ -97,6 +98,19 @@ const call = (kind: "read" | "act" | "owner", op: string, args: Record<string, u
   TessayaVoiceLibrary.serveVoiceCall({ kind, op, args });
 
 it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
+  it.effect(
+    "pins what she wears from the desk into the one setting voice uses, and only a known prop",
+    () =>
+      withLibrary(() =>
+        Effect.gen(function* () {
+          expect((yield* call("act", "setProp", { prop: "crown" })).ok).toBe(true);
+          expect((yield* (yield* ServerSettingsService).getSettings).tessayaProp).toBe("crown");
+          expect((yield* call("act", "setProp", { prop: "jetpack" })).ok).toBe(false);
+          expect((yield* call("act", "setProp", { prop: "" })).ok).toBe(true);
+          expect((yield* (yield* ServerSettingsService).getSettings).tessayaProp).toBe("");
+        }).pipe(Effect.provide(ServerSettingsService.layerTest())),
+      ),
+  );
   it.effect("records each cloud line the Google key paid for, with its tokens", () => {
     const rows: Array<UsageRow> = [];
     return withLibrary(

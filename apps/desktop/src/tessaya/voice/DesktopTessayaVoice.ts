@@ -560,6 +560,7 @@ import {
   createDesktopMascot,
   mascotAway,
   mascotChoices,
+  outfitChoices,
   parseMascotPersona,
   MASCOT_CHARACTERS,
   parseMascotCharacter,
@@ -825,6 +826,11 @@ interface VoiceSettings {
   /** Her menu's "Hide until tomorrow" and "Snooze for an hour" (epoch ms): here, so a restart keeps them. */
   readonly mascotHiddenUntil: number;
   readonly mascotSnoozeUntil: number;
+  /** The same for each of the others with her, by persona id: his right-click hides only the one he clicked. */
+  readonly mascotAwayBy: Readonly<Record<string, AwayTimes>>;
+  /** Her character drawn facing the other way, and her sounds and remarks muted (his levels kept). */
+  readonly mascotMirror: boolean;
+  readonly mascotMute: boolean;
   /** Her shapeshift between her character and her full body, in its look, or none. */
   readonly mascotMorph: MascotMorph;
   /** Her body's sounds (poked, squished, dropped) and the warm bed under her presence. */
@@ -1040,6 +1046,9 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   mascotHandsChosen: false,
   mascotHiddenUntil: 0,
   mascotSnoozeUntil: 0,
+  mascotAwayBy: {},
+  mascotMirror: false,
+  mascotMute: false,
   mascotMorph: "original",
   mascotSounds: "normal",
   mascotBed: "normal",
@@ -1149,10 +1158,29 @@ export const recognizersFrom = (value: unknown): ReadonlyArray<string> =>
     ? value.filter((url): url is string => typeof url === "string" && recognizerUrlAllowed(url))
     : [];
 
+type AwayTimes = ReturnType<typeof awayUntil>;
+/** Hers; "here" brings back every one of the others too, so one word undoes any hide. */
 const awaySettings = (away: MascotAway) => {
   const at = awayUntil(away, Date.now());
-  return { mascotHiddenUntil: at.hiddenUntil, mascotSnoozeUntil: at.snoozeUntil };
+  return {
+    mascotHiddenUntil: at.hiddenUntil,
+    mascotSnoozeUntil: at.snoozeUntil,
+    ...(away === "here" ? { mascotAwayBy: {} } : {}),
+  };
 };
+/** The others' hides as saved, only the well-formed ones. */
+export const parseAwayBy = (value: unknown): Readonly<Record<string, AwayTimes>> =>
+  isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).flatMap(([id, at]) =>
+          isRecord(at) &&
+          typeof at["hiddenUntil"] === "number" &&
+          typeof at["snoozeUntil"] === "number"
+            ? [[id, { hiddenUntil: at["hiddenUntil"], snoozeUntil: at["snoozeUntil"] }]]
+            : [],
+        ),
+      )
+    : {};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1231,6 +1259,9 @@ export const readSettings = (path: string): VoiceSettings => {
       pillOnHerOwn: saved["pillOnHerOwn"] === true,
       mascotFollows: saved["mascotFollows"] === true,
       mascotHover: saved["mascotHover"] === true,
+      mascotAwayBy: parseAwayBy(saved["mascotAwayBy"]),
+      mascotMirror: saved["mascotMirror"] === true,
+      mascotMute: saved["mascotMute"] === true,
       frosted: saved["frosted"] === true,
       quietSpeech: saved["quietSpeech"] === true,
       outputDevice: outputDeviceFrom(saved),
@@ -5347,11 +5378,20 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
           }),
       // Its answer aloud in the voice of the persona it wears (the lead's when none), never in quiet hours or Do not disturb.
       speak: (text) => {
-        if (silenced(new Date())) return;
+        if (silenced(new Date()) || settings.mascotMute) return;
         const pack = readPack(NodePath.join(input.stateDir, PACK_FOLDER)).personas;
         input.extras?.speak?.(text, persona().persona ?? (pack.find((p) => p.lead) ?? pack[0])?.id);
       },
-      away: (away) => save(awaySettings(away)),
+      // the others' hides are their own; hers is the one "Here or away" shows
+      away: (away) =>
+        save(
+          slot === undefined
+            ? awaySettings(away)
+            : {
+                mascotAwayBy: { ...settings.mascotAwayBy, [slot.key]: awayUntil(away, Date.now()) },
+              },
+        ),
+      control: (id, value) => applyHome(id, value),
     });
   const mascot = mirrorBody(
     makeMascot(() => mascotPersonaArg()),
@@ -5369,6 +5409,16 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
   };
   /** The others with her, one per persona as his setting says, by persona id. */
   const crew = new Map<string, DesktopMascot>();
+  /** The others he hid or snoozed from their own menus, named, for her "Here or away" row. */
+  const awayOthers = () => {
+    const names = readPack(NodePath.join(input.stateDir, PACK_FOLDER))
+      .personas.filter(
+        (p) =>
+          mascotAway(settings.mascotAwayBy[p.id] ?? awayUntil("here", 0), Date.now()) !== "here",
+      )
+      .map((p) => p.name);
+    return names.length === 0 ? "" : ` Away now: ${names.join(", ")}.`;
+  };
   const crewPersonas = () => {
     if (!settings.mascot || settings.mascotCrew === "none") return [];
     const main = mascotPersonaArg().persona;
@@ -5422,6 +5472,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     return persona === undefined ? {} : { persona: persona.id };
   };
   let browsSent: boolean | null = null;
+  /** What he pinned for her to wear or hold on every body (the server's tessayaProp), as the last mood read said. */
+  let pinnedProp = "";
   /** Her mood from the spine (CS6) for her body at rest: read when she appears, after each turn, and every few minutes. */
   const readMood = () => {
     if (!settings.mascot || input.direct === undefined) return;
@@ -5452,6 +5504,12 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
           typeof felt?.props === "object" && felt.props !== null
             ? (felt.props as PropState)
             : undefined;
+        const pinned = typeof props?.pinned === "string" ? props.pinned : "";
+        if (felt !== undefined && pinned !== pinnedProp) {
+          pinnedProp = pinned;
+          syncMascot?.();
+          pushHome();
+        }
         if (typeof felt?.label === "string" && typeof felt.intensity === "number")
           mascot.mood(felt.label, felt.intensity, props);
       })
@@ -5590,6 +5648,9 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       sounds: settings.mascotSounds,
       bed: settings.mascotBed,
       hover: settings.mascotHover,
+      mirror: settings.mascotMirror,
+      muted: settings.mascotMute,
+      outfit: pinnedProp,
     });
     input.fullBody?.(settings.mascot && settings.mascotCharacter === "body");
     // Jobs are read on a timer only once something wants them; she does.
@@ -5616,10 +5677,13 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         character: "persona",
         hands: settings.mascotHands,
         sounds: settings.mascotSounds,
-        hiddenUntil: settings.mascotHiddenUntil,
-        snoozeUntil: settings.mascotSnoozeUntil,
+        hiddenUntil: settings.mascotAwayBy[p.id]?.hiddenUntil ?? 0,
+        snoozeUntil: settings.mascotAwayBy[p.id]?.snoozeUntil ?? 0,
         // one bed per desktop: hers
         bed: "off",
+        mirror: settings.mascotMirror,
+        muted: settings.mascotMute,
+        outfit: pinnedProp,
       });
     });
   };
@@ -8166,7 +8230,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         id: "v.mascotAway",
         section: "Desktop companion",
         label: "Here or away",
-        hint: "The same as her right-click menu: snooze her for an hour, or hide her until tomorrow morning. Either ends by itself, or pick Here to bring her back now.",
+        hint: `The same as her right-click menu: snooze her for an hour, or hide her until tomorrow morning. Either ends by itself, or pick Here to bring her back now, with any of the others you hid.${awayOthers()}`,
         kind: "choice",
         value: mascotAway(
           { hiddenUntil: settings.mascotHiddenUntil, snoozeUntil: settings.mascotSnoozeUntil },
@@ -8177,6 +8241,34 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
           { value: "snoozed", label: "Snoozed for an hour" },
           { value: "hidden", label: "Hidden until tomorrow" },
         ],
+        disabled: !settings.mascot,
+      },
+      {
+        id: "v.mascotOutfit",
+        section: "Desktop companion",
+        label: "What she wears",
+        hint: 'Something she wears on every body until you take it off, the same as her right-click menu or saying "wear the party hat".',
+        kind: "choice",
+        value: pinnedProp,
+        options: outfitChoices(pinnedProp),
+        disabled: !settings.mascot || input.direct === undefined,
+      },
+      {
+        id: "v.mascotMirror",
+        section: "Desktop companion",
+        label: "Mirror her",
+        hint: "Her character drawn facing the other way, she and the others with her.",
+        kind: "toggle",
+        on: settings.mascotMirror,
+        disabled: !settings.mascot,
+      },
+      {
+        id: "v.mascotMute",
+        section: "Desktop companion",
+        label: "Mute her",
+        hint: "No body sounds, ambient bed or spoken remarks from her character or the others. Your sound levels below stay for when you unmute her.",
+        kind: "toggle",
+        on: settings.mascotMute,
         disabled: !settings.mascot,
       },
       {
@@ -9609,7 +9701,24 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       (value === "here" || value === "snoozed" || value === "hidden")
     )
       save(awaySettings(value));
-    else if (id === "v.mascotMotion") save({ mascotMotion: parseCompanionMotion(value) });
+    else if (id === "v.mascotMirror") save({ mascotMirror: on });
+    else if (id === "v.mascotMute") save({ mascotMute: on });
+    else if (id === "v.mascotOutfit" && typeof value === "string" && input.direct !== undefined) {
+      // his pin lives in the server's one setting (every body wears it); the next mood read shows it here
+      void input
+        .direct(
+          BATON_VOICE_WS_METHODS.call,
+          { kind: "act", op: "setProp", args: { prop: value } },
+          8_000,
+        )
+        .then((answer) => {
+          if ((answer as { ok?: unknown } | null)?.ok !== true) return;
+          pinnedProp = value;
+          syncMascot?.();
+          pushHome();
+        })
+        .catch(() => undefined);
+    } else if (id === "v.mascotMotion") save({ mascotMotion: parseCompanionMotion(value) });
     else if (id === "v.mascotPersona") save({ mascotPersona: parseMascotPersona(value) });
     else if (id === "v.mascotSize") save({ mascotSize: parseMascotSize(value) });
     else if (id === "v.privateBodySize") save({ privateBodySize: parsePrivateBodySize(value) });

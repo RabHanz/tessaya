@@ -164,6 +164,35 @@ describe("the vocabulary", () => {
     expect(readSettings(file).mascotHands).toBe("arms");
   });
 
+  it("keeps one of the others hidden across a restart while the rest stay, with mirror and mute", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "voice-settings-"));
+    const file = NodePath.join(dir, "fabric-voice.json");
+    const now = 1_796_170_000_000;
+    NodeFS.writeFileSync(
+      file,
+      JSON.stringify({
+        ...readSettings(file),
+        mascotAwayBy: { alfred: awayUntil("hidden", now), broken: { hiddenUntil: "soon" } },
+        mascotMirror: true,
+        mascotMute: true,
+      }),
+    );
+    const restarted = readSettings(file);
+    const away = (id: string) =>
+      mascotAway(restarted.mascotAwayBy[id] ?? awayUntil("here", 0), now + 60_000);
+    expect(away("alfred")).toBe("hidden");
+    expect(away("freya")).toBe("here");
+    expect(restarted.mascotAwayBy["broken"]).toBeUndefined();
+    // hers is untouched by his hiding one of the others
+    expect(
+      mascotAway(
+        { hiddenUntil: restarted.mascotHiddenUntil, snoozeUntil: restarted.mascotSnoozeUntil },
+        now,
+      ),
+    ).toBe("here");
+    expect([restarted.mascotMirror, restarted.mascotMute]).toEqual([true, true]);
+  });
+
   it("keeps only well-formed recogniser addresses, never a token, from settings", () => {
     // Only plain ws:// on his tailnet. Built here, not written out, so the privacy guard sees no address.
     const tailnet = `ws://${[100, 76, 0, 9].join(".")}:8797`;
