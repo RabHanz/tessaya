@@ -12,6 +12,8 @@ import {
   forgottenRow,
   purgeTap,
 } from "@t3tools/tessaya-shared/recentlyForgotten";
+import { MEMORY_LIST_COPY } from "@t3tools/client-runtime/tessaya-memory-list";
+import { useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,10 +23,12 @@ import { ControlPill } from "../../components/ui/ControlPill";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Menu } from "../../components/ui/Menu";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { Toast } from "../../components/ui/Toast";
 import { tessayaWorkSessions } from "../../state/tessayaWorkSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { type ForgottenMemory, MemoriesSection } from "./MemoriesSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 
@@ -34,8 +38,13 @@ export function SettingsForgottenRouteScreen() {
   const environmentMenu = useSettingsEnvironmentMenu();
   const { selectedTargets } = useSettingsEnvironmentFilter();
   const insets = useSafeAreaInsets();
+  const m = useMessages();
+  const [undoable, setUndoable] = useState<ForgottenMemory | null>(null);
+  // A forget or an undo in Memories re-reads the bin below it.
+  const [binReads, setBinReads] = useState(0);
+  const binChanged = () => setBinReads((n) => n + 1);
   return (
-    <SettingsScreen title={FORGOTTEN_COPY.section} menus={[environmentMenu]}>
+    <SettingsScreen title={m(MEMORY_LIST_COPY.section)} menus={[environmentMenu]}>
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -48,14 +57,43 @@ export function SettingsForgottenRouteScreen() {
           </Text>
         ) : (
           selectedTargets.map((environment) => (
-            <ForgottenSection
-              key={environment.environmentId}
-              environmentId={environment.environmentId}
-              label={selectedTargets.length > 1 ? environment.label : null}
-            />
+            <View key={environment.environmentId} className="gap-6">
+              <MemoriesSection
+                environmentId={environment.environmentId}
+                label={selectedTargets.length > 1 ? environment.label : null}
+                onForgotten={setUndoable}
+                onChanged={binChanged}
+              />
+              <ForgottenSection
+                key={binReads}
+                environmentId={environment.environmentId}
+                label={selectedTargets.length > 1 ? environment.label : null}
+              />
+            </View>
           ))
         )}
       </ScreenScrollView>
+      {undoable === null ? null : (
+        <View
+          className="absolute inset-x-4"
+          style={{ bottom: Math.max(insets.bottom, 12) + 12 }}
+          pointerEvents="box-none"
+        >
+          <Toast
+            message={m(MEMORY_LIST_COPY.forgotten)}
+            description={undoable.text}
+            action={{
+              label: m(MEMORY_LIST_COPY.undo),
+              onPress: () => {
+                setUndoable(null);
+                void undoable.undo();
+              },
+            }}
+            dismissMode="swipe"
+            onDismiss={() => setUndoable(null)}
+          />
+        </View>
+      )}
     </SettingsScreen>
   );
 }

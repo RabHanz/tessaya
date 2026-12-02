@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./tessaya-memory-list": {
+      "types": "./src/tessayaMemoryList.ts",
+      "default": "./src/tessayaMemoryList.ts"
+    },
     "./pull-request-diff-fold": {
       "types": "./src/pullRequestDiffFold.ts",
       "default": "./src/pullRequestDiffFold.ts"

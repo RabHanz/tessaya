@@ -25,6 +25,7 @@ import { TessayaAccountsSettings } from "./TessayaAccountsSettings";
 import { BrainSettingsPanel } from "./BrainSettings";
 import { BrainUsagePanel } from "./BrainUsageSettings";
 import { HealthSection } from "./HealthSettings";
+import { MemoriesSection } from "./MemoriesSettings";
 import { RecentlyForgottenSection } from "./RecentlyForgottenSettings";
 import { ActivityPanel } from "./ActivitySettings";
 import { HardwareSettingsPanel } from "./HardwareSettings";
@@ -88,13 +89,22 @@ function HealthPage() {
 
 function ForgottenPage() {
   const { environment } = useSettingsScope();
+  // A forget or an undo in Memories re-reads the bin beside it.
+  const [binReads, setBinReads] = useState(0);
   return (
     <SettingsPageContainer>
       {environment === null ? null : (
-        <RecentlyForgottenSection
-          key={environment.environmentId}
-          environmentId={environment.environmentId}
-        />
+        <>
+          <MemoriesSection
+            key={environment.environmentId}
+            environmentId={environment.environmentId}
+            onChanged={() => setBinReads((n) => n + 1)}
+          />
+          <RecentlyForgottenSection
+            key={`${environment.environmentId}:${binReads}`}
+            environmentId={environment.environmentId}
+          />
+        </>
       )}
     </SettingsPageContainer>
   );
@@ -382,8 +392,8 @@ export function TessayaPlacesPanel({ moved }: { readonly moved?: TessayaPlaceId 
       </SettingsSection>
       <SettingsSection title="Memory">
         <SettingsRow
-          title="Recently forgotten"
-          description="People and facts she forgot, to restore or delete for good."
+          title="Memories"
+          description="What she remembers, to search or forget, and what she forgot, to restore or delete for good."
           control={
             <Button
               size="xs"

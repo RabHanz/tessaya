@@ -475,10 +475,21 @@ index 421f1b2a549dcee73519a7344472d8213db50c35..c0db0fa61de0ba5e021543c9cfb62fb4
        "includeEntryExports": true,
        "entry": ["test/fixtures/*.ts"],
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index b1c38e118cd215d41f286fb72f761a4cddc1b741..0191ea7e444aac53b8f3e56cfa0431a7782e8dc4 100644
+index b1c38e118cd215d41f286fb72f761a4cddc1b741..0f4c26260037bb3048651b49c924802312d3e134 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
-@@ -705,6 +705,7 @@
+@@ -3,6 +3,10 @@
+   "private": true,
+   "type": "module",
+   "exports": {
++    "./tessaya-memory-list": {
++      "types": "./src/tessayaMemoryList.ts",
++      "default": "./src/tessayaMemoryList.ts"
++    },
+     "./pull-request-diff-fold": {
+       "types": "./src/pullRequestDiffFold.ts",
+       "default": "./src/pullRequestDiffFold.ts"
+@@ -705,6 +709,7 @@
      "@t3tools/shared": "workspace:*",
      "@t3tools/source-control-core": "workspace:*",
      "@t3tools/source-control-definitions": "workspace:*",

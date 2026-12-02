@@ -270,7 +270,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       title: gt("Her"),
       rows: [
         serverPage("SettingsUpcoming", "timer", gt("Coming up")),
-        serverPage("SettingsForgotten", "arrow.uturn.backward", gt("Recently forgotten")),
+        serverPage("SettingsForgotten", "arrow.uturn.backward", gt("Memories")),
         serverPage("SettingsMood", "face.smiling", gt("Her mood")),
         // only where his server has a private layer; it opens over everything, after Face ID or his PIN
         ...(layerKnown === false || layerKnown === null

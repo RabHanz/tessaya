@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/Stack.tsx b/apps/mobile/src/Stack.tsx
-index be9ff3a0f0820d890986ae3184274c55f611eb2c..8d2ad1aea16723e8c214a621edfd1d8140790b66 100644
+index be9ff3a0f0820d890986ae3184274c55f611eb2c..89c629cf10fae7a4063ea10a9de18c457aa638a1 100644
 --- a/apps/mobile/src/Stack.tsx
 +++ b/apps/mobile/src/Stack.tsx
 @@ -105,6 +105,21 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
@@ -32,7 +32,7 @@ index be9ff3a0f0820d890986ae3184274c55f611eb2c..8d2ad1aea16723e8c214a621edfd1d81
 +  SettingsHardware: msg("Tessels"),
 +  SettingsTeam: msg("Team"),
 +  SettingsPersonas: msg("Personas"),
-+  SettingsForgotten: msg("Recently forgotten"),
++  SettingsForgotten: msg("Memories"),
 +  SettingsProfileLinks: msg("Link my profiles"),
 +  SettingsUpcoming: msg("Coming up"),
 +  SettingsCast: msg("Cast"),
@@ -167,7 +167,7 @@ index 9aa12ba987e5f7eae98ec7770f810119f84ad55d..d2b9ed0c97814510948b17fdf5bcbb39
    "checkmark.circle": IconCircleCheck,
    "checkmark.circle.fill": IconCircleCheck,
 diff --git a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
-index 95119de70674b712a358d040d8a5d4aacb2010be..26d5b586bb307793ed71533bf4ff8c81c57ac1af 100644
+index 95119de70674b712a358d040d8a5d4aacb2010be..c1d22ade081299825916ef6186b817c5d374df67 100644
 --- a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
 @@ -20,7 +20,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
@@ -246,7 +246,7 @@ index 95119de70674b712a358d040d8a5d4aacb2010be..26d5b586bb307793ed71533bf4ff8c81
 -        page("SettingsKeyboard", "keyboard", gt("Keyboard")),
 -        page("SettingsVoice", "mic", gt("Voice")),
 +        serverPage("SettingsUpcoming", "timer", gt("Coming up")),
-+        serverPage("SettingsForgotten", "arrow.uturn.backward", gt("Recently forgotten")),
++        serverPage("SettingsForgotten", "arrow.uturn.backward", gt("Memories")),
 +        serverPage("SettingsMood", "face.smiling", gt("Her mood")),
 +        // only where his server has a private layer; it opens over everything, after Face ID or his PIN
 +        ...(layerKnown === false || layerKnown === null
