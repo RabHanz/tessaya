@@ -16,7 +16,7 @@ import { createPersonaConversations } from "../conversation/conversationLog.ts";
 import { startVisionSession } from "../screen/claudeVision.ts";
 import type { TurnPersona } from "@t3tools/tessaya-shared/agentPrompt";
 import { createAssistantAgent, type Where } from "./agentSession.ts";
-import { startTessayaMcp } from "./tessayaMcp.ts";
+import { startTessayaMcp, type ToolOutput } from "./tessayaMcp.ts";
 import { buildTessayaTools, type ToolHost } from "./tessayaTools.ts";
 
 export const REPLAY_REFUSED =
@@ -64,8 +64,8 @@ export const replayTurn = async (input: {
   /** The clock the turn is given; the shipped line for a fixed Wednesday morning when left out. */
   readonly now?: { readonly at: Date; readonly timeZone: string };
   readonly where: Where;
-  /** Tools that answer with this text; every other call is refused. */
-  readonly answers?: Readonly<Record<string, string>>;
+  /** Tools that answer with this text (or text and images, as screen_capture does); every other call is refused. */
+  readonly answers?: Readonly<Record<string, string | ToolOutput>>;
   /** His server's shared tools, run there (the live suite's pretend desktop, a rehearsal); never refused here. */
   readonly shared?: ToolHost["shared"];
   /** Added to the turn the way the per-sentence recall adds it, such as a skill under test. */
@@ -94,7 +94,9 @@ export const replayTurn = async (input: {
       : { allow: false as const, reason: REPLAY_REFUSED };
   const tools = buildTessayaTools(hostWith(input.shared)).map((t) => {
     const text = answers[t.name];
-    return text === undefined ? t : { ...t, run: async () => ({ text }) };
+    return text === undefined
+      ? t
+      : { ...t, run: async () => (typeof text === "string" ? { text } : text) };
   });
   const mcp = await startTessayaMcp({ tools, gate: refuse });
   const turnAt = input.now?.at ?? new Date("2026-11-04T10:00:00Z");

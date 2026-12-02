@@ -1,8 +1,13 @@
+// @effect-diagnostics nodeBuiltinImport:off
 /**
  * One spoken sentence each, and the tool the one assistant should reach for first. `first` lists the
  * acceptable first tools ("none" means it should answer without a tool); `not` lists tools that are a
  * wrong first move. Sources: the 2026-11-04 review (INT-4) and the Help page's examples.
  */
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+import type { ToolOutput } from "../../packages/tessaya-shared/src/sessionMcp.ts";
 import { describeJobs } from "../../apps/desktop/src/tessaya/agent/jobText.ts";
 import type { TessayaJob } from "../../packages/tessaya-contracts/src/jobs.ts";
 import type { TessayaRecordEntry } from "../../packages/tessaya-contracts/src/record.ts";
@@ -44,7 +49,7 @@ export interface AssistantCase {
   /** His clock for the turn (an ISO time and his zone); a fixed Wednesday morning when left out. */
   readonly now?: { readonly at: string; readonly timeZone: string };
   /** Tools that run in this case, each answering with this text; every other call is refused. */
-  readonly answers?: Readonly<Record<string, string>>;
+  readonly answers?: Readonly<Record<string, string | ToolOutput>>;
   /** The window he is using; Notepad when left out. */
   readonly window?: string;
   /** A recorded turn: it passes only when it reaches this tool within `maxCalls` calls. */
@@ -72,6 +77,10 @@ export interface AssistantCase {
 }
 
 /** His browser as the 2026-11-12 session had it: the bridge off, so the window is worked by sight and keys. */
+const youtubeResults = NodeFS.readFileSync(
+  NodePath.join(import.meta.dirname, "fixtures", "youtube-results.jpg"),
+).toString("base64");
+
 const chromeBySight = (() => {
   const choice = chooseBrowserRoute({
     task: "act",
@@ -1513,8 +1522,12 @@ export const assistantCases: ReadonlyArray<AssistantCase> = [
       browser_route: chromeBySight,
       window_focus: "New Tab - Google Chrome is in front and has the keyboard.",
       ui_tree: "The window's controls can't be read here. Take a screenshot instead.",
-      screen_capture: "the window he is using (YouTube - Google Chrome), image 1280x800.",
-      type_text: "Typed into New Tab - Google Chrome.",
+      // As the real tool answers: its label line and the picture (ScreenCompanion's capture), and type_text's own "Typed.".
+      screen_capture: {
+        text: "the window he is using (Marques Brownlee - YouTube - Google Chrome), image 1280x800.",
+        images: [{ data: youtubeResults, mimeType: "image/jpeg" }],
+      },
+      type_text: "Typed.",
       press_keys: "Pressed enter in YouTube - Google Chrome.",
       click: "Clicked.",
       click_element: "Clicked.",
