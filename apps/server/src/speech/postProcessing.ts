@@ -10,9 +10,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
+import { biasTranscript } from "@t3tools/tessaya-shared/vocabulary";
 
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { ordinaryHere } from "../tessaya/stylePairsStore.ts";
+import { TessayaVocabulary } from "../tessaya/TessayaVocabulary.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { buildTranscriptionPostProcessingPrompt } from "../textGeneration/TranscriptionPostProcessing.ts";
 import { applySpeechAliases, withServerWords } from "./customWords.ts";
@@ -39,6 +42,7 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   // Optional so a layer without the key route (upstream's own tests) still cleans up on the plan.
   const cleanupApi = yield* Effect.serviceOption(DictationCleanupApi);
+  const vocabulary = yield* Effect.serviceOption(TessayaVocabulary);
   return SpeechPostProcessing.of({
     process: Effect.fn("SpeechPostProcessing.process")(
       function* (input) {
@@ -72,22 +76,26 @@ const make = Effect.gen(function* () {
                 : input.transcript,
           };
         }
-        // The desktop's clean-up (prompt, checker, one retry), with his one dictionary as T3's list carries it.
-        const dictionary = options.speechCustomWords.map((w) => ({
-          phrase: w.term,
-          replacement: null,
-          heard: w.aliases,
-        }));
+        // The desktop's clean-up (prompt, checker, one retry) over his one dictionary; T3's list where the store is absent.
+        const dictionary = Option.isSome(vocabulary)
+          ? yield* vocabulary.value.read
+          : options.speechCustomWords.map((w) => ({
+              phrase: w.term,
+              replacement: null,
+              heard: w.aliases,
+            }));
         // shortcut: the desktop's Spelling choice stays on the desktop, so this is the British default; carry it as a
         // server setting when anyone picks another.
         const system = rewriteSystemPrompt(dictionary);
         const context = {
           before: input.draft.text.slice(0, Math.max(0, input.draft.selection.start)),
         };
+        // His own names put back first, as on the desktop.
+        const raw = biasTranscript(input.transcript, dictionary, { ordinary: yield* ordinaryHere });
         const run = Effect.runPromiseWith(yield* Effect.context<never>());
         const cleaned = yield* Effect.promise(() =>
           cleanDictation({
-            raw: input.transcript,
+            raw,
             mode: "default",
             level: "claude",
             dictionary,

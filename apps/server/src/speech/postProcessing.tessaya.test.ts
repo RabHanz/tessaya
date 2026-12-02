@@ -13,6 +13,7 @@ import { expect } from "vite-plus/test";
 
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
+import { TessayaVocabulary } from "../tessaya/TessayaVocabulary.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { DictationCleanupApi } from "./DictationCleanupApi.ts";
 import { layer, SpeechPostProcessing } from "./postProcessing.ts";
@@ -41,6 +42,7 @@ const run = (
   input: EnvironmentSpeechPostProcessingRequest,
   plan: (prompt: string, selection: ModelSelection) => Effect.Effect<string, TextGenerationError>,
   key: { readonly system: string; readonly message: string }[] = [],
+  vocabulary: Layer.Layer<never> = Layer.empty,
 ) =>
   Effect.flatMap(SpeechPostProcessing, (s) => s.process(input)).pipe(
     Effect.provide(
@@ -74,6 +76,7 @@ const run = (
               ] as unknown as ReadonlyArray<ServerProvider>),
             }),
             NodeServices.layer,
+            vocabulary,
           ),
         ),
       ),
@@ -117,5 +120,36 @@ it.effect("web and phone clean-up runs the desktop's: Sonnet on his plan, then h
     });
     expect(custom[0]?.model).toBe("claude-haiku-5-5");
     expect(custom[0]?.prompt).toContain("Shout it.");
+  }),
+);
+
+it.effect("web and phone dictation puts his names right first, as the desktop does", () =>
+  Effect.gen(function* () {
+    const said = "Ask Quorvain about Kubernetis tonight";
+    const his = Layer.mock(TessayaVocabulary)({
+      read: Effect.succeed([
+        { phrase: "Quorvane", replacement: null },
+        { phrase: "Kubernetes", replacement: null },
+      ]),
+    }) as Layer.Layer<never>;
+    // Even with no model to ask, the text carries his names.
+    const offline = yield* run(
+      request(said),
+      () =>
+        Effect.fail(
+          new TextGenerationError({
+            operation: "generateTranscriptionPostProcessing",
+            detail: "x",
+          }),
+        ),
+      [],
+      Layer.merge(
+        his,
+        Layer.mock(DictationCleanupApi)({
+          cleanup: () => Effect.succeed({ configured: false, text: "", ms: 1 }),
+        }),
+      ) as Layer.Layer<never>,
+    );
+    expect(offline.text).toBe("Ask Quorvane about Kubernetes tonight");
   }),
 );

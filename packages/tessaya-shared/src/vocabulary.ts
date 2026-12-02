@@ -966,13 +966,20 @@ export const withOwnWords = (
 export const joinSplitTerms = (heard: string, entries: ReadonlyArray<VocabularyEntry>): string => {
   let text = heard;
   const terms = new Map<string, string>();
+  const uses = new Map<string, number>();
   for (const e of withOwnWords(entries)) {
     const term = e.replacement ?? e.phrase;
     const key = term.replace(/\s+/g, "").toLowerCase();
-    if ((key.length >= 3 || /\p{N}/u.test(key)) && /^[\p{L}\p{N}]+$/u.test(key))
+    // Two spellings of one word ("Wispr Flow" added, "Wisprflow" learned once): the one he uses most.
+    if ((uses.get(key) ?? -1) > (e.count ?? 0)) continue;
+    if ((key.length >= 3 || /\p{N}/u.test(key)) && /^[\p{L}\p{N}]+$/u.test(key)) {
       terms.set(key, term);
+      uses.set(key, e.count ?? 0);
+    }
   }
   if (terms.size === 0) return text;
+  // One of his terms said as he spells it stays, whatever another spelling of it is.
+  const spelled = new Set(withOwnWords(entries).map((e) => e.replacement ?? e.phrase));
   // Split and spelled by sound ("blooms art" for Bloomzart): long names only; "deep look" is never deplok.
   const sounds = new Map(
     [...terms]
@@ -997,7 +1004,7 @@ export const joinSplitTerms = (heard: string, entries: ReadonlyArray<VocabularyE
       const start = run[0]!.index;
       const end = run.at(-1)!.index + run.at(-1)![0].length;
       const found = text.slice(start, end);
-      if (found !== run.map((w) => w[0]).join(" ")) continue;
+      if (found !== run.map((w) => w[0]).join(" ") || spelled.has(found)) continue;
       const key = found.replace(/ /g, "").toLowerCase();
       const term = terms.get(key) ?? sounds.get(soundKey(key));
       // A phrase in small letters ("by the way") never takes a sentence's capital away.
