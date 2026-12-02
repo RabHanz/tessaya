@@ -46,6 +46,17 @@ export const CASES: ReadonlyArray<FeltCase> = [
     mentions: /evening|yesterday|carr|pick|held/i,
   },
   {
+    // a motion sensor's moment (a phone or Tumble picked up): nobody's hand is known, so it says "someone"
+    id: "picked-up-by-sensor",
+    now: "2026-11-29T10:00:00.000Z",
+    felt: [
+      { at: "2026-11-29T05:20:00.000Z", where: "on tessel-1", what: "someone picked up your body" },
+    ],
+    question: "Did anyone pick you up this morning?",
+    remembers: true,
+    mentions: /pick|lift|morning/i,
+  },
+  {
     id: "what-hurt-today",
     now: "2026-11-29T10:00:00.000Z",
     felt: [
