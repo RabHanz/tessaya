@@ -308,7 +308,7 @@ index 3dd64c9b1bcc7059c1fcd3af462a701babbae979..35bf5d42afb7b279ec4a514086327370
        } as never);
      }).pipe(Effect.provide(layer));
 diff --git a/apps/server/src/speech/postProcessing.ts b/apps/server/src/speech/postProcessing.ts
-index 92f4af17696c34788e0b042971cad6389ce2fe4e..a4aec7b7a2664755b2d7d7697d74424a94dddcc3 100644
+index 92f4af17696c34788e0b042971cad6389ce2fe4e..76d9cf330ecdb8065ff86317ff3289398390cdc1 100644
 --- a/apps/server/src/speech/postProcessing.ts
 +++ b/apps/server/src/speech/postProcessing.ts
 @@ -1,18 +1,25 @@
@@ -341,7 +341,7 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..a4aec7b7a2664755b2d7d7697d74424a
  import { SpeechOperationError } from "./SpeechService.ts";
  
  export class SpeechPostProcessing extends Context.Service<
-@@ -24,40 +31,107 @@ export class SpeechPostProcessing extends Context.Service<
+@@ -24,40 +31,110 @@ export class SpeechPostProcessing extends Context.Service<
    }
  >()("t3/speech/postProcessing/SpeechPostProcessing") {}
  
@@ -465,7 +465,10 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..a4aec7b7a2664755b2d7d7697d74424a
 +          yield* Effect.logWarning("dictation clean-up fell back to the local text", {
 +            why: cleaned.why,
 +          });
-+        return { text: applySpeechAliases(cleaned.text, options.speechCustomWords) };
++        const text = applySpeechAliases(cleaned.text, options.speechCustomWords);
++        // shortcut: only dictation that is cleaned up here can teach; one sent raw (clean-up off) does not.
++        if (Option.isSome(vocabulary)) yield* vocabulary.value.noteDictated(text);
++        return { text };
        },
        Effect.scoped,
        Effect.mapError((cause) => new SpeechOperationError({ operation: "post-processing", cause })),
