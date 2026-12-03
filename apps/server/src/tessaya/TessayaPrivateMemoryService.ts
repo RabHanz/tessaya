@@ -1105,10 +1105,13 @@ export const make = Effect.gen(function* () {
       const dek = yield* keyFrom(row.value, pin, undefined);
       if (dek === null) return false;
       dek.fill(0);
-      yield* sql`UPDATE tessaya_private_stores SET failures = 0, wait_until = 0 WHERE id = ${row.value.id}`.pipe(
-        Effect.orDie,
-      );
-      yield* audit(row.value, "step-up", "ok");
+      // Each write is a round trip to her brain from a laptop (~0.8 s, 3 Dec): reset only what a wrong PIN set, and the
+      // audit line follows the answer, still in turn behind this writer.
+      if (row.value.failures !== 0 || row.value.wait_until !== 0)
+        yield* sql`UPDATE tessaya_private_stores SET failures = 0, wait_until = 0 WHERE id = ${row.value.id}`.pipe(
+          Effect.orDie,
+        );
+      yield* Effect.forkDetach(serial(audit(row.value, "step-up", "ok")));
       return true;
     }, serial),
 

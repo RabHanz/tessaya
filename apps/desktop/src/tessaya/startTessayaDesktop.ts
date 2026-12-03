@@ -104,6 +104,8 @@ import { getDesktopUrl } from "../electron/ElectronProtocol.ts";
 
 /** The one line a voice speaks when he plays or picks it. */
 const AUDITION_LINE = "Hello, this is how I sound.";
+/** In the user agent of the layer's sessions on this desk, so its pages know the desktop (never the phone). */
+const DESK_MARK = "TessayaDesk/1";
 /** Long enough for T3's own window reveal to finish first. */
 const SECOND_LAUNCH_RAISE_MS = 900;
 const VOICE_LOG_MAX_BYTES = 5 * 1024 * 1024;
@@ -624,10 +626,15 @@ export const startTessayaDesktop = Effect.gen(function* () {
         const response = await layerFetch("/tessaya/layer/_desk", body);
         if (response.status === 404) return null;
         if (!response.ok) throw new Error(`layer link ${response.status}`);
-        const answer = (await response.json()) as { open?: unknown; page?: unknown };
+        const answer = (await response.json()) as {
+          open?: unknown;
+          page?: unknown;
+          persona?: unknown;
+        };
         return {
           open: answer.open === true,
           page: typeof answer.page === "string" ? answer.page : null,
+          persona: typeof answer.persona === "string" ? answer.persona : null,
         };
       },
       // Kept by the OS keystore (DPAPI on Windows): only this Windows account on this machine can read it back.
@@ -678,6 +685,10 @@ export const startTessayaDesktop = Effect.gen(function* () {
       const session = deskBody
         ? Electron.session.fromPartition("persist:tessaya-desk-body", { cache: false })
         : Electron.session.fromPartition(`layer-${NodeCrypto.randomUUID()}`);
+      // The layer's pages tell the desk from a phone by this mark. The Browser panel swaps the app-wide user agent for a
+      // plain Chrome one, and these sessions then read as a phone (3 Dec: her body drew behind his text, the desk never heard).
+      if (!session.getUserAgent().includes(DESK_MARK))
+        session.setUserAgent(`${Electron.session.defaultSession.getUserAgent()} ${DESK_MARK}`);
       session.webRequest.onBeforeSendHeaders(
         { urls: [`${origin}/tessaya/layer/*`] },
         (details, done) =>
