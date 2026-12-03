@@ -191,6 +191,7 @@ const EXACT: Readonly<Record<string, TabId>> = {
   "v.mascotSize": "appearance",
   "v.privateBodySize": "appearance",
   "v.mascotScreens": "appearance",
+  "v.mascotDesktop": "appearance",
   "v.mascotCharacter": "appearance",
   "v.mascotHands": "appearance",
   "v.mascotMorph": "appearance",
