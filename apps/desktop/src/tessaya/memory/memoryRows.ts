@@ -10,6 +10,7 @@ import {
 
 import type { HomeControl } from "../home/tessayaHome.ts";
 import type { SyncPeer } from "./memorySync.ts";
+import { personaName } from "@t3tools/tessaya-shared/teamView";
 
 export interface MemoryTabState {
   readonly items: ReadonlyArray<MemoryItem>;
@@ -23,6 +24,8 @@ export interface MemoryTabState {
   readonly peers: ReadonlyArray<SyncPeer>;
   readonly pullOn: boolean;
   readonly status: string;
+  /** Her personas from the pack, to name whose a persona's own memory is. */
+  readonly team: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   /** The item whose History is open, and its earlier wordings (newest first). */
   readonly history?: {
     readonly id: string;
@@ -79,14 +82,20 @@ export const memoryMatches = (item: MemoryItem, words: ReadonlyArray<string>): b
   return words.every((w) => hay.includes(w));
 };
 
-export const memoryMeta = (item: MemoryItem, used: boolean): string =>
+export const memoryMeta = (
+  item: MemoryItem,
+  used: boolean,
+  team: MemoryTabState["team"] = [],
+): string =>
   [
     item.kind,
     item.source === "user" ? "your words" : `${Math.round(item.confidence * 100)}% sure`,
     item.scope === "global" ? null : `${item.scope}: ${item.scopeRef ?? ""}`,
     item.source === "import" ? "imported" : null,
     item.pinned ? "pinned" : null,
-    item.visibility === "persona" ? `only ${item.persona ?? "one persona"}` : null,
+    item.visibility === "persona"
+      ? `only ${item.persona == null ? "one persona" : personaName(team, item.persona)}`
+      : null,
     used ? "used in the last answer" : null,
   ]
     .filter((x): x is string => x !== null)
@@ -138,12 +147,14 @@ export const memoryControls = (s: MemoryTabState): ReadonlyArray<HomeControl> =>
     id: `m:${item.id}`,
     section,
     label: item.text,
-    hint: memoryMeta(item, s.usedIds.has(item.id)),
+    hint: memoryMeta(item, s.usedIds.has(item.id), s.team),
     kind: "memory",
     pinned: item.pinned,
     held: item.proposed,
     why: whyRemembered(item),
-    ...(item.visibility === "persona" && item.persona != null ? { personaOnly: item.persona } : {}),
+    ...(item.visibility === "persona" && item.persona != null
+      ? { personaOnly: personaName(s.team, item.persona) }
+      : {}),
   });
   const sectionOf = (item: MemoryItem): string =>
     item.unsure != null

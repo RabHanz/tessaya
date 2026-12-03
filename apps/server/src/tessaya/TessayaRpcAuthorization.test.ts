@@ -278,12 +278,17 @@ describe("who may import memory from a folder", () => {
         ).toBe(missingTessayaScope(call, scopes, { ...read, kind }));
   });
 
-  it("lets only the desktop app's own session search through walls", () => {
+  it("lets his phone or web ask for his own view in a search; the handler decides who gets it", () => {
     const search = BATON_MEMORY_WS_METHODS.search;
     const admin = { text: "deploy key", admin: true };
-    expect(missingTessayaScope(search, AuthStandardClientScopes, admin)).toBe(
-      AuthTessayaHandsHostScope,
+    // Settings > Memories' search: searchFromSettings widens the view only for the signed-in owner, as its list does.
+    expect(missingTessayaScope(search, AuthStandardClientScopes, admin)).toBeNull();
+    expect(missingTessayaScope(BATON_MEMORY_WS_METHODS.list, AuthStandardClientScopes, admin)).toBe(
+      missingTessayaScope(search, AuthStandardClientScopes, admin),
     );
+    expect(
+      missingTessayaScope(BATON_MEMORY_WS_METHODS.historySearch, AuthStandardClientScopes, admin),
+    ).not.toBeNull();
     expect(missingTessayaScope(search, [AuthOrchestrationReadScope], { text: "deploy key" })).toBe(
       null,
     );

@@ -450,10 +450,11 @@ export const missingTessayaScope = (
   const all: ReadonlyArray<AuthEnvironmentScope> =
     typeof required === "string" ? [required] : required;
   const fields = typeof payload === "object" && payload !== null ? payload : {};
-  // Only the desktop app's own session holds hands-host, and no grant can: seeing through memory walls is his own view,
-  // and only the desktop works the phone inbox (taking his asks, answering them, mirroring its questions).
+  // Only the desktop app's own session holds hands-host, and no grant can: seeing through history's walls is his own
+  // view, and only the desktop works the phone inbox (taking his asks, answering them, mirroring its questions). A plain
+  // search's `admin` is judged by searchFromSettings, as its list is: the signed-in owner only.
   const desktopOnly: Array<AuthEnvironmentScope> =
-    ((tag === BATON_MEMORY_WS_METHODS.search || tag === BATON_MEMORY_WS_METHODS.historySearch) &&
+    (tag === BATON_MEMORY_WS_METHODS.historySearch &&
       (fields as { admin?: unknown }).admin === true) ||
     // Running the pull now spends the history script here and writes held proposals: his desktop's Memory tab only.
     (tag === BATON_MEMORY_WS_METHODS.pull && (fields as { action?: unknown }).action === "run") ||

@@ -6501,6 +6501,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     stateDir: input.stateDir,
     refresh: () => home.refresh(),
     reveal: (file) => Electron.shell.showItemInFolder(file),
+    personas: () => readPack(NodePath.join(input.stateDir, PACK_FOLDER)).personas,
   });
   const householdTab =
     input.household === undefined

@@ -3,7 +3,12 @@
  * one into the bin (Undo brings it back); the server decides what this caller sees.
  */
 import type { EnvironmentId } from "@t3tools/contracts";
-import { MEMORY_LIST_COPY, memoryRow } from "@t3tools/client-runtime/tessaya-memory-list";
+import {
+  type ListedMemory,
+  MEMORY_LIST_COPY,
+  type NamedPersona,
+  memoryRow,
+} from "@t3tools/client-runtime/tessaya-memory-list";
 import { useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -14,8 +19,6 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-
-type Row = ReturnType<typeof memoryRow>;
 
 export function MemoriesSection({
   environmentId,
@@ -30,7 +33,9 @@ export function MemoriesSection({
   const search = useAtomCommand(tessayaWorkSessions.memorySearch, { reportFailure: false });
   const forget = useAtomCommand(tessayaWorkSessions.memoryForget, { reportFailure: false });
   const household = useAtomCommand(tessayaWorkSessions.householdCall, { reportFailure: false });
-  const [rows, setRows] = useState<ReadonlyArray<Row> | null>(null);
+  const listPersonas = useAtomCommand(tessayaWorkSessions.personasList, { reportFailure: false });
+  const [items, setItems] = useState<ReadonlyArray<ListedMemory> | null>(null);
+  const [personas, setPersonas] = useState<ReadonlyArray<NamedPersona>>([]);
   const [query, setQuery] = useState("");
   const [line, setLine] = useState<string | null>(null);
   const typing = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,18 +46,23 @@ export function MemoriesSection({
       text.trim() === ""
         ? await list({ environmentId, input: { limit: 200, admin: true } })
         : await search({ environmentId, input: { text, limit: 50, admin: true } });
-    if (result._tag !== "Success") return setLine(formatEnvironmentQueryError(result.cause));
-    const items =
-      "items" in result.value ? result.value.items : result.value.hits.map((h) => h.item);
-    setLine(null);
-    setRows(items.map((item) => memoryRow(item, m)));
+    // A failed read leaves no list behind: the one shown answered something else.
+    setItems(
+      result._tag !== "Success"
+        ? null
+        : "items" in result.value
+          ? result.value.items
+          : result.value.hits.map((h) => h.item),
+    );
+    setLine(result._tag === "Success" ? null : formatEnvironmentQueryError(result.cause));
   };
   const onQuery = (text: string) => {
     setQuery(text);
     if (typing.current !== null) clearTimeout(typing.current);
     typing.current = setTimeout(() => void read(text), 250);
   };
-  const undo = async (id: string) => {
+  const undo = async (id: string, toastId: ReturnType<typeof toastManager.add>) => {
+    toastManager.close(toastId);
     const result = await household({
       environmentId,
       input: { op: "peopleManage", action: "restore", id },
@@ -61,24 +71,32 @@ export function MemoriesSection({
     onChanged();
     await read(query);
   };
-  const onForget = async (row: Row) => {
+  const onForget = async (row: { readonly id: string; readonly text: string }) => {
     const result = await forget({ environmentId, input: { id: row.id } });
     if (result._tag !== "Success") return setLine(formatEnvironmentQueryError(result.cause));
     if (!result.value.forgotten) return void (await read(query));
     onChanged();
-    toastManager.add({
+    const toastId = toastManager.add({
       type: "success",
       title: m(MEMORY_LIST_COPY.forgotten),
       description: row.text,
-      actionProps: { children: m(MEMORY_LIST_COPY.undo), onClick: () => void undo(row.id) },
+      actionProps: {
+        children: m(MEMORY_LIST_COPY.undo),
+        onClick: () => void undo(row.id, toastId),
+      },
     });
     await read(query);
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the environment's memories once per environment
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect, react/exhaustive-effect-dependencies -- one read per environment
+    // oxlint-disable-next-line react/set-state-in-effect -- one read per environment
     void read("");
+    void listPersonas({ environmentId, input: {} }).then((r) => {
+      if (r._tag === "Success") setPersonas(r.value.personas);
+    });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read per environment; the commands are stable
   }, [environmentId]);
+  const rows = items?.map((item) => memoryRow(item, personas, m)) ?? null;
 
   return (
     <SettingsSection title={m(MEMORY_LIST_COPY.section)}>
@@ -92,6 +110,7 @@ export function MemoriesSection({
           onChange={(event) => onQuery(event.currentTarget.value)}
         />
       </SettingsRow>
+      {line === null ? null : <SettingsRow title={line} />}
       {rows?.map((row) => (
         <SettingsRow
           key={row.id}
@@ -114,7 +133,6 @@ export function MemoriesSection({
           title={m(query.trim() === "" ? MEMORY_LIST_COPY.empty : MEMORY_LIST_COPY.noMatch)}
         />
       ) : null}
-      {line === null ? null : <SettingsRow title={line} />}
     </SettingsSection>
   );
 }

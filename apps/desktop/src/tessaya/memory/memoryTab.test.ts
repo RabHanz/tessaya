@@ -52,7 +52,15 @@ const make = (call: (op: string, args: Record<string, unknown>) => Promise<unkno
     start: vi.fn(),
     migrate: vi.fn(async () => undefined),
   };
-  const tab = createMemoryTab({ call, sync, notes, stateDir: dir, refresh, reveal });
+  const tab = createMemoryTab({
+    call,
+    sync,
+    notes,
+    stateDir: dir,
+    refresh,
+    reveal,
+    personas: () => [],
+  });
   return { tab, refresh, reveal, sync, dir };
 };
 // Lets the promise chains the tab starts finish; no clock is involved.

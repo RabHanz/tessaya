@@ -12,7 +12,7 @@ import type { MemoryItem, MemoryVersion } from "@t3tools/tessaya-shared/memory";
 import type { HomeControl } from "../home/tessayaHome.ts";
 import type { MemoryCall } from "./memoryClient.ts";
 import type { MemorySync, SyncPeer } from "./memorySync.ts";
-import { memoryControls, memoryIdOf } from "./memoryRows.ts";
+import { memoryControls, memoryIdOf, type MemoryTabState } from "./memoryRows.ts";
 import { noteControls } from "./noteRows.ts";
 import type { NotesStore } from "./memoryNotes.ts";
 
@@ -25,6 +25,8 @@ export const createMemoryTab = (input: {
   readonly notes: NotesStore;
   readonly stateDir: string;
   readonly refresh: () => void;
+  /** Her personas from the pack, read when the tab draws. */
+  readonly personas: () => MemoryTabState["team"];
   /** Show a file he can open. */
   readonly reveal: (path: string) => void;
 }) => {
@@ -236,6 +238,7 @@ export const createMemoryTab = (input: {
             pullOn,
             status,
             history,
+            team: input.personas(),
           }),
   };
 };

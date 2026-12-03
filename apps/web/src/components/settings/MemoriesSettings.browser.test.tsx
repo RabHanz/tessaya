@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -11,8 +12,8 @@ const server = vi.hoisted(() => {
   const live = [
     {
       id: "m1",
-      text: "Borin waters the fern on the landing",
-      persona: "borin",
+      text: "Wren waters the fern on the landing",
+      persona: "keeper",
       visibility: "persona",
     },
     { id: "m2", text: "He takes his tea without sugar", persona: null, visibility: "shared" },
@@ -23,6 +24,10 @@ const server = vi.hoisted(() => {
 
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: unknown) => async (call: { input: Record<string, unknown> }) => {
+    if (command === tessayaWorkSessions.personasList)
+      return { _tag: "Success", value: { personas: [{ id: "keeper", name: "Wren" }] } };
+    if (command === tessayaWorkSessions.memorySearch && call.input["text"] === "lamp")
+      return { _tag: "Failure", cause: Cause.fail(new Error("The search could not run.")) };
     if (command === tessayaWorkSessions.memoryList)
       return { _tag: "Success", value: { items: [...server.live] } };
     if (command === tessayaWorkSessions.memorySearch)
@@ -51,20 +56,21 @@ vi.mock("../../state/use-atom-command", () => ({
 describe("MemoriesSection", () => {
   it("shows the owner a persona's own memory, named for her, and forgets and restores it", async () => {
     const added = vi.spyOn(toastManager, "add");
+    const closed = vi.spyOn(toastManager, "close");
     const onChanged = vi.fn();
     await using screen = await render(
       <MemoriesSection environmentId={"env-1" as EnvironmentId} onChanged={onChanged} />,
     );
 
-    await expect.element(screen.getByText("Borin waters the fern on the landing")).toBeVisible();
-    await expect.element(screen.getByText("Only Borin knows this")).toBeVisible();
+    await expect.element(screen.getByText("Wren waters the fern on the landing")).toBeVisible();
+    await expect.element(screen.getByText("Only Wren knows this")).toBeVisible();
     await expect.element(screen.getByText("Shared by all of them")).toBeVisible();
 
     await screen
-      .getByRole("button", { name: "Forget: Borin waters the fern on the landing" })
+      .getByRole("button", { name: "Forget: Wren waters the fern on the landing" })
       .click();
     await expect
-      .element(screen.getByText("Borin waters the fern on the landing"))
+      .element(screen.getByText("Wren waters the fern on the landing"))
       .not.toBeInTheDocument();
     expect(server.bin.map((i) => i.id)).toEqual(["m1"]);
     expect(onChanged).toHaveBeenCalled();
@@ -74,7 +80,20 @@ describe("MemoriesSection", () => {
     const undo = toast?.actionProps?.onClick as (() => void) | undefined;
     expect(undo).toBeDefined();
     await act(() => undo?.());
-    await expect.element(screen.getByText("Borin waters the fern on the landing")).toBeVisible();
+    await expect.element(screen.getByText("Wren waters the fern on the landing")).toBeVisible();
     expect(server.bin).toEqual([]);
+    expect(closed).toHaveBeenCalledWith(added.mock.results[0]?.value);
+  });
+
+  it("shows a search that fails as its error, never the list it replaced", async () => {
+    await using screen = await render(
+      <MemoriesSection environmentId={"env-1" as EnvironmentId} onChanged={vi.fn()} />,
+    );
+    await expect.element(screen.getByText("He takes his tea without sugar")).toBeVisible();
+    await screen.getByRole("searchbox", { name: "Search memories" }).fill("lamp");
+    await expect.element(screen.getByText("The search could not run.")).toBeVisible();
+    await expect
+      .element(screen.getByText("He takes his tea without sugar"))
+      .not.toBeInTheDocument();
   });
 });
