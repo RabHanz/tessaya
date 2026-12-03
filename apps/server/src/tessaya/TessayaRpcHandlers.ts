@@ -71,6 +71,7 @@ import {
   type WorkSessionHandoffInput,
   tessayaSpelling,
   type TessayaSpelling,
+  TessayaMemoryEditInput,
   type TessayaMemoryQuery,
 } from "@t3tools/tessaya-contracts";
 import { TessayaDoor } from "./TessayaDoor.ts";
@@ -300,6 +301,16 @@ export const forgetFromSettings = Effect.fn("fabric.memory.forgetFromSettings")(
   return yield* memory
     .forget(id, { kind: "owner", id: "settings", certainty: 1 })
     .pipe(Effect.provideService(MemoryViewer, "server"));
+});
+
+/** Settings > Memory's edit, with forget's bar: the owner rewords a persona's own memory from any surface he signed in. */
+export const editFromSettings = Effect.fn("fabric.memory.editFromSettings")(function* (
+  input: typeof TessayaMemoryEditInput.Type,
+) {
+  const edit = (yield* TessayaMemoryService).edit(input.id, input);
+  return yield* (yield* settingsOwner)
+    ? edit.pipe(Effect.provideService(MemoryViewer, "server"))
+    : edit;
 });
 
 const unavailable = () => new Error("Tessaya's services are not running on this server.");
@@ -966,11 +977,7 @@ export const makeHandlers = Effect.gen(function* () {
         ),
       ),
     [BATON_MEMORY_WS_METHODS.edit]: (input) =>
-      run(
-        Effect.flatMap(TessayaMemoryService, (memory) =>
-          Effect.map(memory.edit(input.id, input), (item) => ({ item })),
-        ),
-      ),
+      run(Effect.map(editFromSettings(input), (item) => ({ item }))),
     [BATON_MEMORY_WS_METHODS.pin]: (input) =>
       run(
         Effect.flatMap(TessayaMemoryService, (memory) =>

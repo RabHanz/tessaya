@@ -156,6 +156,12 @@ describe("extraction", () => {
       "only kinds learning, episode or fact",
     );
   });
+  it("keeps a persona's memories in her own voice, never as a kind", () => {
+    const prompt = extractionPrompt(input({ agent: "companion" }), [], "Freya");
+    expect(prompt).toContain("about Freya as I");
+    expect(prompt).not.toContain("personal assistant");
+    expect(prompt).not.toContain("<assistant replied>");
+  });
   it("skips trivial exchanges", () => {
     expect(worthLearningFrom(input({ said: "ok", reply: "done" }))).toBe(false);
     expect(worthLearningFrom(input())).toBe(true);
