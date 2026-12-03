@@ -44,6 +44,13 @@ describe("the mouth shapes a word asks for", () => {
     ["Hi,", ["aa", "ee"]],
     ["ill", ["ee", "l"]],
     ["him", ["ee", "mbp"]],
+    // "moves" rounds to "oo" with no spread "ee" from its silent e; "my" and "why" open into the "eye" glide
+    ["moves", ["mbp", "oo", "fv", "etc"]],
+    ["proven", ["mbp", "er", "oo", "fv", "etc"]],
+    ["love", ["l", "oh", "fv"]],
+    ["my", ["mbp", "aa", "ee"]],
+    ["why", ["oo", "aa", "ee"]],
+    ["happy", ["aa", "mbp", "ee"]],
   ])("%s", (word, visemes) => {
     expect(wordUnits(word).map((u) => u.viseme)).toEqual(visemes);
   });
