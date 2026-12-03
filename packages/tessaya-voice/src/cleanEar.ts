@@ -8,8 +8,6 @@ import type { VadProvider } from "./types.ts";
 
 /** A clean frame older than this means the copy stopped (closed, or the device went): nothing it says is trusted. */
 const LIVE_MS = 250;
-/** Clean audio kept for Voice ID on a cut-in: the core judges up to a few seconds of it. */
-const KEEP_MS = 4_000;
 /** The canceller is still finding the delay when a stream opens: her first words leak through it (cf. the Tessel's 400 ms). */
 const WARM_MS = 1_000;
 
@@ -19,14 +17,12 @@ export interface CleanEar extends EchoGuard {
 }
 
 export const createCleanEar = (vad: VadProvider): CleanEar => {
-  let kept: Array<{ readonly at: number; readonly frame: Int16Array }> = [];
   let lastAt = Number.NEGATIVE_INFINITY;
   let openedAt = Number.POSITIVE_INFINITY;
   let speech = false;
   const live = (atMs: number) => atMs - lastAt <= LIVE_MS;
   const reset = () => {
     vad.reset();
-    kept = [];
     speech = false;
     lastAt = Number.NEGATIVE_INFINITY;
     openedAt = Number.POSITIVE_INFINITY;
@@ -40,8 +36,6 @@ export const createCleanEar = (vad: VadProvider): CleanEar => {
       }
       speech = vad.isSpeech(frame);
       lastAt = atMs;
-      kept.push({ at: atMs, frame });
-      while (kept.length > 0 && atMs - kept[0]!.at > KEEP_MS) kept.shift();
     },
     process: (_mic, atMs): EchoVerdict => {
       const ready = live(atMs) && atMs - openedAt >= WARM_MS;
@@ -49,17 +43,6 @@ export const createCleanEar = (vad: VadProvider): CleanEar => {
     },
     // Chromium has her playback already; nothing to learn here.
     reference: () => undefined,
-    since: (fromMs) => {
-      const frames = kept.filter((k) => k.at >= fromMs).map((k) => k.frame);
-      if (frames.length === 0) return null;
-      const out = new Int16Array(frames.reduce((n, f) => n + f.length, 0));
-      let at = 0;
-      for (const f of frames) {
-        out.set(f, at);
-        at += f.length;
-      }
-      return out;
-    },
     reset,
     state: () => ({ delayMs: 0, erleDb: 0, converged: lastAt > Number.NEGATIVE_INFINITY }),
   };

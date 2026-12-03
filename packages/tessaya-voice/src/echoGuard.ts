@@ -40,8 +40,6 @@ export interface EchoGuard {
    * over her. 0 when she was not playing then.
    */
   readonly likeness?: (mic: Int16Array, startMs: number) => number;
-  /** Echo-cancelled mic audio heard from `fromMs` on, for Voice ID on a cut-in; null when there is none. */
-  readonly since?: (fromMs: number) => Int16Array | null;
   /**
    * Nothing is playing any more, or the output device changed: forget the room. What she played stays for `likeness`,
    * except anything due to sound from `flushedAtMs` on (flushed before it played).

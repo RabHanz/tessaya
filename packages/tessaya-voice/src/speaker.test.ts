@@ -13,7 +13,6 @@ import {
   HOLD_MS,
   holdVoice,
   identityOf,
-  memberByVoice,
   NO_HOLD,
   profileScore,
   profilesFor,
@@ -93,14 +92,15 @@ describe("decideSpeaker", () => {
     );
   });
 
-  it("holds each use to its own cut-off, and acts on one clip only when it is 4 s long", () => {
+  it("holds each use to its own cut-off, and acts on one clip once it is 2 s long, at the same 0.53 (3 Dec)", () => {
     expect(decide([over(single.listen)], 2000, "listen").kind).toBe("owner");
     expect(decide([under(single.listen)], 2000, "listen").kind).toBe("guest");
     expect(decide([over(single.steer)], 2000, "steer").kind).toBe("owner");
     expect(decide([under(single.steer)], 2000, "steer").kind).toBe("guest");
-    expect(decide([over(single.act)], 2000, "act").kind).toBe("unverified");
-    expect(decide([over(single.act)], 4000, "act").kind).toBe("owner");
-    expect(decide([under(single.act)], 4000, "act").kind).toBe("guest");
+    expect(single.act).toBe(0.53);
+    expect(decide([over(single.act)], 1900, "act").kind).toBe("unverified");
+    expect(decide([over(single.act)], 2000, "act").kind).toBe("owner");
+    expect(decide([under(single.act)], 2000, "act").kind).toBe("guest");
   });
 
   it("averages 3 consecutive clips and uses the averaged cut-offs", () => {
@@ -135,16 +135,16 @@ describe("decideSpeaker fails closed", () => {
     expect(Number.isNaN(cosine(v(1, 0), v(1, 0, 0)))).toBe(true);
   });
 
-  it("averages only clips of 2 s or more from this turn, and acts only on one 4 s clip or three", () => {
+  it("averages only clips of 2 s or more from this turn, and acts only on one 2 s clip or three", () => {
     expect(decide([at(0.9), at(0.9), at(0.9)], 1500, "steer")).toEqual({
       kind: "unverified",
       why: "too-short",
     });
-    expect(decide([over(single.act)], 3000, "act")).toEqual({
+    expect(decide([over(single.act)], 1500, "act")).toEqual({
       kind: "unverified",
       why: "too-short",
     });
-    expect(decide([over(single.act)], 4000, "act").kind).toBe("owner");
+    expect(decide([over(single.act)], 2000, "act").kind).toBe("owner");
     expect(
       decide([over(averaged.act), over(averaged.act), over(averaged.act)], 2000, "act").kind,
     ).toBe("owner");
@@ -235,7 +235,9 @@ describe("the speaker identity", () => {
       personId: "owner",
       verified: true,
     });
-    expect(owned(at(0.6), 2_500)).toMatchObject({ kind: "owner", verified: false });
+    // 2 s at 0.53 verifies (3 Dec); under it, or under 0.53, it is his path but not verified.
+    expect(owned(at(0.6), 2_500)).toMatchObject({ kind: "owner", verified: true });
+    expect(owned(at(0.5), 2_500)).toMatchObject({ kind: "owner", verified: false });
     expect(owned(at(0.05), 4_000)).toMatchObject({
       kind: "guest",
       personId: null,
@@ -445,25 +447,6 @@ describe("the speaker identity", () => {
     );
   });
 
-  it("hears his voice over hers at a lower cut-off while his session holds", () => {
-    // 16 Nov 12:36Z: his 3 words over her voice scored 0.33 and were dropped as "not a household voice".
-    expect(memberByVoice(0.33, 2)).toBe("other");
-    expect(memberByVoice(0.33, 2, true)).toBe("member");
-    expect(memberByVoice(0.25, 2, true)).toBe("other");
-    // 20 Nov 17:15, a session he opened by her name: his 0.6 s under her audio scored 0.03 and 0.01, and she went on
-    // over him. She stays paused until it is surely someone else; his 0.30 at 1.8 s stops her.
-    for (const [best, seconds] of [
-      [0.03, 0.6],
-      [0.01, 0.6],
-      [0.15, 0.6],
-      [0.21, 1.2],
-      [0.25, 2],
-    ] as const)
-      expect(memberByVoice(best, seconds, false, true)).toBe("unsure");
-    expect(memberByVoice(0.3, 1.8, true, true)).toBe("member");
-    expect(memberByVoice(0.1, 2, false, true)).toBe("other");
-  });
-
   it("takes a loudspeaker for a guest and never verifies a turn the replay check could not judge", () => {
     const him: SpeakerIdentity = {
       ...UNVERIFIED(0),
@@ -632,30 +615,27 @@ describe("the speaker identity", () => {
   const gate: SpeakerGate = {
     respondToOthers: false,
     offSilencesSaved: false,
-    savedBarge: false,
     strictWhenUnavailable: false,
   };
 
   it.each([
-    // kind, gate change, turn, barge
-    ["owner", {}, true, true],
-    ["saved", {}, true, false],
-    ["saved", { offSilencesSaved: true }, false, false],
-    ["saved", { savedBarge: true }, true, true],
-    ["guest", {}, false, false],
-    ["guest", { respondToOthers: true }, true, false],
-    ["unverified", {}, true, true],
-    ["unverified", { strictWhenUnavailable: true }, false, false],
-  ] as const)("lets %s in with %j: turn %s, barge %s", (kind, change, turn, barge) => {
-    expect(admits(who(kind), { ...gate, ...change }, "turn")).toBe(turn);
-    expect(admits(who(kind), { ...gate, ...change }, "barge")).toBe(barge);
+    // kind, gate change, turn (cutting in over her is never Voice ID's: anyone may, 3 Dec)
+    ["owner", {}, true],
+    ["saved", {}, true],
+    ["saved", { offSilencesSaved: true }, false],
+    ["guest", {}, false],
+    ["guest", { respondToOthers: true }, true],
+    ["unverified", {}, true],
+    ["unverified", { strictWhenUnavailable: true }, false],
+  ] as const)("lets %s in with %j: turn %s", (kind, change, turn) => {
+    expect(admits(who(kind), { ...gate, ...change })).toBe(turn);
   });
 
   it("answers a voice just under the bar in his own session as likely him, and any low one after his anchored turn, never a replay", () => {
     const low = (confidence: number, more: Partial<SpeakerIdentity> = {}) =>
       who("guest", { confidence, ...more });
     // 20 Nov, the new case: his words read under the listen bar and were ignored.
-    expect(admits(likelyHis(low(0.3), true), gate, "turn")).toBe(true);
+    expect(admits(likelyHis(low(0.3), true), gate)).toBe(true);
     expect(likelyHis(low(0.3), true).kind).toBe("unverified");
     expect(speakerPath(likelyHis(low(0.3), true))).toBe("outside");
     expect(likelyHis(low(0.3), false).kind).toBe("guest");

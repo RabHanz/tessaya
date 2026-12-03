@@ -435,7 +435,7 @@ describe("the room voice loop", () => {
     t.room.message(
       `freya/r1/${DEV}/voice/gate`,
       Buffer.from(
-        '{"respondToOthers":true,"offSilencesSaved":false,"savedBarge":false,"strictWhenUnavailable":false}',
+        '{"respondToOthers":true,"offSilencesSaved":false,"strictWhenUnavailable":false}',
       ),
     );
     t.s2();
@@ -2700,19 +2700,16 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
   const run = async (
     mode: "open" | "keyword",
     him: boolean,
+    // Under 0.2 the voice over her is a stranger's: the first turn is his, every later one a guest's.
     likeness = 0.6,
-    enrolled = true,
     line = "It's seven forty here, and the sun is up.",
     verifiedFirst = false,
     // Her echo through the mic during the "him" phase (the new case's coupling), heard as these words.
     echoOver: string | null = null,
-    // How long each Voice ID check takes (24 Nov: up to 1.2 s), on the test clock.
-    voiceIdMs = 0,
-    // Voice ID after its first check (the whole turn's, mixed with her voice), when it differs. With it, his voice
-    // under hers is too faint to open a turn (Silero 0.4), and he goes on once she stops.
+    // With it, his voice under hers is too faint to open a turn (Silero 0.4), and he goes on once she stops.
     later: number | null = null,
   ) => {
-    let checks = 0;
+    let turns = 0;
     let faint = false;
     const logs: string[] = [];
     const t = setup({
@@ -2728,12 +2725,14 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
             }),
           }
         : {}),
-      member: async () => {
-        t.advance(voiceIdMs);
-        checks += 1;
-        return checks > 1 && later !== null ? later : likeness;
-      },
-      members: () => enrolled,
+      ...(likeness < 0.2 && !verifiedFirst
+        ? {
+            speaker: async () =>
+              (turns += 1) === 1
+                ? { ...UNVERIFIED(0), kind: "owner" as const, personId: "owner", confidence: 0.5 }
+                : { ...UNVERIFIED(0), kind: "guest" as const, confidence: likeness },
+          }
+        : {}),
       // Her echo alone is recognised as her own words so far (her first clause), which with her sound make it hers.
       recognise: heardInTurn([
         "What time is it?",
@@ -2800,8 +2799,9 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
       faint = false;
       coupling = 0.05;
       // He goes on once she stops, his envelope like her reply's (echo likeness 0.74 at 00:37:57).
-      if (later !== null) await up((i) => her[i % her.length]!, 10);
-    } else if (him) await up(loud, 20);
+      if (later !== null) await up((i) => her[i % her.length]!, 40);
+      // He goes on for 3.6 s: the R1 here holds 2 s of her, played out before his voice can be told from her echo.
+    } else if (him) await up(loud, 60);
     await up(quiet, 20);
     const flushed = t.published.some(
       (p) => p.topic.endsWith("/voice/ctl") && String(p.payload).includes("flush"),
@@ -2824,63 +2824,33 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
     };
   };
 
-  it("open talk-over: a household voice over her stops her and is answered; another voice or her echo never does", async () => {
-    // Stopped once: the hold goes with her, so its voice check never stops her again (09:28:22-24, 15 Nov).
+  it("open talk-over: any voice over her stops her, a stranger's too, and Voice ID only judges the turn after (3 Dec)", async () => {
+    // Stopped once: the hold goes with her, so it never stops her again (09:28:22-24, 15 Nov).
     expect(await run("open", true)).toMatchObject({
       flushed: true,
       asked: ["What time is it?", "No, I meant in London."],
       stopped: 1,
     });
-    // Her own voice coming back is not him.
+    // Her own voice coming back is not a voice over hers.
     expect((await run("open", false)).flushed).toBe(false);
-    // Someone not in the household, or her echo in a case (18 Nov, 03:23 GMT+5): her feed pauses without a flush,
-    // which would drop what the R1 holds and skip her speech, then goes on from the next sample; not answered.
-    // In a session he opened (S2 here) she stays paused until that voice stops or 2 s of it is surely not his (20 Nov
-    // 17:15), then goes on from where she paused: from her sentence's start she said it twice (24 Nov, 22:20 GMT+5).
+    // A stranger (Voice ID 0.05) stops her as anyone may (Director, 3 Dec: "What does that even have to do with Voice
+    // ID?"); their words are then judged as a guest's, so with his default gate nothing they ask is acted on.
     expect(await run("open", true, 0.05)).toMatchObject({
-      flushed: false,
+      flushed: true,
       asked: ["What time is it?"],
-      paused: true,
-      stopped: 0,
+      stopped: 1,
     });
-    // Voice ID slow to rule the voice out, so the pause runs past 2 s: she still goes on from where she paused, never
-    // saying her sentence again (24 Nov, 22:20 GMT+5).
+    // His own session (his voice verified on the turn before): answered, and nothing is sent twice.
     expect(
-      await run(
-        "open",
-        true,
-        0.05,
-        true,
-        "It's seven forty here, and the sun is up.",
-        false,
-        null,
-        400,
-      ),
-    ).toMatchObject({ paused: true, stopped: 0, inOrder: true });
-    // His own session (his voice verified on the turn before): mixed with hers in the new case his words over her
-    // scored -0.09 to 0.20 (19 Nov, 05:01-05:02) and were dropped. Now they are answered, and nothing is sent twice.
-    expect(
-      (await run("open", true, 0.05, true, "It's seven forty here, and the sun is up.", true))
-        .asked,
+      (await run("open", true, 0.05, "It's seven forty here, and the sun is up.", true)).asked,
     ).toEqual(["What time is it?", "No, I meant in London."]);
-    // Keyword mode never pauses her for a voice, but his whole turn over her is still his: answered
-    // (14 Nov, 21:39), while another voice's is not.
+    // Keyword mode never pauses her for a voice, but his whole turn over her is still his: answered (14 Nov, 21:39),
+    // while a stranger's is a guest's.
     expect((await run("keyword", true)).asked).toEqual([
       "What time is it?",
       "No, I meant in London.",
     ]);
     expect((await run("keyword", true, 0.05)).asked).toEqual(["What time is it?"]);
-    // Over her question, his reply mixed with her voice scores like a stranger (17 Nov, 19:22: 0.30): with no second
-    // of it after her voice, it is answered.
-    expect(
-      (await run("keyword", true, 0.05, true, "It's seven forty. Want the weather too? ")).asked,
-    ).toEqual(["What time is it?", "No, I meant in London."]);
-    // Nobody enrolled (14 Nov, 18:57): what the person who woke her says over her is answered, in either mode.
-    for (const mode of ["open", "keyword"] as const)
-      expect(await run(mode, true, 0.6, false)).toMatchObject({
-        flushed: true,
-        asked: ["What time is it?", "No, I meant in London."],
-      });
   });
 
   it("never cuts her off for her own reply coming back loud in his session (20 Nov, 03:19 GMT+5)", async () => {
@@ -2891,12 +2861,11 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
         "open",
         false,
         -0.09,
-        true,
         "It's seven forty here, and the sun is up.",
         true,
         "Not much, Donald.",
       ),
-    ).toMatchObject({ flushed: false, asked: ["What time is it?"] });
+    ).toMatchObject({ flushed: false, asked: ["What time is it?"], inOrder: true });
   });
 
   it("answers what he said over her once his voice stopped her, though it moves like her reply (1 Dec, 00:37:56 GMT+5)", async () => {
@@ -2907,11 +2876,9 @@ describe("the 13 Nov audit: one sentence, one answer, and only what she means to
         "open",
         false,
         0.6,
-        true,
         "It's seven forty here, and the sun is up.",
         true,
         "So how have you been?",
-        0,
         0.2,
       ),
     ).toMatchObject({ stopped: 1, asked: ["What time is it?", "So how have you been?"] });

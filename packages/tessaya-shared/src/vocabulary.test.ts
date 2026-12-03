@@ -22,6 +22,7 @@ import {
   parseAddToDictionary,
   parseVocabulary,
   promptTerms,
+  recogniserTerms,
   screenNames,
   SAME_FIX_MS,
   unseenFixes,
@@ -752,5 +753,19 @@ describe("joinSplitTerms", () => {
     expect(joinSplitTerms("Open Quill Deck now.", his)).toBe("Open Quill Deck now.");
     expect(joinSplitTerms("Open QuillDeck now.", his)).toBe("Open QuillDeck now.");
     expect(joinSplitTerms("Open quill deck now.", his)).toBe("Open Quill Deck now.");
+  });
+});
+
+describe("recogniserTerms", () => {
+  it("turns device names and addresses into words the recogniser can write", () => {
+    expect(
+      recogniserTerms([
+        { phrase: "Lamp (Master Bedroom)", replacement: null },
+        { phrase: "Lamp (Study)", replacement: null },
+        { phrase: "someone@example.com", replacement: null },
+        { phrase: "O'Neil", replacement: null },
+        { phrase: "(", replacement: null },
+      ]),
+    ).toEqual(["Master Bedroom Lamp", "Study Lamp", "someone example.com", "O'Neil"]);
   });
 });

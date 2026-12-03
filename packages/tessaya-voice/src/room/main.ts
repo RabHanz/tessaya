@@ -30,13 +30,11 @@ import { createOpenWakeWordScorer, createSileroScorer } from "../providers/onnx.
 import { loadReplayCheck, replayStatusLine } from "../providers/replayOnnx.ts";
 import { createSpeakerEmbedder } from "../providers/speakerOnnx.ts";
 import {
-  ACT_SINGLE_MS,
   CAMPLUS_POLICY,
   decideSpeaker,
   enrol,
   identityOf,
   ownerScoreOf,
-  profileScore,
   REPLAY_CUT,
   ROOM_POLICY,
   replayChecked,
@@ -47,6 +45,7 @@ import {
   UNVERIFIED,
   type SpeakerProfile,
   type VoiceInput,
+  TEACH_CLIP_MS,
 } from "../speaker.ts";
 import { decodeWav } from "../providers/speech.ts";
 import { createSpeakerStore, profileToWire, vectorToBase64 } from "../speakerStore.ts";
@@ -1381,7 +1380,7 @@ const main = async () => {
       input === "mic" &&
       identity.verified &&
       identity.personId !== null &&
-      (pcm.length / 16_000) * 1000 >= ACT_SINGLE_MS &&
+      (pcm.length / 16_000) * 1000 >= TEACH_CLIP_MS &&
       (identity.confidence ?? 0) >= CAMPLUS_POLICY.single.act + 0.1
     )
       sharedProfiles.refine(identity.personId, vector);
@@ -1411,7 +1410,7 @@ const main = async () => {
   /** Clips per person kept for a headset profile, from turns of sessions verified on her mic; memory only. */
   const learning = new Map<string, Array<Float32Array>>();
   const learnInput = async (input: VoiceInput, personId: string, pcm: Int16Array) => {
-    if (input === "mic" || (pcm.length / 16_000) * 1000 < ACT_SINGLE_MS) return;
+    if (input === "mic" || (pcm.length / 16_000) * 1000 < TEACH_CLIP_MS) return;
     const base = store
       .list()
       .find((p) => (personId === "owner" ? p.kind === "owner" : p.id === personId));
@@ -1618,14 +1617,6 @@ const main = async () => {
         return { saved: true, said: "Thanks. I know your voice now." };
       },
       embed: (pcm) => embedder.embed(pcm),
-      member: async (pcm) => {
-        const vector = await embedder.embed(pcm);
-        const mine = withRoom().filter((p) => p.model === SPEAKER_MODEL_ID);
-        return vector === null
-          ? Number.NEGATIVE_INFINITY
-          : Math.max(Number.NEGATIVE_INFINITY, ...mine.map((p) => profileScore(vector, p)));
-      },
-      members: () => store.list().some((p) => p.model === SPEAKER_MODEL_ID),
       now,
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       log,

@@ -8,11 +8,11 @@ import * as NodePath from "node:path";
 import { rng, room } from "../../packages/tessaya-voice/src/echoSim.ts";
 import { createSileroScorer } from "../../packages/tessaya-voice/src/providers/onnx.ts";
 import { createSpeakerEmbedder } from "../../packages/tessaya-voice/src/providers/speakerOnnx.ts";
-import { cosine, memberByVoice } from "../../packages/tessaya-voice/src/speaker.ts";
+import { cosine } from "../../packages/tessaya-voice/src/speaker.ts";
 import {
   createVoiceLevel,
   createTalkOver,
-  voiceCheckDue,
+  overHerVerdict,
   type TalkOverOptions,
 } from "../../packages/tessaya-voice/src/talkOver.ts";
 
@@ -208,11 +208,10 @@ const captures = async (
       let hold: {
         at: number;
         seq: number;
-        fromSeq: number;
-        checked: number;
+        since: number;
+        silentSince: number | null;
         quietSince: number | null;
       } | null = null;
-      let recentFrames: Array<{ seq: number; pcm: Int16Array }> = [];
       let lastCut = -Infinity;
       for (const pass of [0, 1])
         for (const f of frames) {
@@ -242,38 +241,19 @@ const captures = async (
               prob = await vad.score(mic.subarray(w, w + 512));
             heard = heard && prob >= SILERO_MIN && level.reaches(TALK_MIN_DBFS);
           }
-          if (pass === 1) recentFrames = [...recentFrames, { seq: f.seq, pcm: mic }].slice(-60);
-          // The loop's soft pause (roomVoice `followHold`): whose voice, checked as it comes in.
-          if (pass === 1 && hold !== null && member !== null) {
+          // The loop's soft pause (roomVoice `followHold`): her echo or a voice, never whose (3 Dec). A recording never
+          // pauses her, so the R1 is taken as played out after its 0.7 s lead: her echo then still sounds here, which
+          // overstates stops on her own playback.
+          if (pass === 1 && hold !== null) {
             const h = hold;
-            h.quietSince = voiced ? null : (h.quietSince ?? f.seq);
-            const quiet = h.quietSince !== null && f.seq - h.quietSince >= 10;
-            const got = recentFrames.filter((r) => r.seq >= h.fromSeq);
-            const seconds = (got.length * 960) / RATE;
-            if (voiceCheckDue(seconds, h.checked, quiet)) {
-              h.checked = seconds;
-              const clip = new Int16Array(got.length * 960);
-              got.forEach((r, i) => clip.set(r.pcm, i * 960));
-              const best = await member(clip);
-              if (process.env["CHECKS"] !== undefined)
-                NodeFS.appendFileSync(
-                  process.env["CHECKS"],
-                  `${JSON.stringify({ alone: placed.length === 0, him: placed.some((p) => h.at >= p.at && h.at <= p.at + RATE), his: placed.some((p) => h.at >= p.at && h.at <= p.at + p.pcm.length + RATE / 2), at: h.at, seconds, best, quiet })}\n`,
-                );
-              const v = memberByVoice(
-                best,
-                quiet || seconds >= 2.5 ? Math.max(seconds, 2) : seconds,
-              );
-              // CHECKS: every checkpoint is logged, so the hold runs to its end whatever it would have decided.
-              const final = quiet || seconds >= 2.5;
-              if (process.env["CHECKS"] !== undefined ? final : v !== "unsure") {
-                pauses.push({
-                  at: h.at,
-                  outcome: v === "member" ? "member" : "other",
-                  ms: ((f.seq - h.seq) * 960 * 1000) / RATE,
-                });
-                hold = null;
-              }
+            const v = overHerVerdict(h, voiced, f.seq - h.seq >= 12, (f.seq * 960 * 1000) / RATE);
+            if (v !== "waiting") {
+              pauses.push({
+                at: h.at,
+                outcome: v === "voice" ? "member" : "other",
+                ms: ((f.seq - h.seq) * 960 * 1000) / RATE,
+              });
+              hold = null;
             }
             continue;
           }
@@ -282,8 +262,13 @@ const captures = async (
           if (pass === 1 && heard && f.seq >= first + 7 && f.seq <= last && at - lastCut >= RATE) {
             cuts.push(at);
             lastCut = at;
-            if (member !== null)
-              hold = { at, seq: f.seq, fromSeq: f.seq - 5, checked: 0, quietSince: null };
+            hold = {
+              at,
+              seq: f.seq,
+              since: (f.seq * 960 * 1000) / RATE,
+              silentSince: null,
+              quietSince: null,
+            };
           }
         }
       return { cuts, pauses };

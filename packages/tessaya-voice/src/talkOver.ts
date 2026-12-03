@@ -317,9 +317,30 @@ export const createVoiceLevel = () => {
   };
 };
 
+/** The R1's latency (123 ms) and her echo's room tail after it played its last: speech past it is not her. */
+export const HER_TAIL_MS = 250;
+/** Quiet this long while she is paused: it was her echo (or a cough), and she goes on. */
+export const PAUSE_QUIET_MS = 600;
+/** Speech over her for this long decides it even if the device never says her sound has stopped: in doubt, she stops. */
+export const PAUSE_MAX_MS = 3_000;
+
 /**
- * While she is paused for a voice: is it time to check whose it is? First at 0.6 s of it, then every 0.3 s, at once
- * when it has stopped (600 ms quiet, 0.5 s at least), and finally at 2.5 s.
+ * While she is paused for a voice over hers: whose it is never matters, only whether it is her own echo (3 Dec,
+ * Director: anyone addressing her may cut in; Voice ID judges the turn after). A voice still there once the device has
+ * played out her sound is someone in the room; quiet first means it was her. `drained`: the device has nothing of hers.
  */
-export const voiceCheckDue = (seconds: number, checkedSeconds: number, quiet: boolean): boolean =>
-  seconds >= Math.max(0.6, checkedSeconds + 0.3) || (quiet && seconds >= 0.5) || seconds >= 2.5;
+export const overHerVerdict = (
+  h: { readonly since: number; silentSince: number | null; quietSince: number | null },
+  heard: boolean,
+  drained: boolean,
+  now: number,
+): "voice" | "echo" | "waiting" => {
+  h.quietSince = heard ? null : (h.quietSince ?? now);
+  if (drained) h.silentSince ??= now;
+  if (h.quietSince !== null && now - h.quietSince >= PAUSE_QUIET_MS) return "echo";
+  if (!heard) return "waiting";
+  return (h.silentSince !== null && now - h.silentSince >= HER_TAIL_MS) ||
+    now - h.since >= PAUSE_MAX_MS
+    ? "voice"
+    : "waiting";
+};

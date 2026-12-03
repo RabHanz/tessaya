@@ -25,8 +25,6 @@ export interface VoiceIdSettings {
   readonly respondToOthers: boolean;
   /** D2: with the switch above off, saved people are silenced too. Off: only unknown voices are. */
   readonly offSilencesSaved: boolean;
-  /** D3: saved people may talk over her. He always can. */
-  readonly savedBarge: boolean;
   /** D4: his verified "yes" confirms ordinary things. Risky acts always need the card, whatever this says. */
   readonly voiceYes: boolean;
   /** D5: saved people may leave him a message, besides read-only answers. */
@@ -47,7 +45,6 @@ export const VOICE_ID_DEFAULTS: VoiceIdSettings = {
   on: false,
   respondToOthers: false,
   offSilencesSaved: false,
-  savedBarge: false,
   voiceYes: true,
   savedMessages: true,
   adapt: true,
@@ -59,13 +56,11 @@ export const VOICE_ID_DEFAULTS: VoiceIdSettings = {
 export const VOICE_ID_GATE_KEYS: ReadonlyArray<VoiceIdSwitch> = [
   "respondToOthers",
   "offSilencesSaved",
-  "savedBarge",
   "strictWhenUnavailable",
 ];
 export const gateOf = (v: VoiceIdSettings) => ({
   respondToOthers: v.respondToOthers,
   offSilencesSaved: v.offSilencesSaved,
-  savedBarge: v.savedBarge,
   strictWhenUnavailable: v.strictWhenUnavailable,
   ...(v.forgetLearningAt === undefined ? {} : { forgetLearningAt: v.forgetLearningAt }),
 });
@@ -79,7 +74,6 @@ export const parseVoiceIdSettings = (saved: unknown): VoiceIdSettings => {
     on: pick("on"),
     respondToOthers: pick("respondToOthers"),
     offSilencesSaved: pick("offSilencesSaved"),
-    savedBarge: pick("savedBarge"),
     voiceYes: pick("voiceYes"),
     savedMessages: pick("savedMessages"),
     adapt: pick("adapt"),
@@ -96,7 +90,6 @@ export const VOICE_ID_SWITCHES: Readonly<Record<string, VoiceIdSwitch>> = {
   "vid.on": "on",
   "vid.others": "respondToOthers",
   "vid.savedOff": "offSilencesSaved",
-  "vid.savedBarge": "savedBarge",
   "vid.voiceYes": "voiceYes",
   "vid.messages": "savedMessages",
   "vid.adapt": "adapt",
@@ -283,12 +276,6 @@ export const voiceIdControls = (view: VoiceIdView): ReadonlyArray<HomeControl> =
       gateRow("respondToOthers").label,
       gateRow("respondToOthers").hint,
       settings.respondToOthers,
-    ),
-    toggle(
-      "vid.savedBarge",
-      gateRow("savedBarge").label,
-      gateRow("savedBarge").hint,
-      settings.savedBarge,
     ),
     toggle(
       "vid.savedOff",

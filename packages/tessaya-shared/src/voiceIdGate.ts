@@ -21,11 +21,7 @@ export const VOICE_ID_GATE_ROWS: ReadonlyArray<VoiceIdGateRow> = [
     label: "Respond to other people",
     hint: "On: voices Tessaya does not know get read-only answers. Off: they are ignored.",
   },
-  {
-    key: "savedBarge",
-    label: "Saved people can talk over her",
-    hint: "You can always cut in by talking. On: the people you saved can too.",
-  },
+
   {
     key: "offSilencesSaved",
     label: "Off also silences saved people",

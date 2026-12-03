@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { rng, speechLike } from "./echoSim.ts";
-import { createTalkOver } from "./talkOver.ts";
+import { createTalkOver, overHerVerdict } from "./talkOver.ts";
 
 const i16 = (f: Float32Array, gain: number) =>
   Int16Array.from(f, (v) => Math.round(v * gain * 32768));
@@ -55,5 +55,38 @@ describe("talking over her", () => {
     // Within half a second of his first word.
     expect(session(true)).toBeGreaterThanOrEqual(32_000);
     expect(session(true)!).toBeLessThan(32_000 + 8_000);
+  });
+});
+
+describe("a pause for a voice over hers", () => {
+  // One verdict per 60 ms uplink frame, as the room loop gets them: [heard, the device has played out her sound].
+  const run = (frames: ReadonlyArray<readonly [boolean, boolean]>) => {
+    const h = { since: 0, silentSince: null, quietSince: null };
+    for (const [i, [heard, drained]] of frames.entries()) {
+      const v = overHerVerdict(h, heard, drained, (i + 1) * 60);
+      if (v !== "waiting") return { v, ms: (i + 1) * 60 };
+    }
+    return { v: "waiting" as const, ms: frames.length * 60 };
+  };
+  const frames = (n: number, heard: boolean, drained: boolean) =>
+    Array.from({ length: n }, () => [heard, drained] as const);
+
+  it("stops her for anyone still talking once her sound is gone, whoever it is (3 Dec, 12:21:02 GMT+5)", () => {
+    // His overlap: the R1 played ~1.1 s it held, then he went on talking. Voice ID scored him 0.12-0.22 in the mix and
+    // she went on over him; no voice score decides this any more.
+    expect(run([...frames(18, true, false), ...frames(10, true, true)])).toEqual({
+      v: "voice",
+      ms: 18 * 60 + 6 * 60,
+    });
+  });
+
+  it("goes on when it was her own echo: it falls quiet once the device stops playing her", () => {
+    expect(run([...frames(18, true, false), ...frames(12, false, true)]).v).toBe("echo");
+    // Quiet before her sound is even gone is her echo too (or a cough).
+    expect(run(frames(12, false, false)).v).toBe("echo");
+  });
+
+  it("never waits on a device that says nothing: 3 s of speech over her stops her", () => {
+    expect(run(frames(60, true, false))).toEqual({ v: "voice", ms: 3_000 });
   });
 });
