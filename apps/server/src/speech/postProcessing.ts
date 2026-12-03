@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeOS from "node:os";
+
 import type { EnvironmentSpeechPostProcessingRequest, ModelSelection } from "@t3tools/contracts";
 import {
   cleanDictation,
@@ -9,9 +12,11 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
 import { biasTranscript } from "@t3tools/tessaya-shared/vocabulary";
 
+import { R1Brain } from "../home/R1Brain.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ordinaryHere } from "../tessaya/stylePairsStore.ts";
@@ -43,6 +48,8 @@ const make = Effect.gen(function* () {
   // Optional so a layer without the key route (upstream's own tests) still cleans up on the plan.
   const cleanupApi = yield* Effect.serviceOption(DictationCleanupApi);
   const vocabulary = yield* Effect.serviceOption(TessayaVocabulary);
+  // Her warm sessions on his plan: a fresh Claude process per clean-up took 3-7.6 s (3 Dec), a warm one about 1.3 s.
+  const brain = yield* Effect.serviceOption(R1Brain);
   return SpeechPostProcessing.of({
     process: Effect.fn("SpeechPostProcessing.process")(
       function* (input) {
@@ -102,9 +109,33 @@ const make = Effect.gen(function* () {
             context,
             ask: (text, mode, refused) => {
               const message = rewriteMessage(text, mode, context, [], refused);
+              const plan = onPlan(modelSelection);
+              const fresh = generate(`${system}\n\n${message}`, plan);
+              const warm =
+                Option.isSome(brain) && plan.model.startsWith("claude-")
+                  ? brain.value
+                      .session({
+                        system,
+                        user: message,
+                        tools: [],
+                        run: () => Effect.succeed({ text: "No tools here.", isError: true }),
+                        vessel: "dictation",
+                        cue: () => undefined,
+                        model: plan.model,
+                        feature: "dictation-cleanup",
+                        // No tools, and one folder for every clean-up so its warm sessions are reused.
+                        builtins: { tools: [], cwd: NodeOS.tmpdir() },
+                      })
+                      .pipe(
+                        Stream.mkString,
+                        Effect.map((answer) => answer.trim()),
+                        Effect.filterOrFail((answer) => answer.length > 0),
+                        Effect.catch(() => fresh),
+                      )
+                  : fresh;
               // His plan first, his key only when the plan fails (the desktop's route).
               return run(
-                generate(`${system}\n\n${message}`, onPlan(modelSelection)).pipe(
+                warm.pipe(
                   Effect.filterOrFail((answer) => answer.length > 0),
                   Effect.catch(() =>
                     Option.isNone(cleanupApi)

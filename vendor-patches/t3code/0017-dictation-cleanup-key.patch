@@ -308,10 +308,13 @@ index 3dd64c9b1bcc7059c1fcd3af462a701babbae979..35bf5d42afb7b279ec4a514086327370
        } as never);
      }).pipe(Effect.provide(layer));
 diff --git a/apps/server/src/speech/postProcessing.ts b/apps/server/src/speech/postProcessing.ts
-index 92f4af17696c34788e0b042971cad6389ce2fe4e..76d9cf330ecdb8065ff86317ff3289398390cdc1 100644
+index 92f4af17696c34788e0b042971cad6389ce2fe4e..f5b2906a5937ee03c33ac49ae665ce16d862f463 100644
 --- a/apps/server/src/speech/postProcessing.ts
 +++ b/apps/server/src/speech/postProcessing.ts
-@@ -1,18 +1,25 @@
+@@ -1,18 +1,30 @@
++// @effect-diagnostics nodeBuiltinImport:off
++import * as NodeOS from "node:os";
++
 +import type { EnvironmentSpeechPostProcessingRequest, ModelSelection } from "@t3tools/contracts";
  import {
 -  DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
@@ -326,9 +329,11 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..76d9cf330ecdb8065ff86317ff328939
  import * as FileSystem from "effect/FileSystem";
  import * as Layer from "effect/Layer";
 +import * as Option from "effect/Option";
++import * as Stream from "effect/Stream";
  import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
 +import { biasTranscript } from "@t3tools/tessaya-shared/vocabulary";
  
++import { R1Brain } from "../home/R1Brain.ts";
  import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
  import * as ServerSettings from "../serverSettings.ts";
 +import { ordinaryHere } from "../tessaya/stylePairsStore.ts";
@@ -341,7 +346,7 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..76d9cf330ecdb8065ff86317ff328939
  import { SpeechOperationError } from "./SpeechService.ts";
  
  export class SpeechPostProcessing extends Context.Service<
-@@ -24,40 +31,110 @@ export class SpeechPostProcessing extends Context.Service<
+@@ -24,40 +36,136 @@ export class SpeechPostProcessing extends Context.Service<
    }
  >()("t3/speech/postProcessing/SpeechPostProcessing") {}
  
@@ -357,6 +362,8 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..76d9cf330ecdb8065ff86317ff328939
 +  // Optional so a layer without the key route (upstream's own tests) still cleans up on the plan.
 +  const cleanupApi = yield* Effect.serviceOption(DictationCleanupApi);
 +  const vocabulary = yield* Effect.serviceOption(TessayaVocabulary);
++  // Her warm sessions on his plan: a fresh Claude process per clean-up took 3-7.6 s (3 Dec), a warm one about 1.3 s.
++  const brain = yield* Effect.serviceOption(R1Brain);
    return SpeechPostProcessing.of({
      process: Effect.fn("SpeechPostProcessing.process")(
        function* (input) {
@@ -436,9 +443,33 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..76d9cf330ecdb8065ff86317ff328939
 +            context,
 +            ask: (text, mode, refused) => {
 +              const message = rewriteMessage(text, mode, context, [], refused);
++              const plan = onPlan(modelSelection);
++              const fresh = generate(`${system}\n\n${message}`, plan);
++              const warm =
++                Option.isSome(brain) && plan.model.startsWith("claude-")
++                  ? brain.value
++                      .session({
++                        system,
++                        user: message,
++                        tools: [],
++                        run: () => Effect.succeed({ text: "No tools here.", isError: true }),
++                        vessel: "dictation",
++                        cue: () => undefined,
++                        model: plan.model,
++                        feature: "dictation-cleanup",
++                        // No tools, and one folder for every clean-up so its warm sessions are reused.
++                        builtins: { tools: [], cwd: NodeOS.tmpdir() },
++                      })
++                      .pipe(
++                        Stream.mkString,
++                        Effect.map((answer) => answer.trim()),
++                        Effect.filterOrFail((answer) => answer.length > 0),
++                        Effect.catch(() => fresh),
++                      )
++                  : fresh;
 +              // His plan first, his key only when the plan fails (the desktop's route).
 +              return run(
-+                generate(`${system}\n\n${message}`, onPlan(modelSelection)).pipe(
++                warm.pipe(
 +                  Effect.filterOrFail((answer) => answer.length > 0),
 +                  Effect.catch(() =>
 +                    Option.isNone(cleanupApi)
