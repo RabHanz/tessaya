@@ -266,7 +266,12 @@ export const make = Effect.gen(function* () {
     yield* countCheap;
     const proposals = yield* oneShot
       .run({
-        prompt: extractionPrompt(input, known),
+        prompt: extractionPrompt(
+          input,
+          known,
+          readPack(NodePath.dirname(config.dbPath)).personas.find((p) => p.id === input.agent)
+            ?.name,
+        ),
         outputSchema: Proposals,
         role: "background",
         feature: "memory-learning",

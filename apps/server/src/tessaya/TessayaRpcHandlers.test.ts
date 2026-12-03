@@ -10,9 +10,55 @@ import {
   TessayaMemoryService,
   layer as memoryLayer,
 } from "./TessayaMemoryService.ts";
-import { forgetFromSettings, listFromSettings, searchFromSettings } from "./TessayaRpcHandlers.ts";
+import {
+  editFromSettings,
+  forgetFromSettings,
+  listFromSettings,
+  searchFromSettings,
+} from "./TessayaRpcHandlers.ts";
 
 const layer = it.layer(memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)));
+
+layer("editFromSettings", (it) => {
+  it.effect(
+    "the owner rewords a persona's own memory from his phone, still walled; a guest can't",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const walled = yield* memory
+          .add({
+            kind: "fact",
+            text: "This persona is called Alfred and its role is his errands",
+            source: "thread",
+            persona: "alfred",
+            visibility: "persona",
+          })
+          .pipe(Effect.provideService(MemoryViewer, "server"));
+        const fromPhone = (caller: typeof HouseholdCaller.Service) =>
+          editFromSettings({ id: walled.id, text: "I am Alfred. I look after his errands." }).pipe(
+            Effect.provideService(MemoryViewer, "client"),
+            Effect.provideService(HouseholdCaller, caller),
+            Effect.option,
+          );
+
+        const guest = memberOfSubject("member:guest-1");
+        assert.isTrue(
+          (yield* fromPhone({ member: guest, assurance: 2, via: "Ali's phone" }))._tag === "None",
+        );
+        const edited = yield* fromPhone({
+          member: OWNER_MEMBER_ID,
+          assurance: 2,
+          via: "a paired device",
+        });
+        assert.strictEqual(
+          edited._tag === "Some" ? edited.value.text : null,
+          "I am Alfred. I look after his errands.",
+        );
+        assert.strictEqual(edited._tag === "Some" ? edited.value.visibility : null, "persona");
+        assert.strictEqual(edited._tag === "Some" ? edited.value.persona : null, "alfred");
+      }),
+  );
+});
 
 layer("forgetFromSettings", (it) => {
   it.effect(
