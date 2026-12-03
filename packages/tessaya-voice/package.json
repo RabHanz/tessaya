@@ -11,6 +11,14 @@
       "types": "./src/fbank.ts",
       "import": "./src/fbank.ts"
     },
+    "./recognisers": {
+      "types": "./src/room/recognisers.ts",
+      "import": "./src/room/recognisers.ts"
+    },
+    "./recogniserTurn": {
+      "types": "./src/room/recogniserTurn.ts",
+      "import": "./src/room/recogniserTurn.ts"
+    },
     "./loudness": {
       "types": "./src/loudness.ts",
       "import": "./src/loudness.ts"

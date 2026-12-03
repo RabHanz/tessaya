@@ -13,12 +13,14 @@ import { inputQualityOf, measureInput } from "@t3tools/tessaya-shared/inputQuali
 import { writableTerms } from "@t3tools/tessaya-shared/vocabulary";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -48,6 +50,7 @@ import { listNativeSpeechGpuDevices, loadNativeSpeechModel } from "./native.ts";
 import { nativeSpeechLanguage } from "./nativeLanguage.ts";
 import { SILERO_VAD } from "./silero.ts";
 import { isSpeechPlatformSupported } from "./platform.ts";
+import { recogniserPool, toInt16, type RecogniserPool } from "./recognisers.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 
 export const SAMPLE_RATE = 16_000;
@@ -630,6 +633,59 @@ const make = Effect.gen(function* () {
     ).trim();
   };
 
+  const pool = recogniserPool(
+    yield* Config.String("TESSAYA_RECOGNIZERS").pipe(Config.withDefault("")),
+  );
+  /** His recognisers run the default English model; another model, language or a translation stays here. */
+  const poolFor = (
+    settings: { readonly speechModelId: string },
+    options: SpeechTranscriptionOptions,
+  ) =>
+    pool !== null &&
+    settings.speechModelId === DEFAULT_SPEECH_MODEL_ID &&
+    !options.speechTranslateToEnglish &&
+    (options.speechLanguage === "auto" || options.speechLanguage.startsWith("en"))
+      ? pool
+      : null;
+  /** One recording on his recognisers, with his words for the decoder; none when they all failed or were too slow. */
+  const onPool = (pool: RecogniserPool, options: SpeechTranscriptionOptions) => {
+    const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
+    const words = writableTerms(
+      speechRecognitionWords(
+        options.speechHints,
+        dictionary.map(({ term }) => term),
+      ),
+    );
+    const correct = makeSpeechTextCorrector([], dictionary);
+    const turn = pool.turn(words);
+    const finish = (chunks: ReadonlyArray<Float32Array>) => {
+      const seconds = chunks.reduce((n, c) => n + c.length, 0) / SAMPLE_RATE;
+      return Effect.promise(() => turn.finish()).pipe(
+        // A whole recording decodes at about a tenth of real time there; a recogniser this late is stuck.
+        Effect.timeoutOption(Duration.millis(4_000 + seconds * 250)),
+        Effect.map((text) =>
+          Option.isNone(text) || turn.failed()
+            ? Option.none<string>()
+            : Option.some(
+                noteHeard(chunks, finalizeTranscript(correct(text.value), options, "en")),
+              ),
+        ),
+        Effect.tap((heard) =>
+          Option.isSome(heard)
+            ? Effect.void
+            : Effect.sync(turn.cancel).pipe(
+                Effect.andThen(
+                  Effect.logWarning("his recognisers did not answer; decoding on this server", {
+                    recognisers: pool.urls,
+                  }),
+                ),
+              ),
+        ),
+      );
+    };
+    return { turn, correct, finish };
+  };
+
   const prepareModel = readSettings("model preparation").pipe(
     Effect.flatMap((settings) =>
       exclusive(
@@ -667,124 +723,208 @@ const make = Effect.gen(function* () {
     return yield* acquireSilenceModel("recording");
   });
 
+  const transcribeHere = Effect.fnUntraced(function* (
+    pcmBytes: Uint8Array,
+    requested: SpeechTranscriptionOptions,
+  ) {
+    const settings = yield* readSettings("transcription");
+    const options = withServerWords(requested, settings.speechProjectCustomWords);
+    return yield* exclusive(
+      "transcription",
+      Effect.gen(function* () {
+        yield* requireSupported;
+        const pcm = yield* Effect.try({
+          try: () => decodeSpeechPcm(pcmBytes),
+          catch: (cause) => speechError("transcription", cause),
+        });
+        if (pcm.length === 0) return "";
+        activeTranscriptions += 1;
+        return yield* Effect.gen(function* () {
+          const definition = selectedModel(settings);
+          const language = effectiveSpeechLanguage(definition, options.speechLanguage);
+          const translateToEnglish =
+            options.speechTranslateToEnglish && definition.supportsTranslation && language !== "en";
+          const modelPath = yield* installedModelPath(definition);
+          const loaded = yield* Effect.tryPromise({
+            try: (signal) =>
+              loadModel(
+                modelPath,
+                definition,
+                AbortSignal.any([signal, lifetime.signal]),
+                settings.speechAcceleration,
+              ),
+            catch: (cause) => speechError("model preparation", cause),
+          });
+          const vadPath = yield* silenceModelPath(loaded, options, false);
+          const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
+          const customWords = dictionary.map(({ term }) => term);
+          // His terms as the decoder can write them: Parakeet skips a whole term with "@" or "(Area)" in it.
+          const recognitionWords = writableTerms(
+            speechRecognitionWords(options.speechHints, customWords),
+          );
+          // The vocabulary capability guarantees plain transcription, not translation.
+          const vocabularyFor = (inference: LoadedModel) =>
+            inference.supportsVocabulary && !translateToEnglish ? recognitionWords : [];
+          const transcribeWith = (inference: LoadedModel) =>
+            Effect.tryPromise({
+              try: (signal) => {
+                // Interruption kills the isolated process; the next request reloads the model.
+                signal.addEventListener("abort", () => dropModel(inference), { once: true });
+                const hint = nativeSpeechLanguage(inference.languages, language);
+                return inference.transcribe(
+                  pcm,
+                  {
+                    timestamps: "none",
+                    ...(hint ? { language: hint } : {}),
+                    ...(translateToEnglish
+                      ? { task: "translate" as const, targetLanguage: "en" as const }
+                      : {}),
+                    ...(vocabularyFor(inference).length > 0
+                      ? { vocabulary: recognitionWords }
+                      : {}),
+                  },
+                  options.speechSilenceFiltering,
+                  vadPath,
+                );
+              },
+              catch: (cause) => {
+                dropModel(inference);
+                return speechError("inference", cause);
+              },
+            });
+          let inference = loaded;
+          const result = yield* transcribeWith(loaded).pipe(
+            Effect.catch((error) => {
+              if (!canRetryOnCpu(settings.speechAcceleration, loaded)) return Effect.fail(error);
+              return Effect.tryPromise({
+                try: (signal) =>
+                  loadModel(
+                    modelPath,
+                    definition,
+                    AbortSignal.any([signal, lifetime.signal]),
+                    "cpu",
+                  ),
+                catch: (cause) => speechError("model preparation", cause),
+              }).pipe(
+                Effect.flatMap((cpu) => {
+                  autoCpuModel = definition.id;
+                  inference = cpu;
+                  return transcribeWith(cpu);
+                }),
+              );
+            }),
+          );
+          const correct = makeSpeechTextCorrector(
+            vocabularyFor(inference).length > 0 ? [] : customWords,
+            dictionary,
+          );
+          return noteHeard(
+            [pcm],
+            finalizeTranscript(
+              correct(result.text),
+              options,
+              translateToEnglish ? "en" : language === "auto" ? undefined : language,
+            ),
+          );
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              activeTranscriptions -= 1;
+            }),
+          ),
+        );
+      }),
+    );
+  });
+
+  // Phone and web recordings go to his recognisers first, as the desktop's and the room's do: this server's own model
+  // is a cold, low-priority decode on a busy host (3 Dec: 7-21 s for 4-8 s clips, against 0.8 s on a recogniser).
   const transcribe: SpeechService["Service"]["transcribe"] = Effect.fn("SpeechService.transcribe")(
     function* (pcmBytes, requested) {
       const settings = yield* readSettings("transcription");
-      const options = withServerWords(requested, settings.speechProjectCustomWords);
-      return yield* exclusive(
-        "transcription",
-        Effect.gen(function* () {
-          yield* requireSupported;
-          const pcm = yield* Effect.try({
-            try: () => decodeSpeechPcm(pcmBytes),
-            catch: (cause) => speechError("transcription", cause),
-          });
-          if (pcm.length === 0) return "";
-          activeTranscriptions += 1;
-          return yield* Effect.gen(function* () {
-            const definition = selectedModel(settings);
-            const language = effectiveSpeechLanguage(definition, options.speechLanguage);
-            const translateToEnglish =
-              options.speechTranslateToEnglish &&
-              definition.supportsTranslation &&
-              language !== "en";
-            const modelPath = yield* installedModelPath(definition);
-            const loaded = yield* Effect.tryPromise({
-              try: (signal) =>
-                loadModel(
-                  modelPath,
-                  definition,
-                  AbortSignal.any([signal, lifetime.signal]),
-                  settings.speechAcceleration,
-                ),
-              catch: (cause) => speechError("model preparation", cause),
-            });
-            const vadPath = yield* silenceModelPath(loaded, options, false);
-            const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
-            const customWords = dictionary.map(({ term }) => term);
-            // His terms as the decoder can write them: Parakeet skips a whole term with "@" or "(Area)" in it.
-            const recognitionWords = writableTerms(
-              speechRecognitionWords(options.speechHints, customWords),
-            );
-            // The vocabulary capability guarantees plain transcription, not translation.
-            const vocabularyFor = (inference: LoadedModel) =>
-              inference.supportsVocabulary && !translateToEnglish ? recognitionWords : [];
-            const transcribeWith = (inference: LoadedModel) =>
-              Effect.tryPromise({
-                try: (signal) => {
-                  // Interruption kills the isolated process; the next request reloads the model.
-                  signal.addEventListener("abort", () => dropModel(inference), { once: true });
-                  const hint = nativeSpeechLanguage(inference.languages, language);
-                  return inference.transcribe(
-                    pcm,
-                    {
-                      timestamps: "none",
-                      ...(hint ? { language: hint } : {}),
-                      ...(translateToEnglish
-                        ? { task: "translate" as const, targetLanguage: "en" as const }
-                        : {}),
-                      ...(vocabularyFor(inference).length > 0
-                        ? { vocabulary: recognitionWords }
-                        : {}),
-                    },
-                    options.speechSilenceFiltering,
-                    vadPath,
-                  );
-                },
-                catch: (cause) => {
-                  dropModel(inference);
-                  return speechError("inference", cause);
-                },
-              });
-            let inference = loaded;
-            const result = yield* transcribeWith(loaded).pipe(
-              Effect.catch((error) => {
-                if (!canRetryOnCpu(settings.speechAcceleration, loaded)) return Effect.fail(error);
-                return Effect.tryPromise({
-                  try: (signal) =>
-                    loadModel(
-                      modelPath,
-                      definition,
-                      AbortSignal.any([signal, lifetime.signal]),
-                      "cpu",
-                    ),
-                  catch: (cause) => speechError("model preparation", cause),
-                }).pipe(
-                  Effect.flatMap((cpu) => {
-                    autoCpuModel = definition.id;
-                    inference = cpu;
-                    return transcribeWith(cpu);
-                  }),
-                );
-              }),
-            );
-            const correct = makeSpeechTextCorrector(
-              vocabularyFor(inference).length > 0 ? [] : customWords,
-              dictionary,
-            );
-            return noteHeard(
-              [pcm],
-              finalizeTranscript(
-                correct(result.text),
-                options,
-                translateToEnglish ? "en" : language === "auto" ? undefined : language,
-              ),
-            );
-          }).pipe(
-            Effect.ensuring(
-              Effect.sync(() => {
-                activeTranscriptions -= 1;
-              }),
-            ),
-          );
-        }),
-      );
+      const recognisers = poolFor(settings, requested);
+      if (recognisers !== null) {
+        const pcm = yield* Effect.try({
+          try: () => decodeSpeechPcm(pcmBytes),
+          catch: (cause) => speechError("transcription", cause),
+        });
+        const options = withServerWords(requested, settings.speechProjectCustomWords);
+        const recording = onPool(recognisers, options);
+        recording.turn.feed(toInt16(pcm));
+        const heard = yield* recording.finish([pcm]);
+        if (Option.isSome(heard)) return heard.value;
+      }
+      return yield* transcribeHere(pcmBytes, requested);
     },
   );
+
+  /** A live recording on his recognisers: partial words while he speaks, this server's model if they all fail. */
+  const poolStream = Effect.fnUntraced(function* (
+    recognisers: RecogniserPool,
+    requested: SpeechTranscriptionOptions,
+    options: SpeechTranscriptionOptions,
+  ) {
+    const recording = onPool(recognisers, options);
+    let partial: string | null = null;
+    let revision = 0;
+    let finished = false;
+    recording.turn.onPartial?.((text) => {
+      partial = text;
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => finished || recording.turn.cancel()));
+    const received: Float32Array[] = [];
+    let byteLength = 0;
+    return {
+      feed: (bytes: Uint8Array) =>
+        Effect.try({
+          try: () => {
+            if (
+              bytes.byteLength > SPEECH_STREAM_MAX_CHUNK_BYTES ||
+              byteLength + bytes.byteLength > MAX_SPEECH_BYTES
+            )
+              throw new SpeechInvalidAudioError({
+                byteLength: bytes.byteLength,
+                message: "Speech stream audio limit exceeded.",
+              });
+            const pcm = decodeSpeechPcm(bytes);
+            byteLength += bytes.byteLength;
+            received.push(pcm);
+            recording.turn.feed(toInt16(pcm));
+            revision += 1;
+            return {
+              revision,
+              text:
+                partial === null ? null : { committed: "", tentative: recording.correct(partial) },
+            };
+          },
+          catch: (cause) => speechError("streaming transcription", cause),
+        }),
+      finish: Effect.gen(function* () {
+        finished = true;
+        const heard = yield* recording.finish(received);
+        if (Option.isSome(heard)) return heard.value;
+        const all = new Float32Array(received.reduce((n, c) => n + c.length, 0));
+        let at = 0;
+        for (const c of received) {
+          all.set(c, at);
+          at += c.length;
+        }
+        return all.length === 0 ? "" : yield* transcribeHere(new Uint8Array(all.buffer), requested);
+      }),
+    } satisfies SpeechStream;
+  });
 
   // Stream setup shares the public startStream span.
   const openStream = Effect.fnUntraced(function* (requested: SpeechTranscriptionOptions) {
     const operation = "streaming transcription";
+    const first = yield* readSettings(operation);
+    const recognisers = poolFor(first, requested);
+    if (recognisers !== null)
+      return yield* poolStream(
+        recognisers,
+        requested,
+        withServerWords(requested, first.speechProjectCustomWords),
+      );
     yield* requireSupported;
     const released = Promise.withResolvers<void>();
     // @effect-diagnostics-next-line abortControllerInEffect:off - Stream cancellation must abort native work independently of the caller fiber.
