@@ -315,12 +315,12 @@ export const customWordsOf = (
 };
 
 /** His dictionary as the recogniser's phrase-boosting terms (transcribe.cpp `vocabulary`), in `customWordsOf`'s order. */
-export const recogniserTerms = (entries: ReadonlyArray<VocabularyEntry>): ReadonlyArray<string> => [
-  ...new Set(
-    customWordsOf(entries, 1_000)
-      .map((w) => writableTerm(w.term))
-      .filter((t) => t !== ""),
-  ),
+export const recogniserTerms = (entries: ReadonlyArray<VocabularyEntry>): ReadonlyArray<string> =>
+  writableTerms(customWordsOf(entries, 1_000).map((w) => w.term));
+
+/** Terms as the recogniser can write them (`writableTerm`), once each: every surface's decoder gets the same words. */
+export const writableTerms = (terms: ReadonlyArray<string>): ReadonlyArray<string> => [
+  ...new Set(terms.map(writableTerm).filter((t) => t !== "")),
 ];
 
 /**
@@ -453,6 +453,8 @@ export const soundsLike = (heard: string, term: string): boolean =>
 
 const consonants = (word: string) =>
   soundKey(word)
+    // The g of "sign" is not said: "sciencemith.com" is signsmith.com.
+    .replace(/gn/g, "n")
     .replace(/(?!^)[aeiouhwy]/g, "")
     .replace(/(.)\1+/g, "$1");
 /** The same consonants in the same order, four or more: "whisperfull" and Wispr Flow, where vowels and spelling differ. */
@@ -509,9 +511,13 @@ export const correctionsBetween = (
     let end = 0;
     while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end))
       end += 1;
-    const span = a.slice(start, a.length - end);
+    let span = a.slice(start, a.length - end);
     const word = b.slice(start, b.length - end);
     if (span.length < 2 || span.length > 3 || word.length !== 1) return [];
+    // A word he deleted beside the one he fixed is not part of it: "Whisperflo itself" to Wisprflow teaches Whisperflo.
+    const fit = (words: ReadonlyArray<string>) => similar(words.join(""), word[0]!);
+    for (const shorter of [span.slice(1), span.slice(0, -1), span.slice(1, -1)])
+      if (shorter.length > 0 && fit(shorter) > fit(span)) span = shorter;
     return similar(span.join(""), word[0]!) >= 0.4
       ? [{ heard: bare(span.join(" ")), meant: bare(word[0]!) }]
       : [];
@@ -548,6 +554,8 @@ export const correctionsInSent = (
     for (let j = b.length - 1; j >= 0; j -= 1)
       same[i]![j] =
         a[i] === b[j] ? same[i + 1]![j + 1]! + 1 : Math.max(same[i + 1]![j]!, same[i]![j + 1]!);
+  // Most of the dictation must still be there: otherwise he rewrote it, or sent something else, and nothing is a fix.
+  if (same[0]![0]! * 2 < a.length) return [];
   const fixes: Array<{ readonly heard: string; readonly meant: string }> = [];
   let i = 0;
   let j = 0;
@@ -721,21 +729,27 @@ export const observeWording = (
 export const learnCorrection = (
   seen: SeenWords,
   entries: ReadonlyArray<VocabularyEntry>,
-  fix: { readonly heard: string; readonly meant: string },
+  said: { readonly heard: string; readonly meant: string },
   now: string,
   never: NeverList = [],
 ): Learned => {
   if (
-    isNever(never, fix.meant) ||
-    isNever(never, fix.heard) ||
-    skipsCorrection(fix.meant) ||
-    everyday(fix.heard) ||
-    everyday(fix.meant) ||
+    isNever(never, said.meant) ||
+    isNever(never, said.heard) ||
+    skipsCorrection(said.meant) ||
+    everyday(said.heard) ||
+    everyday(said.meant) ||
     // The dictionary is for his names and terms: one edit was counted twice and taught "past" to "pass" (16 Nov).
-    ordinaryWord(fix.meant)
+    ordinaryWord(said.meant)
   ) {
     return { seen, entries, added: [], taught: [] };
   }
+  // His own spelling of a word he has ("Wisprflow" typed for Wispr Flow, 20 Nov) teaches that word, never a second one.
+  const compact = (t: string) => t.replace(/\s+/g, "").toLowerCase();
+  const known = entries
+    .map((e) => e.replacement ?? e.phrase)
+    .find((t) => t !== said.meant && compact(t) === compact(said.meant));
+  const fix = known === undefined ? said : { ...said, meant: known };
   const key = `${fix.heard.toLowerCase()}>${fix.meant}`;
   const count = (seen[key] ?? 0) + 1;
   let next = entries;
@@ -1002,6 +1016,16 @@ export const joinSplitTerms = (heard: string, entries: ReadonlyArray<VocabularyE
       .filter(([k, t]) => k.length >= 6 && t !== t.toLowerCase())
       .map(([k, t]) => [soundKey(k), t]),
   );
+  // A name said with a sound run onto its front ("the Saiya" for Tessaya, "Anorthwind OS" for NorthwindOS): only a run with
+  // a capital in it, and a vowel only when glued to a word of three letters or more, so "a northwind" stays.
+  const ledByASound = (found: string, key: string): string | undefined => {
+    if (!/\p{Lu}/u.test(found)) return undefined;
+    const sound = soundKey(key);
+    if (/^th/.test(sound)) return sounds.get(`t${sound.slice(2)}`);
+    return /^[aeiou][^aeiou]/.test(sound) && /^\p{L}{3,}\s/u.test(found)
+      ? sounds.get(sound.slice(1))
+      : undefined;
+  };
   // The split form with a dotted acronym ("venture O.S.") is his word too, where the letters complete it.
   text = text.replace(
     /([\p{L}\p{N}]+) ((?:\p{L}\.){2,})/gu,
@@ -1022,7 +1046,7 @@ export const joinSplitTerms = (heard: string, entries: ReadonlyArray<VocabularyE
       const found = text.slice(start, end);
       if (found !== run.map((w) => w[0]).join(" ") || spelled.has(found)) continue;
       const key = found.replace(/ /g, "").toLowerCase();
-      const term = terms.get(key) ?? sounds.get(soundKey(key));
+      const term = terms.get(key) ?? sounds.get(soundKey(key)) ?? ledByASound(found, key);
       // A phrase in small letters ("by the way") never takes a sentence's capital away.
       if (term === undefined || (term === term.toLowerCase() && found.toLowerCase() === term))
         continue;
@@ -1217,14 +1241,22 @@ const applyAddresses = (text: string, entries: ReadonlyArray<VocabularyEntry>): 
   return text.replace(
     new RegExp(`${WORD_START}[\\p{L}\\p{N}-]+\\.\\p{L}{2,}${WORD_END}`, "gu"),
     (found) =>
-      addresses.find(
-        (a) =>
-          a.toLowerCase() !== found.toLowerCase() &&
-          a[0]!.toLowerCase() === found[0]!.toLowerCase() &&
-          Math.abs(a.length - found.length) <= 2 &&
+      addresses.find((a) => {
+        // "ruby.devspo": the ending ran on past his address's own (dev), as far as three letters.
+        const ending = a.slice(a.lastIndexOf("."));
+        const at = found.toLowerCase().lastIndexOf(ending.toLowerCase());
+        const heard =
+          at > 0 && at === found.lastIndexOf(".") && found.length - at - ending.length <= 3
+            ? found.slice(0, at + ending.length)
+            : found;
+        return (
+          a.toLowerCase() !== heard.toLowerCase() &&
+          a[0]!.toLowerCase() === heard[0]!.toLowerCase() &&
+          Math.abs(a.length - heard.length) <= 2 &&
           consonantSkeleton(a).length >= 3 &&
-          consonantSkeleton(a) === consonantSkeleton(found),
-      ) ?? found,
+          consonantSkeleton(a) === consonantSkeleton(heard)
+        );
+      }) ?? found,
   );
 };
 
@@ -1270,13 +1302,25 @@ const nearMisses = (
   terms: ReadonlyArray<string>,
   ordinary: ReadonlySet<string> | undefined,
 ): string =>
-  text.replace(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (said) => {
+  text.replace(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (said: string, at: number) => {
     // "Meliura's" keeps its possessive; "Northwind's" may still be the whole of NorthwindOS.
     const tail = /['’]s$/i.exec(said)?.[0] ?? "";
     const bare = said.slice(0, said.length - tail.length);
     if (tail !== "" && terms.includes(bare)) return said;
     const fixed = tail === "" ? undefined : nearMiss(bare, terms, ordinary);
-    return fixed === undefined ? (nearMiss(said, terms, ordinary) ?? said) : fixed + tail;
+    if (fixed !== undefined) return fixed + tail;
+    const whole = nearMiss(said, terms, ordinary);
+    if (whole !== undefined) return whole;
+    // "Quillrand": his name with an "and" run on, said once more after it or not.
+    const glued = /^(.{4,}?)and$/iu.exec(said)?.[1];
+    const term = glued === undefined ? undefined : terms.find((t) => sameWord(t, glued));
+    if (term !== undefined && ordinary?.has(said.toLowerCase()) !== true)
+      return /^ and\b/i.test(text.slice(at + said.length)) ? term : `${term} and`;
+    // "Wispers" for Wispr's: a capitalised name with its possessive heard as a plain "s".
+    const owner = /^\p{Lu}.{4,}s$/u.test(said)
+      ? nearMiss(said.slice(0, -1), terms, ordinary)
+      : undefined;
+    return owner === undefined || terms.some((t) => sameWord(t, said)) ? said : `${owner}'s`;
   });
 
 const nearMiss = (

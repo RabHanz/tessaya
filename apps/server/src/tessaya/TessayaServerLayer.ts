@@ -20,8 +20,10 @@ import { setClaudeAccountInstances } from "@t3tools/tessaya-contracts";
 import * as Effect from "effect/Effect";
 import { ThreadId } from "@t3tools/contracts";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import { forkParked } from "../serverActivation.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { claudeAccountInstances } from "./ClaudeAccountInstances.ts";
 import * as AccountPoolService from "./AccountPoolService.ts";
@@ -479,6 +481,16 @@ export const workers = Layer.effectDiscard(
     yield* (yield* OrchestrationReactor.TessayaOrchestrationReactor).start();
     yield* (yield* TessayaJobReactor.TessayaJobReactor).start();
     yield* (yield* TessayaMemoryReactor.TessayaMemoryReactor).start();
+    // His fixes to a phone or web dictation, in the message he then sends, teach his one dictionary as the desktop's do.
+    const engine = yield* TessayaEngine.TessayaEngine;
+    const vocabulary = yield* TessayaVocabulary.TessayaVocabulary;
+    yield* forkParked(
+      Stream.runForEach(engine.domainEvents, (event) =>
+        event.type === "message.updated" && event.payload.role === "user"
+          ? vocabulary.learnFromSent(event.payload.text)
+          : Effect.void,
+      ),
+    );
   }),
 ).pipe(
   Layer.provideMerge(TessayaJobReactor.layer),
