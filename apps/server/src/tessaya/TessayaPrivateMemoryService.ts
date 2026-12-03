@@ -1118,15 +1118,18 @@ export const make = Effect.gen(function* () {
           ? undefined
           : yield* Effect.forkChild(
               Effect.flatMap(pepperNow, (pepper) =>
-                Effect.tryPromise(() =>
-                  pinKeyAsync(
-                    pin,
-                    Buffer.from(keysOf(seen).salt, "base64"),
-                    pepper,
-                    seen.id,
-                    keysOf(seen).kdf,
-                  ),
-                ),
+                Effect.tryPromise({
+                  try: () =>
+                    pinKeyAsync(
+                      pin,
+                      Buffer.from(keysOf(seen).salt, "base64"),
+                      pepper,
+                      seen.id,
+                      keysOf(seen).kdf,
+                    ),
+                  // only a head start: the check stretches it again itself
+                  catch: () => "noEarlyStretch" as const,
+                }),
               ).pipe(Effect.option),
             );
       const row = yield* storeOfPerson(personId);
