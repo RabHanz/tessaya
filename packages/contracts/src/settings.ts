@@ -1495,7 +1495,6 @@ export const TessayaCast = Schema.Record(
 export const VoiceIdGate = Schema.Struct({
   respondToOthers: Schema.Boolean,
   offSilencesSaved: Schema.Boolean,
-  savedBarge: Schema.Boolean,
   strictWhenUnavailable: Schema.Boolean,
   /**
    * When he last asked her to forget what she learnt of his voice (ms): each Tessel drops its room and far centroids
@@ -1507,7 +1506,6 @@ export type VoiceIdGate = typeof VoiceIdGate.Type;
 export const VOICE_ID_GATE_DEFAULTS: VoiceIdGate = {
   respondToOthers: false,
   offSilencesSaved: false,
-  savedBarge: false,
   strictWhenUnavailable: false,
 };
 

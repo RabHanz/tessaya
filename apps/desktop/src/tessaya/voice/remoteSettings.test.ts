@@ -209,7 +209,6 @@ describe("createRemoteSettings", () => {
     const off = {
       respondToOthers: false,
       offSilencesSaved: false,
-      savedBarge: false,
       strictWhenUnavailable: false,
     };
     let mine = off;
@@ -231,9 +230,9 @@ describe("createRemoteSettings", () => {
     remote.shareGate();
     await remote.tick();
     // Changed on his phone or by voice: the brain's switches come back to this copy.
-    brain = { ...off, savedBarge: true };
+    brain = { ...off, offSilencesSaved: true };
     await remote.tick();
     expect(sent).toEqual([mine, undefined]);
-    expect(taken).toEqual([{ ...off, savedBarge: true }]);
+    expect(taken).toEqual([{ ...off, offSilencesSaved: true }]);
   });
 });

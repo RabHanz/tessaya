@@ -315,8 +315,24 @@ export const customWordsOf = (
 };
 
 /** His dictionary as the recogniser's phrase-boosting terms (transcribe.cpp `vocabulary`), in `customWordsOf`'s order. */
-export const recogniserTerms = (entries: ReadonlyArray<VocabularyEntry>): ReadonlyArray<string> =>
-  customWordsOf(entries, 1_000).map((w) => w.term);
+export const recogniserTerms = (entries: ReadonlyArray<VocabularyEntry>): ReadonlyArray<string> => [
+  ...new Set(
+    customWordsOf(entries, 1_000)
+      .map((w) => writableTerm(w.term))
+      .filter((t) => t !== ""),
+  ),
+];
+
+/**
+ * A term as words the recogniser can write: Parakeet skips a whole term with any character its tokenizer lacks
+ * ("Lamp (Master Bedroom)", "@"), so a device's "Name (Area)" becomes "Area Name", as it is said.
+ */
+const writableTerm = (term: string): string =>
+  term
+    .replace(/^(.+?)\s*\(([^()]+)\)\s*$/u, "$2 $1")
+    .replace(/[^\p{L}\p{M}\p{N}'.,-]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
 
 /** An edit of T3's dictionary list (Settings → Voice on web and phone) as changes to his one dictionary. */
 export const changesFromCustomWords = (

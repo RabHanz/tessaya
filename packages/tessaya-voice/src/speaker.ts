@@ -97,8 +97,14 @@ export const ROOM_POLICY: Omit<SpeakerPolicy, "model"> = {
   single: { ...CAMPLUS_POLICY.single, steer: 0.4 },
   averaged: { ...CAMPLUS_POLICY.averaged, steer: 0.4 },
 };
-/** One clip must be this long to be scored at the "act" level on its own. */
-export const ACT_SINGLE_MS = 4_000;
+/**
+ * One clip must be this long to be scored at the "act" level on its own: 2 s at the same 0.53 (Director, 3 Dec, Library
+ * voice-id-short-turns). His 157 Tumble turns: 10.8% were 4 s long, 36.3% are 2 s; desk strangers' 2 s clips passed
+ * about 0.1% even at the looser 0.40-0.42.
+ */
+export const ACT_SINGLE_MS = 2_000;
+/** Only a clip this long teaches a profile (adapting, room refining, a headset's own): a short one is too noisy to learn. */
+export const TEACH_CLIP_MS = 4_000;
 
 export type SpeakerVerdict =
   | { readonly kind: "owner"; readonly score: number }
@@ -624,28 +630,23 @@ export const trustTestSpeaker = (
 export interface SpeakerGate {
   readonly respondToOthers: boolean;
   readonly offSilencesSaved: boolean;
-  readonly savedBarge: boolean;
   readonly strictWhenUnavailable: boolean;
 }
 
 /**
- * May this voice open a turn, or cut in over her? He always may. Identity only narrows: a voice that is let in
- * still goes down the outside path unless it is his (see `speakerPath`).
+ * May this voice open a turn? He always may. Identity only narrows: a voice that is let in still goes down the outside
+ * path unless it is his (see `speakerPath`). Cutting in over her is never Voice ID's call (3 Dec, Director).
  */
-export const admits = (
-  identity: SpeakerIdentity,
-  gate: SpeakerGate,
-  use: "turn" | "barge",
-): boolean => {
+export const admits = (identity: SpeakerIdentity, gate: SpeakerGate): boolean => {
   switch (identity.kind) {
     case "owner":
       return true;
     case "unverified":
       return !gate.strictWhenUnavailable;
     case "saved":
-      return use === "barge" ? gate.savedBarge : gate.respondToOthers || !gate.offSilencesSaved;
+      return gate.respondToOthers || !gate.offSilencesSaved;
     case "guest":
-      return use === "turn" && gate.respondToOthers;
+      return gate.respondToOthers;
   }
 };
 
@@ -726,7 +727,7 @@ export const adaptProfile = (
   clip: SpeakerClip,
   policy: SpeakerPolicy,
 ): SpeakerProfile | null => {
-  if (profile.model !== policy.model || clip.ms < ACT_SINGLE_MS) return null;
+  if (profile.model !== policy.model || clip.ms < TEACH_CLIP_MS) return null;
   const score = cosine(clip.vector, profile.centroid);
   if (!Number.isFinite(score) || score < policy.single.act + ADAPT_ABOVE_ACT) return null;
   const v = unitOrNull(clip.vector);
@@ -745,28 +746,4 @@ export const adaptProfile = (
           ? profile.sources
           : [...profile.sources, "adapted"],
       };
-};
-
-/**
- * Is a voice that talked over her one of the household's (any enrolled profile), from its first second or so? Short
- * clips score lower than a turn, so the cut-offs are per length (CAM++, 14 Nov: his 0.6 s clips 0.24 at the 2nd
- * percentile, 1 s p10 0.38; 109 other speakers 0.6 s p95 0.17, 1 s at most 0.33). "unsure" waits for more of it.
- */
-export const memberByVoice = (
-  best: number,
-  seconds: number,
-  /** His session holds recent evidence: her voice in the mix lowers his (12:36Z, 16 Nov: 0.33); strangers 1-2 s >= 0.30: 0.6%. */
-  held = false,
-  /**
-   * He opened this session (her name or S2): a voice over hers is his until surely not. Under her own audio his 0.6 s
-   * scored 0.03 and 0.01 and she went on over him (20 Nov 17:15); so "other" waits for 2 s and a score under 0.2.
-   */
-  his = false,
-): "member" | "other" | "unsure" => {
-  if (!Number.isFinite(best)) return his ? "unsure" : "other";
-  if (best >= (seconds < 1.25 ? 0.4 : 0.36) - (held ? 0.06 : 0)) return "member";
-  if (his) return seconds >= 2 && best < 0.2 ? "other" : "unsure";
-  // Early only when plainly someone else: his own first half second can score low in a loud room (bench, 14 Nov).
-  if (seconds >= 2 || (seconds >= 1 && best < 0.2) || best < 0.1) return "other";
-  return "unsure";
 };

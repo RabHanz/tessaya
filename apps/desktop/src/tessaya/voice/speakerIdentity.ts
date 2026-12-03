@@ -50,14 +50,11 @@ export const createSpeakerIdentity = (input: {
     return { ...s, strictWhenUnavailable: s.on && s.strictWhenUnavailable };
   };
 
-  const decided = (identity: SpeakerIdentity, use: "turn" | "barge", ms: number) => {
-    if (use === "turn") {
-      last = identity;
-      session = accumulate(session, identity, ms, input.now());
-      listeners.forEach((l) => l(identity));
-    }
+  const decided = (identity: SpeakerIdentity, ms: number) => {
+    last = identity;
+    session = accumulate(session, identity, ms, input.now());
+    listeners.forEach((l) => l(identity));
     input.onNote?.("speaker", {
-      use,
       kind: identity.kind,
       personId: identity.personId,
       confidence:
@@ -70,29 +67,29 @@ export const createSpeakerIdentity = (input: {
     return identity;
   };
 
-  const hear = async (pcm: Int16Array, use: "turn" | "barge"): Promise<SpeakerIdentity> => {
+  const hear = async (pcm: Int16Array): Promise<SpeakerIdentity> => {
     const at = input.now();
     const ms = Math.round((pcm.length * 1000) / RATE);
     const embedder = input.voiceId.embedder();
     // Voice ID cannot run here: every voice stays on his path, as before it existed.
     if (!running() || embedder === null)
-      return decided({ ...UNVERIFIED(at), voiceIdOff: true }, use, ms);
+      return decided({ ...UNVERIFIED(at), voiceIdOff: true }, ms);
     if (ms < input.policy.minSpeechMs) {
       // A short follow-up keeps the last verdict for listening only; it is never verified.
       // An inherited verdict carries no print: the clip that made it was filed already.
       const { print: _print, ...before } = last ?? UNVERIFIED(at);
       const kept =
-        use === "turn" && last !== null && last.kind !== "unverified" && at - last.at < INHERIT_MS
+        last !== null && last.kind !== "unverified" && at - last.at < INHERIT_MS
           ? { ...before, verified: false, inherited: true, at }
           : UNVERIFIED(at);
-      return decided(kept, use, ms);
+      return decided(kept, ms);
     }
     // Why a turn went unscored is in the log, so an embedder that fails can't hide behind "unverified" again.
     const vector = await embedder.embed(pcm).catch((error: unknown) => {
       input.onNote?.("speaker_failed", { error: String(error).slice(0, 200), ms });
       return null;
     });
-    if (vector === null) return decided(UNVERIFIED(at), use, ms);
+    if (vector === null) return decided(UNVERIFIED(at), ms);
     const clip = { vector, ms };
     const base = {
       clips: [clip],
@@ -101,14 +98,13 @@ export const createSpeakerIdentity = (input: {
       policy: input.policy,
     };
     const judged = identityOf(
-      // A cut-in is one 2 s clip and stops nothing for good, so it is judged at "listen"; a turn at "steer".
-      decideSpeaker({ ...base, use: use === "barge" ? "listen" : "steer" }),
+      decideSpeaker({ ...base, use: "steer" }),
       decideSpeaker({ ...base, use: "act" }),
       at,
     );
     // A guest's turn carries their voiceprint to the people graph, as the room loop's does: numbers, never audio.
     const identity =
-      use === "turn" && judged.kind === "guest" && ms >= PRINT_MIN_MS
+      judged.kind === "guest" && ms >= PRINT_MIN_MS
         ? { ...judged, print: { model: embedder.model, vector: vectorToBase64(vector), ms } }
         : judged;
     // This device refines the speaker's copy from their own verified turn; the shared profile changes only by enrolling.
@@ -119,14 +115,12 @@ export const createSpeakerIdentity = (input: {
       const moved = mine === undefined ? null : adaptProfile(mine, clip, input.policy);
       if (moved !== null) input.voiceId.save(moved);
     }
-    return decided(identity, use, ms);
+    return decided(identity, ms);
   };
 
   return {
     hear,
-    admits: (identity: SpeakerIdentity, use: "turn" | "barge") => admits(identity, gate(), use),
-    /** While Voice ID is running, a cut-in waits for this much speech to be judged (D3); otherwise none. */
-    bargeMs: () => (running() ? input.policy.minSpeechMs : null),
+    admits: (identity: SpeakerIdentity) => admits(identity, gate()),
     /** Voice ID decides something here: on, with the model and his profile. Off this, everything is as before. */
     running,
     /** Who spoke the turn now running; unverified before anyone has. */

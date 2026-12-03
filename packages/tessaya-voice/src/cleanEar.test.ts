@@ -46,16 +46,4 @@ describe("the clean ear", () => {
     expect(vad.resets).toBe(before + 1);
     expect(ear.process(raw, 5_000).ready).toBe(false);
   });
-
-  it("hands Voice ID only the clean audio since he started", () => {
-    const { provider } = fakeVad();
-    const ear = createCleanEar(provider);
-    expect(ear.since?.(0)).toBeNull();
-    ear.hear(voice(1), 100);
-    ear.hear(voice(2), 132);
-    ear.hear(voice(3), 164);
-    const pcm = ear.since?.(132);
-    expect(pcm?.length).toBe(2 * FRAME);
-    expect([pcm?.[0], pcm?.[FRAME]]).toEqual([2, 3]);
-  });
 });

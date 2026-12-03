@@ -328,12 +328,10 @@ export const createVoiceCore = (input: {
   readonly echo?: EchoGuard;
   /** Headphones: the mic cannot hear the voice, so it listens all the time and his speech over it is a barge-in. */
   readonly speakerMode?: () => "speakers" | "headphones";
-  /** Voice ID: whose voice a turn is, and whether it may open a turn or cut in. Absent: everyone is heard as before. */
+  /** Voice ID: whose voice a turn is, and whether it may open one. Never whether it may cut in. Absent: everyone is heard. */
   readonly speaker?: {
-    readonly hear: (pcm: Int16Array, use: "turn" | "barge") => Promise<SpeakerIdentity>;
-    readonly admits: (identity: SpeakerIdentity, use: "turn" | "barge") => boolean;
-    /** Speech over her voice needed before a cut-in is judged by voice; null cuts in at once, as before. */
-    readonly bargeMs: () => number | null;
+    readonly hear: (pcm: Int16Array) => Promise<SpeakerIdentity>;
+    readonly admits: (identity: SpeakerIdentity) => boolean;
   };
 }): TessayaVoiceCore => {
   const timings = input.timings ?? DEFAULT_TIMINGS;
@@ -724,7 +722,7 @@ export const createVoiceCore = (input: {
     const who =
       input.speaker === undefined || machine.mode === "dictation"
         ? null
-        : input.speaker.hear(pcm, "turn").catch(() => null);
+        : input.speaker.hear(pcm).catch(() => null);
     const heard = (
       waitFor === null ? recognise() : waitFor.then((ok) => (ok ? recognise() : ""))
     ).finally(() => {
@@ -773,7 +771,7 @@ export const createVoiceCore = (input: {
       }
       const identity = dictating || who === null ? null : await who;
       // Voice ID: a voice the switches keep out opens no turn and gets no reply (the wake drop).
-      if (identity !== null && input.speaker?.admits(identity, "turn") === false)
+      if (identity !== null && input.speaker?.admits(identity) === false)
         return emit({ type: "dropped", text: cleaned, reason: `${identity.kind} voice` });
       if (!dictating) {
         speakerNow = identity;
@@ -1171,32 +1169,6 @@ export const createVoiceCore = (input: {
   let scoredSpeech = 0;
   let ducked = false;
   let cueUntil = 0;
-  /** Voice ID: speech over her voice being judged before it may cut in (D3). She stays ducked meanwhile. */
-  let judging: { readonly from: number; readonly ms: number; asked: boolean } | null = null;
-  const judgeBarge = (j: NonNullable<typeof judging>) => {
-    j.asked = true;
-    // Her voice taken out where the echo guard has it (REQ-09-060): Voice ID then hears only him.
-    const pcm =
-      input.echo?.since?.(Date.now() - ((samples - j.from) * 1000) / VOICE_SAMPLE_RATE) ??
-      joined(recent.filter((r) => r.end > j.from).map((r) => r.frame));
-    void (input.speaker?.hear(pcm, "barge") ?? Promise.resolve(null))
-      .catch(() => null)
-      .then((identity) => {
-        if (judging !== j || disposed) return;
-        judging = null;
-        bargeRun = 0;
-        if (ducked) emit({ type: "barge_duck", on: false });
-        ducked = false;
-        if (identity !== null && input.speaker?.admits(identity, "barge") === false) {
-          emit({ type: "dropped", text: "", reason: `${identity.kind} voice over her` });
-          return;
-        }
-        if (!speaking) return;
-        acceptWake(1, j.from, null, true);
-        enqueue(woke(null));
-      });
-  };
-
   /** Should speech be segmented right now? Only when something will listen. */
   const listening = () => machine.mode !== "sleeping" || segment !== null;
 
@@ -1523,21 +1495,14 @@ export const createVoiceCore = (input: {
       bargeRun = flagged ? bargeRun + frame.length : 0;
       if (flagged) lastNearEndAt = samples;
       if (bargeRun >= msToSamples(NEAR_RUN_MS)) lastNearRunAt = samples;
-      if (judging !== null) {
-        // Ducked while the voice is judged: once there is enough of it, the verdict decides.
-        if (samples - judging.from >= msToSamples(judging.ms) && !judging.asked)
-          judgeBarge(judging);
-      } else if (bargeRun >= msToSamples(BARGE_MS)) {
+      // Any voice over hers cuts in, whoever it is: Voice ID judges the turn after, never the cut-in (3 Dec, Director).
+      if (bargeRun >= msToSamples(BARGE_MS)) {
         const onset = bargeRun;
         bargeRun = 0;
-        const ms = input.speaker?.bargeMs() ?? null;
-        if (ms !== null) judging = { from: samples - onset, ms, asked: false };
-        else {
-          if (ducked) emit({ type: "barge_duck", on: false });
-          ducked = false;
-          acceptWake(1, samples - onset, null, true);
-          enqueue(woke(null));
-        }
+        if (ducked) emit({ type: "barge_duck", on: false });
+        ducked = false;
+        acceptWake(1, samples - onset, null, true);
+        enqueue(woke(null));
       } else if (bargeRun >= msToSamples(DUCK_MS) && !ducked) {
         ducked = true;
         emit({ type: "barge_duck", on: true });
@@ -1545,9 +1510,8 @@ export const createVoiceCore = (input: {
         ducked = false;
         emit({ type: "barge_duck", on: false });
       }
-    } else if (bargeRun > 0 || judging !== null) {
+    } else if (bargeRun > 0) {
       bargeRun = 0;
-      judging = null;
       if (ducked) emit({ type: "barge_duck", on: false });
       ducked = false;
     }

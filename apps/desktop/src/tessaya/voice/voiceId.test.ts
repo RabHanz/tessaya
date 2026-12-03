@@ -134,7 +134,6 @@ describe("Voice ID settings", () => {
     expect(VOICE_ID_DEFAULTS).toMatchObject({
       respondToOthers: false,
       offSilencesSaved: false,
-      savedBarge: false,
       voiceYes: true,
       savedMessages: true,
       adapt: true,
@@ -196,7 +195,6 @@ describe("Voice ID settings", () => {
     expect(gateOf(forgot)).toEqual({
       respondToOthers: false,
       offSilencesSaved: false,
-      savedBarge: false,
       strictWhenUnavailable: false,
       forgetLearningAt: 6_000,
     });

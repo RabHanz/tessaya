@@ -856,7 +856,6 @@ describe("Voice ID in the core (VOICE-ID slice 4)", () => {
     const routed: Array<{ text: string; speaker: SpeakerIdentity | null | undefined }> = [];
     const spoken = { value: false };
     let fire = false;
-    let answer: (() => void) | null = null;
     const core = createVoiceCore({
       waitMs: () => 0,
       wake: {
@@ -878,12 +877,8 @@ describe("Voice ID in the core (VOICE-ID slice 4)", () => {
         },
       },
       speaker: {
-        hear: (_pcm, use) =>
-          use === "barge"
-            ? new Promise((resolve) => (answer = () => resolve(identity(kind))))
-            : Promise.resolve(identity(kind)),
+        hear: () => Promise.resolve(identity(kind)),
         admits: (who) => who.kind === "owner",
-        bargeMs: () => 2_000,
       },
     });
     core.subscribe((event) => events.push(event));
@@ -897,7 +892,6 @@ describe("Voice ID in the core (VOICE-ID slice 4)", () => {
       spoken,
       routed,
       wake: () => (fire = true),
-      verdict: () => answer?.(),
     };
   };
   const kinds = (events: VoiceCoreEvent[]) =>
@@ -923,58 +917,21 @@ describe("Voice ID in the core (VOICE-ID slice 4)", () => {
     }
   });
 
-  it("keeps her ducked while speech over her is judged, then cuts in only for his voice", async () => {
+  it("lets any voice over her cut in at once, a stranger's too, and still keeps the stranger's turn out (3 Dec)", async () => {
     for (const kind of ["guest", "owner"] as const) {
       const r = rigWith(kind);
       r.core.setSpeaking(true);
       r.push(1);
       r.spoken.value = true;
       r.push(2.5);
-      expect(kinds(r.events)).toEqual(["duck:true"]);
-      r.verdict();
       await settled();
-      expect(kinds(r.events)).toEqual(
-        kind === "owner" ? ["duck:true", "duck:false", "barge_in"] : ["duck:true", "duck:false"],
-      );
+      expect(kinds(r.events)).toContain("barge_in");
+      r.spoken.value = false;
+      r.push(1.5);
+      await r.core.idle();
+      // Voice ID judges the turn after the cut-in: the stranger is heard stopping her, never routed as him.
+      expect(r.routed.map((x) => x.speaker?.kind)).toEqual(kind === "owner" ? ["owner"] : []);
     }
-  });
-
-  it("over speakers, judges the echo guard's clean copy of his voice, not the raw mic with hers in it", async () => {
-    const clean = new Int16Array(4).fill(7);
-    const judged: Int16Array[] = [];
-    const events: VoiceCoreEvent[] = [];
-    let near = false;
-    const core = createVoiceCore({
-      waitMs: () => 0,
-      wake: { name: "fake", reset: () => {}, process: () => null },
-      vad: { name: "fake", reset: () => {}, isSpeech: () => false },
-      stt: { name: "fake", transcribe: async () => "stop there" },
-      speakerMode: () => "speakers",
-      echo: {
-        reference: () => {},
-        process: () => ({ ready: true, nearEnd: near, erleDb: 0 }),
-        since: () => clean,
-        reset: () => {},
-        state: () => ({ delayMs: 0, erleDb: 0, converged: true }),
-      },
-      router: { route: async () => ({ kind: "none" }) },
-      speaker: {
-        hear: async (pcm) => (judged.push(pcm), identity("owner")),
-        admits: (who) => who.kind === "owner",
-        bargeMs: () => 600,
-      },
-    });
-    core.subscribe((event) => events.push(event));
-    const push = (seconds: number) => {
-      for (let i = 0; i < frames(seconds); i += 1) core.pushAudio(new Int16Array(FRAME));
-    };
-    core.setSpeaking(true);
-    push(1);
-    near = true;
-    push(1);
-    await settled();
-    expect(judged).toEqual([clean]);
-    expect(kinds(events)).toEqual(["duck:true", "duck:false", "barge_in"]);
   });
 });
 

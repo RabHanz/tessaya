@@ -46,72 +46,67 @@ const setup = (over: Partial<VoiceIdSettings> = {}, vector = at(0.8)) => {
 describe("the speaker identity service", () => {
   it("verifies him on a long clip, and a short follow-up inherits him unverified, for a while", async () => {
     const t = setup();
-    expect(await t.service.hear(t.seconds(4), "turn")).toMatchObject({
+    expect(await t.service.hear(t.seconds(4))).toMatchObject({
       kind: "owner",
       personId: "owner",
       verified: true,
       inherited: false,
     });
     t.later(5_000);
-    expect(await t.service.hear(t.seconds(1), "turn")).toMatchObject({
+    expect(await t.service.hear(t.seconds(1))).toMatchObject({
       kind: "owner",
       verified: false,
       inherited: true,
     });
     expect(t.service.current()).toMatchObject({ inherited: true });
     t.later(20_000);
-    const short = await t.service.hear(t.seconds(1), "turn");
+    const short = await t.service.hear(t.seconds(1));
     // Too short to judge while Voice ID runs: a guest's reach, never his path by default.
     expect(short.kind).toBe("unverified");
     expect(speakerPath(short)).toBe("outside");
   });
 
-  it("never inherits for a cut-in, and forgets the last voice on another microphone", async () => {
+  it("forgets the last voice on another microphone", async () => {
     const t = setup();
-    await t.service.hear(t.seconds(4), "turn");
-    expect((await t.service.hear(t.seconds(1), "barge")).kind).toBe("unverified");
+    await t.service.hear(t.seconds(4));
     t.service.reset();
-    expect((await t.service.hear(t.seconds(1), "turn")).kind).toBe("unverified");
+    expect((await t.service.hear(t.seconds(1))).kind).toBe("unverified");
   });
 
   it("with Voice ID off, decides nothing: everyone is unverified and nobody is kept out", async () => {
     const t = setup({ on: false, strictWhenUnavailable: true });
-    const who = await t.service.hear(t.seconds(4), "turn");
+    const who = await t.service.hear(t.seconds(4));
     expect(who).toMatchObject({ kind: "unverified", voiceIdOff: true });
     expect(speakerPath(who)).toBe("his");
-    expect(t.service.admits(who, "turn")).toBe(true);
-    expect(t.service.bargeMs()).toBeNull();
+    expect(t.service.admits(who)).toBe(true);
     expect(t.service.running()).toBe(false);
   });
 
-  it("keeps a guest out by default, and judges cut-ins only while it runs", async () => {
+  it("keeps a guest's turn out by default (never their cut-in: that is not Voice ID's)", async () => {
     const t = setup({}, at(0.05));
-    const guest = await t.service.hear(t.seconds(4), "turn");
+    const guest = await t.service.hear(t.seconds(4));
     expect(guest.kind).toBe("guest");
-    // Their print goes with the turn for the people graph; a short clip, a cut-in or his own voice sends none.
+    // Their print goes with the turn for the people graph; a short clip or his own voice sends none.
     expect(guest.print).toMatchObject({ model: "m", ms: 4_000 });
-    expect((await t.service.hear(t.seconds(1.5), "turn")).print).toBeUndefined();
-    expect((await t.service.hear(t.seconds(4), "barge")).print).toBeUndefined();
-    expect((await setup().service.hear(t.seconds(4), "turn")).print).toBeUndefined();
-    expect(t.service.admits(guest, "turn")).toBe(false);
-    expect(t.service.bargeMs()).toBe(CAMPLUS_POLICY.minSpeechMs);
+    expect((await t.service.hear(t.seconds(1.5))).print).toBeUndefined();
+    expect((await setup().service.hear(t.seconds(4))).print).toBeUndefined();
+    expect(t.service.admits(guest)).toBe(false);
     t.set({ respondToOthers: true });
-    expect(t.service.admits(guest, "turn")).toBe(true);
+    expect(t.service.admits(guest)).toBe(true);
   });
 
-  it("judges a cut-in at the listen cut-off and a turn at the stricter steer one", async () => {
+  it("judges a turn at the steer cut-off", async () => {
     const { listen, steer } = CAMPLUS_POLICY.single;
     const t = setup({}, at((listen + steer) / 2));
-    expect((await t.service.hear(t.seconds(2), "barge")).kind).toBe("owner");
-    expect((await t.service.hear(t.seconds(2), "turn")).kind).toBe("guest");
+    expect((await t.service.hear(t.seconds(2))).kind).toBe("guest");
   });
 
   it("follows his voice from a confident turn only when adaptation is on", async () => {
     const off = setup({ adapt: false });
-    await off.service.hear(off.seconds(4), "turn");
+    await off.service.hear(off.seconds(4));
     expect(off.profiles()[0]!.sources).toEqual(["spoken"]);
     const on = setup();
-    await on.service.hear(on.seconds(4), "turn");
+    await on.service.hear(on.seconds(4));
     expect(on.profiles()[0]!.sources).toEqual(["spoken", "adapted"]);
   });
 
@@ -119,9 +114,9 @@ describe("the speaker identity service", () => {
     const t = setup();
     const names = (m: string) => (m === "owner" ? "rab" : null);
     expect(pillWho(t.service.session(), names)).toBeNull();
-    await t.service.hear(t.seconds(1), "turn");
+    await t.service.hear(t.seconds(1));
     expect(pillWho(t.service.session(), names)).toBeNull();
-    await t.service.hear(t.seconds(4), "turn");
+    await t.service.hear(t.seconds(4));
     expect(pillWho(t.service.session(), names)).toBe("R");
     // The seeded owner row and the desktop's "You" are no name: a plain person.
     expect(pillWho(t.service.session(), () => "Owner")).toBe("");
@@ -136,14 +131,14 @@ describe("the speaker identity service", () => {
 
   it("asks once when an act needs him and it can't tell, explains the first time, and not at all once verified", async () => {
     const t = setup({}, at(0.4));
-    await t.service.hear(t.seconds(2), "turn");
+    await t.service.hear(t.seconds(2));
     expect(t.service.stepUp("Rab")).toEqual({ kind: "confirm", name: "Rab", explain: true });
     expect(t.service.stepUp("Rab")).toMatchObject({ kind: "confirm", explain: false });
     // Nobody heard yet and no name: a tap instead.
     t.service.reset();
     expect(t.service.stepUp(null)).toEqual({ kind: "phone", explain: true });
     const sure = setup();
-    await sure.service.hear(sure.seconds(4), "turn");
+    await sure.service.hear(sure.seconds(4));
     expect(sure.service.stepUp("Rab")).toEqual({ kind: "none" });
   });
 });

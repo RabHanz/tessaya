@@ -47,7 +47,7 @@ import {
 } from "@t3tools/tessaya-shared/transcriptRepair";
 
 import { createEchoGuard } from "../echoGuard.ts";
-import { createTalkOver, createVoiceLevel, voiceCheckDue, type TalkOver } from "../talkOver.ts";
+import { createTalkOver, createVoiceLevel, overHerVerdict, type TalkOver } from "../talkOver.ts";
 import { ackLines, pickAck, type Acknowledge } from "./acknowledge.ts";
 import type { RoomLines } from "./lines.ts";
 import {
@@ -79,7 +79,6 @@ import {
   admits,
   CAMPLUS_POLICY,
   forWire,
-  memberByVoice,
   teaches,
   withName,
   UNVERIFIED,
@@ -442,12 +441,8 @@ export interface RoomDeps {
   ) => Promise<{ readonly saved: boolean; readonly said: string }>;
   /** His voice as a vector, so the enrolment card can tell another voice from his; without it that check is skipped. */
   readonly embed?: (pcm: Int16Array) => Promise<Float32Array | null>;
-  /** How like the household's enrolled voices this is (best cosine over every profile); open talk-over needs it. */
-  readonly member?: (pcm: Int16Array) => Promise<number>;
   /** Keeps his own turn's audio for his voice models (turnCapture.ts); only his, never another voice's. */
   readonly keepTurn?: (id: string, pcm: Int16Array, meta: TurnCaptureMeta) => void;
-  /** Someone in the household has a voice profile here: without one, talking over her stays keyword. */
-  readonly members?: () => boolean;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   /** His final words matched a guess that is now answered: the house changes it held may now be made. */
@@ -586,7 +581,6 @@ export const ROOM_CONFIG: RoomConfig = {
   gate: {
     respondToOthers: false,
     offSilencesSaved: false,
-    savedBarge: false,
     strictWhenUnavailable: false,
   },
   historyTurns: 8,
@@ -606,18 +600,12 @@ export const gateFrom = (payload: Uint8Array | string): SpeakerGate | null => {
     const v = JSON.parse(
       typeof payload === "string" ? payload : Buffer.from(payload).toString("utf8"),
     ) as Record<string, unknown>;
-    const keys = [
-      "respondToOthers",
-      "offSilencesSaved",
-      "savedBarge",
-      "strictWhenUnavailable",
-    ] as const;
+    const keys = ["respondToOthers", "offSilencesSaved", "strictWhenUnavailable"] as const;
     if (typeof v !== "object" || v === null || !keys.every((k) => typeof v[k] === "boolean"))
       return null;
     return {
       respondToOthers: v["respondToOthers"] as boolean,
       offSilencesSaved: v["offSilencesSaved"] as boolean,
-      savedBarge: v["savedBarge"] as boolean,
       strictWhenUnavailable: v["strictWhenUnavailable"] as boolean,
     };
   } catch {
@@ -1047,15 +1035,10 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     let turnMissedFrom = 0;
     /** Her last few sentences, to tell her own voice coming back through the mic from his. */
     let herLines: string[] = [];
-    /** Her line now asks him something (a question, or her answer to her name): what he says over it is his reply. */
-    let asking = false;
     const saying = (text: string) => {
       herLines = [...herLines, text].slice(-6);
-      asking = invitesReply(text);
     };
     let asleep = false;
-    /** He opened this session himself (her name or S2), not audio alone: a voice over hers is presumed his. */
-    let opened = false;
     /** The last line she left unanswered for whose voice or whom it was to: his next turn may be about it. */
     let unheard: { readonly text: string; readonly at: number } | null = null;
     /** A turn here verified him at 0.5 or more: an unplaced voice in this session may be his. */
@@ -1457,26 +1440,22 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     };
 
     /**
-     * She paused because a voice rose over hers (open talk-over): her feed waits while the R1 plays what it holds, and
-     * the voice is checked against the household's. `from` is her next sample to send.
+     * She paused because a voice rose over hers (open talk-over): her feed waits while the R1 plays what it holds. A
+     * voice still there once her sound has stopped is not her echo, and stops her, whoever it is: Voice ID decides
+     * afterwards what that turn may do, never whether it may cut in (3 Dec, Director). `from` is her next sample to send.
      */
     let hold: {
       readonly since: number;
       readonly from: number;
-      readonly fromSeq: number;
       readonly release: () => void;
       readonly released: Promise<void>;
-      checking: boolean;
-      checkedSeconds: number;
+      /** When the R1 had played all she was sent before the pause: from then on the mic cannot hear her. */
+      silentSince: number | null;
       quietSince: number | null;
       resuming: boolean;
     } | null = null;
-    /** A voice over hers that was not the household's: a turn begun then is theirs, not answered. */
-    let otherVoice = { from: Number.POSITIVE_INFINITY, until: Number.NEGATIVE_INFINITY };
-    /** When she last went on after a voice over hers was judged not his: her own echo then paused her every 0.2 s. */
+    /** When she last went on after a pause that was her own echo: her echo then paused her every 0.2 s. */
     let resumedAt = Number.NEGATIVE_INFINITY;
-    /** The last 3.6 s of aligned mic frames, for the voice check while she is paused. */
-    let heardLately: Array<{ readonly seq: number; readonly pcm: Int16Array }> = [];
     const releaseHold = () => {
       const h = hold;
       hold = null;
@@ -1840,7 +1819,6 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       );
       deps.log(`[${id}] her name alone: "${words}"`);
       speakNow(words, ackAudio.get(`${voiceNow() ?? ""}|${words}`));
-      asking = true;
       prerenderOwn();
     };
 
@@ -1894,7 +1872,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         firstUntil,
         openUntil,
         invited,
-        hisAlone: hisSession() && otherVoice.until < startedAt - config.followMs,
+        hisAlone: hisSession(),
       });
     };
 
@@ -2085,7 +2063,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         const speaker = await speakerP;
         const affect = affectNow;
         const identity = speaker ?? UNVERIFIED(deps.now());
-        if (!admits(identity, gateNow(), "turn")) return null;
+        if (!admits(identity, gateNow())) return null;
         const who = personas.find((p) => p.name === called) ?? persona;
         const tessaya = envelope(
           words,
@@ -2239,16 +2217,6 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         kept?.control.abort();
         return;
       }
-      if (
-        given === undefined &&
-        !presumedHis() &&
-        startedAt >= otherVoice.from &&
-        startedAt <= otherVoice.until
-      ) {
-        kept?.control.abort();
-        dropped(turn, "not a household voice over hers", raw);
-        return;
-      }
       if (over && raw !== "" && !echoed && intent === null && rawCalled === null) {
         // Her own words back or an "oh" over her is not a new request ("yes" may answer her, so it is not dropped).
         if (isOwnVoice(raw, herLines) || /^(?:oh|ah|um|uh|hm+|mm+)[.!?,]*$/i.test(raw.trim())) {
@@ -2257,43 +2225,18 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           dropped(turn, "over her voice and not a stop", raw);
           return;
         }
-        // With a household enrolled, the whole turn's voice decides: his own words over her are answered, the TV's and
-        // a visitor's are not (14 Nov, 21:39: his, dropped; keyword mode never ran the check while she played).
-        // A reply to her question or her name is judged on what came after her voice: mixed with hers, his own reply
-        // scored 0.02-0.30 (17 Nov, 19:22). With under a second of it alone it is answered; Voice ID still picks the path.
-        const herEnd = speechUntil + config.downDelayMs + config.echoTailMs;
-        const judged = asking
-          ? pcm.subarray(
-              Math.min(pcm.length, Math.max(0, Math.round(((herEnd - startedAt) * RATE) / 1000))),
-            )
-          : forVoice([pcm]);
-        if (deps.members?.() === true && (!asking || judged.length >= RATE)) {
-          const best = await (
-            deps.member?.(judged) ?? Promise.resolve(Number.NEGATIVE_INFINITY)
-          ).catch(() => Number.NEGATIVE_INFINITY);
-          const verdict = memberByVoice(best, judged.length / RATE, presumedHis() || asking);
-          // In his session words over her that are not her own are his (his mixed scores -0.09 to 0.20), unless they move
-          // like her playing reply: her misheard echo cut her off as his (20 Nov, 03:19 GMT+5, likeness 0.77).
-          // shortcut: his own words over a loud echo can read as alike; they wait for AEC on the barge-in audio.
-          if (verdict !== "member" && presumedHis() && echoLike >= ECHO_ALIKE) {
-            kept?.control.abort();
-            notHisVoice();
-            dropped(
-              turn,
-              `over her voice and moving like her own reply (likeness ${echoLike.toFixed(2)}, Voice ID ${best.toFixed(2)})`,
-              raw,
-            );
-            return;
-          } else if (verdict !== "member" && presumedHis())
-            deps.log(
-              `[${id}] turn ${turn}: over her voice, Voice ID ${best.toFixed(2)} in the mix; his session, so answered`,
-            );
-          else if (verdict !== "member") {
-            kept?.control.abort();
-            dropped(turn, `over her voice and not a household voice (${best.toFixed(2)})`, raw);
-            unheard = { text: raw, at: deps.now() };
-            return;
-          }
+        // Any voice over her that is not her own is answered, whoever it is; Voice ID then picks its path, so a stranger
+        // is heard but never acts as him (3 Dec, Director). Her misheard echo moves like her playing reply (20 Nov 03:19
+        // GMT+5, likeness 0.77). shortcut: his own words over a loud echo can read as alike; they wait for AEC.
+        if (echoLike >= ECHO_ALIKE) {
+          kept?.control.abort();
+          notHisVoice();
+          dropped(
+            turn,
+            `over her voice and moving like her own reply (likeness ${echoLike.toFixed(2)})`,
+            raw,
+          );
+          return;
         }
         // The person who woke her is answered over her voice, never a glance (14 Nov, 18:57).
         if (speaking()) interrupt("the person who woke her spoke over her");
@@ -2536,7 +2479,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       }
       // Several people: the turn is heard when any one of them would be on their own.
       const someoneAdmitted =
-        voices.kind === "many" && voices.spans.some((s) => admits(s.identity, gateNow(), "turn"));
+        voices.kind === "many" && voices.spans.some((s) => admits(s.identity, gateNow()));
       // Speculate, don't trust (Director, 16 Nov): with no verdict yet her brain starts closed to his path (a guest's
       // reach), and his verdict before its first words asks again as his. A guess begun on his held voice is heard
       // only once this turn's verdict is his. A verdict that keeps the voice out stops her, whenever it lands.
@@ -2544,7 +2487,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       let refused = false;
       const judged = sides.then(([late]) => {
         if (late === undefined || known !== null || someoneAdmitted) return true;
-        const ok = admits(late, gateNow(), "turn") && (!unjudged || speakerPath(late) === "his");
+        const ok = admits(late, gateNow()) && (!unjudged || speakerPath(late) === "his");
         if (ok) return true;
         refused = true;
         // Logged apart from a stop or a lost claim, which all read "cut off" (09:28:06, 15 Nov).
@@ -2571,7 +2514,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           identity.inherited !== true &&
           (identity.confidence ?? 0) >= ANCHOR_BAR) ||
           (continuing && (identity.kind === "owner" || identity.kind === "unverified")));
-      if (!admits(identity, gateNow(), "turn") && !someoneAdmitted) {
+      if (!admits(identity, gateNow()) && !someoneAdmitted) {
         kept?.control.abort();
         unheard = { text, at: deps.now() };
         // She asks once to hear it again, with nothing done: the gate's "ignored" never becomes a guest's reach.
@@ -2812,7 +2755,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           const first = it.next();
           first.catch(() => undefined);
           const won = await Promise.race([first.then(() => null), verdict.then((v) => v ?? null)]);
-          if (won !== null && speakerPath(won) === "his" && admits(won, gateNow(), "turn")) {
+          if (won !== null && speakerPath(won) === "his" && admits(won, gateNow())) {
             closedStart.abort();
             control.signal.removeEventListener("abort", stop);
             reasked = true;
@@ -3177,7 +3120,6 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     let benchOver = 0;
     const heardOver = (pcm: Int16Array, seq: number, rx: number, q: number) => {
       voiceLevel.push(pcm);
-      heardLately = [...heardLately, { seq, pcm }].slice(-60);
       // Nothing in flight and nothing queued: the R1 has every byte sent, so its count and ours differ by a constant.
       if (q === 0 && deps.now() - lastDownAt > 1_000) downBase = rx - downSamples * 2;
       if (downBase === null) return;
@@ -3192,7 +3134,8 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       talk.reference(ref, at);
       const heard = talk.process(pcm, at).some((v) => v.ready && v.speech);
       if (hold !== null) {
-        followHold(hold, heard);
+        // The R1 has played all it was sent before the pause: past its latency and her room's tail, the mic hears no more of her.
+        followHold(hold, heard, (rx - q - downBase) / 2 >= hold.from);
         return;
       }
       // Only her sound can be talked over: a reply still thinking is his own voice going on (09:26:47, 15 Nov).
@@ -3210,8 +3153,6 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       // Someone across the room is far quieter than he is; whose voice it is decides the rest.
       if (!voiceLevel.reaches(Number.isFinite(hisLevel) ? hisLevel - FAR_DB : TALK_MIN_DBFS))
         return;
-      // Only a household voice may stop her, so with nobody enrolled it stays keyword.
-      if (deps.member === undefined || deps.members?.() !== true) return;
       // A bench never pauses her, but says when it would have, so an echo fix can be counted on her own playback.
       if (bench.has(id)) {
         benchOver += 1;
@@ -3229,63 +3170,32 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       hold = {
         since: deps.now(),
         from: downSamples,
-        // His first words began about the detector's 256 ms before it was sure, plus a frame.
-        fromSeq: seq - 5,
         release,
         released,
-        checking: false,
-        checkedSeconds: 0,
+        silentSince: null,
         quietSince: null,
         resuming: false,
       };
       deps.log(`[${id}] a voice over hers; she paused`);
     };
 
-    /** While she is paused: once enough of the voice is in, a household voice stops her, any other lets her go on. */
-    const followHold = (h: NonNullable<typeof hold>, heard: boolean) => {
-      if (h.resuming || h.checking) return;
-      h.quietSince = heard ? null : (h.quietSince ?? deps.now());
-      const quiet = h.quietSince !== null && deps.now() - h.quietSince >= 600;
-      const frames = heardLately.filter((f) => f.seq >= h.fromSeq);
-      const seconds = frames.reduce((n, f) => n + f.pcm.length, 0) / RATE;
-      if (!voiceCheckDue(seconds, h.checkedSeconds, quiet)) return;
-      h.checking = true;
-      h.checkedSeconds = seconds;
-      const clip = new Int16Array(seconds * RATE);
-      let at = 0;
-      for (const f of frames) {
-        clip.set(f.pcm, at);
-        at += f.pcm.length;
-      }
-      void (deps.member?.(clip) ?? Promise.resolve(Number.NEGATIVE_INFINITY))
-        .catch(() => Number.NEGATIVE_INFINITY)
-        .then((best) => {
-          if (hold !== h) return;
-          h.checking = false;
-          // A voice that has stopped is judged on what there is.
-          const verdict = memberByVoice(
-            best,
-            quiet || seconds >= 2.5 ? Math.max(seconds, 2) : seconds,
-            presumedHis(),
-            opened,
-          );
-          deps.log(
-            `[${id}] the voice over hers: ${verdict} (${best.toFixed(2)} at ${seconds.toFixed(1)} s)`,
-          );
-          if (verdict === "member") {
-            cutByVoiceAt = deps.now();
-            bargedIn = true;
-            stopHer(`[${id}] talked over`);
-          } else if (verdict === "other") resume(h);
-        });
+    /** While she is paused: a voice still there once her sound is gone stops her; quiet then was her own echo. */
+    const followHold = (h: NonNullable<typeof hold>, heard: boolean, drained: boolean) => {
+      if (h.resuming) return;
+      const verdict = overHerVerdict(h, heard, drained, deps.now());
+      if (verdict === "voice") {
+        cutByVoiceAt = deps.now();
+        bargedIn = true;
+        deps.log(`[${id}] the voice over hers went on after her sound stopped; she stops`);
+        stopHer(`[${id}] talked over`);
+      } else if (verdict === "echo") resume(h);
     };
 
-    /** Not the household's voice: she goes on from where she paused (Voice ID's ~2 s makes any restart a repeat). */
+    /** Only her own echo paused her: she goes on from where she paused. */
     const resume = (h: NonNullable<typeof hold>) => {
       h.resuming = true;
-      deps.log(`[${id}] not a household voice; she goes on from where she paused`);
+      deps.log(`[${id}] her own echo paused her; she goes on from where she paused`);
       resumedAt = deps.now();
-      if (!presumedHis()) otherVoice = { from: h.since - 1_000, until: deps.now() };
       goOn(h, false, 0);
     };
 
@@ -3304,11 +3214,9 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       const h: Parameters<typeof resume>[0] = {
         since: deps.now(),
         from: Math.max(0, sounding),
-        fromSeq: Number.MAX_SAFE_INTEGER,
         release,
         released,
-        checking: false,
-        checkedSeconds: 0,
+        silentSince: null,
         quietSince: null,
         resuming: true,
       };
@@ -3556,7 +3464,6 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       /** S2 or the R1's own wake: he is talking to her now. */
       /** `ack` false: the window only, no sound (the R1 back on the link refuses audio outside a session, 14 Nov). */
       wake: (ack = true) => {
-        opened = true;
         openUntil = Math.max(openUntil, deps.now() + config.followMs);
         firstUntil = deps.now() + config.firstTurnMs;
         if (!ack) return;

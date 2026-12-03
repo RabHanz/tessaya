@@ -29,8 +29,8 @@ Voice ID lets Tessaya know when it is you speaking. Turn it on in Settings, Voic
 Under **People**, type someone's name and press **Add** while they sit with you. They say yes and read the lines shown. People you saved get read-only answers and can leave you a message, but they cannot make Tessaya act. Removing a person also removes what Tessaya remembers for them.
 
 - With **Respond to other people** off (the default), voices Tessaya does not know are ignored.
-- Only you can cut in by talking over her, unless **Saved people can talk over her** is on.
-- Your recognised voice can confirm everyday things. Anything risky still needs the card on screen or on your phone.
+- Anyone can cut in by talking over her, on every device; only her own voice coming back through the speaker is ignored. Voice ID then decides what their words may do, so a stranger can stop her and talk to her but cannot act for you.
+- Your recognised voice can confirm everyday things, from 2 seconds of speech. Anything risky still needs the card on screen or on your phone.
 - A very short reply ("yes", "stop") is too short to tell voices apart. It counts as unverified, and a risky yes then always needs the card.
 - Until Voice ID knows it is you, Tessaya answers as she would a guest: nothing private, no actions on your accounts. She starts thinking at once and switches to your answer when your voice is confirmed before she speaks, so this costs no time.
 - If the model or your profile is missing, Tessaya hears everyone as before, unless **Ignore everyone if Voice ID cannot run** is on.
