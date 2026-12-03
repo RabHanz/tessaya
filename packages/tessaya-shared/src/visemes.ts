@@ -187,9 +187,13 @@ export const wordUnits = (word: string): SpeechUnit[] => {
     .replace(/^(h?)i(?=$|['’][a-z]*$|[^a-z']*$)/, "$1igh")
     .replace(/\d/g, (d) => NUMBERS[Number(d)]!)
     .replace(/[^a-z]/g, "")
-    .replace(/([^aeiou])\1+/g, "$1");
-  // a silent e after one vowel and one consonant (make, these), not after a vowel pair (maybe)
-  w = w.replace(/(^|[^aeiouy])([aeiou][^aeiouy])e$/, "$1$2").replace(/mb$/, "m");
+    .replace(/([^aeiou])\1+/g, "$1")
+    // "move" and "prove" round to an "oo" that their spelling reads as an "oh"
+    .replace(/^(re|ap|dis|im)?(m|pr)ove?/, "$1$2oov")
+    // a closing y in a word with no other vowel (my, by, why, try) is the "eye" glide, not a small "ee"
+    .replace(/^([^aeiouy]+)y$/, "$1igh");
+  // a silent e after one vowel and one consonant (make, these, moves, hoped), not after a vowel pair (maybe)
+  w = w.replace(/(^|[^aeiouy])([aeiou][^aeiouy])e([sd]?)$/, "$1$2$3").replace(/mb$/, "m");
   const out: SpeechUnit[] = [];
   for (let i = 0; i < w.length;) {
     // a soft c is an s, and an h after a consonant or at the start only breathes into the next vowel
