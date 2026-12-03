@@ -10,6 +10,7 @@ import {
   parseMascotHands,
   drawnShare,
   privateBodyBounds,
+  veilStep,
   readBodyAsk,
   shapeOnScreen,
 } from "./desktopMascot.ts";
@@ -108,5 +109,22 @@ describe("her snooze and hide", () => {
     expect(parseMascotHands(undefined)).toBe("none");
     expect(parseMascotHands("arms")).toBe("arms");
     expect(parseMascotHands("float")).toBe("float");
+  });
+});
+
+describe("veilStep", () => {
+  const url = "http://x/tessaya/layer/companion/mascot?soul=freya";
+  it("shows her private body loaded unseen at the open, and makes a new one for another soul or form", () => {
+    const warm = { private: true, warm: { url, loaded: true } };
+    expect(veilStep(null, { url, private: true, warm: true })).toBe("new");
+    expect(veilStep(warm, { url, private: true, warm: true })).toBe("keep");
+    expect(veilStep(warm, { url, private: true })).toBe("reveal");
+    expect(veilStep({ ...warm, warm: { url, loaded: false } }, { url, private: true })).toBe(
+      "revealOnLoad",
+    );
+    expect(veilStep(warm, { url: `${url}x`, private: true })).toBe("new");
+    // her everyday body standing: the open changes it, as before
+    expect(veilStep({ private: false, warm: null }, { url, private: true })).toBe("new");
+    expect(veilStep({ private: true, warm: null }, { url, private: true })).toBe("keep");
   });
 });

@@ -702,6 +702,28 @@ export const startTessayaDesktop = Effect.gen(function* () {
     let deskFullBody = false;
     // the companion wearing the private form now: the one the session opened with (M-122), else the lead
     let veiled: DesktopMascot | null = null;
+    const layerBodyUrl = (origin: string, page: string, soul: string | null) =>
+      `${origin}${page}/mascot${soul === null ? "" : `?soul=${encodeURIComponent(soul)}`}`;
+    /**
+     * Her private body loads unseen while his PIN is asked, so the open only shows it (3 Dec: it began loading after the
+     * open). With her everyday body standing, the open changes that one as before.
+     */
+    const warmLayerBody = async (soul: string | null) => {
+      const page = layerLink.page();
+      const who = voice?.mascotOf(soul) ?? deskMascot;
+      if (page === null || who === null || deskFullBody || layerLink.isOpen()) return;
+      const at = await layerSession(true);
+      if (at === null || layerLink.isOpen()) return;
+      veiled = who;
+      who.layerBody({
+        url: layerBodyUrl(at.origin, page, soul),
+        session: at.session,
+        waitShown: true,
+        handOff: true,
+        private: true,
+        warm: true,
+      });
+    };
     const showLayerBody = async (open: boolean) => {
       const page = layerLink.page();
       const who = open ? (voice?.mascotOf(layerLink.persona()) ?? deskMascot) : deskMascot;
@@ -714,7 +736,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
       if (at !== null && (layerLink.isOpen() || deskFullBody))
         who?.layerBody({
           // the moment's soul wears it; with none open, the layer shows whichever soul has an everyday look
-          url: `${at.origin}${page}/mascot${layerLink.persona() === null ? "" : `?soul=${encodeURIComponent(layerLink.persona()!)}`}`,
+          url: layerBodyUrl(at.origin, page, layerLink.persona()),
           session: at.session,
           // her character hands over to her 3D cartoon, which morphs into her body: her everyday body and her
           // private form alike (M-122), so her character stays until that body is seen drawn
@@ -826,6 +848,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
       );
       win.on("closed", () => (coolHello(), cancelHello()));
       layerWindows.opened();
+      void warmLayerBody(soul ?? null);
       // closed, or its page died: counted once either way
       let gone = false;
       const closed = () => {

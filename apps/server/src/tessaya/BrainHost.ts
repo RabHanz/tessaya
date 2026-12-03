@@ -13,6 +13,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import type { EnvironmentId } from "@t3tools/contracts";
+
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 
@@ -116,13 +118,19 @@ export const makeBrainLink = Effect.gen(function* () {
    * Runs `op` on the brain and gives its answer. None: this server is the brain, or the brain could not be reached
    * (logged), so the caller decides whether to keep it here.
    */
+  // Listing probes every link (~0.3 s from a laptop, 3 Dec, on each send): the link that last answered is kept until a
+  // send through it fails, which also catches an expired or replaced link.
+  let known: { readonly label: string; readonly environmentId: EnvironmentId } | null = null;
   const send = Effect.fn("BrainHost.send")(function* (op: BrainOp, payload: unknown) {
     const label = yield* on;
     if (label === null || Option.isNone(links) || Option.isNone(peerMcp))
       return Option.none<unknown>();
-    const link = (yield* links.value.list.pipe(Effect.orElseSucceed(() => []))).find(
-      (l) => l.status !== "expired" && l.label === label,
-    );
+    const link =
+      known?.label === label
+        ? known
+        : (yield* links.value.list.pipe(Effect.orElseSucceed(() => []))).find(
+            (l) => l.status !== "expired" && l.label === label,
+          );
     const answer =
       link === undefined
         ? Option.none<unknown>()
@@ -144,6 +152,10 @@ export const makeBrainLink = Effect.gen(function* () {
         ? Option.some((a as { value?: unknown }).value ?? null)
         : Option.none(),
     );
+    known =
+      Option.isSome(value) && link !== undefined
+        ? { label, environmentId: link.environmentId }
+        : null;
     if (Option.isNone(value))
       yield* Effect.logWarning("one brain: not reached", { brain: label, op });
     return value;
