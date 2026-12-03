@@ -118,6 +118,28 @@ export const privateBodyBounds = (work: Rect, size: PrivateBodySize, place?: Bod
     height,
   };
 };
+/**
+ * What a layerBody ask does to her body window: keep it (the same form), show the one loaded unseen for this page (now,
+ * or once it has loaded), or make a new one.
+ */
+export const veilStep = (
+  now: {
+    readonly private: boolean;
+    readonly warm: { readonly url: string; readonly loaded: boolean } | null;
+  } | null,
+  page: { readonly url: string; readonly private?: boolean; readonly warm?: boolean },
+): "keep" | "reveal" | "revealOnLoad" | "new" =>
+  now === null || now.private !== (page.private === true)
+    ? "new"
+    : now.warm === null
+      ? "keep"
+      : now.warm.url !== page.url
+        ? "new"
+        : page.warm === true
+          ? "keep"
+          : now.warm.loaded
+            ? "reveal"
+            : "revealOnLoad";
 /** The place to remember for a window he moved or resized on this work area. */
 export const bodyPlaceOf = (work: Rect, at: Rect): BodyPlace => ({
   right: Math.round(work.x + work.width - (at.x + at.width)),
@@ -455,6 +477,11 @@ export interface DesktopMascot {
       readonly handOff?: boolean;
       /** A private moment's form: always out of capture, whatever his capture setting says. */
       readonly private?: boolean;
+      /**
+       * Loaded unseen while his PIN is asked, so the open only shows it: the same page asked for without `warm` reveals
+       * it; null, or another page, drops it.
+       */
+      readonly warm?: boolean;
     } | null,
   ) => void;
   /** A cue for the layer's body (her speech and mood as they happen); nothing while none is shown. */
@@ -811,13 +838,27 @@ export const createDesktopMascot = (input: {
 
   let veil: Electron.BrowserWindow | null = null;
   let veilPrivate = false;
+  /** Her body's page while it waits unseen (warm), and whether it has loaded. */
+  let veilWarm: { url: string; loaded: boolean } | null = null;
+  /** Shows her body once its page has loaded; set per window. */
+  let revealVeil = (): void => undefined;
   /** Logs a step of her body window's showing (in-page marks too), in ms since that window was made. */
   let markVeil = (_mark: string): void => undefined;
   /** Her private body's place: where he left her on the display it is on, else her size's default on the main one. */
   const veilDisplay = () =>
     veil !== null && !veil.isDestroyed()
       ? Electron.screen.getDisplayMatching(veil.getBounds())
-      : Electron.screen.getPrimaryDisplay();
+      : ownDisplay();
+  /** The display her character stands on (3 Dec: her body was sized from the main display first, wrong on another). */
+  const ownDisplay = () => {
+    const on = self.feet()?.display;
+    return (
+      Electron.screen.getAllDisplays().find((d) => d.id === on) ??
+      (win !== null && !win.isDestroyed()
+        ? Electron.screen.getDisplayMatching(win.getBounds())
+        : Electron.screen.getPrimaryDisplay())
+    );
+  };
   const placeVeil = () => {
     if (veil === null || veil.isDestroyed()) return;
     const d = veilDisplay();
@@ -922,7 +963,10 @@ export const createDesktopMascot = (input: {
     const until = Date.now() + HAND_IN_MS;
     while (Date.now() < until) {
       if (veil !== target || target.isDestroyed() || handOff !== "on") return;
-      const image = await target.webContents.capturePage().catch(() => null);
+      // drawn while still unseen (warm) is not her standing on the desk
+      const image = target.isVisible()
+        ? await target.webContents.capturePage().catch(() => null)
+        : null;
       if (image !== null && drawnShare(image.toBitmap()) > DRAWN_SHARE) {
         markVeil("seen drawn");
         morph("out", "worn", true);
@@ -943,6 +987,7 @@ export const createDesktopMascot = (input: {
   const dropVeil = (instant = false) => {
     clearTimeout(backTimer);
     handOff = null;
+    veilWarm = null;
     putDown();
     if (placesTimer !== null) clearInterval(placesTimer);
     placesTimer = null;
@@ -1917,6 +1962,8 @@ export const createDesktopMascot = (input: {
     morph: (dir) => morph(dir),
     aside: (on) => morph(on ? "out" : "in", "aside"),
     layerBody: (page) => {
+      // never seen: nothing to hand back
+      if (page === null && veilWarm !== null) return dropVeil(true);
       if (page === null && handOff === "on" && veil !== null && !veil.isDestroyed()) {
         // her body morphs back into her cartoon first; her character takes over when the page says it stands
         handOff = "back";
@@ -1929,14 +1976,21 @@ export const createDesktopMascot = (input: {
       if (page === null) return dropVeil();
       // her everyday body standing when a private moment opens (or the reverse): her character takes the new form
       // through the same change, never a different body swapped in place
-      if (veil !== null && !veil.isDestroyed() && veilPrivate === (page.private === true)) return;
+      const step = veilStep(
+        veil === null || veil.isDestroyed() ? null : { private: veilPrivate, warm: veilWarm },
+        page,
+      );
+      if (step === "keep") return;
+      // the open his PIN made: the page waiting unseen shows now, or the moment it has loaded
+      if (step !== "new") {
+        veilWarm = null;
+        if (step === "reveal") revealVeil();
+        return;
+      }
       if (veil !== null && !veil.isDestroyed()) dropVeil(true);
       veilPrivate = page.private === true;
       const shown = new Electron.BrowserWindow({
-        ...privateBodyBounds(
-          Electron.screen.getPrimaryDisplay().workArea,
-          options.privateSize ?? "medium",
-        ),
+        ...privateBodyBounds(ownDisplay().workArea, options.privateSize ?? "medium"),
         frame: false,
         transparent: true,
         resizable: false,
@@ -1969,6 +2023,7 @@ export const createDesktopMascot = (input: {
         if (veil === shown) dropVeil();
       });
       veil = shown;
+      veilWarm = page.warm === true ? { url: page.url, loaded: false } : null;
       handOff = page.handOff === true && options.morph !== "off" ? "on" : null;
       // her page's own steps (model up, cartoon standing, change played), timed from this window's making
       const madeAt = performance.now();
@@ -1990,36 +2045,50 @@ export const createDesktopMascot = (input: {
         event.preventDefault();
         askVeil(shown, ask);
       });
+      // warm: her page links only when the open reveals it, never to her everyday body first
+      const query = [handOff === "on" ? handOffQuery() : "", page.warm === true ? "warm=1" : ""]
+        .filter((q) => q !== "")
+        .join("&");
       void shown
         .loadURL(
-          handOff === "on"
-            ? `${page.url}${page.url.includes("?") ? "&" : "?"}${handOffQuery()}`
-            : page.url,
+          query === "" ? page.url : `${page.url}${page.url.includes("?") ? "&" : "?"}${query}`,
         )
         .then(() => {
           if (veil !== shown) return;
           markVeil("page loaded");
-          placeVeil();
-          // her cartoon stands exactly where her character stands
-          const feet = self.feet();
-          if (handOff === "on" && feet !== null) {
-            const b = shown.getBounds();
-            shown.setBounds({
-              ...b,
-              x: Math.round(feet.x - b.width / 2),
-              y: Math.round(feet.y - b.height),
-            });
-          }
-          shown.showInactive();
-          // beside layer_unlock_sent in the turn log: his PIN to her private body on the desk
-          if (page.private === true)
-            input.onNote?.("layer_body_shown", { ms: Math.round(performance.now() - madeAt) });
-          sendPlaces();
-          // shortcut: every 2 s, not on each crew move; a walk aims at where she was then
-          if (placesTimer === null) placesTimer = setInterval(sendPlaces, 2_000);
-          if (page.waitShown !== true) morph("out");
+          if (veilWarm !== null) return void (veilWarm.loaded = true);
+          revealVeil();
         })
         .catch(() => dropVeil());
+      revealVeil = () => {
+        if (veil !== shown || shown.isDestroyed()) return;
+        // a page that waited unseen asks for her link again now, not at its next try
+        void shown.webContents
+          .executeJavaScript("window.tessayaLinkNow?.()")
+          .catch(() => undefined);
+        placeVeil();
+        // her cartoon stands exactly where her character stands
+        const feet = self.feet();
+        if (handOff === "on" && feet !== null) {
+          const b = shown.getBounds();
+          shown.setBounds({
+            ...b,
+            x: Math.round(feet.x - b.width / 2),
+            y: Math.round(feet.y - b.height),
+          });
+        }
+        shown.showInactive();
+        // beside layer_unlock_sent in the turn log: his PIN to her private body on the desk
+        if (page.private === true)
+          input.onNote?.("layer_body_shown", {
+            ms: Math.round(performance.now() - madeAt),
+            warmed: page.warm === true,
+          });
+        sendPlaces();
+        // shortcut: every 2 s, not on each crew move; a walk aims at where she was then
+        if (placesTimer === null) placesTimer = setInterval(sendPlaces, 2_000);
+        if (page.waitShown !== true) morph("out");
+      };
     },
     layerCue: (c) => {
       const target = veil;

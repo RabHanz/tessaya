@@ -60,6 +60,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
@@ -488,11 +489,23 @@ export const make = Effect.gen(function* () {
         ? Effect.succeed(row.value)
         : Effect.fail(refuse(NO_STORE)),
     );
+  /** Each person's store row as last read here: his PIN's stretch starts from it while the brain reads the fresh one. */
+  const lastRow = new Map<string, StoreRow>();
   const storeOfPerson = (personId: string) =>
     Effect.map(
       sql<StoreRow>`SELECT * FROM tessaya_private_stores WHERE person_id = ${personId}`,
-      (rows) => Option.fromNullishOr(rows[0]),
+      (rows) => {
+        if (rows[0] === undefined) lastRow.delete(personId);
+        else lastRow.set(personId, rows[0]);
+        return Option.fromNullishOr(rows[0]);
+      },
     ).pipe(Effect.orDie);
+  // his first PIN after a restart has a row to start from too
+  yield* readStores.pipe(
+    Effect.tap((rows) => Effect.sync(() => rows.forEach((r) => lastRow.set(r.person_id, r)))),
+    Effect.ignore,
+    Effect.forkScoped,
+  );
   const keysOf = (row: StoreRow): StoredKeys => JSON.parse(row.keys_json) as StoredKeys;
   const kindOf = (row: StoreRow): PrivateStoreKind => (row.kind === "owner" ? "owner" : "person");
 
@@ -721,6 +734,8 @@ export const make = Effect.gen(function* () {
     row: StoreRow,
     pin: string | undefined,
     recoveryCode: string | undefined,
+    /** His PIN already stretched for this row's salt and cost with the brain's pepper. */
+    stretched?: Buffer,
   ) {
     const keys = keysOf(row);
     const now = yield* nowMs;
@@ -742,15 +757,11 @@ export const make = Effect.gen(function* () {
       if (gate.kind === "recovery-only")
         return yield* refuse("Too many wrong PINs: only the recovery code opens this store now.");
       const pepper = yield* pepperNow;
-      const opens = (with_: Buffer) =>
+      const opens = (with_: Buffer, ready?: Buffer) =>
         Effect.promise(async () => {
-          const kek = await pinKeyAsync(
-            pin,
-            Buffer.from(keys.salt, "base64"),
-            with_,
-            row.id,
-            keys.kdf,
-          );
+          const kek =
+            ready ??
+            (await pinKeyAsync(pin, Buffer.from(keys.salt, "base64"), with_, row.id, keys.kdf));
           try {
             return unwrapKey(kek, keys.pin, row.id, "pin");
           } catch {
@@ -759,7 +770,7 @@ export const make = Effect.gen(function* () {
             kek.fill(0);
           }
         });
-      const dek = yield* opens(pepper);
+      const dek = yield* opens(pepper, stretched);
       if (dek !== null) return dek;
       const own = yield* ownPepper(pepper);
       const moved = own === null ? null : yield* opens(own);
@@ -1099,10 +1110,47 @@ export const make = Effect.gen(function* () {
     }, serial),
 
     checkPin: Effect.fn("BatonPrivateMemoryService.checkPin")(function* (personId, pin) {
+      // From a laptop the row is a brain round trip, then the stretch (3 Dec: 0.8 s + 1.4 s): the stretch starts from the
+      // row last read here, and counts only if the fresh row still has that salt and cost. Lockout reads the fresh row.
+      const seen = lastRow.get(personId);
+      const early =
+        seen === undefined
+          ? undefined
+          : yield* Effect.forkChild(
+              Effect.flatMap(pepperNow, (pepper) =>
+                Effect.tryPromise({
+                  try: () =>
+                    pinKeyAsync(
+                      pin,
+                      Buffer.from(keysOf(seen).salt, "base64"),
+                      pepper,
+                      seen.id,
+                      keysOf(seen).kdf,
+                    ),
+                  // only a head start: the check stretches it again itself
+                  catch: () => "noEarlyStretch" as const,
+                }),
+              ).pipe(Effect.option),
+            );
       const row = yield* storeOfPerson(personId);
+      const stretched = early === undefined ? Option.none<Buffer>() : yield* Fiber.join(early);
+      const forget = Effect.sync(() => Option.map(stretched, (k) => k.fill(0)));
       if (Option.isNone(row))
-        return yield* refuse("Set up your PIN first: choose it in Tessaya on your phone.");
-      const dek = yield* keyFrom(row.value, pin, undefined);
+        return yield* Effect.andThen(
+          forget,
+          refuse("Set up your PIN first: choose it in Tessaya on your phone."),
+        );
+      const same =
+        seen !== undefined &&
+        seen.id === row.value.id &&
+        keysOf(seen).salt === keysOf(row.value).salt &&
+        JSON.stringify(keysOf(seen).kdf) === JSON.stringify(keysOf(row.value).kdf);
+      const dek = yield* keyFrom(
+        row.value,
+        pin,
+        undefined,
+        same ? Option.getOrUndefined(stretched) : undefined,
+      ).pipe(Effect.ensuring(forget));
       if (dek === null) return false;
       dek.fill(0);
       // Each write is a round trip to her brain from a laptop (~0.8 s, 3 Dec): reset only what a wrong PIN set, and the

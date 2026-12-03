@@ -137,6 +137,24 @@ describe("BatonPrivateMemoryService", () => {
       assert.isTrue((yield* as(desk)(p.unlock({ storeId: store.id, pin: "11223344" }))).open);
     }));
 
+  test("checks a PIN from the row it last read only while that row's salt still holds, and still counts a wrong one", () =>
+    Effect.gen(function* () {
+      const { p, owner } = yield* setup;
+      // read once, so each check below starts its stretch from that row
+      assert.isTrue(yield* p.checkPin("owner", OWNER_PIN));
+      assert.isTrue(yield* p.checkPin("owner", OWNER_PIN));
+      assert.isFalse(yield* p.checkPin("owner", "00000000"));
+      const sql = yield* SqlClient.SqlClient;
+      const [row] = yield* sql<{
+        failures: number;
+      }>`SELECT failures FROM tessaya_private_stores WHERE id = ${owner}`;
+      assert.strictEqual(row?.failures, 1);
+      // a new PIN made elsewhere: the remembered row's stretch no longer fits, and the fresh row decides
+      yield* as(desk)(p.changePin({ storeId: owner, pin: OWNER_PIN, newPin: "11223344" }));
+      assert.isTrue(yield* p.checkPin("owner", "11223344"));
+      assert.isFalse(yield* p.checkPin("owner", OWNER_PIN));
+    }));
+
   test("keeps no word of a private memory in clear anywhere in the database", () =>
     Effect.gen(function* () {
       const { p, owner } = yield* setup;
