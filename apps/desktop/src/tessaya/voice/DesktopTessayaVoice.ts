@@ -569,6 +569,7 @@ import {
   parseMascotMorph,
   parseMascotScreens,
   parseMascotSize,
+  desktopChoices,
   parseMascotSound,
   parsePrivateBodySize,
   SOUND_LEVELS,
@@ -584,6 +585,12 @@ import {
   type PersonaBody,
   type PrivateBodySize,
 } from "../companion/desktopMascot.ts";
+import {
+  type CharacterPlace,
+  knownDesktops,
+  parseCharacterPlace,
+  setCharacterPlace,
+} from "../companion/everyDesktop.ts";
 import {
   islandFaceShows,
   jobLeadMoves,
@@ -818,6 +825,8 @@ interface VoiceSettings {
   readonly privateBodySize: PrivateBodySize;
   /** Thrown, she stays on her screen or flies across all of them as one desktop. */
   readonly mascotScreens: MascotScreens;
+  /** Her character with him on every virtual desktop, or staying on one ("here", or desktop N on Windows). */
+  readonly mascotDesktop: CharacterPlace;
   /** Her body: her persona's own character or one from the Studio (EMOTION D10), and arms or floating hands. */
   readonly mascotCharacter: MascotCharacter;
   readonly mascotHands: MascotHands;
@@ -1041,6 +1050,7 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   mascotSize: "medium",
   privateBodySize: "medium",
   mascotScreens: "span",
+  mascotDesktop: "follow",
   mascotCharacter: "persona",
   mascotHands: "none",
   mascotHandsChosen: false,
@@ -1246,6 +1256,7 @@ export const readSettings = (path: string): VoiceSettings => {
       mascotSize: parseMascotSize(saved["mascotSize"]),
       privateBodySize: parsePrivateBodySize(saved["privateBodySize"]),
       mascotScreens: parseMascotScreens(saved["mascotScreens"]),
+      mascotDesktop: parseCharacterPlace(saved["mascotDesktop"]),
       mascotCharacter: parseMascotCharacter(saved["mascotCharacter"]),
       mascotHands:
         saved["mascotHandsChosen"] === true ? parseMascotHands(saved["mascotHands"]) : "none",
@@ -1763,6 +1774,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     syncMascot?.();
     pushHome();
   };
+  void setCharacterPlace(settings.mascotDesktop);
   const freshInstall =
     NodeFS.existsSync(setupMarker) ||
     !NodeFS.existsSync(NodePath.join(input.stateDir, "baton-home.shown"));
@@ -8338,6 +8350,16 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         disabled: !settings.mascot,
       },
       {
+        id: "v.mascotDesktop",
+        section: "Desktop companion",
+        label: "Virtual desktops",
+        hint: 'Follow me: she comes with you to every desktop. Stay: she keeps to one desktop while you work on the others, the same as her right-click menu or saying "stay on desktop 2". Pick Follow me to bring her back.',
+        kind: "choice",
+        value: settings.mascotDesktop,
+        options: desktopChoices(settings.mascotDesktop, knownDesktops()),
+        disabled: !settings.mascot,
+      },
+      {
         id: "v.mascotCharacter",
         section: "Desktop companion",
         label: "Her body",
@@ -9724,6 +9746,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     else if (id === "v.mascotSize") save({ mascotSize: parseMascotSize(value) });
     else if (id === "v.privateBodySize") save({ privateBodySize: parsePrivateBodySize(value) });
     else if (id === "v.mascotScreens") save({ mascotScreens: parseMascotScreens(value) });
+    else if (id === "v.mascotDesktop")
+      void setCharacterPlace(parseCharacterPlace(value)).then((place) =>
+        save({ mascotDesktop: place }),
+      );
     else if (id === "v.mascotCharacter") save({ mascotCharacter: parseMascotCharacter(value) });
     else if (id === "v.mascotHands")
       save({ mascotHands: parseMascotHands(value), mascotHandsChosen: true });

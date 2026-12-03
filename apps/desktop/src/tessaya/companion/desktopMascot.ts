@@ -28,7 +28,7 @@ import type { Persona } from "@t3tools/tessaya-shared/osPack";
 
 import { protectFromCapture } from "../captureProtection.ts";
 import { markCompanionWindow } from "../lastAppWindow.ts";
-import { onEveryDesktop } from "./everyDesktop.ts";
+import { characterPlace, knownDesktops, placeCharacter, refreshDesktops } from "./everyDesktop.ts";
 import {
   FOOT_SHARE,
   bodyRect,
@@ -75,6 +75,18 @@ export const MASCOT_SIZES: Readonly<Record<MascotSize, number>> = {
   medium: 150,
   large: 190,
 };
+/** Her desktop choices for Settings and her menu: follow him, stay on his, or one of Windows' numbered desktops. */
+export const desktopChoices = (
+  place: string,
+  count: number,
+): ReadonlyArray<{ readonly value: string; readonly label: string }> => [
+  { value: "follow", label: "Follow me to every desktop" },
+  { value: "here", label: "Stay on this desktop" },
+  ...Array.from({ length: Math.max(count, /^\d/.test(place) ? Number(place) : 0) }, (_, i) => ({
+    value: `${i + 1}`,
+    label: `Go to desktop ${i + 1}`,
+  })),
+];
 export const parseMascotSize = (value: unknown): MascotSize =>
   value === "small" || value === "large" ? value : "medium";
 
@@ -1200,7 +1212,7 @@ export const createDesktopMascot = (input: {
     created.setIgnoreMouseEvents(true, { forward: true });
     takingMouse = false;
     markCompanionWindow(created);
-    void onEveryDesktop(created);
+    void placeCharacter(created);
     protectFromCapture(created, () => {
       takingMouse = false;
       created.setIgnoreMouseEvents(true, { forward: true });
@@ -1311,6 +1323,8 @@ export const createDesktopMascot = (input: {
 
   const menu = () => {
     const control = input.control;
+    // a desktop he added since shows in the next menu
+    void refreshDesktops();
     const many = Electron.screen.getAllDisplays().length > 1;
     const chat = input.privateChat?.() ?? null;
     const body = veil !== null && !veil.isDestroyed() ? veil : null;
@@ -1378,6 +1392,15 @@ export const createDesktopMascot = (input: {
               type: "checkbox" as const,
               checked: options.muted === true,
               click: () => control("v.mascotMute", options.muted !== true),
+            },
+            {
+              label: "Desktops",
+              submenu: desktopChoices(characterPlace(), knownDesktops()).map((o) => ({
+                label: o.label,
+                type: "radio" as const,
+                checked: o.value === characterPlace(),
+                click: () => control("v.mascotDesktop", o.value),
+              })),
             },
           ]),
       { type: "separator" },
@@ -2014,7 +2037,7 @@ export const createDesktopMascot = (input: {
       else protectFromCapture(shown);
       shown.setAlwaysOnTop(true, "floating");
       markCompanionWindow(shown);
-      void onEveryDesktop(shown);
+      void placeCharacter(shown);
       shown.on("closed", () => {
         if (veil === shown) dropVeil();
       });
