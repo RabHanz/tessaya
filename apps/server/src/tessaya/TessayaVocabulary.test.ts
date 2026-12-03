@@ -96,6 +96,30 @@ const customWords = Effect.map(
 );
 
 it.layer(NodeServices.layer)("his one dictionary", (it) => {
+  it.effect(
+    "a name he fixes in a phone or web dictation before sending it teaches his one dictionary",
+    () =>
+      withStore(
+        (file) =>
+          Effect.gen(function* () {
+            const vocabulary = yield* TessayaVocabulary;
+            yield* vocabulary.noteDictated("Ask Quorvain to check the build.");
+            // Something else he sent teaches nothing, and the dictation waits for its own message.
+            yield* vocabulary.learnFromSent("Lunch at one?");
+            expect(stored(file)).toEqual([
+              { phrase: "Quorvane", replacement: null, source: "added" },
+            ]);
+            yield* vocabulary.learnFromSent("Ask Quorvane to check the build please.");
+            expect(stored(file)).toEqual([
+              expect.objectContaining({ phrase: "Quorvane", heard: ["Quorvain"] }),
+            ]);
+            // Each dictation teaches once.
+            yield* vocabulary.learnFromSent("Ask Quorvane to check the build please.");
+            expect(stored(file)).toHaveLength(1);
+          }),
+        { stored: JSON.stringify([{ phrase: "Quorvane", replacement: null, source: "added" }]) },
+      ),
+  );
   it.effect("keeps each change in the file and tells T3's list, through the voice door", () =>
     withStore((file) =>
       Effect.gen(function* () {

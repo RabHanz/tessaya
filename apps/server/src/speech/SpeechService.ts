@@ -10,6 +10,7 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { InputQuality } from "@t3tools/tessaya-contracts";
 import { inputQualityOf, measureInput } from "@t3tools/tessaya-shared/inputQuality";
+import { writableTerms } from "@t3tools/tessaya-shared/vocabulary";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -701,7 +702,10 @@ const make = Effect.gen(function* () {
             const vadPath = yield* silenceModelPath(loaded, options, false);
             const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
             const customWords = dictionary.map(({ term }) => term);
-            const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
+            // His terms as the decoder can write them: Parakeet skips a whole term with "@" or "(Area)" in it.
+            const recognitionWords = writableTerms(
+              speechRecognitionWords(options.speechHints, customWords),
+            );
             // The vocabulary capability guarantees plain transcription, not translation.
             const vocabularyFor = (inference: LoadedModel) =>
               inference.supportsVocabulary && !translateToEnglish ? recognitionWords : [];
@@ -835,7 +839,9 @@ const make = Effect.gen(function* () {
     const language = effectiveSpeechLanguage(definition, options.speechLanguage);
     const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
     const customWords = dictionary.map(({ term }) => term);
-    const recognitionWords = speechRecognitionWords(options.speechHints, customWords);
+    const recognitionWords = writableTerms(
+      speechRecognitionWords(options.speechHints, customWords),
+    );
     let correct = makeSpeechTextCorrector(customWords, dictionary);
     const modelPath = yield* installedModelPath(definition);
     let streamModel = yield* attempt(operation, () =>

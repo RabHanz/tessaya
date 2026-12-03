@@ -126,11 +126,13 @@ it.effect("web and phone clean-up runs the desktop's: Sonnet on his plan, then h
 it.effect("web and phone dictation puts his names right first, as the desktop does", () =>
   Effect.gen(function* () {
     const said = "Ask Quorvain about Kubernetis tonight";
+    const noted: Array<string> = [];
     const his = Layer.mock(TessayaVocabulary)({
       read: Effect.succeed([
         { phrase: "Quorvane", replacement: null },
         { phrase: "Kubernetes", replacement: null },
       ]),
+      noteDictated: (text) => Effect.sync(() => void noted.push(text)),
     }) as Layer.Layer<never>;
     // Even with no model to ask, the text carries his names.
     const offline = yield* run(
@@ -151,5 +153,7 @@ it.effect("web and phone dictation puts his names right first, as the desktop do
       ) as Layer.Layer<never>,
     );
     expect(offline.text).toBe("Ask Quorvane about Kubernetes tonight");
+    // What it wrote is kept, so a fix he makes before sending it can teach.
+    expect(noted).toEqual([offline.text]);
   }),
 );

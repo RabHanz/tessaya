@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off preferSchemaOverJson:off globalJsonInEffect:off globalDate:off
+// @effect-diagnostics nodeBuiltinImport:off preferSchemaOverJson:off globalJsonInEffect:off globalDate:off globalDateInEffect:off
 /**
  * His one dictionary for every vessel, kept on her brain (`<userdata>/voice/dictionary.json` there). Reads add persona,
  * household and project names; T3's `speechProjectCustomWords` is derived after each change. Any other server reads
@@ -9,8 +9,10 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import type { VocabularyChange } from "@t3tools/tessaya-contracts";
+import { detectSecret } from "@t3tools/tessaya-shared/memory";
 import {
   addEntry,
+  correctionsInSent,
   customWordsOf,
   editEntry,
   droppedOnRead,
@@ -18,6 +20,9 @@ import {
   parseVocabulary,
   removeEntry,
   removeHeard,
+  learnCorrection,
+  type SeenWords,
+  unseenFixes,
   type VocabularyEntry,
 } from "@t3tools/tessaya-shared/vocabulary";
 import { NAME_SOUNDALIKES } from "@t3tools/tessaya-shared/wakeVerify";
@@ -60,6 +65,10 @@ export class TessayaVocabulary extends Context.Service<
     readonly change: (
       change: VocabularyChange,
     ) => Effect.Effect<ReadonlyArray<VocabularyEntry>, VocabularyRefusedError>;
+    /** A dictation this server wrote (phone and web), so a fix he makes to it before sending can teach. */
+    readonly noteDictated: (text: string) => Effect.Effect<void>;
+    /** A message he sent: his fixes of a recent dictation in it teach his one dictionary, under the desktop's rules. */
+    readonly learnFromSent: (sent: string) => Effect.Effect<void>;
   }
 >()("t3/tessaya/TessayaVocabulary") {}
 
@@ -113,6 +122,10 @@ export const applyChange = (
       return mergeEntries(entries, parseVocabulary(change.entries));
   }
 };
+
+/** A dictation sent later than this is not matched to what he sends. */
+const DICTATION_SENT_MS = 30 * 60_000;
+const DICTATIONS_KEPT = 20;
 
 /** Entries dropped on read, kept with when and why so he can add them back; never deleted. */
 const removedFile = (file: string) =>
@@ -333,7 +346,49 @@ export const make = Effect.gen(function* () {
   yield* adopt.pipe(Effect.ignore);
 
   const stored = Effect.sync(() => readStored(file) ?? []);
-  return TessayaVocabulary.of({ read, stored, change });
+
+  // shortcut: in memory, so a restart forgets a dictation not yet sent and a fix seen once; keep them on disk if that bites.
+  const dictated: Array<{ readonly text: string; readonly at: number }> = [];
+  let seenFixes: SeenWords = {};
+  const taughtAt = new Map<string, number>();
+  const noteDictated = (text: string) =>
+    Effect.sync(() => {
+      if (text.trim() === "") return;
+      dictated.push({ text, at: Date.now() });
+      dictated.splice(0, Math.max(0, dictated.length - DICTATIONS_KEPT));
+    });
+  const learnFromSent = Effect.fn("TessayaVocabulary.learnFromSent")(function* (sent: string) {
+    const now = Date.now();
+    const recent = dictated.filter((d) => now - d.at <= DICTATION_SENT_MS);
+    dictated.splice(0, dictated.length, ...recent);
+    if (recent.length === 0 || detectSecret(sent) !== null) return;
+    const mine = readStored(file);
+    if (mine === null) return;
+    // Words he took out of the list never come back by themselves.
+    const never = readRemoved(file).map((e) => e.replacement ?? e.phrase);
+    let entries = mine;
+    for (const d of recent) {
+      const fixes = correctionsInSent(d.text, sent);
+      if (fixes.length === 0 && !sent.includes(d.text.trim())) continue;
+      dictated.splice(dictated.indexOf(d), 1);
+      for (const fix of unseenFixes(taughtAt, fixes, now)) {
+        const next = learnCorrection(seenFixes, entries, fix, new Date(now).toISOString(), never);
+        seenFixes = next.seen;
+        entries = next.entries;
+        for (const t of next.taught ?? [])
+          emitActionSync({
+            kind: "vocabulary.learn",
+            actor: { kind: "rule", id: "fix-before-send", certainty: 1 },
+            subject: `${t.heard} -> ${t.meant}`,
+            outcome: "learned",
+            data: { heard: t.heard, meant: t.meant },
+          });
+      }
+    }
+    const learned = entries.filter((e) => !mine.includes(e));
+    if (learned.length > 0) yield* change({ verb: "learn", entries: learned }).pipe(Effect.ignore);
+  });
+  return TessayaVocabulary.of({ read, stored, change, noteDictated, learnFromSent });
 });
 
 export const layer = Layer.effect(TessayaVocabulary, make);

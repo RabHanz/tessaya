@@ -131,7 +131,10 @@ const make = Effect.gen(function* () {
           yield* Effect.logWarning("dictation clean-up fell back to the local text", {
             why: cleaned.why,
           });
-        return { text: applySpeechAliases(cleaned.text, options.speechCustomWords) };
+        const text = applySpeechAliases(cleaned.text, options.speechCustomWords);
+        // shortcut: only dictation that is cleaned up here can teach; one sent raw (clean-up off) does not.
+        if (Option.isSome(vocabulary)) yield* vocabulary.value.noteDictated(text);
+        return { text };
       },
       Effect.scoped,
       Effect.mapError((cause) => new SpeechOperationError({ operation: "post-processing", cause })),

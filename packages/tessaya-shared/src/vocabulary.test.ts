@@ -410,6 +410,24 @@ describe("learning from his corrections", () => {
     expect(correctionsInSent("Send the deck to Sam", "Email it to the whole team instead")).toEqual(
       [],
     );
+    // A word he deleted beside his fix is not heard as part of it; his own respelling teaches the word he has.
+    const glued = correctionsInSent("I use Whisprflo itself daily", "I use Quillrflow daily");
+    expect(glued).toEqual([{ heard: "Whisprflo", meant: "Quillrflow" }]);
+    const respelled = learnCorrection(
+      {},
+      [{ phrase: "Quillr Flow", replacement: null, source: "added" }],
+      glued[0]!,
+      NOW,
+    );
+    expect(respelled.entries).toEqual([
+      {
+        phrase: "Quillr Flow",
+        replacement: null,
+        source: "added",
+        lastSeen: NOW,
+        heard: ["Whisprflo"],
+      },
+    ]);
     expect(
       parseVocabulary([
         { phrase: "Tessaya.", replacement: null, source: "learned", count: 1, heard: ["Tsaya."] },
@@ -607,6 +625,28 @@ describe("recognition bias", () => {
     ];
     for (const [heard, meant] of cases)
       expect(biasTranscript(heard, his, { ordinary })).toBe(meant);
+  });
+
+  it("puts right a name with a sound run onto it, a run-on ending, and a silent letter (Canto-1 misses)", () => {
+    const his = parseVocabulary([
+      { phrase: "Quillr", replacement: null },
+      { phrase: "NorthwindOS", replacement: null },
+      { phrase: "signsmith.com", replacement: null },
+      { phrase: "lumen.dev", replacement: null },
+    ]);
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ["Ask the Saiya about it.", "Ask Tessaya about it."],
+      ["as well as the Anorthwind OS build", "as well as the NorthwindOS build"],
+      ["connect to Quillrand and send", "connect to Quillr and send"],
+      ["Quillrand go", "Quillr and go"],
+      ["including the Quillers notes, sorted", "including the Quillr's notes, sorted"],
+      ["use sciencemith.com now", "use signsmith.com now"],
+      ["see my project loomin.devspo today", "see my project lumen.dev today"],
+      // An article stays an article, and a longer ending is another address.
+      ["a northwind of change", "a northwind of change"],
+      ["see lumen.devices now", "see lumen.devices now"],
+    ];
+    for (const [heard, meant] of cases) expect(biasTranscript(heard, his)).toBe(meant);
   });
 
   it("makes a name the recogniser made up his word when it is on screen and sounds like it", () => {
