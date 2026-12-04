@@ -4,7 +4,7 @@
  * persona visits until the conversation ends, unless he said "stay". Mood is not here: a body asks the one mood
  * function (TessayaMood) with the persona it wears.
  */
-import type { TessayaBodyForm } from "@t3tools/contracts";
+import { TessayaBodyForm } from "@t3tools/contracts";
 
 /** A body's standing rule, kept in the `tessayaCast` server setting (the desktop's in its own settings). */
 export interface BodyCast {
@@ -31,6 +31,12 @@ export const formOf = (kind: string, cast: BodyCast | undefined): TessayaBodyFor
       : kind === "phone"
         ? "human"
         : "cartoon";
+
+/** A body's form as this client knows it; a newer form it can't draw is none (the Cast still reads whole). */
+export const knownForm = (form: string | undefined): TessayaBodyForm | undefined =>
+  (TessayaBodyForm.literals as ReadonlyArray<string>).includes(form ?? "")
+    ? (form as TessayaBodyForm)
+    : undefined;
 
 /** A vessel's manifest item naming the forms it draws (`values`); one without it draws cartoon and body only. */
 export const BODY_FORM_ITEM = "body.form";

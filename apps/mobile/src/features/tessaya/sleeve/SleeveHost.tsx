@@ -22,6 +22,7 @@ import { AppText as Text } from "../../../components/ui/AppText";
 import { onHerPhase } from "../island/herPhase";
 import { TalkView } from "../talk/TalkRouteScreen";
 import { sleeveListen } from "./sleeveListen";
+import { knownForm } from "@t3tools/tessaya-shared/cast";
 import { useSleeveActs } from "./useSleeveActs";
 import { SleeveExitSheet, SleeveTopRow } from "./SleeveChrome";
 import { ALONE_MS, restOf } from "./sleeveMode.logic";
@@ -54,7 +55,7 @@ export function SleeveHost() {
   const arrive = useRef<ReturnType<typeof setTimeout> | null>(null);
   useSleeveActs(covering && active, (body) => {
     setWearing(body?.wearing ?? null);
-    setForm(body?.form);
+    setForm(knownForm(body?.form));
     setElsewhere(body?.away ?? null);
     // the first read is where she already is, not a move
     const came = read.current && body?.cameAt !== undefined && body.cameAt !== cameAt.current;

@@ -16,6 +16,7 @@ import {
   visitLive,
   wearing,
   BODY_FORM_ITEM,
+  knownForm,
 } from "@t3tools/tessaya-shared/cast";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -582,7 +583,7 @@ const make = Effect.gen(function* () {
         here.find((d) => d.id === vessel) ??
         (vessel === "desktop" ? here.find((d) => d.seenAt === undefined) : undefined);
       const b = desk ?? (yield* view).bodies.find((x) => x.id === vessel);
-      return b?.form ?? "cartoon";
+      return knownForm(b?.form) ?? "cartoon";
     }),
     call: Effect.fn("TessayaCast.oneCall")(function* (
       input: CastCallInput,

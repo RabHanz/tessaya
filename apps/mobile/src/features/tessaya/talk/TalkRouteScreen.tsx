@@ -10,7 +10,7 @@ import type { TessayaPersona, TessayaVoiceCallResult } from "@t3tools/tessaya-co
 import bodyStreamScript from "@t3tools/mobile-body-stream";
 import stageStreamScript from "@t3tools/mobile-stage-stream";
 import type { TessayaBodyForm } from "@t3tools/contracts";
-import { formOf } from "@t3tools/tessaya-shared/cast";
+import { formOf, knownForm } from "@t3tools/tessaya-shared/cast";
 import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
 import { lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
@@ -358,7 +358,8 @@ export function TalkView(props: {
     void castCall({ environmentId, input: { op: "view" } }).then((r) => {
       if (r._tag !== "Success") return;
       const body = r.value.bodies.find((b) => b.id === id);
-      setForm(formOf("phone", body?.form === undefined ? undefined : { form: body.form }));
+      const known = knownForm(body?.form);
+      setForm(formOf("phone", known === undefined ? undefined : { form: known }));
     });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read each time she comes on screen here or a turn ends
   }, [drawing, environmentId, phase]);
