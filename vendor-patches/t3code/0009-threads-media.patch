@@ -77,7 +77,7 @@ index 2fece8e8887dc3ddd76a311f67a98c056a117028..8614a8948d798e8b91bac542881139af
          selected={scopedThreadKey(thread.environmentId, thread.id) === selectedThreadKey}
          fullSwipeWidth={fullSwipeWidth}
 diff --git a/apps/mobile/src/features/home/ThreadListFilters.tsx b/apps/mobile/src/features/home/ThreadListFilters.tsx
-index a8adbb167e2b915035ae221d9c58607c7fbc05c1..c30dea881428d460dfe25001d51ebea79b62ebcf 100644
+index a8adbb167e2b915035ae221d9c58607c7fbc05c1..884eee19706f0637f18698a81cb3784e2f52342b 100644
 --- a/apps/mobile/src/features/home/ThreadListFilters.tsx
 +++ b/apps/mobile/src/features/home/ThreadListFilters.tsx
 @@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
@@ -101,12 +101,12 @@ index a8adbb167e2b915035ae221d9c58607c7fbc05c1..c30dea881428d460dfe25001d51ebea7
          </Pressable>
        ) : null}
 +      <ListFilterMenu
-+        label={liveOnly ? gt("Live only") : gt("All threads")}
-+        accessibilityLabel={gt("Filter threads to live sessions")}
++        label={liveOnly ? gt`Live only` : gt`All threads`}
++        accessibilityLabel={gt`Filter threads to live sessions`}
 +        active={liveOnly}
 +        actions={[
-+          { id: "all", title: gt("All threads"), state: liveOnly ? "off" : "on" },
-+          { id: "live", title: gt("Live only"), state: liveOnly ? "on" : "off" },
++          { id: "all", title: gt`All threads`, state: liveOnly ? "off" : "on" },
++          { id: "live", title: gt`Live only`, state: liveOnly ? "on" : "off" },
 +        ]}
 +        onSelect={(id) => setTessayaLiveOnly(id === "live")}
 +      />
@@ -114,7 +114,7 @@ index a8adbb167e2b915035ae221d9c58607c7fbc05c1..c30dea881428d460dfe25001d51ebea7
    );
  }
 diff --git a/apps/mobile/src/features/home/home-list-filter-menu.ts b/apps/mobile/src/features/home/home-list-filter-menu.ts
-index 8647d3a3efef21aa4d160b0aa65560e6ef853def..743d5aa8f3b1e522a6328fa9f0e7ff3103fe80c2 100644
+index 8647d3a3efef21aa4d160b0aa65560e6ef853def..46c55f366d4e568bca62975eeb117dc3976d3a00 100644
 --- a/apps/mobile/src/features/home/home-list-filter-menu.ts
 +++ b/apps/mobile/src/features/home/home-list-filter-menu.ts
 @@ -8,6 +8,8 @@ import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
@@ -130,7 +130,7 @@ index 8647d3a3efef21aa4d160b0aa65560e6ef853def..743d5aa8f3b1e522a6328fa9f0e7ff31
      readonly selectedProjectKey: string | null;
      readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
      readonly onProjectChange: (projectKey: string | null) => void;
-+    readonly liveOnly: boolean;
++    readonly liveOnly?: boolean;
    },
    resolve: MessageResolver = m,
  ): AppBarMenuItem[] {

@@ -103,12 +103,12 @@ export function ThreadListFilters(props: {
         </Pressable>
       ) : null}
       <ListFilterMenu
-        label={liveOnly ? gt("Live only") : gt("All threads")}
-        accessibilityLabel={gt("Filter threads to live sessions")}
+        label={liveOnly ? gt`Live only` : gt`All threads`}
+        accessibilityLabel={gt`Filter threads to live sessions`}
         active={liveOnly}
         actions={[
-          { id: "all", title: gt("All threads"), state: liveOnly ? "off" : "on" },
-          { id: "live", title: gt("Live only"), state: liveOnly ? "on" : "off" },
+          { id: "all", title: gt`All threads`, state: liveOnly ? "off" : "on" },
+          { id: "live", title: gt`Live only`, state: liveOnly ? "on" : "off" },
         ]}
         onSelect={(id) => setTessayaLiveOnly(id === "live")}
       />
