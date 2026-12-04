@@ -50,6 +50,11 @@ describe("the mouth shapes a word asks for", () => {
     ["love", ["l", "oh", "fv"]],
     ["my", ["mbp", "aa", "ee"]],
     ["why", ["oo", "aa", "ee"]],
+    // "one" and "once" start on a rounded w; "phone" and "done" do not
+    ["one", ["oo", "uh", "etc"]],
+    ["once", ["oo", "uh", "etc", "etc"]],
+    ["anyone", ["aa", "etc", "ee", "oo", "uh", "etc"]],
+    ["phone", ["fv", "oh", "etc"]],
     ["happy", ["aa", "mbp", "ee"]],
   ])("%s", (word, visemes) => {
     expect(wordUnits(word).map((u) => u.viseme)).toEqual(visemes);
