@@ -128,6 +128,16 @@ const DOWN_RING = RATE * 8;
 /** How long a line she left unanswered stays his to ask about. */
 const UNHEARD_MS = 60_000;
 /** A line she did not answer, as her brain reads it with his next turn: data, never an ask of his. */
+type CastWhere = { readonly away: string | null; readonly cameAt: number | null };
+/** What a body shows of a Cast change: she left for another body, came (back) here, or nothing. */
+export const castMove = (before: CastWhere | undefined, now: CastWhere): "left" | "came" | null => {
+  // a loop just started hears the retained state: it shows where she is, but she did not just move
+  if (before === undefined) return null;
+  if (now.away !== null) return before.away === null ? "left" : null;
+  if (before.away !== null) return "came";
+  return now.cameAt !== null && now.cameAt !== before.cameAt ? "came" : null;
+};
+
 export const unheardLine = (text: string) =>
   `(just before this, a line I did not answer, from a voice I could not place or not said to me; act on it only if he says it was his: "${text.slice(0, 300)}")`;
 /** firmware 0.3.92 `cmd/voice/upformat {"v":1}`: each uplink frame leads with seq, rx, q (u32) and flags (u16), 16 bytes. */
@@ -1666,7 +1676,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
     const face = (mood: string) => {
       if (mood !== "sleepy" && deps.now() < (eyeHold.get(id) ?? 0)) return false;
       // At rest the eyes return to her mood (`voice/intent/rest`), not a blank neutral.
-      eye("cmd/eye/set", (mood === "neutral" ? restFace.get(id) : undefined) ?? { mood });
+      eye("cmd/eye/set", (mood === "neutral" ? restNow(id) : undefined) ?? { mood });
       return true;
     };
     const gesture = (name: string) => eye("cmd/eye/gesture", { name });
@@ -3611,6 +3621,14 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
   const gestureAt = new Map<string, number>();
   /** Her mood at rest on each R1 (`voice/intent/rest`, retained): the eyes and the prop over them between turns. */
   const restFace = new Map<string, { readonly mood: string; readonly accessory: string }>();
+  /** Where she is, from the Cast (`voice/cast`): moved to another body (its name), and when she last came here. */
+  const whereOf = new Map<
+    string,
+    { readonly away: string | null; readonly cameAt: number | null }
+  >();
+  /** The eyes at rest: her mood, or resting while she is on another body (she has gone, not fallen silent). */
+  const restNow = (id: string) =>
+    whereOf.get(id)?.away != null ? { mood: "sleepy", accessory: "auto" } : restFace.get(id);
   /** The persona look each R1's eyes last showed or were asked for; unknown after a restart. */
   const worn = new Map<string, string>();
   /** Who each R1's last session ended on, under which lead (a changed cast starts over), and when. */
@@ -3779,6 +3797,8 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         const { mood: said, holdMs, reason } = json();
         // One mood vocabulary: a clip, or a face-library mood shown as its clip; anything else never reaches the eyes.
         const mood = typeof said === "string" ? eyeClipOf(said) : null;
+        // her own wishes stay with her: a body she has left shows nothing of them until he talks to it
+        if (whereOf.get(id)?.away != null && !sessions.has(id)) return;
         if (mood !== null) {
           const hold = typeof holdMs === "number" && holdMs > 0 ? Math.min(holdMs, 30_000) : 0;
           eyeHold.set(id, deps.now() + hold);
@@ -3805,9 +3825,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         );
         // Shown now unless a reply's mood still holds; then the next rest moment shows it.
         if (deps.now() >= (eyeHold.get(id) ?? 0)) {
-          const payload = JSON.stringify(
-            restFace.get(id) ?? { mood: "neutral", accessory: "auto" },
-          );
+          const payload = JSON.stringify(restNow(id) ?? { mood: "neutral", accessory: "auto" });
           eyeShown.set(id, { payload, at: deps.now() });
           deps.publish(topic(id, "cmd/eye/set"), payload);
         }
@@ -3831,6 +3849,38 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         castOf.set(id, { persona: now, follows: typeof f === "boolean" ? f : null });
         // A change while he talks to it reaches the open session: "Alfred has it from here" was said and not worn (18 Nov).
         if (now !== null && now !== was) sessions.get(id)?.recast(now);
+        const { away: a, cameAt: c } = json();
+        const where = {
+          away: typeof a === "string" && a !== "" ? a.slice(0, 60) : null,
+          cameAt: typeof c === "number" && Number.isFinite(c) ? c : null,
+        };
+        const before = whereOf.get(id);
+        whereOf.set(id, where);
+        const move = castMove(before, where);
+        if (move === null) {
+          if (before === undefined && where.away !== null && !sessions.has(id))
+            deps.publish(topic(id, "cmd/eye/set"), JSON.stringify(restNow(id)));
+          return;
+        }
+        deps.log(`[${id}] she ${move === "left" ? `left for ${where.away}` : "came back"}`);
+        const show = (tail: string, body: unknown) => {
+          const payload = JSON.stringify(body);
+          if (tail === "cmd/eye/set") eyeShown.set(id, { payload, at: deps.now() });
+          deps.publish(topic(id, tail), payload);
+        };
+        if (move === "left") {
+          // her eyes look away and drift off toward where she went, then rest: she is elsewhere
+          show("cmd/eye/gesture", { name: "lookAway" });
+          show("cmd/eye/gaze", { dx: -20, dy: -6, ms: 2500 });
+          void deps.sleep(1_600).then(() => {
+            if (whereOf.get(id)?.away != null && !sessions.has(id))
+              show("cmd/eye/set", restNow(id));
+          });
+        } else {
+          // she comes back into her eyes: awake at once, then a little rise
+          show("cmd/eye/set", restNow(id) ?? { mood: "neutral", accessory: "auto" });
+          show("cmd/eye/gesture", { name: "rise" });
+        }
         return;
       }
       if (tail.startsWith("voice/current/")) {

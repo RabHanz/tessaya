@@ -24,6 +24,7 @@ import {
   splitSentences,
   testModeAsked,
   unheardLine,
+  castMove,
   type RoomDeps,
   type TurnMetrics,
 } from "./roomVoice.ts";
@@ -3271,6 +3272,44 @@ describe("his 10:35 to 10:37 session, 13 Nov", () => {
       { mood: "focused", accessory: "reading" },
       { mood: "neutral", accessory: "auto" },
     ]);
+  });
+
+  it("shows her leave for another body, rests while she is there, and shows her come back", () => {
+    const t = setup();
+    t.s2();
+    const cast = (body: object) =>
+      t.room.message(
+        `freya/r1/${DEV}/voice/cast`,
+        Buffer.from(JSON.stringify({ persona: "executive", follows: null, ...body })),
+      );
+    const eyes = () =>
+      t.published
+        .filter((p) => /\/cmd\/eye\/(set|gesture|gaze)$/.test(p.topic))
+        .map((p) => `${p.topic.split("/").pop()} ${String(p.payload)}`);
+    cast({ away: null, cameAt: null });
+    expect(eyes()).toEqual([]);
+    cast({ away: "His iPhone", cameAt: null });
+    expect(eyes()).toEqual(['gesture {"name":"lookAway"}', 'gaze {"dx":-20,"dy":-6,"ms":2500}']);
+    t.published.length = 0;
+    // her mood at rest waits while she is away; the eyes rest
+    t.room.message(`freya/r1/${DEV}/voice/intent/rest`, Buffer.from('{"mood":"focused"}'));
+    expect(eyes()).toEqual(['set {"mood":"sleepy","accessory":"auto"}']);
+    t.published.length = 0;
+    cast({ away: null, cameAt: 1000 });
+    expect(eyes()).toEqual([
+      'set {"mood":"focused","accessory":"auto"}',
+      'gesture {"name":"rise"}',
+    ]);
+  });
+
+  it("castMove: a body shows a move only when she moved, never on a loop's first retained read", () => {
+    const here = { away: null, cameAt: null };
+    expect(castMove(undefined, { away: "Tumble", cameAt: null })).toBe(null);
+    expect(castMove(here, { away: "Tumble", cameAt: null })).toBe("left");
+    expect(castMove({ away: "Tumble", cameAt: null }, { away: "Desk", cameAt: null })).toBe(null);
+    expect(castMove({ away: "Tumble", cameAt: null }, here)).toBe("came");
+    expect(castMove(here, { away: null, cameAt: 5 })).toBe("came");
+    expect(castMove({ away: null, cameAt: 5 }, { away: null, cameAt: 5 })).toBe(null);
   });
 });
 

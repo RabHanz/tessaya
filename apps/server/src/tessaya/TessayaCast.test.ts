@@ -45,6 +45,7 @@ const setup = (extra: Layer.Layer<DeviceSync> | Layer.Layer<never> = Layer.empty
     { id: "v.mascotCrew", value: "none" },
     { id: "v.mascotCharacter", value: "persona" },
   ];
+  const nudged: Array<string> = [];
   const devices = [
     device("r1-tumble", "agora-r1", "Tumble"),
     device("desk-1", "desktop", "Desk", "owner"),
@@ -52,6 +53,7 @@ const setup = (extra: Layer.Layer<DeviceSync> | Layer.Layer<never> = Layer.empty
   const registry = Layer.succeed(DeviceRegistry)(
     DeviceRegistry.of({
       list: Effect.succeed(devices),
+      nudge: (id: string) => Effect.sync(() => void nudged.push(id)),
       // what the desktop reported of its body (desktopDevice.ts companion.* items)
       value: (id: string, item: string) =>
         Effect.succeed(
@@ -87,7 +89,7 @@ const setup = (extra: Layer.Layer<DeviceSync> | Layer.Layer<never> = Layer.empty
       ),
     ),
   );
-  return { controls, devices, layer };
+  return { controls, devices, layer, nudged };
 };
 
 const body = (view: { bodies: ReadonlyArray<{ id: string }> }, id: string) =>
@@ -154,6 +156,62 @@ it.effect('names a body by its kind when he has one of it: "move to my phone"', 
     expect(two).toBe("There is no body called phone.");
   }).pipe(Effect.provide(layer));
 });
+
+it.effect(
+  "she moves between bodies: the one she left shows her gone, the one she came to her coming, talking brings her back",
+  () => {
+    const { devices, layer, nudged } = setup();
+    devices.push(device("phone-iphone13", "phone", "iPhone 13", "owner") as never);
+    return Effect.gen(function* () {
+      const cast = yield* TessayaCast;
+      const where = (v: CastView, id: string) =>
+        (({ away, cameAt }) => ({ away, cameAt }))(v.bodies.find((b) => b.id === id)!);
+      const told: Array<[string, string | null, number | null]> = [];
+      yield* cast.listen((b, _p, _f, w) =>
+        Effect.sync(() => void told.push([b, w.away, w.cameAt])),
+      );
+      const her = yield* cast.wearing("r1-tumble");
+      // nobody moved her yet: every body shows her
+      expect(where(yield* cast.view, "r1-tumble")).toEqual({ away: undefined, cameAt: undefined });
+      yield* TestClock.adjust("1 second");
+      // "come to my phone", said to Tumble: the same persona, so no visit, but she goes
+      yield* cast.touch("r1-tumble");
+      yield* cast.call({ op: "call", body: "phone", persona: her!, stay: false }, true, true);
+      let v = yield* cast.view;
+      expect(where(v, "r1-tumble")).toEqual({ away: "iPhone 13", cameAt: undefined });
+      expect(where(v, "phone-iphone13")).toEqual({ away: undefined, cameAt: 1000 });
+      expect(told).toContainEqual(["r1-tumble", "iPhone 13", null]);
+      expect(told).toContainEqual(["phone-iphone13", null, 1000]);
+      // the phone's Sleeve waits on the registry: woken so it reads the move at once
+      expect(nudged).toContain("phone-iphone13");
+      // a turn on the phone keeps her there
+      yield* cast.touch("phone-iphone13");
+      expect(where(yield* cast.view, "r1-tumble").away).toBe("iPhone 13");
+      // spoken to on Tumble, she comes back to it, and the phone shows her gone
+      yield* TestClock.adjust("1 second");
+      yield* cast.touch("r1-tumble");
+      v = yield* cast.view;
+      expect(where(v, "r1-tumble")).toEqual({ away: undefined, cameAt: 2000 });
+      expect(where(v, "phone-iphone13")).toEqual({ away: "Tumble", cameAt: undefined });
+      // a body she is on that goes offline can't hold her: the sweep gives her back to every body
+      yield* cast.call({ op: "call", body: "phone", persona: her!, stay: false }, true, true);
+      const phone = devices.find((d) => d.deviceId === "phone-iphone13")!;
+      devices.splice(devices.indexOf(phone), 1, { ...phone, online: false } as never);
+      yield* TestClock.adjust("31 seconds");
+      expect(where(yield* cast.view, "r1-tumble").away).toBe(undefined);
+      expect(told.slice(-2)).toContainEqual(["r1-tumble", null, null]);
+      // "everyone home" clears where she is too
+      devices.splice(
+        devices.indexOf(devices.find((d) => d.deviceId === "phone-iphone13")!),
+        1,
+        phone,
+      );
+      yield* cast.call({ op: "call", body: "phone", persona: her!, stay: false }, true, true);
+      yield* cast.call({ op: "sendHome" }, true);
+      expect(where(yield* cast.view, "r1-tumble").away).toBe(undefined);
+    }).pipe(Effect.provide(layer));
+  },
+);
 
 it.effect("never moves a body for an unverified voice, so a false wake can't re-home it", () => {
   const { layer } = setup();
