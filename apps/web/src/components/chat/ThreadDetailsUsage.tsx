@@ -133,13 +133,13 @@ function InstanceRows({
     <>
       {absentSessionWindow(limits.windows) ? (
         <UsageRow
-          label={gt("Session")}
+          label={gt`Session`}
           fill={null}
           tone={null}
           value={NOT_APPLICABLE}
           muted
           tooltip={
-            <span className="text-foreground">{gt("This account has no session limit.")}</span>
+            <span className="text-foreground">{gt`This account has no session limit.`}</span>
           }
         />
       ) : null}

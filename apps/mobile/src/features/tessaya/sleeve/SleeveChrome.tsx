@@ -37,17 +37,17 @@ export function SleeveTopRow(props: {
       <Text style={styles.small}>{now}</Text>
       <View style={styles.topRight}>
         {pct === null ? null : (
-          <Text style={styles.small}>{charging ? gt("Charging {pct}", { pct }) : pct}</Text>
+          <Text style={styles.small}>{charging ? gt`Charging ${{ pct }}` : pct}</Text>
         )}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Back to your phone")}
-          accessibilityHint={gt("Asks for Face ID or your PIN")}
+          accessibilityLabel={gt`Back to your phone`}
+          accessibilityHint={gt`Asks for Face ID or your PIN`}
           hitSlop={12}
           onPress={props.onExit}
           style={({ pressed }) => [styles.exit, pressed && { opacity: 0.6 }]}
         >
-          <Text style={styles.exitText}>{gt("Your phone")}</Text>
+          <Text style={styles.exitText}>{gt`Your phone`}</Text>
         </Pressable>
       </View>
     </View>
@@ -70,7 +70,7 @@ export function SleeveName(props: {
       </Text>
       <View style={styles.status}>
         <View style={styles.dot} />
-        <Text style={styles.statusText}>{moodWord(props.mood, gt("steady"))}</Text>
+        <Text style={styles.statusText}>{moodWord(props.mood, gt`steady`)}</Text>
       </View>
       {props.line === null ? null : (
         <Text style={styles.line} numberOfLines={4}>
@@ -91,29 +91,27 @@ export function SleeveExitSheet(props: {
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable
-        accessibilityLabel={gt("Stay with her")}
+        accessibilityLabel={gt`Stay with her`}
         style={styles.scrim}
         onPress={props.onCancel}
       />
       <View style={[styles.sheet, { paddingBottom: props.bottom + 20 }]}>
-        <Text style={styles.sheetTitle}>{gt("This phone is her Sleeve")}</Text>
+        <Text style={styles.sheetTitle}>{gt`This phone is her Sleeve`}</Text>
         <Text style={styles.sheetDetail}>
-          {gt(
-            "Take it back, or open settings for five minutes. Face ID or your PIN first. You can also say “give me my phone back” on any of your devices.",
-          )}
+          {gt`Take it back, or open settings for five minutes. Face ID or your PIN first. You can also say “give me my phone back” on any of your devices.`}
         </Text>
         <Pressable
           accessibilityRole="button"
           onPress={props.onBack}
           style={({ pressed }) => [styles.primary, pressed && { opacity: 0.8 }]}
         >
-          <Text style={styles.primaryText}>{gt("Give me my phone back")}</Text>
+          <Text style={styles.primaryText}>{gt`Give me my phone back`}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={props.onSettings} hitSlop={8}>
-          <Text style={styles.secondary}>{gt("Just settings, for five minutes")}</Text>
+          <Text style={styles.secondary}>{gt`Just settings, for five minutes`}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={props.onCancel} hitSlop={8}>
-          <Text style={styles.secondary}>{gt("Stay with her")}</Text>
+          <Text style={styles.secondary}>{gt`Stay with her`}</Text>
         </Pressable>
       </View>
     </View>

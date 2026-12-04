@@ -435,7 +435,7 @@ export function ThoughtTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   return (
-    <section aria-label={gt("Thinking")} className="py-0.5">
+    <section aria-label={gt`Thinking`} className="py-0.5">
       <button
         type="button"
         aria-expanded={row.open}

@@ -4,7 +4,7 @@ The route view renders panes/BatonPanes around its ChatView; unfocused panes sta
 focus and shortcuts through BackgroundThreadContext. The rest is in components/panes.
 
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 428c8d0963f1a1cbe702e67fc4004d71fe5443cb..7739545e6b076cc30b471703a8c3a96385132601 100644
+index 428c8d0963f1a1cbe702e67fc4004d71fe5443cb..46f629e9248f6e373ef7590e70b121d4c8969979 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -1,6 +1,6 @@
@@ -291,7 +291,19 @@ index 428c8d0963f1a1cbe702e67fc4004d71fe5443cb..7739545e6b076cc30b471703a8c3a963
            </header>
          )}
  
-@@ -4142,6 +4235,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4074,6 +4167,11 @@ export default function ChatView(props: ChatViewProps) {
+                                 activeThread={activeThread}
+                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
+                                 readPromptHistory={readPromptHistory}
++                                readReplyingTo={() =>
++                                  timelineMessages.findLast(
++                                    (message) => message.role === "assistant",
++                                  )?.text
++                                }
+                                 forceExpandedOnMobile={
+                                   forceExpandedMobileComposer && isDraftHeroState
+                                 }
+@@ -4142,6 +4240,7 @@ export default function ChatView(props: ChatViewProps) {
                                  runtimeMode={runtimeMode}
                                  defaultRuntimeMode={defaultRuntimeMode}
                                  lockedProvider={modelPickerLockedProvider}
@@ -299,7 +311,7 @@ index 428c8d0963f1a1cbe702e67fc4004d71fe5443cb..7739545e6b076cc30b471703a8c3a963
                                  providerStatuses={providerStatuses as ServerProvider[]}
                                  providerCatalogKnown={serverConfig !== null}
                                  activeProjectDefaultModelSelection={
-@@ -4530,7 +4624,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4530,7 +4629,7 @@ export default function ChatView(props: ChatViewProps) {
        checkpoints={serverProjection?.checkpoints}
        checkpointScopes={serverProjection?.checkpointScopes}
      >

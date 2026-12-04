@@ -494,12 +494,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   const showsCompactDictation = isVoiceInputPresented;
   const isToolbarVisible = isVoiceInputPresented;
-  const {
-    startRef: dictationStartRef,
-    finishRef: dictationFinishRef,
-    focusStart,
-    focusFinish,
-  } = useDictationAccessibilityFocus();
+  const { startRef: dictationStartRef, focusStart, focusFinish } = useDictationAccessibilityFocus();
   const hasEditingAttachments =
     queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingNativeImageCount > 0;
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
@@ -1137,17 +1132,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   tokens={pillLook.tokens}
                   dark={dark}
                   levels={voiceInput.audioLevels}
-                  label={voicePresentation.statusLabel ?? gt("Dictation")}
+                  label={voicePresentation.statusLabel ?? gt`Dictation`}
                   ear={
                     voiceInput.ear === "tessaya"
                       ? "Tessaya"
                       : voiceInput.ear === "environment"
-                        ? gt("Your server")
+                        ? gt`Your server`
                         : voiceInput.ear === "cloud"
-                          ? gt("Cloud")
+                          ? gt`Cloud`
                           : Platform.OS === "ios"
                             ? "Apple Speech"
-                            : gt("This phone")
+                            : gt`This phone`
                   }
                   confirmable={voicePresentation.confirmationEnabled}
                   onCancel={voiceInput.cancel}

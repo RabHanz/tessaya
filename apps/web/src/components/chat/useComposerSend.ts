@@ -1,5 +1,5 @@
 import * as Equal from "effect/Equal";
-import { msg } from "gt-react";
+import { msg, part, plural } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
@@ -903,13 +903,13 @@ export function useComposerSend(input: ComposerSendInput) {
         stackedThreadToast({
           type: "warning",
           title: m(
-            msg(
-              "{count, plural, =1 {{labels} is no longer attached} other {{labels} are no longer attached}}",
+            msg`${plural(
+              { count: unattachedLabels.length },
               {
-                count: unattachedLabels.length,
-                labels: unattachedLabels.map((label) => `"${label}"`).join(", "),
+                one: part`${{ labels: unattachedLabels.map((label) => `"${label}"`).join(", ") }} is no longer attached`,
+                other: part`${{ labels: unattachedLabels.map((label) => `"${label}"`).join(", ") }} are no longer attached`,
               },
-            ),
+            )}`,
           ),
           description: m(msg("Attach it again or remove its chip, then send.")),
         }),

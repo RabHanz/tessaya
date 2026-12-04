@@ -1477,7 +1477,7 @@ index 98188b0becdc8d3772b1dd0d58344aa04560aae4..c52967cae15343da50df58bb144c85e4
      isBusy,
      freezesEditor: isBusy,
 diff --git a/apps/mobile/src/state/use-remote-environment-registry.ts b/apps/mobile/src/state/use-remote-environment-registry.ts
-index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..4740fac39601a9e71dbd652c7cd305744a0368b8 100644
+index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..a1861c77cf4b1da455f71892eb0b36acdcf1cd49 100644
 --- a/apps/mobile/src/state/use-remote-environment-registry.ts
 +++ b/apps/mobile/src/state/use-remote-environment-registry.ts
 @@ -24,6 +24,7 @@ import { createRemoteEnvironmentProjectionAtoms } from "./remote-environment-pro
@@ -1506,7 +1506,7 @@ index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..4740fac39601a9e71dbd652c7cd30574
    }
    const error = Cause.squash(result.cause);
    const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
-@@ -211,6 +214,30 @@ export function useRemoteConnections() {
+@@ -211,6 +214,27 @@ export function useRemoteConnections() {
        );
        return;
      }
@@ -1515,10 +1515,7 @@ index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..4740fac39601a9e71dbd652c7cd30574
 +      Dialog.alert(
 +        m(msg("Sign this phone out?")),
 +        m(
-+          msg(
-+            "Sign this phone out of every machine in your household, or forget only {name} on this phone.",
-+            { name: environment.environmentLabel },
-+          ),
++          msg`Sign this phone out of every machine in your household, or forget only ${{ name: environment.environmentLabel }} on this phone.`,
 +        ),
 +        [
 +          { text: m(msg("Cancel")), style: "cancel" },
