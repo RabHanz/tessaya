@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { formOf, mayRecast, onBody, VISIT_MS, wearing } from "./cast.ts";
+import { formOf, knownForm, mayRecast, onBody, VISIT_MS, wearing } from "./cast.ts";
 
 const roster = [
   { id: "tessaya", name: "Tessaya" },
@@ -74,5 +74,14 @@ describe("formOf", () => {
     expect(formOf("desktop", { form: "human" })).toBe("human");
     expect(formOf("r1", { form: "human" })).toBe("tumble");
     expect(formOf("desktop", { form: "tumble" })).toBe("cartoon");
+  });
+});
+
+describe("knownForm", () => {
+  it("keeps a form this client draws and reads a newer one as none, so the Cast still reads whole", () => {
+    expect(knownForm("animal")).toBe("animal");
+    expect(knownForm("cartoon")).toBe("cartoon");
+    expect(knownForm("dragon")).toBeUndefined();
+    expect(knownForm(undefined)).toBeUndefined();
   });
 });

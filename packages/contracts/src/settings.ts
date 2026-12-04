@@ -1475,8 +1475,8 @@ export const TessayaWakeChoices = Schema.Record(
 );
 
 /** Who wears each body by its id (tessaya-shared cast.ts): home persona, follows, others beside it. */
-/** The form she takes on a body (one self, any form): her cartoon, a human (VRM) body, or Tumble's own. */
-export const TessayaBodyForm = Schema.Literals(["cartoon", "human", "tumble"]);
+/** The form she takes on a body (one self, any form): her cartoon, a human (VRM) body, her animal, or Tumble's own. */
+export const TessayaBodyForm = Schema.Literals(["cartoon", "human", "animal", "tumble"]);
 export type TessayaBodyForm = typeof TessayaBodyForm.Type;
 
 export const TessayaCast = Schema.Record(
@@ -1676,7 +1676,7 @@ export const ServerSettings = Schema.Struct({
   tessayaBodyOutsideAgents: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Tessaya: library moves play the physics-trained version (baked, checked rollouts) where one exists; off until he likes it.
   tessayaBodyPhysicsClips: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  // Tessaya: her shapeshift between her cartoon and her full body on the web and phone (formMorph): its look, or none.
+  // Tessaya: her shapeshift between her cartoon, her full body and her animal on the web and phone (formMorph): its look, or none.
   tessayaMorph: Schema.Literals(["original", "water", "off"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("original" as const)),
   ),

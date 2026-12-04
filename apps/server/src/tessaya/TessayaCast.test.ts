@@ -140,6 +140,27 @@ it.effect(
   },
 );
 
+it.effect("takes her animal form only on a phone whose app says it draws it", () => {
+  const { devices, layer } = setup();
+  // the Tessaya app before the animal (build 15): its manifest names no forms
+  devices.push(device("phone-iphone13", "phone", "iPhone 13", "owner") as never);
+  return Effect.gen(function* () {
+    const cast = yield* TessayaCast;
+    expect(yield* Effect.flip(cast.call({ op: "form", body: "phone", form: "animal" }, true))).toBe(
+      "iPhone 13 needs the newer Tessaya app before she can take her animal form there.",
+    );
+    expect(yield* cast.form("phone-iphone13")).toBe("human");
+    // the newer app lists the forms its body draws (phoneManifest's body.form)
+    const phone = devices.find((d) => d.deviceId === "phone-iphone13")!;
+    devices.splice(devices.indexOf(phone), 1, {
+      ...phone,
+      items: [{ id: "body.form", values: ["cartoon", "human", "animal"] }],
+    } as never);
+    yield* cast.call({ op: "form", body: "phone", form: "animal" }, true);
+    expect(yield* cast.form("phone-iphone13")).toBe("animal");
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect('names a body by its kind when he has one of it: "move to my phone"', () => {
   const { devices, layer } = setup();
   devices.push(device("phone-iphone13", "phone", "iPhone 13", "owner") as never);
@@ -289,6 +310,10 @@ it.effect("switches the form a body shows; Tumble's form is a Tessel's alone", (
     expect(
       yield* Effect.flip(cast.call({ op: "form", body: "Desk", form: "tumble" }, true)),
     ).toContain("Only a Tessel");
+    // her animal is drawn on a phone, not by the desk's everyday body: said plainly, the desk unchanged
+    expect(
+      yield* Effect.flip(cast.call({ op: "form", body: "Desk", form: "animal" }, true)),
+    ).toContain("on the phone");
     // a lasting change: never on an unverified voice
     expect(
       yield* Effect.flip(cast.call({ op: "form", body: "Desk", form: "cartoon" }, false)),

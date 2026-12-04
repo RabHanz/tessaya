@@ -3,10 +3,15 @@
  * app sends the model's bytes (it holds the server's credentials; the page holds none) and her cues; the page draws
  * only while the tab shows it, and stops when the app tells it to.
  */
+import type { DrawnForm } from "@t3tools/tessaya-shared/formMorph";
+
+import { changeForm } from "../../../../../web/src/body/forms";
 import { mountBody } from "../../../../../web/src/body/vrmBody";
 
 type Incoming =
   | { readonly type: "model"; readonly persona: string; readonly base64: string }
+  // the form she takes here; `from` is the one she stood in before this page (her cartoon on the Sleeve's stage)
+  | { readonly type: "form"; readonly form: DrawnForm; readonly from?: DrawnForm }
   | { readonly type: "cue"; readonly cue: unknown }
   | { readonly type: "visible"; readonly on: boolean }
   | { readonly type: "inset"; readonly bottom: number };
@@ -29,6 +34,7 @@ document.body.append(canvas);
 // his finger on her is felt by her one nervous system: the app sends it on (TessayaVoiceLibrary `touch`)
 const body = mountBody(canvas, {
   framing: "half",
+  formShot: true,
   onTouch: (_bone, zone, t) =>
     tell({
       type: "touch",
@@ -39,8 +45,14 @@ const body = mountBody(canvas, {
       ...(t.area === undefined ? {} : { areaCm2: t.area }),
       ...(t.self === true ? { self: true } : {}),
     }),
-  // her model has loaded and drawn: the app takes away her face placeholder
-  onOutfit: () => tell({ type: "shown" }),
+  // her model has loaded and drawn: the app takes away her face placeholder, and she takes the form asked of her
+  onOutfit: () => {
+    tell({ type: "shown" });
+    standing = true;
+    if (changing) restart = true;
+    else stands = null;
+    void settle();
+  },
 });
 body.orbit(0.35);
 let whole = false;
@@ -70,6 +82,50 @@ canvas.addEventListener("touchmove", (e) => {
   }
 });
 let shownUrl: string | null = null;
+let shownKey = "";
+let persona: string | null = null;
+
+// her form: `stands` is the one drawn now (null before her model stands), `wanted` the one asked; one change at a time,
+// each to the latest ask
+let stands: DrawnForm | null = null;
+let wanted: DrawnForm = "human";
+let first: DrawnForm | null = null;
+let changing = false;
+// her model has stood up (onOutfit): her form changes need her body
+let standing = false;
+// a new model stood up while a change ran: her form starts again on it
+let restart = false;
+const settle = async (): Promise<void> => {
+  if (changing || !standing) return;
+  changing = true;
+  restart = false;
+  try {
+    if (stands === null) {
+      const start = first ?? wanted;
+      stands =
+        start === "human"
+          ? "human"
+          : await changeForm(body, persona, "human", start, "original", true);
+    }
+    for (;;) {
+      if (restart || stands === wanted) break;
+      const to: DrawnForm = wanted;
+      const reached = await changeForm(body, persona, stands, to);
+      if (reached !== to) break;
+      stands = reached;
+    }
+  } catch {
+    // a form's files did not load: she stays as she stands
+  } finally {
+    changing = false;
+  }
+  if (restart) {
+    stands = null;
+    return settle();
+  }
+  // `done` false: this renderer lacks that form's files, so the app shows it another way (her stage) or not at all
+  tell({ type: "formed", form: stands, done: stands === wanted });
+};
 
 const onMessage = (raw: unknown) => {
   let m: Incoming;
@@ -79,11 +135,21 @@ const onMessage = (raw: unknown) => {
     return;
   }
   if (m.type === "model") {
+    // the app sends her model on "ready" and again on load: the same one twice would load (and reset her form) twice
+    const key = `${m.persona}:${m.base64.length}`;
+    if (key === shownKey) return;
+    shownKey = key;
+    persona = m.persona;
+    standing = false;
     const bytes = Uint8Array.from(atob(m.base64), (c) => c.charCodeAt(0));
     if (shownUrl !== null) URL.revokeObjectURL(shownUrl);
     shownUrl = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
     body.cue({ kind: "show" });
     body.cue({ kind: "model", persona: m.persona, url: shownUrl });
+  } else if (m.type === "form") {
+    first ??= m.from ?? null;
+    wanted = m.form;
+    void settle();
   } else if (m.type === "cue") body.cue(m.cue);
   // backgrounded or another tab: the canvas is hidden, so the renderer draws nothing at all
   else if (m.type === "visible") canvas.style.visibility = m.on ? "visible" : "hidden";

@@ -111,6 +111,7 @@ import {
   createFormSwap,
   type FormMorph,
   type FormSwap,
+  type FormFiles,
 } from "./formMorph";
 import { makeWingRig, type WingRig } from "./wingRig";
 import {
@@ -787,6 +788,8 @@ export function mountBody(
     /** "body" frames all of her (the phone's touch view); the default frames head and shoulders. */
     /** "half" is mid-thigh up, face in the upper third: a phone, where a whole small figure hides her face. */
     readonly framing?: "bust" | "body" | "half";
+    /** Holds one shot of where she stands while she changes form or stands as another (a phone); a desk window sizes itself. */
+    readonly formShot?: boolean;
     /** Each time she comes to rest after moving: what her body is doing now (proprioception), for the layer to keep. */
     readonly onSettle?: (state: BodyState) => void;
     /**
@@ -892,12 +895,13 @@ export function mountBody(
   let vrm: VRM | null = null;
   // her cartoon's skin fetched while her model still loads (preloadMorph), taken once by the next morph that wants it
   const cartoonSkins = new Map<string, ReturnType<typeof loadCartoonSkin>>();
-  const skinKey = (base: string, spec: CartoonSpec, hands: CartoonHandsMode) =>
-    `${base}/${spec.id}/${hands}`;
+  const skinKey = (base: FormFiles, spec: CartoonSpec, hands: CartoonHandsMode) =>
+    `${typeof base === "string" ? base : "bundled"}/${spec.id}/${hands}`;
   // her shapeshift to and from her cartoon (formMorph.ts): built on first use, for the model then worn
   let morph: {
     readonly of: VRM;
-    readonly base: string;
+    /** Its skin (skinKey): another cartoon, or the same one's other hands, builds anew. */
+    readonly key: string;
     readonly player: FormMorph;
     readonly hands: CartoonHandsMode;
     done: (() => void) | null;
@@ -2358,10 +2362,24 @@ export function mountBody(
 
   // where the camera aims and how far back it stands; eased so a posture change glides rather than cuts
   let camAim = { x: 0, y: 0, dist: 0 };
+  // while she changes form or stands as her cartoon or animal: one still shot of where she stands, all of her height and
+  // a cartoon's width, so no part of the change leaves the screen and the camera never chases her shrinking body
+  let formView: { x: number; y: number; dist: number } | null = null;
+  const formAim = () => {
+    const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const top = headY + 0.3;
+    const bottom = top - (top + 0.1) / (1 - insetBottom);
+    return {
+      x: worldOf("hips")?.x ?? 0,
+      y: (top + bottom) / 2,
+      dist: Math.max((top - bottom) / 2 / v, 0.5 / (v * camera.aspect)) + 0.3,
+    };
+  };
   const placeCamera = (f: number) => {
     if (cameraHeld || (shared !== undefined && !shared.stage.leads(shared.id))) return false;
     let want: { x: number; y: number; dist: number };
-    if (framing === "body" || shared !== undefined) {
+    if (formView !== null && shared === undefined) want = formView;
+    else if (framing === "body" || shared !== undefined) {
       // all of her (all of them on a shared stage), whatever the posture: fit the joints (plus head room) into view
       const pts =
         shared !== undefined
@@ -2783,7 +2801,8 @@ export function mountBody(
     parts = {};
     if (mirrored) flipVrm0(vrm);
     const f2 = 1 - Math.exp(-4 * delta);
-    if (settleBody(f2) || placeCamera(f2)) lastMove = now;
+    // standing as her cartoon her hidden feet are not grounded: their idle sway would keep asking for frames
+    if ((morph?.cartoon !== true && settleBody(f2)) || placeCamera(f2)) lastMove = now;
     if (drawHand(now)) lastMove = now;
     if (soft !== null && rig !== null) {
       const pos: Record<string, V3> = {};
@@ -4593,7 +4612,7 @@ export function mountBody(
       return true;
     },
     /** Starts loading her cartoon's skin before her model stands (2 Dec: loading it after held her change 2.5 s). */
-    preloadMorph: (base: string, spec: CartoonSpec, hands: CartoonHandsMode = "floating") => {
+    preloadMorph: (base: FormFiles, spec: CartoonSpec, hands: CartoonHandsMode = "floating") => {
       const key = skinKey(base, spec, hands);
       if (cartoonSkins.has(key)) return;
       const loading = loadCartoonSkin(base, spec, hands);
@@ -4604,7 +4623,7 @@ export function mountBody(
       dir: MorphDir,
       look: MorphLook,
       cartoon: {
-        readonly base: string;
+        readonly base: FormFiles;
         readonly spec: CartoonSpec;
         readonly hands?: CartoonHandsMode;
         readonly instant?: boolean;
@@ -4613,13 +4632,8 @@ export function mountBody(
       const her = vrm;
       if (her === null) return;
       const hands = cartoon.hands ?? "floating";
-      if (
-        morph === null ||
-        morph.of !== her ||
-        morph.base !== cartoon.base ||
-        morph.hands !== hands
-      ) {
-        const key = skinKey(cartoon.base, cartoon.spec, hands);
+      const key = skinKey(cartoon.base, cartoon.spec, hands);
+      if (morph === null || morph.of !== her || morph.key !== key) {
         const early = cartoonSkins.get(key);
         cartoonSkins.delete(key);
         const skin = await (early ?? loadCartoonSkin(cartoon.base, cartoon.spec, hands));
@@ -4627,7 +4641,7 @@ export function mountBody(
         morph?.player.dispose();
         morph = {
           of: her,
-          base: cartoon.base,
+          key,
           hands,
           player: createFormMorph(root, skin, prepareBody(her.scene, skin.plain), her.scene),
           done: null,
@@ -4639,17 +4653,19 @@ export function mountBody(
       m.cartoon = false;
       // the cartoon stands where she stands, facing the way she faces (less the VRM 0 half turn in baseYaw)
       root.updateMatrixWorld(true);
-      m.player.start(
-        dir,
-        look,
-        root.matrixWorld
-          .clone()
-          .multiply(new THREE.Matrix4().makeRotationY(her.scene.rotation.y - baseYaw)),
-        cartoon.instant === true,
-      );
+      const loaf = root.matrixWorld
+        .clone()
+        .multiply(new THREE.Matrix4().makeRotationY(her.scene.rotation.y - baseYaw));
+      if (options.formShot === true) formView ??= formAim();
+      // landing at once (the first form a page stands in): the camera is there at once too
+      if (formView !== null && cartoon.instant === true) camAim = formView;
+      m.player.start(dir, look, loaf, cartoon.instant === true);
       await new Promise<void>((done) => {
         m.done = () => {
           m.cartoon = dir === "out";
+          // back in her body: the camera eases back to her own framing
+          if (dir === "in" && beast?.on !== true) formView = null;
+          lastMove = performance.now();
           done();
         };
         invalidate();
@@ -4665,7 +4681,7 @@ export function mountBody(
       to: "animal" | "body",
       look: MorphLook,
       opts: {
-        readonly base: string;
+        readonly base: FormFiles;
         readonly spec: CartoonSpec;
         readonly animal: {
           readonly url: string;
@@ -4736,12 +4752,16 @@ export function mountBody(
       b.done?.();
       b.life = null;
       b.on = false;
+      if (options.formShot === true) formView ??= formAim();
       b.swap.start(to === "animal" ? "second" : "first", look);
       await new Promise<void>((done) => {
         b.done = () => {
           b.on = to === "animal";
           // arrived: the owl flies a few beats and lands, another animal plays its clip a while, then both hold still
           if (b.on) b.life = { start: performance.now(), until: b.wings ? 5 : b.mixer ? 3 : 0 };
+          // back in her body: the camera eases back to her own framing
+          if (!b.on && morph?.cartoon !== true) formView = null;
+          lastMove = performance.now();
           done();
         };
         invalidate();

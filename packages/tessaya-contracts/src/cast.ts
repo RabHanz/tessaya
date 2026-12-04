@@ -43,8 +43,11 @@ export const CastBody = Schema.Struct({
   why: Schema.Literals(["visit", "stay", "follows", "home", "lead"]),
   /** Everyone on it now, the worn one first. */
   on: Schema.Array(Schema.String),
-  /** The form she takes here: her cartoon, a human (VRM) body, or Tumble's own (absent from an older server). */
-  form: Schema.optionalKey(TessayaBodyForm),
+  /**
+   * The form she takes here (TessayaBodyForm; absent from an older server). Any string, so a client that predates a
+   * form still reads the whole Cast: tessaya-shared `knownForm` treats one it doesn't know as not drawable there.
+   */
+  form: Schema.optionalKey(Schema.String),
   /** Whose mood it shows: the device's owner (a body asks TessayaMood with this and `wearing`). */
   facing: Schema.NullOr(Schema.String),
   /** A desk body as its desktop last reported it: on screen or hidden, and on which screen. */

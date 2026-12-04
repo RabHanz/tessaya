@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  formSteps,
+  formsOf,
   MORPH,
   morphAt,
   morphSeconds,
@@ -108,5 +110,26 @@ describe("formMorph clock", () => {
     expect(riseAt(0.3).colour).toBe(0);
     expect(riseAt(riseSeconds())).toMatchObject({ grow: 1, colour: 1, done: true });
     expect(riseSeconds()).toBeLessThanOrEqual(0.8);
+  });
+});
+
+describe("form route", () => {
+  it("changes between any two forms through her body, and not at all to the same one", () => {
+    expect(formSteps("cartoon", "animal")).toEqual([
+      { kind: "morph", dir: "in" },
+      { kind: "shift", to: "animal" },
+    ]);
+    expect(formSteps("animal", "cartoon")).toEqual([
+      { kind: "shift", to: "body" },
+      { kind: "morph", dir: "out" },
+    ]);
+    expect(formSteps("human", "animal")).toEqual([{ kind: "shift", to: "animal" }]);
+    expect(formSteps("cartoon", "human")).toEqual([{ kind: "morph", dir: "in" }]);
+    expect(formSteps("animal", "animal")).toEqual([]);
+  });
+
+  it("gives every persona a cartoon and an animal, the lead's for one it does not know", () => {
+    expect(formsOf("freya")).toEqual({ cartoon: "felt", animal: "cat" });
+    expect(formsOf("someone-new")).toEqual(formsOf("tessaya"));
   });
 });

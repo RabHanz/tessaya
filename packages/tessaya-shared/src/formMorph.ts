@@ -191,3 +191,46 @@ export function owlAt(u: number, span: number) {
   const crouch = u < LIFT + 0.15 ? Math.sin(Math.PI * Math.min(1, u / (LIFT + 0.15))) : 0;
   return { phase, glide: gl, air, crouch, done: u >= span };
 }
+
+/** The forms a body renderer draws and changes between (Tumble is a Tessel's own, drawn by no renderer). */
+export type DrawnForm = "cartoon" | "human" | "animal";
+
+/** One change in a form-to-form route: her cartoon <-> her body (`morph`), or her body <-> her animal (`shift`). */
+export type FormStep =
+  | { readonly kind: "morph"; readonly dir: MorphDir }
+  | { readonly kind: "shift"; readonly to: "animal" | "body" };
+
+/** The changes from one form to another, always through her body (cartoon -> body -> animal and back). */
+export function formSteps(from: DrawnForm, to: DrawnForm): ReadonlyArray<FormStep> {
+  if (from === to) return [];
+  const toBody: ReadonlyArray<FormStep> =
+    from === "cartoon"
+      ? [{ kind: "morph", dir: "in" }]
+      : from === "animal"
+        ? [{ kind: "shift", to: "body" }]
+        : [];
+  const fromBody: ReadonlyArray<FormStep> =
+    to === "cartoon"
+      ? [{ kind: "morph", dir: "out" }]
+      : to === "animal"
+        ? [{ kind: "shift", to: "animal" }]
+        : [];
+  return [...toBody, ...fromBody];
+}
+
+/**
+ * Each persona's cartoon and animal (Library film-shapeshift-morph-live), by persona id; the lead's for anyone else.
+ * Every renderer reads this one list; which of their files ship with the public renderer is apps/web/src/body/forms.ts.
+ */
+export const PERSONA_FORMS: Readonly<
+  Record<string, { readonly cartoon: string; readonly animal: string }>
+> = {
+  tessaya: { cartoon: "tessaya", animal: "fox" },
+  selvedge: { cartoon: "tessaya", animal: "fox" },
+  freya: { cartoon: "felt", animal: "cat" },
+  alfred: { cartoon: "tweed", animal: "dog" },
+  sebastian: { cartoon: "spool", animal: "owl" },
+  onyx: { cartoon: "pebble", animal: "wolf" },
+};
+export const formsOf = (persona: string | null | undefined) =>
+  PERSONA_FORMS[persona ?? ""] ?? PERSONA_FORMS["tessaya"]!;

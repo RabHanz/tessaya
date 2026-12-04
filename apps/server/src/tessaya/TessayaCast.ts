@@ -15,6 +15,8 @@ import {
   type Visit,
   visitLive,
   wearing,
+  BODY_FORM_ITEM,
+  knownForm,
 } from "@t3tools/tessaya-shared/cast";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -149,6 +151,7 @@ export const castOp = (input: CastToolInput, body: string | undefined): CastCall
 const FORM_WORDS: Readonly<Record<TessayaBodyForm, string>> = {
   cartoon: "cartoon form",
   human: "full body",
+  animal: "animal form",
   tumble: "Tumble form",
 };
 
@@ -441,6 +444,20 @@ const make = Effect.gen(function* () {
               ? "Only a Tessel can take Tumble's form."
               : `${body!.name} is a Tessel: its form is Tumble's own.`,
           );
+        // the desk draws her animal only inside a layer's own window, so its everyday body says so rather than ignore it
+        if (body!.kind === "desktop" && input.form === "animal")
+          return yield* Effect.fail(
+            `${body!.name} shows her cartoon or her full body; her animal is on the phone for now.`,
+          );
+        // a form beyond cartoon and body only for a vessel that says it draws it (its `body.form` item): an older app
+        // can't read or draw it, so she says it needs the update rather than leave it blank
+        if (input.form === "animal" && body!.kind !== "desktop") {
+          const d = (yield* registry.list).find((x) => x.deviceId === body!.id);
+          if (d?.items.find((i) => i.id === BODY_FORM_ITEM)?.values?.includes("animal") !== true)
+            return yield* Effect.fail(
+              `${body!.name} needs the newer Tessaya app before she can take her animal form there.`,
+            );
+        }
         if (body!.kind !== "desktop") yield* setRule(body!.id, { form: input.form });
         // the desktop's own setting: a character he picked stays, unless it was her full body
         else if (input.form === "human" || body!.form === "human")
@@ -566,7 +583,7 @@ const make = Effect.gen(function* () {
         here.find((d) => d.id === vessel) ??
         (vessel === "desktop" ? here.find((d) => d.seenAt === undefined) : undefined);
       const b = desk ?? (yield* view).bodies.find((x) => x.id === vessel);
-      return b?.form ?? "cartoon";
+      return knownForm(b?.form) ?? "cartoon";
     }),
     call: Effect.fn("TessayaCast.oneCall")(function* (
       input: CastCallInput,
