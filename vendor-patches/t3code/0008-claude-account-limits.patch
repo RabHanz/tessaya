@@ -39,7 +39,7 @@ index 2513d3e8484ebc7ef04075115f3c6c0df989a635..321fd5923aa9a925fbb4c6578a5e3333
                  <Button
                    size="sm"
 diff --git a/apps/web/src/components/chat/ThreadDetailsUsage.tsx b/apps/web/src/components/chat/ThreadDetailsUsage.tsx
-index 8d702d2654a96c9c858575d93ce35b317f624871..a4874c68782242a55a3315f0c67464e36854db17 100644
+index 8d702d2654a96c9c858575d93ce35b317f624871..5a34fe7d928bd09bd8e6756b8a6f915eed24799e 100644
 --- a/apps/web/src/components/chat/ThreadDetailsUsage.tsx
 +++ b/apps/web/src/components/chat/ThreadDetailsUsage.tsx
 @@ -1,3 +1,4 @@
@@ -64,13 +64,13 @@ index 8d702d2654a96c9c858575d93ce35b317f624871..a4874c68782242a55a3315f0c67464e3
 +    <>
 +      {absentSessionWindow(limits.windows) ? (
 +        <UsageRow
-+          label={gt("Session")}
++          label={gt`Session`}
 +          fill={null}
 +          tone={null}
 +          value={NOT_APPLICABLE}
 +          muted
 +          tooltip={
-+            <span className="text-foreground">{gt("This account has no session limit.")}</span>
++            <span className="text-foreground">{gt`This account has no session limit.`}</span>
 +          }
 +        />
 +      ) : null}

@@ -34,6 +34,10 @@ const cli = (
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(900_000_003),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited" as const,
+          code: ChildProcessSpawner.ExitCode(code),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -141,6 +145,10 @@ it.effect(
           ChildProcessSpawner.makeHandle({
             pid: ChildProcessSpawner.ProcessId(900_000_004),
             exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(calls === 1 ? 1 : 0)),
+            exitStatus: Effect.succeed({
+              _tag: "Exited" as const,
+              code: ChildProcessSpawner.ExitCode(calls === 1 ? 1 : 0),
+            }),
             isRunning: Effect.succeed(false),
             kill: () => Effect.void,
             unref: Effect.succeed(Effect.void),

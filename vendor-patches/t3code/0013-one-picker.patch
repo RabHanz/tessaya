@@ -3,7 +3,7 @@ Usage details (ComposerPickerFooter children, onUsageLimitsCommand), and on mobi
 provider with account rows (BatonAccountRow), the session's real effort, and the header's limit chip.
 
 diff --git a/apps/mobile/src/features/threads/ThreadComposer.tsx b/apps/mobile/src/features/threads/ThreadComposer.tsx
-index 6f2bc47a16e928cd4e7eaa0fb00e280fa74b4446..1c67b60a4d7b2143b4ba87d684024d62414e19ec 100644
+index 6f2bc47a16e928cd4e7eaa0fb00e280fa74b4446..fcdaa39615edd44871dabf11dfcea664cdca8d0d 100644
 --- a/apps/mobile/src/features/threads/ThreadComposer.tsx
 +++ b/apps/mobile/src/features/threads/ThreadComposer.tsx
 @@ -30,7 +30,7 @@ import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/n
@@ -50,7 +50,21 @@ index 6f2bc47a16e928cd4e7eaa0fb00e280fa74b4446..1c67b60a4d7b2143b4ba87d684024d62
    const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
    const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
    const [compactRowWidth, setCompactRowWidth] = useState(0);
-@@ -645,6 +647,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
+@@ -492,12 +494,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
+   );
+   const showsCompactDictation = isVoiceInputPresented;
+   const isToolbarVisible = isVoiceInputPresented;
+-  const {
+-    startRef: dictationStartRef,
+-    finishRef: dictationFinishRef,
+-    focusStart,
+-    focusFinish,
+-  } = useDictationAccessibilityFocus();
++  const { startRef: dictationStartRef, focusStart, focusFinish } = useDictationAccessibilityFocus();
+   const hasEditingAttachments =
+     queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingNativeImageCount > 0;
+   const attachmentBlockReason = composerAttachmentUploadBlockReason(
+@@ -645,6 +642,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
    const openSettings = () => {
      settingsSheetPresentation.open();
    };
@@ -58,7 +72,7 @@ index 6f2bc47a16e928cd4e7eaa0fb00e280fa74b4446..1c67b60a4d7b2143b4ba87d684024d62
  
    useFocusEffect(() => {
      if (!settingsRoutePresentedRef.current) {
-@@ -1128,29 +1131,30 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
+@@ -1128,29 +1126,30 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                  paddingTop={0}
                  style={{ gap: 0 }}
                >
@@ -71,17 +85,17 @@ index 6f2bc47a16e928cd4e7eaa0fb00e280fa74b4446..1c67b60a4d7b2143b4ba87d684024d62
 +                  tokens={pillLook.tokens}
 +                  dark={dark}
 +                  levels={voiceInput.audioLevels}
-+                  label={voicePresentation.statusLabel ?? gt("Dictation")}
++                  label={voicePresentation.statusLabel ?? gt`Dictation`}
 +                  ear={
 +                    voiceInput.ear === "tessaya"
 +                      ? "Tessaya"
 +                      : voiceInput.ear === "environment"
-+                        ? gt("Your server")
++                        ? gt`Your server`
 +                        : voiceInput.ear === "cloud"
-+                          ? gt("Cloud")
++                          ? gt`Cloud`
 +                          : Platform.OS === "ios"
 +                            ? "Apple Speech"
-+                            : gt("This phone")
++                            : gt`This phone`
 +                  }
 +                  confirmable={voicePresentation.confirmationEnabled}
                    onCancel={voiceInput.cancel}
@@ -389,7 +403,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
        runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
        onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77f9494920 100644
+index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399bb615b53 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
 @@ -162,6 +162,15 @@ import { useDictationShortcut } from "../../speech/useDictationShortcut";
@@ -417,7 +431,16 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
      multipleModelSelections: ReadonlyArray<ModelSelection> | null;
      providerAvailable: boolean;
      selectedProvider: ProviderDriverKind;
-@@ -466,7 +477,10 @@ export interface ChatComposerProps {
+@@ -431,6 +442,8 @@ export interface ChatComposerProps {
+   activeThread: Thread | undefined;
+   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
+   readPromptHistory: () => ComposerPromptHistory;
++  /** Tessaya: the last assistant reply, read as a dictation starts. */
++  readReplyingTo: () => string | undefined;
+   forceExpandedOnMobile: boolean;
+   projectSelectionRequired: boolean;
+ 
+@@ -466,7 +479,10 @@ export interface ChatComposerProps {
    runtimeMode: RuntimeMode;
    defaultRuntimeMode?: RuntimeMode;
  
@@ -428,7 +451,15 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
    providerStatuses: ServerProvider[];
    providerCatalogKnown: boolean;
    activeProjectDefaultModelSelection: ModelSelection | null | undefined;
-@@ -606,6 +620,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -587,6 +603,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+     activeThread,
+     activeThreadRuns,
+     readPromptHistory,
++    readReplyingTo,
+     forceExpandedOnMobile,
+     projectSelectionRequired,
+     phase,
+@@ -606,6 +623,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      respondingRequestIds,
      runtimeMode,
      lockedProvider,
@@ -436,7 +467,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
      providerStatuses,
      providerCatalogKnown,
      activeProjectDefaultModelSelection,
-@@ -1013,6 +1028,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1013,6 +1031,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      supportsAttachmentUploads,
    ]);
  
@@ -452,7 +483,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
    const {
      providerInstanceEntries,
      selectedProviderEntry,
-@@ -1033,19 +1057,42 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1033,19 +1060,42 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      projectModelSelection: activeProjectDefaultModelSelection,
      promptInjectionState: getComposerPromptInjectionState(prompt),
      threadStarted: threadHasStarted(activeThread),
@@ -497,7 +528,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
    const providerSetupInstanceId = noProviderAvailable
      ? (unavailableProviderInstanceId ??
        (lockedProvider === null
-@@ -1097,7 +1144,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1097,7 +1147,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        ? attachmentBlockReason
        : (attachmentBlockReason ??
          runtimeModeCeilingDenial ??
@@ -508,7 +539,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
    const isSendDisabled = sendDisabledReason !== null;
    const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
    const selectedProviderSkills = selectedProviderStatus
-@@ -2048,6 +2097,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2048,6 +2100,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      isComposerApprovalState ||
      activePendingIsResponding ||
      activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
@@ -536,7 +567,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
    const speechInput = useEnvironmentSpeechInput({
      environmentId,
      projectId: activeProjectId,
-@@ -2077,28 +2147,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2077,28 +2150,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                    params: buildThreadRouteParams(routeThreadRef),
                  })),
          },
@@ -571,10 +602,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..5550c7694c5b5fa2a072794739c74b77
 +    rootRef: composerFormRef,
 +    disabled: dictationDisabled,
 +    // Read as a dictation starts, never per render: the timeline changes on every streamed delta.
-+    replyingTo: () =>
-+      promptHistoryEntries
-+        .flatMap((entry) => (entry.kind === "message" ? [entry.message] : []))
-+        .findLast((message) => message.role === "assistant")?.text,
++    replyingTo: readReplyingTo,
 +  });
 +  const pillLook = useComposerPillLook(environmentId);
    const { blocksSubmission: voiceInputActive, submitAfterDictation } = speechInput;
@@ -906,7 +934,7 @@ index ad6fd2877e0c0ff41178d6228077ce9e2b4d7057..72640e2a96b8a3c69dbd60b2c75ab45c
          padding="none"
          touchBackdrop
 diff --git a/apps/web/src/components/chat/useComposerMenuItems.ts b/apps/web/src/components/chat/useComposerMenuItems.ts
-index a72791991d13e1005a38fbea09ec5fb320ae9fbf..2bd593ebbcdc6d68d0587c2a7aa22d3db6a4c8ee 100644
+index a72791991d13e1005a38fbea09ec5fb320ae9fbf..dbbeac2eba4d3da8f3c7146c63cd9a9ecd6c9fc1 100644
 --- a/apps/web/src/components/chat/useComposerMenuItems.ts
 +++ b/apps/web/src/components/chat/useComposerMenuItems.ts
 @@ -273,6 +273,13 @@ export function useComposerMenuItems({
@@ -918,7 +946,7 @@ index a72791991d13e1005a38fbea09ec5fb320ae9fbf..2bd593ebbcdc6d68d0587c2a7aa22d3d
 +          type: "slash-command",
 +          command: "personas",
 +          label: "/personas",
-+          description: gt("Make a persona, or talk to several as a group"),
++          description: gt`Make a persona, or talk to several as a group`,
 +        },
          ...(sideChatAvailable
            ? ([

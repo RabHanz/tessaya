@@ -53,7 +53,7 @@ index 5c971a1856942b63bd5a9e8f2169f51ab9f99a0d..44573be1c9869aef06876b6612bf54f6
  
  export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 0f7c0e05a8871b3775785e70f7ae5bf9b37c0b12..1ba39172987f1adfa3f8e7521f362cc35dec8df4 100644
+index 0f7c0e05a8871b3775785e70f7ae5bf9b37c0b12..06ddcd4812423c8c6f9d94479e13dc48b548eb17 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
 +++ b/apps/web/src/components/settings/SettingsPanels.tsx
 @@ -1471,6 +1471,10 @@ export function ChatSettingsPanel() {
@@ -61,13 +61,13 @@ index 0f7c0e05a8871b3775785e70f7ae5bf9b37c0b12..1ba39172987f1adfa3f8e7521f362cc3
          <ScreenReaderWindowTitleRow />
        </SettingsSection>
 +
-+      <SettingsSection id="presenting" title={gt("Presenting")}>
++      <SettingsSection id="presenting" title={gt`Presenting`}>
 +        <StageModeRow />
 +      </SettingsSection>
      </SettingsPageContainer>
    );
  }
-@@ -1623,6 +1627,28 @@ function ScreenReaderWindowTitleRow() {
+@@ -1623,6 +1627,26 @@ function ScreenReaderWindowTitleRow() {
    );
  }
  
@@ -79,14 +79,12 @@ index 0f7c0e05a8871b3775785e70f7ae5bf9b37c0b12..1ba39172987f1adfa3f8e7521f362cc3
 +  return (
 +    <SettingsRow
 +      {...setting("stage-mode")}
-+      description={gt(
-+        "Covers this window with a plain screen and silences notifications, so no thread, project or message shows while you present. Leave it from the screen itself.",
-+      )}
++      description={gt`Covers this window with a plain screen and silences notifications, so no thread, project or message shows while you present. Leave it from the screen itself.`}
 +      control={
 +        <Switch
 +          checked={settings.stageMode}
 +          onCheckedChange={(checked) => updateSettings({ stageMode: checked })}
-+          aria-label={gt("Stage mode")}
++          aria-label={gt`Stage mode`}
 +        />
 +      }
 +    />

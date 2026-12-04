@@ -50,7 +50,7 @@ export function TessayaDoorName({
     void setName({ environmentId, input: { environmentId: machineId, name } }).then((result) => {
       setBusy(false);
       if (result._tag !== "Success")
-        return toastManager.add({ type: "error", title: gt("Could not change the public name") });
+        return toastManager.add({ type: "error", title: gt`Could not change the public name` });
       if (result.value.error !== null)
         return toastManager.add({ type: "error", title: m(ERRORS[result.value.error]) });
       setSaved(result.value.names);
@@ -59,13 +59,13 @@ export function TessayaDoorName({
   };
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
-      <span>{gt("Public name")}</span>
+      <span>{gt`Public name`}</span>
       <Input
-        aria-label={gt("Public name")}
+        aria-label={gt`Public name`}
         className="h-7 w-28"
         value={value}
         disabled={!canName || busy}
-        placeholder={gt("none", { $context: "no public name set" })}
+        placeholder={gt`none`}
         onChange={(event) => setDraft(event.target.value)}
       />
       <span className="truncate">.{door.domain}</span>
@@ -76,9 +76,7 @@ export function TessayaDoorName({
           disabled={busy}
           onClick={() => save(value.trim() || null)}
         >
-          {value.trim() === ""
-            ? gt("Remove", { $context: "verb, takes the machine off the door" })
-            : gt("Save", { $context: "verb" })}
+          {value.trim() === "" ? gt`Remove` : gt`Save`}
         </Button>
       ) : null}
     </div>

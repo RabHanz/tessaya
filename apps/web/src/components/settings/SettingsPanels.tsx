@@ -1472,7 +1472,7 @@ export function ChatSettingsPanel() {
         <ScreenReaderWindowTitleRow />
       </SettingsSection>
 
-      <SettingsSection id="presenting" title={gt("Presenting")}>
+      <SettingsSection id="presenting" title={gt`Presenting`}>
         <StageModeRow />
       </SettingsSection>
     </SettingsPageContainer>
@@ -1635,14 +1635,12 @@ function StageModeRow() {
   return (
     <SettingsRow
       {...setting("stage-mode")}
-      description={gt(
-        "Covers this window with a plain screen and silences notifications, so no thread, project or message shows while you present. Leave it from the screen itself.",
-      )}
+      description={gt`Covers this window with a plain screen and silences notifications, so no thread, project or message shows while you present. Leave it from the screen itself.`}
       control={
         <Switch
           checked={settings.stageMode}
           onCheckedChange={(checked) => updateSettings({ stageMode: checked })}
-          aria-label={gt("Stage mode")}
+          aria-label={gt`Stage mode`}
         />
       }
     />

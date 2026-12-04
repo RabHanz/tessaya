@@ -442,6 +442,8 @@ export interface ChatComposerProps {
   activeThread: Thread | undefined;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
   readPromptHistory: () => ComposerPromptHistory;
+  /** Tessaya: the last assistant reply, read as a dictation starts. */
+  readReplyingTo: () => string | undefined;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
 
@@ -601,6 +603,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThread,
     activeThreadRuns,
     readPromptHistory,
+    readReplyingTo,
     forceExpandedOnMobile,
     projectSelectionRequired,
     phase,
@@ -2157,10 +2160,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     rootRef: composerFormRef,
     disabled: dictationDisabled,
     // Read as a dictation starts, never per render: the timeline changes on every streamed delta.
-    replyingTo: () =>
-      promptHistoryEntries
-        .flatMap((entry) => (entry.kind === "message" ? [entry.message] : []))
-        .findLast((message) => message.role === "assistant")?.text,
+    replyingTo: readReplyingTo,
   });
   const pillLook = useComposerPillLook(environmentId);
   const { blocksSubmission: voiceInputActive, submitAfterDictation } = speechInput;

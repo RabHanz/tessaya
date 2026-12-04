@@ -21,7 +21,7 @@ index 4a312dc39c4a6fc5b1e4576895f99391b3086dc6..5235b2d4dd9ec0443d8badd519b26964
    }, [keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
  
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 135ae7ab4483a2717b9de06f80e5dace9313d879..5e6318608a6fa7f07ee6b1f8ff942185eecce0fd 100644
+index 135ae7ab4483a2717b9de06f80e5dace9313d879..16333de66e101b0f3ef3d0ae95f890cc80700de3 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -67,6 +67,7 @@ import {
@@ -105,7 +105,7 @@ index 135ae7ab4483a2717b9de06f80e5dace9313d879..5e6318608a6fa7f07ee6b1f8ff942185
 +      "privacy",
 +      "hide threads",
 +    ],
-+    title: gt("Start stage mode"),
++    title: gt`Start stage mode`,
 +    icon: <PresentationIcon className={ITEM_ICON_CLASS} />,
 +    shortcutCommand: "stageMode.toggle",
 +    run: () => updateClientSettings({ stageMode: true }),

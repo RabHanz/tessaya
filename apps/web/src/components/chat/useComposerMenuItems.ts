@@ -278,7 +278,7 @@ export function useComposerMenuItems({
           type: "slash-command",
           command: "personas",
           label: "/personas",
-          description: gt("Make a persona, or talk to several as a group"),
+          description: gt`Make a persona, or talk to several as a group`,
         },
         ...(sideChatAvailable
           ? ([

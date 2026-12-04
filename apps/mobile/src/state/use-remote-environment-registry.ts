@@ -219,10 +219,7 @@ export function useRemoteConnections() {
       Dialog.alert(
         m(msg("Sign this phone out?")),
         m(
-          msg(
-            "Sign this phone out of every machine in your household, or forget only {name} on this phone.",
-            { name: environment.environmentLabel },
-          ),
+          msg`Sign this phone out of every machine in your household, or forget only ${{ name: environment.environmentLabel }} on this phone.`,
         ),
         [
           { text: m(msg("Cancel")), style: "cancel" },

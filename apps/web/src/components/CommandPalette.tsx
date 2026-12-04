@@ -1896,7 +1896,7 @@ function OpenCommandPaletteDialog(props: {
       "privacy",
       "hide threads",
     ],
-    title: gt("Start stage mode"),
+    title: gt`Start stage mode`,
     icon: <PresentationIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "stageMode.toggle",
     run: () => updateClientSettings({ stageMode: true }),

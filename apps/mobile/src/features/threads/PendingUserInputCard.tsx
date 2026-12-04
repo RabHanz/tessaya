@@ -89,7 +89,7 @@ function QuestionDetails(props: { readonly details: string }) {
         onPress={() => setOpen(!open)}
       >
         <Text className="text-xs text-foreground-muted">
-          {open ? gt("Hide details") : gt("Details")}
+          {open ? gt`Hide details` : gt`Details`}
         </Text>
       </Pressable>
       {open ? (
