@@ -696,7 +696,7 @@ index 86a4f002529b476eacdd4315c82fbc37b69de4a8..5b58108f530e7d20caf6297857f517e0
 +  }
 +});
 diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
-index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..7baa60064c5618bca76bc0d035b7857c08e03705 100644
+index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..26fd6860af38ece6f7c50faad0770ae9497dca66 100644
 --- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 +++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 @@ -24,8 +24,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
@@ -833,11 +833,11 @@ index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..7baa60064c5618bca76bc0d035b7857c
                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
 -                  : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
 +                  : morePairingUrls.length > 0
-+                    ? gt("This code also adds {hosts}.", {
++                    ? gt`This code also adds ${{
 +                        hosts: morePairingUrls
 +                          .map((url) => parsePairingUrl(url).host.replace(/^https?:\/\//, ""))
 +                          .join(", "),
-+                      })
++                      }}.`
 +                    : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
              </Text>
            </View>

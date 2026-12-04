@@ -41,7 +41,7 @@ export function buildHomeListFilterMenuItems(
     readonly selectedProjectKey: string | null;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
-    readonly liveOnly: boolean;
+    readonly liveOnly?: boolean;
   },
   resolve: MessageResolver = m,
 ): AppBarMenuItem[] {

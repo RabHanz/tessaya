@@ -167,7 +167,7 @@ index 9aa12ba987e5f7eae98ec7770f810119f84ad55d..d2b9ed0c97814510948b17fdf5bcbb39
    "checkmark.circle": IconCircleCheck,
    "checkmark.circle.fill": IconCircleCheck,
 diff --git a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
-index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..813280589c65ee4d55244c2f31a93f604d5b149e 100644
+index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad78b4b28c6 100644
 --- a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
 @@ -20,7 +20,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
@@ -209,18 +209,16 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..813280589c65ee4d55244c2f31a93f60
 +    [
 +      // her, his work and this phone; then how the phone connects, and the rest
 +      ...indexSections.slice(0, 3),
-+      { title: gt("Connections"), rows: props.connections },
++      { title: gt`Connections`, rows: props.connections },
 +      ...indexSections.slice(3),
 +    ],
      query,
      m,
    );
-@@ -244,7 +251,11 @@ function useSettingsIndexSections(): SettingsListSection[] {
-           representative: scopedProjectMembers[0]!,
+@@ -245,6 +252,10 @@ function useSettingsIndexSections(): SettingsListSection[] {
            members: scopedProjectMembers,
          })
--      : (selectedProject?.label ?? gt`Unavailable project`);
-+      : (selectedProject?.label ?? gt("Unavailable project"));
+       : (selectedProject?.label ?? gt`Unavailable project`);
 +  const overflowRows = useOverflowRows();
 +  const sleeve = useSleeve();
 +  const sleeveSet = useSleeveSettings();
@@ -236,7 +234,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..813280589c65ee4d55244c2f31a93f60
 +  // More, in three groups (phone redesign v2): her, his work, this phone. Personas and the house have their own tabs.
    return [
      {
-+      title: gt("Her"),
++      title: gt`Her`,
        rows: [
 -        page("SettingsOrganization", "gearshape", gt`General`),
 -        page("SettingsAppearance", "paintbrush", gt`Appearance`),
@@ -247,9 +245,9 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..813280589c65ee4d55244c2f31a93f60
 -          : []),
 -        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
 -        page("SettingsVoice", "mic", gt`Voice`),
-+        serverPage("SettingsUpcoming", "timer", gt("Coming up")),
-+        serverPage("SettingsForgotten", "arrow.uturn.backward", gt("Memories")),
-+        serverPage("SettingsMood", "face.smiling", gt("Her mood")),
++        serverPage("SettingsUpcoming", "timer", gt`Coming up`),
++        serverPage("SettingsForgotten", "arrow.uturn.backward", gt`Memories`),
++        serverPage("SettingsMood", "face.smiling", gt`Her mood`),
 +        // only where his server has a private layer; it opens over everything, after Face ID or his PIN
 +        ...(layerKnown === false || layerKnown === null
 +          ? []
@@ -257,62 +255,57 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..813280589c65ee4d55244c2f31a93f60
 +              {
 +                id: "private",
 +                icon: "eye.slash" as const,
-+                label: gt("Private"),
-+                value: gt("Locked"),
++                label: gt`Private`,
++                value: gt`Locked`,
 +                onPress: () => setPrivateShown(true),
 +              },
 +            ]),
-+        serverPage("SettingsPulse", "bolt.circle", gt("Pulse")),
-+        serverPage("SettingsTeam", "person.2", gt("Team")),
-+        serverPage("SettingsCast", "person.crop.circle", gt("Cast")),
++        serverPage("SettingsPulse", "bolt.circle", gt`Pulse`),
++        serverPage("SettingsTeam", "person.2", gt`Team`),
++        serverPage("SettingsCast", "person.crop.circle", gt`Cast`),
        ],
      },
      {
 -      title: gt`Agents`,
--      rows: [
--        serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
--        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
--        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
++      title: gt`Your work`,
+       rows: [
++        ...overflowRows,
++        serverPage("SettingsActivity", "clock", gt`Activity`),
++        serverPage("SettingsBrainUsage", "chart.bar.xaxis", gt`Brain usage`),
+         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
+         serverPage("SettingsThreads", "text.bubble", gt`Threads`),
+         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
 -      ],
 -    },
 -    {
 -      title: gt`Code`,
-+      title: gt("Your work"),
-       rows: [
-+        ...overflowRows,
-+        serverPage("SettingsActivity", "clock", gt("Activity")),
-+        serverPage("SettingsBrainUsage", "chart.bar.xaxis", gt("Brain usage")),
-+        serverPage("SettingsProviderAccounts", "person.crop.circle", gt("Providers")),
-+        serverPage("SettingsThreads", "text.bubble", gt("Threads")),
-+        page("SettingsScheduledTasks", "clock", gt("Scheduled tasks")),
+-      rows: [
          page(
            "SettingsProjectOverview",
            "folder",
-@@ -293,6 +312,78 @@ function useSettingsIndexSections(): SettingsListSection[] {
+@@ -293,6 +312,74 @@ function useSettingsIndexSections(): SettingsListSection[] {
          serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
        ],
      },
 +    {
-+      title: gt("This phone"),
++      title: gt`This phone`,
 +      rows: [
-+        page("SettingsProfileLinks", "link", gt("Link my profiles")),
++        page("SettingsProfileLinks", "link", gt`Link my profiles`),
 +        {
 +          id: "sleeve",
 +          icon: "iphone",
-+          label: gt("Mode"),
-+          value: sleeve.sleeve ? gt("Sleeve: only her") : gt("Full"),
++          label: gt`Mode`,
++          value: sleeve.sleeve ? gt`Sleeve: only her` : gt`Full`,
 +          onPress: () =>
 +            Alert.alert(
-+              sleeve.sleeve ? gt("Give this phone back?") : gt("Make this phone her Sleeve?"),
++              sleeve.sleeve ? gt`Give this phone back?` : gt`Make this phone her Sleeve?`,
 +              sleeve.sleeve
-+                ? gt("It shows everything again: your work, her personas and every setting.")
-+                : gt(
-+                    "It shows only her, full screen. Hold the dot at the top, then Face ID or your PIN, to reach settings. You can also say “make this phone her sleeve” or “give me my phone back” on any device.",
-+                  ),
++                ? gt`It shows everything again: your work, her personas and every setting.`
++                : gt`It shows only her, full screen. Hold the dot at the top, then Face ID or your PIN, to reach settings. You can also say “make this phone her sleeve” or “give me my phone back” on any device.`,
 +              [
-+                { text: gt("Cancel"), style: "cancel" },
++                { text: gt`Cancel`, style: "cancel" },
 +                {
-+                  text: sleeve.sleeve ? gt("Give it back") : gt("Make it her Sleeve"),
++                  text: sleeve.sleeve ? gt`Give it back` : gt`Make it her Sleeve`,
 +                  onPress: () => {
 +                    // a new Sleeve covers the app at once, locked, as it will after every restart
 +                    if (!sleeve.sleeve) setSleeveUnlocked(false);
@@ -328,40 +321,38 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..813280589c65ee4d55244c2f31a93f60
 +              {
 +                id: "sleeve-awake",
 +                icon: "bolt.circle" as const,
-+                label: gt("Stay awake while charging"),
-+                value: sleeveSet.awake ? gt("On") : gt("Off"),
++                label: gt`Stay awake while charging`,
++                value: sleeveSet.awake ? gt`On` : gt`Off`,
 +                onPress: () => setSleeveSetting("awake", !sleeveSet.awake),
 +              },
 +              {
 +                id: "sleeve-quiet",
 +                icon: "bell.badge" as const,
-+                label: gt("Quiet notifications"),
-+                value: sleeveSet.quiet ? gt("On") : gt("Off"),
++                label: gt`Quiet notifications`,
++                value: sleeveSet.quiet ? gt`On` : gt`Off`,
 +                onPress: () => setSleeveSetting("quiet", !sleeveSet.quiet),
 +              },
 +              {
 +                id: "sleeve-who",
 +                icon: "person.crop.circle" as const,
-+                label: gt("Who she is here"),
++                label: gt`Who she is here`,
 +                onPress: () =>
 +                  Alert.alert(
-+                    gt("Who she is here"),
-+                    gt(
-+                      "Say “be Alfred on my phone”, or any persona, on any device. You can also pick one in Talk.",
-+                    ),
++                    gt`Who she is here`,
++                    gt`Say “be Alfred on my phone”, or any persona, on any device. You can also pick one in Talk.`,
 +                  ),
 +              },
 +            ]
 +          : []),
 +        page("SettingsVoice", "mic", "Voice and microphone"),
-+        page("SettingsAppearance", "paintbrush", gt("Appearance")),
-+        page("SettingsOrganization", "gearshape", gt("General")),
-+        page("SettingsThreadRows", "text.alignleft", gt("Thread rows")),
-+        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt("Chat")),
++        page("SettingsAppearance", "paintbrush", gt`Appearance`),
++        page("SettingsOrganization", "gearshape", gt`General`),
++        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
++        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
 +        ...(navigationCustomizationAvailable()
-+          ? [page("SettingsNavigation", "line.3.horizontal", gt("Navigation tabs"))]
++          ? [page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`)]
 +          : []),
-+        page("SettingsKeyboard", "keyboard", gt("Keyboard")),
++        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
 +      ],
 +    },
      {

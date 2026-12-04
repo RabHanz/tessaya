@@ -109,7 +109,7 @@ export function SettingsProfileLinksRouteScreen() {
   );
 
   return (
-    <SettingsScreen title={gt("Link my profiles")}>
+    <SettingsScreen title={gt`Link my profiles`}>
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -127,7 +127,7 @@ export function SettingsProfileLinksRouteScreen() {
             <T>Connect this phone to both homes first, in Environments.</T>
           </Text>
         ) : (
-          <SettingsSection title={gt("Pick two homes")}>
+          <SettingsSection title={gt`Pick two homes`}>
             <View className="flex-row flex-wrap gap-2 px-4 py-3">
               {homes.map((h) => {
                 const on = picked.includes(h.environmentId);
@@ -137,9 +137,7 @@ export function SettingsProfileLinksRouteScreen() {
                     variant={on ? "primary" : "pill"}
                     label={h.label}
                     accessibilityLabel={
-                      on
-                        ? gt("Unpick {home}", { home: h.label })
-                        : gt("Pick {home}", { home: h.label })
+                      on ? gt`Unpick ${{ home: h.label }}` : gt`Pick ${{ home: h.label }}`
                     }
                     onPress={() =>
                       setPicked((p) =>
@@ -158,8 +156,8 @@ export function SettingsProfileLinksRouteScreen() {
                   variant="primary"
                   label={
                     busy
-                      ? gt("Linking…")
-                      : gt("Link {a} and {b}", { a: pair[0]!.label, b: pair[1]!.label })
+                      ? gt`Linking…`
+                      : gt`Link ${{ a: pair[0]!.label }} and ${{ b: pair[1]!.label }}`
                   }
                   disabled={busy}
                   onPress={() => void act(pair, () => linkProfiles(pair[0]!, pair[1]!))}
@@ -171,11 +169,11 @@ export function SettingsProfileLinksRouteScreen() {
         {linkedPairs.map(([a, b]) => (
           <SettingsSection
             key={`${a.environmentId}:${b.environmentId}`}
-            title={gt("{a} and {b}", { a: a.label, b: b.label })}
+            title={gt`${{ a: a.label }} and ${{ b: b.label }}`}
           >
             <ListRowLayout
-              label={gt("Linked")}
-              description={gt("Copy what you choose. Each copy replaces what the other home had.")}
+              label={gt`Linked`}
+              description={gt`Copy what you choose. Each copy replaces what the other home had.`}
             />
             <View className="flex-row flex-wrap gap-2 px-4 pb-3">
               {(
@@ -187,27 +185,21 @@ export function SettingsProfileLinksRouteScreen() {
                 <ControlPill
                   key={`voice:${from.environmentId}`}
                   variant="pill"
-                  label={gt("Copy my voice from {from} to {to}", {
-                    from: from.label,
-                    to: to.label,
-                  })}
+                  label={gt`Copy my voice from ${{ from: from.label }} to ${{ to: to.label }}`}
                   disabled={busy}
                   onPress={() => void act([from, to], () => copyVoice(from, to))}
                 />,
                 <ControlPill
                   key={`prefs:${from.environmentId}`}
                   variant="pill"
-                  label={gt("Copy my preferences from {from} to {to}", {
-                    from: from.label,
-                    to: to.label,
-                  })}
+                  label={gt`Copy my preferences from ${{ from: from.label }} to ${{ to: to.label }}`}
                   disabled={busy}
                   onPress={() => void act([from, to], () => copyPreferences(from, to))}
                 />,
               ])}
               <ControlPill
                 variant="danger"
-                label={gt("Unlink")}
+                label={gt`Unlink`}
                 disabled={busy}
                 onPress={() => void act([a, b], () => unlinkProfiles(a, b))}
               />
@@ -217,26 +209,23 @@ export function SettingsProfileLinksRouteScreen() {
         {elsewhere.map(({ a, l }) => (
           <SettingsSection
             key={`${a.environmentId}:${l.home}`}
-            title={gt("{a} and {b}", { a: a.label, b: l.home })}
+            title={gt`${{ a: a.label }} and ${{ b: l.home }}`}
           >
             <ListRowLayout
-              label={gt("Linked")}
-              description={gt(
-                "This phone isn't connected to {home}. Unlink here, and there too when you can.",
-                { home: l.home },
-              )}
+              label={gt`Linked`}
+              description={gt`This phone isn't connected to ${{ home: l.home }}. Unlink here, and there too when you can.`}
             />
             <View className="flex-row px-4 pb-3">
               <ControlPill
                 variant="danger"
-                label={gt("Unlink in {home}", { home: a.label })}
+                label={gt`Unlink in ${{ home: a.label }}`}
                 disabled={busy}
                 onPress={() =>
                   void act([a], async () => {
                     const r = await a.call({ op: "unlinkProfile", home: l.home });
                     return {
                       ok: r?.status === "done",
-                      line: r?.line ?? gt("Couldn't reach {home}.", { home: a.label }),
+                      line: r?.line ?? gt`Couldn't reach ${{ home: a.label }}.`,
                     };
                   })
                 }
@@ -252,8 +241,8 @@ export function SettingsProfileLinksRouteScreen() {
       </ScreenScrollView>
       {asking === null ? null : (
         <UnlockSheet
-          title={gt("Confirm it's you in {home}", { home: asking.home.label })}
-          detail={gt("Your PIN for {home}.", { home: asking.home.label })}
+          title={gt`Confirm it's you in ${{ home: asking.home.label }}`}
+          detail={gt`Your PIN for ${{ home: asking.home.label }}.`}
           pinOnly
           check={async (pin) => {
             const r = await asking.home.call({ op: "stepUp", pin });
@@ -261,7 +250,7 @@ export function SettingsProfileLinksRouteScreen() {
               ? {
                   ok: false,
                   refused: false,
-                  line: gt("Couldn't reach {home}.", { home: asking.home.label }),
+                  line: gt`Couldn't reach ${{ home: asking.home.label }}.`,
                 }
               : { ok: r.status === "done", refused: r.status === "refused", line: r.line };
           }}

@@ -320,11 +320,11 @@ function PairingForm({
                 (linked
                   ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
                   : morePairingUrls.length > 0
-                    ? gt("This code also adds {hosts}.", {
+                    ? gt`This code also adds ${{
                         hosts: morePairingUrls
                           .map((url) => parsePairingUrl(url).host.replace(/^https?:\/\//, ""))
                           .join(", "),
-                      })
+                      }}.`
                     : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
             </Text>
           </View>
