@@ -177,6 +177,8 @@ export interface LayerHost {
       readonly name: string;
       readonly role: string;
       readonly lead: boolean;
+      /** Its own pronouns from his pack ("he/him"). */
+      readonly pronouns?: string;
       /** His private personas too, so a private moment and its rooms can hold any of them (P4, P5). */
       readonly private?: boolean;
       readonly privateRooms?: PrivateRooms;

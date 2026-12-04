@@ -146,7 +146,10 @@ export const capturingApps = (regOutput: string, ownDir: string): ReadonlyArray<
  */
 export const createLayerHello = (deps: {
   /** `owner`: the native handle of the window asking, so the prompt opens in front of it. */
-  readonly hello: (owner?: string) => Promise<"verified" | "declined" | "unavailable">;
+  readonly hello: (
+    owner?: string,
+    soul?: string,
+  ) => Promise<"verified" | "declined" | "unavailable">;
   /** The layer's POST `op`, on this desktop's session; the answer's JSON, or null when it refused. */
   readonly post: (op: string, body: unknown) => Promise<Record<string, unknown> | null>;
   /** This Windows account (`host\\user`), which the household maps to him. */
@@ -158,7 +161,7 @@ export const createLayerHello = (deps: {
     if (busy) return false;
     busy = true;
     try {
-      if ((await deps.hello(owner)) !== "verified") return false;
+      if ((await deps.hello(owner, soul)) !== "verified") return false;
       const stepUp = { hello: deps.account };
       if (kind === "lab") return (await deps.post("unlock", { stepUp })) !== null;
       const w = await deps.post("window", {

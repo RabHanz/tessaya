@@ -464,6 +464,8 @@ export interface MascotOptions {
   readonly hover?: boolean;
   /** Her private body's own size on the desk (layerBody), apart from the mascot's. */
   readonly privateSize?: PrivateBodySize;
+  /** Her spoken words as a caption at her private body (Settings, by voice too); unset is on. */
+  readonly privateCaptions?: boolean;
   /** "Hide until tomorrow" and "Snooze for an hour" (epoch ms), kept in his settings so a restart keeps them. */
   readonly hiddenUntil: number;
   readonly snoozeUntil: number;
@@ -580,6 +582,26 @@ export const nextMorning = (now: number): number => {
   if (at.getTime() <= now) at.setDate(at.getDate() + 1);
   return at.getTime();
 };
+
+/** How he touches her private body, as his private window's touch chip lists them ("" is his hand, read from how he moves). */
+export const PRIVATE_TOUCHES: ReadonlyArray<{ readonly kind: string; readonly label: string }> = [
+  { kind: "", label: "Your hand" },
+  ...[
+    "kiss",
+    "hug",
+    "caress",
+    "stroke",
+    "pat",
+    "rub",
+    "tickle",
+    "hold",
+    "squeeze",
+    "grab",
+    "poke",
+    "pinch",
+    "tap",
+  ].map((kind) => ({ kind, label: kind.charAt(0).toUpperCase() + kind.slice(1) })),
+];
 
 /** What he can do to her from her menu, when his hand on her is not the easy way (a touchpad, a tiny body). */
 const MENU_TOUCHES = [
@@ -733,6 +755,12 @@ export const createDesktopMascot = (input: {
   readonly privateChat?: () => (() => void) | null;
   /** Whether his private window is open now. */
   readonly privateChatOpen?: () => boolean;
+  /** Ends the private moment as his window's Lock does (resumable by his voice for a while). */
+  readonly privateLock?: () => void;
+  /** How he touches her private body, picked here: the same one value his window's touch chip sets. */
+  readonly privateTouch?: (kind: string) => void;
+  /** Her forms are picked, with his attestations, in the private Wardrobe: this opens it. */
+  readonly privateWardrobe?: () => void;
   /** Her place file's name beside the others' (one per character on his desktop); unset is the first. */
   readonly key?: string;
   readonly crowd?: Crowd;
@@ -877,6 +905,8 @@ export const createDesktopMascot = (input: {
 
   let veil: Electron.BrowserWindow | null = null;
   let veilPrivate = false;
+  /** How he touches her private body now (his window and this menu set one value), "" for his hand. */
+  let privateTouchKind = "";
   /** Her body's page while it waits unseen (warm), and whether it has loaded. */
   let veilWarm: { url: string; loaded: boolean } | null = null;
   /** Shows her body once its page has loaded; set per window. */
@@ -1361,17 +1391,56 @@ export const createDesktopMascot = (input: {
       askVeil(body, { grow: Math.round(body.getBounds().height * by) });
       keepVeil();
     };
+    // her private form standing: the menu acts on the body he sees, and the moment's own items come first (redesign G4, G8)
+    const standing = body !== null && veilPrivate;
     const items: Electron.MenuItemConstructorOptions[] = [
-      ...(chat === null
-        ? []
-        : [
-            // one window: open, the item brings it forward (redesign 3 Dec, G3/G4)
-            {
-              label: input.privateChatOpen?.() === true ? "Back to your window" : "Just us…",
-              click: chat,
-            },
+      ...(standing
+        ? [
+            ...(chat === null
+              ? []
+              : [
+                  {
+                    label:
+                      input.privateChatOpen?.() === true
+                        ? "Back to the private window"
+                        : "Open the private window",
+                    click: chat,
+                  },
+                ]),
+            ...(input.privateLock === undefined
+              ? []
+              : [{ label: "Lock now", click: input.privateLock }]),
+            ...(input.privateWardrobe === undefined
+              ? []
+              : [{ label: "Form and body…", click: input.privateWardrobe }]),
+            ...(input.privateTouch === undefined
+              ? []
+              : [
+                  {
+                    label: "How you touch",
+                    submenu: PRIVATE_TOUCHES.map((t) => ({
+                      label: t.label,
+                      type: "radio" as const,
+                      checked: t.kind === privateTouchKind,
+                      click: () => {
+                        privateTouchKind = t.kind;
+                        input.privateTouch!(t.kind);
+                      },
+                    })),
+                  },
+                ]),
             { type: "separator" as const },
-          ]),
+          ]
+        : chat === null
+          ? []
+          : [
+              // one window: open, the item brings it forward (redesign 3 Dec, G3/G4)
+              {
+                label: input.privateChatOpen?.() === true ? "Back to your window" : "Just us…",
+                click: chat,
+              },
+              { type: "separator" as const },
+            ]),
       ...(body === null
         ? []
         : [
@@ -1390,37 +1459,52 @@ export const createDesktopMascot = (input: {
           },
       { label: "Hide until tomorrow", click: () => input.away("hidden") },
       { type: "separator" },
-      {
-        label: "Touch her",
-        submenu: MENU_TOUCHES.map((t) => ({
-          label: t.label,
-          click: () => {
-            react(t.react);
-            touched(
-              { part: t.part, kind: t.kind, pressure: t.pressure, cmPerS: 0, durationMs: 600 },
-              t.fallback,
-            );
-          },
-        })),
-      },
-      ...(control === undefined
+      ...(standing
         ? []
         : [
             {
-              label: "What she wears",
-              submenu: outfitChoices(options.outfit ?? "").map((o) => ({
-                label: o.label,
-                type: "radio" as const,
-                checked: o.value === (options.outfit ?? ""),
-                click: () => control("v.mascotOutfit", o.value),
+              label: "Touch her",
+              submenu: MENU_TOUCHES.map((t) => ({
+                label: t.label,
+                click: () => {
+                  react(t.react);
+                  touched(
+                    {
+                      part: t.part,
+                      kind: t.kind,
+                      pressure: t.pressure,
+                      cmPerS: 0,
+                      durationMs: 600,
+                    },
+                    t.fallback,
+                  );
+                },
               })),
             },
-            {
-              label: "Mirror her",
-              type: "checkbox" as const,
-              checked: options.mirror === true,
-              click: () => control("v.mascotMirror", options.mirror !== true),
-            },
+          ]),
+      ...(control === undefined
+        ? []
+        : [
+            // her cartoon's own, hidden while her private form stands: no label means two things (G8)
+            ...(standing
+              ? []
+              : [
+                  {
+                    label: "What she wears",
+                    submenu: outfitChoices(options.outfit ?? "").map((o) => ({
+                      label: o.label,
+                      type: "radio" as const,
+                      checked: o.value === (options.outfit ?? ""),
+                      click: () => control("v.mascotOutfit", o.value),
+                    })),
+                  },
+                  {
+                    label: "Mirror her",
+                    type: "checkbox" as const,
+                    checked: options.mirror === true,
+                    click: () => control("v.mascotMirror", options.mirror !== true),
+                  },
+                ]),
             {
               label: "Mute her",
               type: "checkbox" as const,
@@ -1924,7 +2008,15 @@ export const createDesktopMascot = (input: {
       const resized =
         configured && (next.privateSize ?? "medium") !== (options.privateSize ?? "medium");
       configured = true;
+      const captionsChanged =
+        (next.privateCaptions !== false) !== (options.privateCaptions !== false);
       options = next;
+      if (captionsChanged && veil !== null && !veil.isDestroyed())
+        void veil.webContents
+          .executeJavaScript(
+            `window.tessayaBodyCue?.(${JSON.stringify({ kind: "captions", on: next.privateCaptions !== false })})`,
+          )
+          .catch(() => undefined);
       if (rebuild && win !== null && !win.isDestroyed()) win.destroy();
       // a new size for her private body ("make her bigger") replaces the heights he dragged; where he put her stays
       if (resized) {
@@ -2103,7 +2195,11 @@ export const createDesktopMascot = (input: {
         askVeil(shown, ask);
       });
       // warm: her page links only when the open reveals it, never to her everyday body first
-      const query = [handOff === "on" ? handOffQuery() : "", page.warm === true ? "warm=1" : ""]
+      const query = [
+        handOff === "on" ? handOffQuery() : "",
+        page.warm === true ? "warm=1" : "",
+        options.privateCaptions === false ? "captions=off" : "",
+      ]
         .filter((q) => q !== "")
         .join("&");
       void shown
@@ -2148,6 +2244,8 @@ export const createDesktopMascot = (input: {
       };
     },
     layerCue: (c) => {
+      const asked = c as { kind?: unknown; as?: unknown } | null;
+      if (asked?.kind === "touchAs" && typeof asked.as === "string") privateTouchKind = asked.as;
       const target = veil;
       if (target === null || target.isDestroyed()) return;
       void target.webContents
