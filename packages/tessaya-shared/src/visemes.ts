@@ -190,6 +190,11 @@ export const wordUnits = (word: string): SpeechUnit[] => {
     .replace(/([^aeiou])\1+/g, "$1")
     // "move" and "prove" round to an "oo" that their spelling reads as an "oh"
     .replace(/^(re|ap|dis|im)?(m|pr)ove?/, "$1$2oov")
+    // "one" and "once" (and someone, anyone, everyone) open on a rounded w their spelling does not have
+    .replace(
+      /^(some|any|every)?on(?:ce|es?)$/,
+      (one, pre = "") => `${pre}wun${/(ce|es)$/.test(one) ? "s" : ""}`,
+    )
     // a closing y in a word with no other vowel (my, by, why, try) is the "eye" glide, not a small "ee"
     .replace(/^([^aeiouy]+)y$/, "$1igh");
   // a silent e after one vowel and one consonant (make, these, moves, hoped), not after a vowel pair (maybe)
