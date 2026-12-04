@@ -74,6 +74,7 @@ function PrivateView(props: { readonly layer: ReturnType<typeof usePrivateLayer>
   const [answer, setAnswer] = useState<LayerAnswer | null>(null);
   const [covered, setCovered] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [held, setHeld] = useState(false);
   const wasOpen = useRef(false);
   const close = () => setPrivateShown(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the app switcher's snapshot and the background are outside React
@@ -104,6 +105,7 @@ function PrivateView(props: { readonly layer: ReturnType<typeof usePrivateLayer>
       setAnswer(next);
       const output = PhoneAudio?.getRoute().output ?? null;
       const sound = privateSoundAllowed(output, next.presence);
+      setHeld(!sound);
       view.current?.injectJavaScript(
         `window.__tessayaSound&&window.__tessayaSound(${sound});true;`,
       );
@@ -146,15 +148,28 @@ function PrivateView(props: { readonly layer: ReturnType<typeof usePrivateLayer>
           />
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close private"
-        onPress={close}
-        className="absolute rounded-full bg-white/15 px-4 py-2"
-        style={{ top: insets.top + 8, left: insets.left + 16 }}
-      >
-        <Text className="text-sm text-white">Close</Text>
-      </Pressable>
+      {/* one way out: the page's own Lock ends the moment and this screen goes with it (redesign G15); Close only
+          while the page has not come in */}
+      {loaded ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close private"
+          onPress={close}
+          className="absolute rounded-full bg-white/15 px-4 py-2"
+          style={{ top: insets.top + 8, right: insets.right + 16 }}
+        >
+          <Text className="text-sm text-white">Close</Text>
+        </Pressable>
+      )}
+      {held && loaded ? (
+        <View
+          pointerEvents="none"
+          className="absolute rounded-full border border-white/50 px-3 py-1"
+          style={{ top: insets.top + 60, right: insets.right + 16 }}
+        >
+          <Text className="text-xs text-white/80">Held for headphones</Text>
+        </View>
+      ) : null}
       {covered ? <View className="absolute inset-0 bg-black" /> : null}
     </View>
   );

@@ -823,6 +823,8 @@ interface VoiceSettings {
   readonly mascotSize: MascotSize;
   /** Her private body on the desk, apart from the mascot's size. */
   readonly privateBodySize: PrivateBodySize;
+  /** Her spoken words as a caption at her private body on the desk (playing it out); off, they are only heard. */
+  readonly privateCaptions: boolean;
   /** Thrown, she stays on her screen or flies across all of them as one desktop. */
   readonly mascotScreens: MascotScreens;
   /** Her character with him on every virtual desktop, or staying on one ("here", or desktop N on Windows). */
@@ -1049,6 +1051,7 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   mascotPersona: "tessaya",
   mascotSize: "medium",
   privateBodySize: "medium",
+  privateCaptions: true,
   mascotScreens: "span",
   mascotDesktop: "follow",
   mascotCharacter: "persona",
@@ -1255,6 +1258,7 @@ export const readSettings = (path: string): VoiceSettings => {
       mascotPersona: parseMascotPersona(saved["mascotPersona"]),
       mascotSize: parseMascotSize(saved["mascotSize"]),
       privateBodySize: parsePrivateBodySize(saved["privateBodySize"]),
+      privateCaptions: saved["privateCaptions"] !== false,
       mascotScreens: parseMascotScreens(saved["mascotScreens"]),
       mascotDesktop: parseCharacterPlace(saved["mascotDesktop"]),
       mascotCharacter: parseMascotCharacter(saved["mascotCharacter"]),
@@ -1504,6 +1508,10 @@ export interface DesktopTessayaVoiceInput {
   readonly privateChat?: (soul?: string) => (() => void) | null;
   /** Whether his private window is open now (her menu then brings it forward). */
   readonly privateChatOpen?: () => boolean;
+  /** Her private form's menu: Lock now, how he touches her, and her forms in the Wardrobe (desktopMascot). */
+  readonly privateLock?: () => void;
+  readonly privateTouch?: (kind: string) => void;
+  readonly privateWardrobe?: () => void;
   /** Her speech and mood as 3D body cues (bodyCues.ts), for the private window's body while it is open (M-047). */
   readonly bodyCue?: (cue: BodyCue) => void;
   /** What her desk world is now (a full-screen app in front), for her own wishes to keep out of his way. */
@@ -5370,6 +5378,9 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         ? {}
         : { privateChat: () => input.privateChat!(persona().persona) }),
       ...(input.privateChatOpen === undefined ? {} : { privateChatOpen: input.privateChatOpen }),
+      ...(input.privateLock === undefined ? {} : { privateLock: input.privateLock }),
+      ...(input.privateTouch === undefined ? {} : { privateTouch: input.privateTouch }),
+      ...(input.privateWardrobe === undefined ? {} : { privateWardrobe: input.privateWardrobe }),
       onNote: (kind, detail) => input.onNote?.(kind, detail),
       crowd,
       ...(slot === undefined ? {} : slot),
@@ -5653,6 +5664,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       persona: mascotBody(),
       size: settings.mascotSize,
       privateSize: settings.privateBodySize,
+      privateCaptions: settings.privateCaptions,
       reduced: settings.motion !== "full",
       screens: settings.mascotScreens,
       character: settings.mascotCharacter,
@@ -5698,6 +5710,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         bed: "off",
         mirror: settings.mascotMirror,
         muted: settings.mascotMute,
+        privateCaptions: settings.privateCaptions,
         outfit: pinnedProp,
       });
     });
@@ -8340,6 +8353,15 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         disabled: !settings.mascot,
       },
       {
+        id: "v.privateCaptions",
+        section: "Desktop companion",
+        label: "Captions at her private body",
+        hint: "Her spoken words, two lines at most, with her state of mind beside them, at her body on your desktop in a private moment. Off, you only hear her.",
+        kind: "toggle",
+        on: settings.privateCaptions,
+        disabled: !settings.mascot,
+      },
+      {
         id: "v.mascotScreens",
         section: "Desktop companion",
         label: "When you throw her",
@@ -9729,6 +9751,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       save(awaySettings(value));
     else if (id === "v.mascotMirror") save({ mascotMirror: on });
     else if (id === "v.mascotMute") save({ mascotMute: on });
+    else if (id === "v.privateCaptions") save({ privateCaptions: on });
     else if (id === "v.mascotOutfit" && typeof value === "string" && input.direct !== undefined) {
       // his pin lives in the server's one setting (every body wears it); the next mood read shows it here
       void input

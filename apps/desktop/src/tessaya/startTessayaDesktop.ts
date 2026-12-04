@@ -749,24 +749,29 @@ export const startTessayaDesktop = Effect.gen(function* () {
     // The layer's own page in its own window, out of capture, with an in-memory session: tessaya://layer, and its
     // private chat (his written threads) at tessaya://layer/chat.
     // Windows Hello for a layer page: this app runs the prompt and sends the step-up on its own session.
+    // The layer's POST `op` on this desktop's own token, its answer read back: Hello's step-up.
+    const layerAsk = async (op: string, body: unknown) => {
+      const page = layerLink.page();
+      const token = await Effect.runPromiseWith(context)(localAuth.getBearerToken);
+      const config = await run(Effect.flatMap(pool.primary, (primary) => primary.currentConfig));
+      if (page === null || config._tag === "None") return null;
+      const response = await fetch(new URL(`${page}/${op}`, config.value.httpBaseUrl), {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(20_000),
+      }).catch(() => null);
+      return response?.ok === true ? ((await response.json()) as Record<string, unknown>) : null;
+    };
     const layerHello = createLayerHello({
-      hello: (owner) =>
-        windowsHello("Open Freya's private window", environment.platform, (m) =>
-          askHello(m, owner),
+      // the prompt names the soul the window is for (redesign G6), never one fixed name
+      hello: (owner, soul) =>
+        windowsHello(
+          `Open ${soul === undefined ? "the" : `${soul.charAt(0).toUpperCase()}${soul.slice(1)}'s`} private window`,
+          environment.platform,
+          (m) => askHello(m, owner),
         ),
-      post: async (op, body) => {
-        const page = layerLink.page();
-        const token = await Effect.runPromiseWith(context)(localAuth.getBearerToken);
-        const config = await run(Effect.flatMap(pool.primary, (primary) => primary.currentConfig));
-        if (page === null || config._tag === "None") return null;
-        const response = await fetch(new URL(`${page}/${op}`, config.value.httpBaseUrl), {
-          method: "POST",
-          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(20_000),
-        }).catch(() => null);
-        return response?.ok === true ? ((await response.json()) as Record<string, unknown>) : null;
-      },
+      post: layerAsk,
       account: windowsAccountOf(NodeOS.hostname(), NodeOS.userInfo().username),
     });
     // Closing his private window ends that private moment; her desk body goes back to her everyday look or her character.
@@ -775,11 +780,15 @@ export const startTessayaDesktop = Effect.gen(function* () {
       // her private form leaves the desk on the close itself
       shown: (on) => void showLayerBody(on && layerLink.isOpen()),
     });
-    const openLayerPage = async (chat = false, named?: string) => {
+    const openLayerPage = async (chat = false, named?: string, path = chat ? "/chat" : "") => {
       const page = layerLink.page();
       if (page === null) return;
-      // one private window: asked again, the open one comes forward (redesign G3)
+      // one private window: asked again, the open one comes forward (redesign G3), on the page asked for
       if (chat && privateChatWindow !== null && !privateChatWindow.isDestroyed()) {
+        if (path !== "/chat")
+          void privateChatWindow.webContents
+            .executeJavaScript(`location.assign(${JSON.stringify(`${page}${path}`)})`)
+            .catch(() => undefined);
         privateChatWindow.show();
         privateChatWindow.focus();
         return;
@@ -850,7 +859,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
       });
       // the window is that soul's moment (the layer reads ?soul=); without one, the layer's own soul
       void win.loadURL(
-        `${origin}${page}${chat ? "/chat" : ""}${soul === undefined ? "" : `?soul=${encodeURIComponent(soul)}`}`,
+        `${origin}${page}${path}${soul === undefined ? "" : `?soul=${encodeURIComponent(soul)}`}`,
       );
       win.on("closed", () => (coolHello(), cancelHello()));
       layerWindows.opened();
@@ -884,7 +893,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
             });
       return privateWindowBounds(display.workArea, feet);
     };
-    const bodyCue = (cue: BodyCue) => {
+    const bodyCue = (cue: BodyCue | { readonly kind: "touchAs"; readonly as: string }) => {
       (veiled ?? deskMascot)?.layerCue(cue);
       const win = privateChatWindow;
       if (win === null || win.isDestroyed()) return;
@@ -1253,6 +1262,17 @@ export const startTessayaDesktop = Effect.gen(function* () {
       privateChat: (soul) =>
         layerLink.page() === null ? null : () => void openLayerPage(true, soul),
       privateChatOpen: () => privateChatWindow !== null && !privateChatWindow.isDestroyed(),
+      // Lock from her menu: his window's own Lock when it is open (it shows the resume line), else the layer's end
+      privateLock: () => {
+        const win = privateChatWindow;
+        if (win !== null && !win.isDestroyed())
+          return void win.webContents
+            .executeJavaScript("window.tessayaLock?.()")
+            .catch(() => undefined);
+        void layerPost("end", { vessel: "desk" });
+      },
+      privateTouch: (kind) => bodyCue({ kind: "touchAs", as: kind }),
+      privateWardrobe: () => void openLayerPage(true, layerLink.persona() ?? undefined, "/viewer"),
       bodyCue,
       onMascot: (m) => {
         deskMascot = m;

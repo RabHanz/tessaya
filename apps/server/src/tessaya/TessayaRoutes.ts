@@ -1027,6 +1027,8 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
         name: p.name,
         role: p.role,
         lead: p.lead,
+        // its own pronouns, so her private pages read "him" for Alfred (redesign G6)
+        ...(p.pronouns === undefined ? {} : { pronouns: p.pronouns }),
         ...(p.private === true
           ? {
               private: true,
