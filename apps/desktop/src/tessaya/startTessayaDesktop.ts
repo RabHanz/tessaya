@@ -913,9 +913,13 @@ export const startTessayaDesktop = Effect.gen(function* () {
             markFrom = at;
             seen = true;
             opened();
-            void win.webContents
-              .executeJavaScript(`window.tessayaReveal?.(${layerLink.isOpen()})`)
-              .catch(() => undefined);
+            // picked before its page finished loading: revealed as it loads, not into the blank page before it
+            const show = () =>
+              void win.webContents
+                .executeJavaScript(`window.tessayaReveal?.(${layerLink.isOpen()})`)
+                .catch(() => undefined);
+            if (win.webContents.isLoading()) win.webContents.once("did-finish-load", show);
+            else show();
           },
         };
         win.on("closed", () => {
