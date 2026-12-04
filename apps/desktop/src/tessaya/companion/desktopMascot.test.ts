@@ -10,6 +10,7 @@ import {
   parseMascotHands,
   drawnShare,
   privateBodyBounds,
+  privateWindowBounds,
   veilStep,
   readBodyAsk,
   shapeOnScreen,
@@ -23,6 +24,20 @@ describe("her private body on the desk", () => {
   it("stands full height at her size's share of the screen, bottom-right above the taskbar, not in the mascot's box", () => {
     expect(privateBodyBounds(work, "medium")).toEqual({ x: 1432, y: 568, width: 464, height: 464 });
     expect(privateBodyBounds(work, "huge").height).toBe(774);
+    // his private window docks beside her: right of her feet when there is room, else left; foot level with hers
+    expect(privateWindowBounds(work, { x: 400, y: 1032 })).toEqual({
+      width: 480,
+      height: 760,
+      x: 588,
+      y: 272,
+    });
+    expect(privateWindowBounds(work, { x: 1700, y: 1032 })).toEqual({
+      width: 480,
+      height: 760,
+      x: 1032,
+      y: 272,
+    });
+    expect(privateWindowBounds(work, null)).toEqual({ width: 480, height: 760 });
   });
 
   it("goes back where he left her on that display, at his height, and never off it", () => {

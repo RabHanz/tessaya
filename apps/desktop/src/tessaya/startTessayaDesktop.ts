@@ -79,7 +79,7 @@ import { clockStyleOf, type ClockStyle } from "@t3tools/tessaya-shared/brain";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
 import { startScreenCompanion, type ScreenCompanion } from "./screen/ScreenCompanion.ts";
 import { startDesktopTessayaVoice, type DesktopTessayaVoice } from "./voice/DesktopTessayaVoice.ts";
-import type { DesktopMascot } from "./companion/desktopMascot.ts";
+import { type DesktopMascot, privateWindowBounds } from "./companion/desktopMascot.ts";
 import { createBridgeCatalogService } from "./sessions/catalogBridge.ts";
 import { createCatalog } from "./sessions/catalogRows.ts";
 import { createSessionsBridge } from "./sessions/sessionsBridge.ts";
@@ -778,6 +778,12 @@ export const startTessayaDesktop = Effect.gen(function* () {
     const openLayerPage = async (chat = false, named?: string) => {
       const page = layerLink.page();
       if (page === null) return;
+      // one private window: asked again, the open one comes forward (redesign G3)
+      if (chat && privateChatWindow !== null && !privateChatWindow.isDestroyed()) {
+        privateChatWindow.show();
+        privateChatWindow.focus();
+        return;
+      }
       const at = await layerSession();
       if (at === null) return;
       const { origin, session } = at;
@@ -810,8 +816,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
       // The pages offer Hello only where this marker says the app will answer their ask.
       session.setUserAgent(`${session.getUserAgent()} TessayaHello/1`);
       const win = new Electron.BrowserWindow({
-        width: chat ? 480 : 1100,
-        height: chat ? 760 : 820,
+        ...(chat ? besideHer(soul) : { width: 1100, height: 820 }),
         title: "Tessaya",
         autoHideMenuBar: true,
         show: false,
@@ -868,6 +873,17 @@ export const startTessayaDesktop = Effect.gen(function* () {
     };
     // The private chat page's 3D body takes her desktop speech and mood as cues; it ignores them while hidden.
     let privateChatWindow: Electron.BrowserWindow | null = null;
+    const besideHer = (soul: string | undefined) => {
+      const feet = (voice?.mascotOf(soul ?? null) ?? deskMascot)?.member.feet() ?? null;
+      const display =
+        feet === null
+          ? Electron.screen.getPrimaryDisplay()
+          : Electron.screen.getDisplayNearestPoint({
+              x: Math.round(feet.x),
+              y: Math.round(feet.y),
+            });
+      return privateWindowBounds(display.workArea, feet);
+    };
     const bodyCue = (cue: BodyCue) => {
       (veiled ?? deskMascot)?.layerCue(cue);
       const win = privateChatWindow;
@@ -1236,6 +1252,7 @@ export const startTessayaDesktop = Effect.gen(function* () {
       loginEntry: environment.appUserModelId,
       privateChat: (soul) =>
         layerLink.page() === null ? null : () => void openLayerPage(true, soul),
+      privateChatOpen: () => privateChatWindow !== null && !privateChatWindow.isDestroyed(),
       bodyCue,
       onMascot: (m) => {
         deskMascot = m;
