@@ -289,6 +289,10 @@ it.effect("switches the form a body shows; Tumble's form is a Tessel's alone", (
     expect(
       yield* Effect.flip(cast.call({ op: "form", body: "Desk", form: "tumble" }, true)),
     ).toContain("Only a Tessel");
+    // her animal is drawn on a phone, not by the desk's everyday body: said plainly, the desk unchanged
+    expect(
+      yield* Effect.flip(cast.call({ op: "form", body: "Desk", form: "animal" }, true)),
+    ).toContain("on the phone");
     // a lasting change: never on an unverified voice
     expect(
       yield* Effect.flip(cast.call({ op: "form", body: "Desk", form: "cartoon" }, false)),

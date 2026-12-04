@@ -91,6 +91,8 @@ export function TalkView(props: {
   readonly away: boolean;
   /** Who the Cast has on this body (a Sleeve): she speaks as that persona here unless he picks another. */
   readonly wearing?: string | null;
+  /** Her form here as the Cast has it live (a Sleeve hears each change at once); read on show otherwise. */
+  readonly form?: TessayaBodyForm | undefined;
 }) {
   const environmentId = useAtomValue(tessayaEnvironmentIdAtom);
   const connection = useSavedRemoteConnection(environmentId);
@@ -129,7 +131,13 @@ export function TalkView(props: {
   // his computer offered no body of his: her face stays, and says so rather than "on her way"
   const [bodyless, setBodyless] = useState(false);
   // the form she takes on this phone (the Cast, set anywhere or by voice); null until read
-  const [form, setForm] = useState<TessayaBodyForm | null>(null);
+  const [readForm, setForm] = useState<TessayaBodyForm | null>(null);
+  const form = props.form ?? readForm;
+  // the form her body page last stood in (its "formed"), null before it says; she leaves the page for her stage after
+  // her body has changed back into her cartoon there, never before
+  const [pageForm, setPageForm] = useState<TessayaBodyForm | null>(null);
+  // her stage was the last thing drawn here, so her body page starts as her cartoon and changes from it
+  const fromStage = useRef(false);
   const [model, setModel] = useState<{ readonly persona: string; readonly base64: string } | null>(
     null,
   );
@@ -148,7 +156,8 @@ export function TalkView(props: {
   phoneSoulIs(persona?.id ?? null);
   const drawing = focused && active;
   // in the Sleeve her cartoon lives on the whole screen: when the Cast says so, or no body of hers is offered
-  const cartoon = sleeve && (bodyless || form === "cartoon");
+  const cartoon =
+    sleeve && (bodyless || (form === "cartoon" && pageForm !== "human" && pageForm !== "animal"));
   const castCall = useAtomCommand(tessayaWorkSessions.castCall, { reportFailure: false });
   const phase = useHerPhase();
   // a Sleeve holds her voice route: a tap (or raising it) starts a hands-free talk in her room loop, out loud here
@@ -342,17 +351,24 @@ export function TalkView(props: {
   }, [connection?.httpBaseUrl, connection?.bearerToken, persona]);
 
   const post = (data: object) => webView.current?.postMessage(JSON.stringify(data));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads her form on this phone from the Cast each time the Sleeve shows
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads her form on this phone from the Cast when she shows, and after each turn (he may have changed it)
   useEffect(() => {
-    if (!sleeve || !drawing || environmentId === null) return;
+    if (!drawing || environmentId === null || phase !== "idle") return;
     const id = manifestNow().deviceId;
     void castCall({ environmentId, input: { op: "view" } }).then((r) => {
       if (r._tag !== "Success") return;
       const body = r.value.bodies.find((b) => b.id === id);
       setForm(formOf("phone", body?.form === undefined ? undefined : { form: body.form }));
     });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read each time she comes on screen here
-  }, [sleeve, drawing, environmentId]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read each time she comes on screen here or a turn ends
+  }, [drawing, environmentId, phase]);
+  // her body page plays each change of form through the shared morph (tumble is never a phone's)
+  const drawnForm = form === null || form === "tumble" ? null : form;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- her body page (a WebView, outside React) changes form when the Cast does
+  useEffect(() => {
+    if (!cartoon && drawnForm !== null) post({ type: "form", form: drawnForm });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- post writes to the current page
+  }, [cartoon, drawnForm]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- her stage (a WebView, outside React) shows each turn phase on her face
   useEffect(() => {
     const moment = momentOf(phase);
@@ -566,7 +582,19 @@ export function TalkView(props: {
             const data = e.nativeEvent.data;
             if (data.includes('"ready"') && cartoon && persona !== null)
               post({ type: "persona", id: persona.id });
-            else if (data.includes('"ready"') && model !== null) post({ type: "model", ...model });
+            else if (data.includes('"ready"')) {
+              if (model !== null) post({ type: "model", ...model });
+              if (drawnForm !== null)
+                post({
+                  type: "form",
+                  form: drawnForm,
+                  ...(fromStage.current ? { from: "cartoon" } : {}),
+                });
+              fromStage.current = false;
+            }
+            const formed = /"formed","form":"(\w+)","done":(true|false)/.exec(data);
+            if (formed !== null && drawnForm !== null)
+              setPageForm(formed[2] === "true" ? (formed[1] as TessayaBodyForm) : drawnForm);
             if (data.includes('"touch"')) {
               try {
                 void touched(JSON.parse(data) as Record<string, unknown>);
@@ -579,7 +607,11 @@ export function TalkView(props: {
             if (frames !== undefined && cost.current !== null)
               cost.current = addFrames(cost.current, Number(frames));
           }}
-          onLoadStart={() => setBodyShown(false)}
+          onLoadStart={() => {
+            setBodyShown(false);
+            setPageForm(null);
+            fromStage.current = cartoon;
+          }}
           onLoadEnd={() => {
             post({ type: "inset", bottom: inset.current });
             if (model !== null && !cartoon) post({ type: "model", ...model });

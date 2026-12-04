@@ -311,6 +311,9 @@ export const VESSELS = {
       "wrench",
     ],
   },
+  // Her animal (vrmBody `shift`): no face, props or hands of its own yet. shortcut: felt through the human map until an
+  // animal's own pack exists (M-066).
+  animal: { id: "animal", form: "animal", sense: "human" },
   pill: { id: "pill", face: FACE_LIBRARY },
   speaker: { id: "speaker", voice: true },
 } as const satisfies Readonly<Record<string, VesselManifest>>;
@@ -319,6 +322,7 @@ export const VESSELS = {
 export const FORM_VESSELS = {
   cartoon: VESSELS.mascot,
   human: VESSELS.body,
+  animal: VESSELS.animal,
   tumble: VESSELS.tessel,
 } as const satisfies Readonly<Record<TessayaBodyForm, VesselManifest>>;
 

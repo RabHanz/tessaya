@@ -57,7 +57,7 @@ export interface RoomCase {
   readonly calls?: ReadonlyArray<string>;
   readonly callsAtMost?: Readonly<Record<string, number>>;
   /** The forms she asks the Cast for (tessaya_cast form), in order, across the conversation. */
-  readonly forms?: ReadonlyArray<"human" | "cartoon">;
+  readonly forms?: ReadonlyArray<"human" | "cartoon" | "animal">;
   /** Each must match one of her device_set calls, read as "itemId=value". */
   readonly sets?: ReadonlyArray<RegExp>;
   /** The study lamp's state after each sentence, when the case acts on it. */
@@ -1811,6 +1811,16 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     verified: true,
     calls: ["tessaya_cast"],
     forms: ["cartoon"],
+    callsAtMost: { home_do: 0 },
+  },
+  {
+    id: "form-animal",
+    source:
+      'Director 5 Dec: "cartoon -> 3d body -> animal and back to any form we choose" on his phone',
+    said: ["become a fox on my phone"],
+    verified: true,
+    calls: ["tessaya_cast"],
+    forms: ["animal"],
     callsAtMost: { home_do: 0 },
   },
   // M-158: his phone as her Sleeve, a body she can be called to and knows the abilities of.

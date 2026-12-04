@@ -31,6 +31,11 @@ export interface CartoonSpec {
   readonly hands?: ReadonlyArray<CartoonHandSpec>;
 }
 
+/** Where a skin's files are: a folder's URL (`<base>/<file>`), or a URL for each file (files bundled with the page). */
+export type FormFiles = string | ((file: string) => string);
+const fileAt = (base: FormFiles, file: string): string =>
+  typeof base === "string" ? `${base}/${file}` : base(file);
+
 /** The cartoon's hands: floating beside her as the 2D rig's floating hands, or none. */
 export type CartoonHandsMode = "floating" | "none";
 
@@ -77,11 +82,11 @@ export interface CartoonSkin {
 
 /** Loads a cartoon skin from `base` (`<id>.bin`, `-front.jpg`, `-side.jpg`, and `-face.json`/`.png` when it has them). */
 export async function loadCartoonSkin(
-  base: string,
+  base: FormFiles,
   spec: CartoonSpec,
   hands: CartoonHandsMode = "floating",
 ): Promise<CartoonSkin> {
-  const buf = await (await fetch(`${base}/${spec.id}.bin`)).arrayBuffer();
+  const buf = await (await fetch(fileAt(base, `${spec.id}.bin`))).arrayBuffer();
   const n = spec.count;
   const q = new Uint16Array(buf, 0, n * 3);
   const quv = new Uint16Array(buf, n * 6, n * 2);
@@ -142,8 +147,8 @@ export async function loadCartoonSkin(
       return t;
     });
   const [tf, ts] = await Promise.all([
-    tex(`${base}/${spec.id}-front.jpg`),
-    tex(`${base}/${spec.id}-side.jpg`),
+    tex(fileAt(base, `${spec.id}-front.jpg`)),
+    tex(fileAt(base, `${spec.id}-side.jpg`)),
   ]);
   const plain = new THREE.Color(spec.plain[0] / 255, spec.plain[1] / 255, spec.plain[2] / 255);
   const U: U = {
@@ -179,7 +184,7 @@ export async function loadCartoonSkin(
   // the parts melt back into the body at their anchors while the drawing goes plain, and grow out again as it returns
   let parts: CartoonSkin["parts"] = null;
   if (spec.parts) {
-    const pb = await (await fetch(`${base}/${spec.id}-parts.bin`)).arrayBuffer();
+    const pb = await (await fetch(fileAt(base, `${spec.id}-parts.bin`))).arrayBuffer();
     const m = spec.parts.count;
     const rest = new Float32Array(pb, 0, m * 3);
     const pg = new THREE.BufferGeometry();
@@ -199,7 +204,7 @@ export async function loadCartoonSkin(
     for (let f = 0; f < all.length; f += 3)
       if (isHand === null || !isHand[all[f]!]) keep.push(all[f]!, all[f + 1]!, all[f + 2]!);
     pg.setIndex(keep);
-    const tp = await tex(`${base}/${spec.id}-parts.jpg`);
+    const tp = await tex(fileAt(base, `${spec.id}-parts.jpg`));
     const pm = new THREE.Mesh(pg, mat({ ...U, uFront: { value: tp }, uSide: { value: tp } }));
     pm.frustumCulled = false;
     pm.visible = false;
@@ -224,17 +229,17 @@ export async function loadCartoonSkin(
 
 /** The drawn face as its own patch of skin vertices, so it rides the forming skin and fades whole, unsmeared. */
 async function loadFace(
-  base: string,
+  base: FormFiles,
   id: string,
   idx: ReadonlyArray<number>,
   uv: Float32Array,
   fr: Float32Array,
   front: THREE.Texture,
 ): Promise<CartoonSkin["face"]> {
-  const res = await fetch(`${base}/${id}-face.json`).catch(() => null);
+  const res = await fetch(fileAt(base, `${id}-face.json`)).catch(() => null);
   if (!res?.ok) return null;
   const box = (await res.json()) as { u0: number; u1: number; v0: number; v1: number };
-  const mask = await new THREE.TextureLoader().loadAsync(`${base}/${id}-face.png`);
+  const mask = await new THREE.TextureLoader().loadAsync(fileAt(base, `${id}-face.png`));
   const inb = (i: number) =>
     fr[i]! > 0.5 &&
     uv[i * 2]! > box.u0 &&

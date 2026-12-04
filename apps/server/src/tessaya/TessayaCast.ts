@@ -149,6 +149,7 @@ export const castOp = (input: CastToolInput, body: string | undefined): CastCall
 const FORM_WORDS: Readonly<Record<TessayaBodyForm, string>> = {
   cartoon: "cartoon form",
   human: "full body",
+  animal: "animal form",
   tumble: "Tumble form",
 };
 
@@ -440,6 +441,11 @@ const make = Effect.gen(function* () {
             input.form === "tumble"
               ? "Only a Tessel can take Tumble's form."
               : `${body!.name} is a Tessel: its form is Tumble's own.`,
+          );
+        // the desk draws her animal only inside a layer's own window, so its everyday body says so rather than ignore it
+        if (body!.kind === "desktop" && input.form === "animal")
+          return yield* Effect.fail(
+            `${body!.name} shows her cartoon or her full body; her animal is on the phone for now.`,
           );
         if (body!.kind !== "desktop") yield* setRule(body!.id, { form: input.form });
         // the desktop's own setting: a character he picked stays, unless it was her full body

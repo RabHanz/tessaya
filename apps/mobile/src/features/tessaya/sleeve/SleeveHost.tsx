@@ -3,6 +3,7 @@
  * offers the way back or five minutes of settings, each after Face ID or his PIN; settings lock again when the app
  * leaves the front or five minutes on.
  */
+import type { TessayaBodyForm } from "@t3tools/contracts";
 import { DEFAULT_POLICY } from "@t3tools/tessaya-shared/initiative";
 import { makeMotionReader } from "@t3tools/tessaya-shared/sleeveMotion";
 import * as Battery from "expo-battery";
@@ -46,11 +47,14 @@ export function SleeveHost() {
   // her brain's asks of this body (open a call or a text, share, a note), and who the Cast has here: called to this
   // phone from any of her bodies, she comes in front of him, as that persona
   const [wearing, setWearing] = useState<string | null>(null);
+  // the form the Cast has her in here, heard live: her body here changes into it
+  const [form, setForm] = useState<TessayaBodyForm | undefined>(undefined);
   const cameAt = useRef<number | undefined>(undefined);
   const read = useRef(false);
   const arrive = useRef<ReturnType<typeof setTimeout> | null>(null);
   useSleeveActs(covering && active, (body) => {
     setWearing(body?.wearing ?? null);
+    setForm(body?.form);
     setElsewhere(body?.away ?? null);
     // the first read is where she already is, not a move
     const came = read.current && body?.cameAt !== undefined && body.cameAt !== cameAt.current;
@@ -160,7 +164,7 @@ export function SleeveHost() {
     <View className="absolute inset-0" style={{ backgroundColor: WOAD }} onTouchStart={see}>
       <StatusBar hidden />
       <WoadGlow id="tessaya-sleeve-glow" />
-      <TalkView focused={active} sleeve away={away} wearing={wearing} />
+      <TalkView focused={active} sleeve away={away} wearing={wearing} form={form} />
       {away ? (
         <View
           className="absolute inset-0 items-center justify-end"
