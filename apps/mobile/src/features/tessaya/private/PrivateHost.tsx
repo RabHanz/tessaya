@@ -133,6 +133,8 @@ function PrivateView(props: { readonly layer: ReturnType<typeof usePrivateLayer>
           cacheEnabled={false}
           injectedJavaScriptBeforeContentLoaded={pageScript(layer.token)}
           mediaPlaybackRequiresUserAction={false}
+          // his PIN pad focuses itself as it shows: iOS raises the keyboard for that only with this off (4 Dec)
+          keyboardDisplayRequiresUserAction={false}
           onLoadEnd={() => setLoaded(true)}
           style={{ flex: 1, backgroundColor: "black" }}
         />
