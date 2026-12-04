@@ -255,10 +255,10 @@ index d2852e2d70efb48f88fb15ecefa8915ea93a99d6..5c28330e94cc85fe0d8b901c54b00a61
        element("div", { id: "boot-error-command" }, [command, copyCommand]),
      ]),
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 690e7962101960cc573342a478715a82ebabe511..721be9bef45d9ca35e0e394473a379b61dcdc95d 100644
+index 2247dfb1f162bcb3794ae4cd40c9f5e1e99be53d..06620ac7206dd09379af31fbfe41778420f8f4a7 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -19,7 +19,12 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
+@@ -20,7 +20,12 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
  import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
  import { tailwindPlugins } from "./vite/tailwind";
  import { warmBundledDevPlugin } from "./vite/warmBundledDev";
@@ -272,7 +272,7 @@ index 690e7962101960cc573342a478715a82ebabe511..721be9bef45d9ca35e0e394473a379b6
  
  const repoEnv = loadRepoEnv();
  Object.assign(process.env, repoEnv);
-@@ -274,7 +279,7 @@ function bootstrapTitlePlugin(): Plugin {
+@@ -366,7 +371,7 @@ function bootstrapTitlePlugin(): Plugin {
          hostedAppChannel: configuredHostedAppChannel,
          development,
        });
@@ -281,15 +281,15 @@ index 690e7962101960cc573342a478715a82ebabe511..721be9bef45d9ca35e0e394473a379b6
        return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
      },
    };
-@@ -309,6 +314,7 @@ export default defineConfig(({ command }) => {
+@@ -401,6 +406,7 @@ export default defineConfig(({ command, mode }) => {
      plugins: [
        bootstrapTitlePlugin(),
        devCompressionPlugin(),
 +      tessayaBodyDevPlugin(),
        chunkCycleGuardPlugin(),
-       builtDev
-         ? undefined
-@@ -421,8 +427,27 @@ export default defineConfig(({ command }) => {
+       dropUnreferencedAssetsPlugin(),
+       wholeCjkFontsOnlyPlugin(),
+@@ -518,8 +524,27 @@ export default defineConfig(({ command, mode }) => {
        sourcemap: buildSourcemap,
        ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
        rolldownOptions: {

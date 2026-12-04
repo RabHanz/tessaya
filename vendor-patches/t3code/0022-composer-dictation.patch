@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx
-index 3046a19e71074549b35680938f5548fe15a6e904..7bb9d0a107d07b83df48d61b8408b2f9b4d9755e 100644
+index d25881d3cc4fcd3e32352a0bae301e7fcd20d296..a1b40b67b511b4d3c4c059194bf1647a7e7c1d16 100644
 --- a/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx
 @@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";

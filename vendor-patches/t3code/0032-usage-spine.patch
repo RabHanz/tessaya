@@ -3,26 +3,18 @@ Tessaya: one usage record. Text generation, cloud speech-to-text and their tests
 never counts them twice.
 
 diff --git a/apps/server/src/orchestration-v2/testkit/fixtures/index.ts b/apps/server/src/orchestration-v2/testkit/fixtures/index.ts
-index f7e880bd2bfd17a6906cb26fa4b1be6e703209a9..791d7b4f30963fc833f37f8b49d4d5144268aa1f 100644
+index 4183a639f25d8cf5a65be9c4a17e78ebc69a2943..ff62d55706cb86eeb0e8a6a012505b30262c095a 100644
 --- a/apps/server/src/orchestration-v2/testkit/fixtures/index.ts
 +++ b/apps/server/src/orchestration-v2/testkit/fixtures/index.ts
-@@ -98,6 +98,8 @@ import { providerThreadResumeInput } from "./provider_thread_resume/input.ts";
+@@ -85,6 +85,7 @@ import { providerThreadResumeInput } from "./provider_thread_resume/input.ts";
  import { assertPiProviderThreadResumeOutput } from "./provider_thread_resume/pi_output.ts";
  import { assertMultiTurnClaudeOutput } from "./multi_turn/claude_output.ts";
  import { assertMultiTurnOutput } from "./multi_turn/codex_output.ts";
 +import { assertFxMultiTurnOutput } from "./multi_turn/fx_output.ts";
-+import { assertGrokMultiTurnOutput } from "./multi_turn/grok_output.ts";
  import { assertPiMultiTurnOutput } from "./multi_turn/pi_output.ts";
  import { multiTurnInput } from "./multi_turn/input.ts";
  import { openCodeChildApprovalInput } from "./opencode_child_approval/input.ts";
-@@ -1540,13 +1542,13 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
-         driver: ProviderDriverKind.make("grok"),
-         transcriptFile: new URL("./multi_turn/grok_transcript.ndjson", import.meta.url),
-         modelSelection: GROK_MODEL_SELECTION,
--        assertOutput: assertMultiTurnOutput,
-+        assertOutput: assertGrokMultiTurnOutput,
-       },
-       {
+@@ -1401,7 +1402,7 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
          driver: ProviderDriverKind.make("fx"),
          transcriptFile: new URL("./multi_turn/fx_transcript.ndjson", import.meta.url),
          modelSelection: FX_MODEL_SELECTION,
@@ -453,7 +445,7 @@ index 31702c80a87eef3e1e3a1d49db7539eaf1684513..df6aa5d8d92b2697e6d3cabe5511b2a5
 +
 +export const layer = Layer.effect(CloudSpeech, make).pipe(Layer.provide(BrainUsage.layer));
 diff --git a/apps/server/src/speech/SpeechService.ts b/apps/server/src/speech/SpeechService.ts
-index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90306820db 100644
+index 65112c625fda5c63c1512f857dbd954e9062989d..a3a5abc3487c9ab6410796219f0b4ba895a2ed41 100644
 --- a/apps/server/src/speech/SpeechService.ts
 +++ b/apps/server/src/speech/SpeechService.ts
 @@ -8,15 +8,22 @@ import {
@@ -521,7 +513,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
  export class SpeechService extends Context.Service<
    SpeechService,
    {
-@@ -155,6 +173,8 @@ export class SpeechService extends Context.Service<
+@@ -156,6 +174,8 @@ export class SpeechService extends Context.Service<
      readonly startStream: (
        options: SpeechTranscriptionOptions,
      ) => Effect.Effect<SpeechStream, SpeechError, Scope.Scope>;
@@ -530,7 +522,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
      readonly updateAcceleration: (
        acceleration: SpeechAcceleration,
      ) => Effect.Effect<EnvironmentSpeechStatus, SpeechError>;
-@@ -178,9 +198,25 @@ const make = Effect.gen(function* () {
+@@ -179,9 +199,25 @@ const make = Effect.gen(function* () {
    const architecture = yield* HostProcess.Architecture;
    const serverSettings = yield* ServerSettings.ServerSettingsService;
    const store = yield* SpeechModelStore.SpeechModelStore;
@@ -598,16 +590,16 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
  
    let silenceRetryAt = 0;
    const acquireSilenceModel = Effect.fn("SpeechService.acquireSilenceModel")(function* (
-@@ -306,7 +374,7 @@ const make = Effect.gen(function* () {
+@@ -308,7 +376,7 @@ const make = Effect.gen(function* () {
  
    // Publish the reservation before forking: a cached transfer can finish before forkIn returns.
    const downloadFiber = Effect.fn("SpeechService.downloadFiber")(function* (modelId: string) {
 -    const definition = getSpeechModel(modelId);
 +    const definition = modelById(modelId);
      if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
-     if (closing || activeOperation || (downloading && downloading.modelId !== modelId))
+     if (closing || (downloading ? downloading.modelId !== modelId : activeOperation))
        return yield* new SpeechBusyError({ operation: "model download" });
-@@ -433,7 +501,13 @@ const make = Effect.gen(function* () {
+@@ -440,7 +508,13 @@ const make = Effect.gen(function* () {
      );
  
    const readSettings = (operation: string) =>
@@ -622,7 +614,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
        Effect.tap((settings) =>
          Effect.sync(() => {
            if (settings.speechModelId !== autoCpuModel || settings.speechAcceleration !== "auto")
-@@ -497,7 +571,7 @@ const make = Effect.gen(function* () {
+@@ -505,7 +579,7 @@ const make = Effect.gen(function* () {
    ): Effect.fn.Return<SpeechModels> {
      const selected = selectedModel(settings);
      const models = yield* Effect.forEach(
@@ -631,7 +623,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
        (definition) =>
          Effect.all([store.isReady(definition), store.linkedFrom(definition)]).pipe(
            Effect.map(([ready, linkedFrom]): EnvironmentSpeechModel => {
-@@ -559,6 +633,59 @@ const make = Effect.gen(function* () {
+@@ -567,6 +641,59 @@ const make = Effect.gen(function* () {
      ).trim();
    };
  
@@ -691,7 +683,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
    const prepareModel = readSettings("model preparation").pipe(
      Effect.flatMap((settings) =>
        exclusive(
-@@ -596,117 +723,208 @@ const make = Effect.gen(function* () {
+@@ -605,118 +732,209 @@ const make = Effect.gen(function* () {
      return yield* acquireSilenceModel("recording");
    });
  
@@ -895,6 +887,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
              ),
            );
 -        }),
+-        () => downloading?.modelId === selectedModel(settings).id,
 -      );
 +        }).pipe(
 +          Effect.ensuring(
@@ -904,6 +897,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
 +          ),
 +        );
 +      }),
++      () => downloading?.modelId === selectedModel(settings).id,
 +    );
 +  });
 +
@@ -999,12 +993,13 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
      yield* requireSupported;
      const released = Promise.withResolvers<void>();
      // @effect-diagnostics-next-line abortControllerInEffect:off - Stream cancellation must abort native work independently of the caller fiber.
-@@ -756,11 +974,14 @@ const make = Effect.gen(function* () {
+@@ -766,12 +984,15 @@ const make = Effect.gen(function* () {
        }),
      );
      const settings = yield* readSettings(operation);
 +    const options = withServerWords(requested, settings.speechProjectCustomWords);
      const definition = selectedModel(settings);
+     if (downloading?.modelId === definition.id) return yield* new SpeechBusyError({ operation });
      const language = effectiveSpeechLanguage(definition, options.speechLanguage);
      const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
      const customWords = dictionary.map(({ term }) => term);
@@ -1015,7 +1010,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
      let correct = makeSpeechTextCorrector(customWords, dictionary);
      const modelPath = yield* installedModelPath(definition);
      let streamModel = yield* attempt(operation, () =>
-@@ -884,10 +1105,13 @@ const make = Effect.gen(function* () {
+@@ -895,10 +1116,13 @@ const make = Effect.gen(function* () {
            throw cause;
          }
          finished = true;
@@ -1033,15 +1028,15 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
          );
        }),
      };
-@@ -898,6 +1122,7 @@ const make = Effect.gen(function* () {
-     models: readModels,
-     prepareModel,
+@@ -919,6 +1143,7 @@ const make = Effect.gen(function* () {
+       ),
+     ),
      transcribe,
 +    heard: Effect.sync(() => heardLast),
      startStream: Effect.fn("SpeechService.startStream")(function* (options) {
        const session = yield* Scope.fork(yield* Effect.scope);
        return yield* openStream(options).pipe(
-@@ -917,7 +1142,7 @@ const make = Effect.gen(function* () {
+@@ -938,7 +1163,7 @@ const make = Effect.gen(function* () {
        exclusive(
          "model selection",
          Effect.gen(function* () {
@@ -1050,7 +1045,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
            if (!definition || !(yield* store.isReady(definition)))
              return yield* new SpeechModelNotFoundError({ modelId });
            yield* attempt("model selection", () => disposeModel());
-@@ -937,7 +1162,7 @@ const make = Effect.gen(function* () {
+@@ -959,7 +1184,7 @@ const make = Effect.gen(function* () {
          "model removal",
          Effect.gen(function* () {
            const settings = yield* readSettings("model removal");
@@ -1059,7 +1054,7 @@ index ba25233a32c7e91e48036bfaa4baa40eea4bf25e..249df5c53de43e282d99f8bacb08df90
            if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
            yield* attempt("model removal", async () => {
              await loading?.catch(() => undefined);
-@@ -948,7 +1173,7 @@ const make = Effect.gen(function* () {
+@@ -970,7 +1195,7 @@ const make = Effect.gen(function* () {
              .pipe(Effect.mapError((cause) => speechError("model removal", cause)));
            if (selectedModel(settings).id !== modelId) return;
            const candidates = yield* Effect.forEach(
@@ -1551,10 +1546,10 @@ index 086c8562cab29b0ece970095aa60a49b2b856801..855f9c088f87e839b42a87d7d38524c0
          if (message.stop_reason === "max_tokens") {
            return Effect.fail(
 diff --git a/apps/server/src/usage/UsageService.test.ts b/apps/server/src/usage/UsageService.test.ts
-index b8b0c82c6f7b21242016e408a517d90bbe7ec1d5..e799a78fd279db3627d9f6bd706eab5cb048e979 100644
+index 6c5e8a9c957d1405a4cdbe257577c5130dabb179..00efae758b462aa513582c68652f77cd8139327f 100644
 --- a/apps/server/src/usage/UsageService.test.ts
 +++ b/apps/server/src/usage/UsageService.test.ts
-@@ -54,6 +54,9 @@ import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
+@@ -53,6 +53,9 @@ import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
  import { totalTokens, type UsageRecord } from "@t3tools/provider-core/server/usage";
  import * as UsageService from "./UsageService.ts";
  import { DESKTOP_HOST_SCOPE_ENV, physicalSourceIdOf } from "./usageTranscriptReader.ts";
@@ -1564,7 +1559,7 @@ index b8b0c82c6f7b21242016e408a517d90bbe7ec1d5..e799a78fd279db3627d9f6bd706eab5c
  import * as MuseSdk from "../../../../packages/provider-muse/src/server/sdk.ts";
  import { MuseUsageHome } from "@t3tools/provider-muse/server";
  import { makeScanCacheWriter, SCAN_CACHE_FILE_NAME } from "./usageScanCache.ts";
-@@ -2416,6 +2419,72 @@ describe("UsageService", () => {
+@@ -2405,6 +2408,72 @@ describe("UsageService", () => {
        }),
    );
  
@@ -1638,18 +1633,18 @@ index b8b0c82c6f7b21242016e408a517d90bbe7ec1d5..e799a78fd279db3627d9f6bd706eab5c
      Effect.gen(function* () {
        const { settings, home } = yield* setup;
 diff --git a/apps/server/src/usage/UsageService.ts b/apps/server/src/usage/UsageService.ts
-index 7c8d9c638b3024b7104e09b150c19f57d90583bf..390751f5cd1791d31e6196494023c826f68b3526 100644
+index 99582cf392dab901a7f69ca806f72bcae14d291e..31f516b4bf59901370cf70f89477b6207e462c72 100644
 --- a/apps/server/src/usage/UsageService.ts
 +++ b/apps/server/src/usage/UsageService.ts
-@@ -41,6 +41,7 @@ import type {
-   TranscriptUsageFormat,
+@@ -44,6 +44,7 @@ import type {
    UsageRecord,
  } from "@t3tools/provider-core/server/usage";
+ import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 +import { BrainUsage } from "../tessaya/BrainUsage.ts";
  import {
    canonicalModelFilter,
    resolveModelAliases,
-@@ -198,6 +199,7 @@ export const make = Effect.gen(function* () {
+@@ -202,6 +203,7 @@ export const make = Effect.gen(function* () {
      });
    const hostname = yield* HostProcess.Hostname;
    const readerContext = yield* Effect.context<BuiltInUsageReadersEnv>();
@@ -1657,7 +1652,7 @@ index 7c8d9c638b3024b7104e09b150c19f57d90583bf..390751f5cd1791d31e6196494023c826
  
    const fileCache: ScanCache = new Map();
    // Reads from concurrent windows can still hold the original record after it is corrected.
-@@ -1202,6 +1204,19 @@ export const make = Effect.gen(function* () {
+@@ -1242,6 +1244,19 @@ export const make = Effect.gen(function* () {
        });
      }
  
@@ -1678,10 +1673,10 @@ index 7c8d9c638b3024b7104e09b150c19f57d90583bf..390751f5cd1791d31e6196494023c826
        .withSettingsSnapshot((currentSettings) =>
          Effect.sync(() => {
 diff --git a/apps/server/src/usage/usageTranscriptReader.test.ts b/apps/server/src/usage/usageTranscriptReader.test.ts
-index 1896991a9b8351ef6c9783c05409faf52d4ad893..409f4e2849ed6286847012ff7cd889b3ea46b3fb 100644
+index 3294b2f54da3b0a1fcaab2b7272f014d22518626..0c11a6fc5454cf67188953617500b00fa829f9a7 100644
 --- a/apps/server/src/usage/usageTranscriptReader.test.ts
 +++ b/apps/server/src/usage/usageTranscriptReader.test.ts
-@@ -91,6 +91,10 @@ describe("compressed transcripts", () => {
+@@ -93,6 +93,10 @@ describe("compressed transcripts", () => {
      await NodeFSP.writeFile(NodePath.join(nested, "unrelated.zst"), "ignored");
      await NodeFSP.writeFile(NodePath.join(nested, "partial.jsonl.zst.tmp"), "ignored");
      await NodeFSP.utimes(old, 1, 1);
@@ -1693,7 +1688,7 @@ index 1896991a9b8351ef6c9783c05409faf52d4ad893..409f4e2849ed6286847012ff7cd889b3
      const listed = await listTranscriptFiles(dir, Date.parse("2026-01-01T00:00:00Z"));
      assert.deepStrictEqual(
 diff --git a/apps/server/src/usage/usageTranscriptReader.ts b/apps/server/src/usage/usageTranscriptReader.ts
-index 263f6701a47c0050f8efe6e83bd7523513ad5e23..cc3298560672ce425c64298a8f673ae1b164de50 100644
+index 08b21d73c35fad055917da07e35ef5984e297da8..d6dcbe1f01bb0158114b086db2f751f0cb272697 100644
 --- a/apps/server/src/usage/usageTranscriptReader.ts
 +++ b/apps/server/src/usage/usageTranscriptReader.ts
 @@ -13,6 +13,7 @@ import type {
@@ -1704,7 +1699,7 @@ index 263f6701a47c0050f8efe6e83bd7523513ad5e23..cc3298560672ce425c64298a8f673ae1
  import * as Option from "effect/Option";
  import * as Schema from "effect/Schema";
  
-@@ -106,7 +107,7 @@ export async function listTranscriptFiles(
+@@ -108,7 +109,7 @@ export async function listTranscriptFiles(
      const found = await Promise.all(
        entries.map((entry) => {
          const child = NodePath.join(dir, entry.name);
@@ -1801,137 +1796,18 @@ index 5e7bd0caab0d452ecfd0b3508240b261d47eb83e..c107b5e0eb20951ae629450ab497c968
    request: Pick<Request<S>, "operation" | "outputSchema">,
    provider: string,
 diff --git a/packages/provider-fx/src/server/adapter.ts b/packages/provider-fx/src/server/adapter.ts
-index d4a94e1bf16d608a1b2944d457f83784d88b033d..c0edd4c589afe63b52098fd5790242f2625fa532 100644
+index 793879c90779eb5a445287c1abac7d909aebd568..10b3c299379b0410c3c3388c9fac447a55fb54a6 100644
 --- a/packages/provider-fx/src/server/adapter.ts
 +++ b/packages/provider-fx/src/server/adapter.ts
-@@ -228,6 +228,8 @@ function makeFxAcpAdapterFlavor(options: FxAdapterV2Options): AcpAdapterV2Flavor
-     permissionDisposition: fxPermissionDisposition,
-     extractSubagentUpdate: extractFxSubagentUpdate,
+@@ -243,6 +243,8 @@ function makeFxAcpAdapterFlavor(options: FxAdapterV2Options): AcpAdapterV2Flavor
      isCancelledToolCall: fxToolCallWasCancelled,
+     steersWithPrompt: fxSteersWithPrompt,
+     steerPromptMeta: { fx: { steer: true } },
 +    // Recorded fx turns report each prompt's own counters (turn 2 output does not include turn 1).
 +    reportsPerTurnPromptUsage: true,
      ...(options.assertComplete === undefined ? {} : { assertComplete: options.assertComplete }),
    };
  }
-diff --git a/packages/provider-grok/src/server/adapter.ts b/packages/provider-grok/src/server/adapter.ts
-index 662170848a1ac7effaed561d58593f46f081a36d..116439e8cc2233d80a462662d1dab1aff19aa662 100644
---- a/packages/provider-grok/src/server/adapter.ts
-+++ b/packages/provider-grok/src/server/adapter.ts
-@@ -382,6 +382,7 @@ export function makeGrokAcpAdapterFlavor(
-     supportsCompaction: true,
-     steering: grokSteering,
-     extractContextUsage: extractGrokContextUsage,
-+    reportsPerTurnPromptUsage: true,
-     // Grok expands only a leading `/name`, while the `$` picker inserts `$name` from the
-     // `grok inspect` catalog. Ask that catalog again so other `$` text is left alone.
-     rewriteUserText: (text, turnInput) => {
-diff --git a/packages/provider-grok/src/server/textGeneration.ts b/packages/provider-grok/src/server/textGeneration.ts
-index a5307709c3fbf145f14ad5a0a645d492615fcae2..4e735103c8270962e2f17241f7b2533ea46d32ef 100644
---- a/packages/provider-grok/src/server/textGeneration.ts
-+++ b/packages/provider-grok/src/server/textGeneration.ts
-@@ -85,9 +85,13 @@ export const makeGrokTextGeneration = Effect.fn("makeGrokTextGeneration")(functi
-               cause,
-             }),
-         });
--        return yield* runtime.prompt({
-+        const result = yield* runtime.prompt({
-           prompt: [{ type: "text", text: prompt }],
-         });
-+        yield* TextGenerationOperations.reportUsage(
-+          TextGenerationOperations.acpTokens(result.usage),
-+        );
-+        return result;
-       }).pipe(
-         Effect.timeoutOption(GROK_TIMEOUT_MS),
-         Effect.flatMap(
-diff --git a/packages/provider-grok/src/server/xaiAcpExtension.ts b/packages/provider-grok/src/server/xaiAcpExtension.ts
-index cb74c645e12eaf3af7bdae516c7b2f508603b30f..bcab90feeb2a8432021a7d8f585621aba7f08aa0 100644
---- a/packages/provider-grok/src/server/xaiAcpExtension.ts
-+++ b/packages/provider-grok/src/server/xaiAcpExtension.ts
-@@ -3,6 +3,7 @@ import * as Cause from "effect/Cause";
- import * as Deferred from "effect/Deferred";
- import * as Effect from "effect/Effect";
- import * as Fiber from "effect/Fiber";
-+import * as Option from "effect/Option";
- import * as Ref from "effect/Ref";
- import * as Schema from "effect/Schema";
- import * as EffectAcpErrors from "effect-acp/errors";
-@@ -19,6 +20,7 @@ const XAiPromptCompleteNotification = Schema.Struct({
-   promptId: Schema.optional(Schema.String),
-   stopReason: Schema.optional(Schema.String),
-   agentResult: Schema.optional(Schema.NullOr(Schema.Unknown)),
-+  usage: Schema.optional(Schema.Unknown),
- });
- 
- type XAiPromptCompleteNotification = typeof XAiPromptCompleteNotification.Type;
-@@ -32,6 +34,7 @@ const XAiSessionUpdateNotification = Schema.Struct({
-     stop_reason: Schema.optional(Schema.String),
-     stopReason: Schema.optional(Schema.String),
-     agent_result: Schema.optional(Schema.NullOr(Schema.Unknown)),
-+    usage: Schema.optional(Schema.Unknown),
-     child_session_id: Schema.optional(Schema.String),
-     status: Schema.optional(Schema.String),
-     output: Schema.optional(Schema.NullOr(Schema.String)),
-@@ -70,6 +73,7 @@ export function xAiPromptCompleteFromSessionUpdate(
-     promptId,
-     ...(stopReason === undefined ? {} : { stopReason }),
-     ...(update.agent_result === undefined ? {} : { agentResult: update.agent_result }),
-+    ...(update.usage === undefined ? {} : { usage: update.usage }),
-   };
- }
- 
-@@ -1288,6 +1292,33 @@ function promptIdFromResponse(response: EffectAcpSchema.PromptResponse): string
-   return typeof promptId === "string" && promptId.length > 0 ? promptId : undefined;
- }
- 
-+const decodeXAiUsage = Schema.decodeUnknownOption(
-+  Schema.Struct({
-+    totalTokens: Schema.Number,
-+    inputTokens: Schema.Number,
-+    outputTokens: Schema.Number,
-+    cachedReadTokens: Schema.optionalKey(Schema.Number),
-+    cacheCreationTokens: Schema.optionalKey(Schema.Number),
-+    reasoningTokens: Schema.optionalKey(Schema.Number),
-+  }),
-+);
-+
-+/** Grok carries per-prompt usage in `_meta.usage` (RPC result and turn_completed alike). */
-+function withXAiUsage(response: EffectAcpSchema.PromptResponse): EffectAcpSchema.PromptResponse {
-+  if (response.usage != null) return response;
-+  const usage = decodeXAiUsage(response._meta?.usage);
-+  if (Option.isNone(usage)) return response;
-+  const { cacheCreationTokens, reasoningTokens, ...counters } = usage.value;
-+  return {
-+    ...response,
-+    usage: {
-+      ...counters,
-+      cachedWriteTokens: cacheCreationTokens ?? null,
-+      thoughtTokens: reasoningTokens ?? null,
-+    },
-+  };
-+}
-+
- function normalizeXAiStopReason(value: string | undefined): EffectAcpSchema.StopReason {
-   switch (value) {
-     case "cancelled":
-@@ -1315,6 +1346,9 @@ function promptResponseFromXAi(
-   if (notification.agentResult !== undefined) {
-     meta.agentResult = notification.agentResult as Schema.Json;
-   }
-+  if (notification.usage !== undefined) {
-+    meta.usage = notification.usage as Schema.Json;
-+  }
-   return {
-     stopReason,
-     _meta: meta,
-@@ -1584,6 +1618,7 @@ export const makeXAiPromptCompletionRuntime = Effect.fn("makeXAiPromptCompletion
-           ),
-           Deferred.await(fallback.deferred),
-         ).pipe(
-+          Effect.map(withXAiUsage),
-           Effect.tap((response) =>
-             rememberCompletedXAiPromptId(completedXAiPromptIdsRef, response, fallback.promptId),
-           ),
 diff --git a/packages/provider-opencode/src/server/textGeneration.ts b/packages/provider-opencode/src/server/textGeneration.ts
 index 0346d3634bb19282ca3d0f7601a0176b954845bc..ab4b6c2d0ab8b889279dd534d4e27a12f20dc961 100644
 --- a/packages/provider-opencode/src/server/textGeneration.ts

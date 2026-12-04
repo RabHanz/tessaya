@@ -3,7 +3,7 @@ Subject: providers: a second Claude account home shares the primary's (D52)
 One call when the Claude adapter is created; the work is in provider/Drivers/ClaudeAccountHome.ts.
 
 diff --git a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
-index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2e5161265 100644
+index ccec2ea86693f870403e632cc91aa8edc0a4ead2..8014756e3871b0d8bd3f02ba8b63b925128b98fa 100644
 --- a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
 +++ b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
 @@ -73,6 +73,7 @@ import * as Option from "effect/Option";
@@ -14,7 +14,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
  import * as Ref from "effect/Ref";
  import * as Schema from "effect/Schema";
  import * as Scope from "effect/Scope";
-@@ -4080,6 +4081,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -4126,6 +4127,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
      readonly offer?: (message: SDKUserMessage) => Effect.Effect<void>;
      readonly promptSuggestions?: boolean;
      readonly routeModelCatalog?: ClaudeAdapterV2.ClaudeAdapterV2Options["routeModelCatalog"];
@@ -23,7 +23,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
    }) =>
      Effect.gen(function* () {
        const fileSystem = yield* FileSystem.FileSystem;
-@@ -4136,9 +4139,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -4182,9 +4185,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
        let openedOptions: ClaudeAdapterV2.ClaudeAgentSdkQueryOptions | undefined;
        const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
          instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
@@ -37,7 +37,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
          attachmentsDir,
          fileSystem,
          path: yield* Path.Path,
-@@ -8964,8 +8971,87 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -9057,8 +9064,87 @@ describe("ClaudeAdapterV2 background wake turns", () => {
      );
    });
  
@@ -126,7 +126,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
      () =>
        Effect.gen(function* () {
          const harness = yield* makeWakeHarness;
-@@ -9022,23 +9108,16 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -9115,23 +9201,16 @@ describe("ClaudeAdapterV2 background wake turns", () => {
          assert.strictEqual(harness.getOpenedOptions(), originalOptions);
          assert.lengthOf(harness.offeredMessages, 4);
  
@@ -154,7 +154,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
          assert.lengthOf(harness.liveSelectionChanges, 3);
          assert.isTrue(yield* harness.hasPendingBackgroundWork);
        }).pipe(
-@@ -25090,7 +25169,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -25707,7 +25786,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
        ),
    );
  
@@ -163,7 +163,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
      Effect.gen(function* () {
        const changes = yield* makeChangeSignal;
        const SUBAGENT_TASK_ID = "task-model-change-running-subagent";
-@@ -25238,14 +25317,17 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -25855,14 +25934,17 @@ describe("ClaudeAdapterV2 background wake turns", () => {
              modelSelection: alternateModel,
            }),
          );
@@ -188,7 +188,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
  
        yield* runtime.interruptTurn({
          providerThread,
-@@ -25262,7 +25344,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -25879,7 +25961,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
            result: "Switched model.",
          }),
        );
@@ -197,7 +197,7 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
        yield* runtime.startTurn(
          makeClaudeTestTurnInput({
            threadId,
-@@ -25554,7 +25636,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+@@ -26171,7 +26253,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
              }),
            )
            .pipe(Effect.exit);
@@ -208,10 +208,10 @@ index 8df094d115d7d9965926ed8326e508117e689e9a..89fd281a0aafaaf9b85994e8752ed2f2
          assert.isTrue(yield* hasPendingBackgroundWork);
        }).pipe(
 diff --git a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts
-index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183998f6601 100644
+index cbd8a87ffcecd49ee9c80d16bf40e1b14c0a4592..8d5340719cc722fd4abe529acc0c26af7998a357 100644
 --- a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts
 +++ b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts
-@@ -169,6 +169,7 @@ import * as Option from "effect/Option";
+@@ -170,6 +170,7 @@ import * as Option from "effect/Option";
  import * as Path from "effect/Path";
  import * as Queue from "effect/Queue";
  import * as Ref from "effect/Ref";
@@ -219,7 +219,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
  import * as Schema from "effect/Schema";
  import * as Semaphore from "effect/Semaphore";
  import * as Stream from "effect/Stream";
-@@ -214,6 +215,13 @@ import {
+@@ -215,6 +216,13 @@ import {
    mergeClaudeProcessEnvironment,
    resolveClaudeHomePath,
  } from "../../provider/Drivers/ClaudeHome.ts";
@@ -233,7 +233,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
  import {
    BUNDLED_CLAUDE_MODEL_CATALOG,
    resolveClaudeCatalogContextWindowTokens,
-@@ -6291,6 +6299,8 @@ function claudeProposedPlan(input: unknown): string | null {
+@@ -6353,6 +6361,8 @@ function claudeProposedPlan(input: unknown): string | null {
  
  export interface ClaudeAdapterV2Options {
    readonly instanceId: ProviderInstanceId;
@@ -242,7 +242,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
    readonly settings: ClaudeSettings;
    readonly modelCatalog?: Effect.Effect<ClaudeModelCatalog>;
    readonly environment: NodeJS.ProcessEnv;
-@@ -6316,6 +6326,8 @@ export interface ClaudeAdapterV2Options {
+@@ -6378,6 +6388,8 @@ export interface ClaudeAdapterV2Options {
      cwd: string | null,
      launchSettings?: ClaudeSdkSettings,
    ) => Effect.Effect<ClaudeModelCatalog>;
@@ -251,7 +251,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
    readonly continuationRequests?: {
      readonly offer: (
        request: ProviderContinuationRequests.ProviderContinuationRequest,
-@@ -6360,6 +6372,14 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+@@ -6422,6 +6434,14 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
    ).pipe(Effect.provideService(Path.Path, path));
    const hostEnvironment = yield* HostProcess.Environment;
    const hostPlatform = yield* HostProcess.Platform;
@@ -266,7 +266,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
    const customHome =
      adapterOptions.settings.homePath.trim().length > 0 ||
      adapterOptions.environment.CLAUDE_CONFIG_DIR !== hostEnvironment.CLAUDE_CONFIG_DIR;
-@@ -6550,6 +6570,21 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+@@ -6617,6 +6637,21 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
    return ProviderAdapter.ProviderAdapterV2.of({
      instanceId: adapterOptions.instanceId,
      driver: CLAUDE_PROVIDER,
@@ -288,7 +288,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
      getCapabilities: Effect.fn("ClaudeAdapterV2.getCapabilities")(function () {
        return Effect.succeed(ClaudeProviderCapabilitiesV2);
      }),
-@@ -6624,6 +6659,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+@@ -6703,6 +6738,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
          const interruptedTurns = yield* Ref.make(new Set<OrchestrationV2ProviderTurn["id"]>());
          const steeredTurns = yield* Ref.make(new Set<OrchestrationV2ProviderTurn["id"]>());
          const queryContext = yield* Ref.make<ClaudeLiveQueryContext | null>(null);
@@ -302,7 +302,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
          // Wake buffers replay result frames, so ledger growth is measured once on arrival.
          const resultLedgerUsage = new WeakMap<SDKMessage, ClaudeLedgerUsage>();
          const resultsReportingNewContextWindow = new WeakSet<SDKMessage>();
-@@ -11736,8 +11778,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+@@ -11833,8 +11875,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                : { overageIncluded: undefined };
              const update = claudeRateLimitEventToUpdate(rateLimitInfo, names);
              const now = yield* DateTime.now;
@@ -315,8 +315,8 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
                  ...update,
                  checkedAt: DateTime.formatIso(now),
                });
-@@ -14437,6 +14481,22 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
-             return existing;
+@@ -14550,6 +14594,22 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+             }
            }
  
 +          // Tessaya (hot account swap): background work keeps the process; a selection it cannot take live waits for
@@ -338,7 +338,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
            // Replacing this thread's process kills its background work, even with a new native identity.
            if (
              existing !== null &&
-@@ -14514,13 +14574,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+@@ -14634,13 +14694,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
              promptSuggestions:
                !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
              ...(sdkSettings === undefined ? {} : { sdkSettings }),
@@ -361,7 +361,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
              ),
              tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
              ...(mcpOverrides.allowedTools === undefined
-@@ -15684,6 +15746,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+@@ -15827,6 +15889,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
            getModelContextWindow: (selection) => claudeContextWindow(selection) ?? undefined,
            events: Stream.fromEffectRepeat(Queue.take(events)),
            backgroundTasksEndWithProcess: true,
@@ -369,7 +369,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
            hasPendingBackgroundWork: Effect.gen(function* () {
              // A wakeup can be up to an hour out, past the idle timeout, and dies with the process.
              if (
-@@ -16425,7 +16488,7 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
+@@ -16568,7 +16631,7 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
        "scopedLimitNames" | "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
      > = {},
    ) {
@@ -378,7 +378,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
      const fileSystem = yield* FileSystem.FileSystem;
      const hostEnvironment = yield* HostProcess.Environment;
      const idAllocator = yield* IdAllocator.IdAllocatorV2;
-@@ -16439,7 +16502,11 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
+@@ -16582,7 +16645,11 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
        hostEnvironment,
      );
      const claudeEnvironment = yield* makeClaudeEnvironment(config, baseEnvironment);
@@ -390,7 +390,7 @@ index 6bec115301de7840ed4074b9d4523e1b9dcf2d95..3a196e91af1fba4b0663f584f8915183
      const random = yield* SecureRandom.SecureRandom;
      const binaryPath = yield* resolveClaudeSdkExecutablePath(
        expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
-@@ -16447,9 +16514,11 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
+@@ -16590,9 +16657,11 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
      );
      return yield* makeClaudeAdapterV2({
        instanceId,

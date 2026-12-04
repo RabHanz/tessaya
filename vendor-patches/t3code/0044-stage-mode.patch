@@ -30,10 +30,10 @@ index 9c4099a9591ec76684ff8ae8e66cc1c342fadf05..72744512bd630f4ca2ff3294773b3713
        void playNotificationSound(failure === null ? "completion" : "input", () =>
          hasNotificationSound(getClientSettings().notificationMode),
 diff --git a/apps/web/src/components/settings/KeybindingsSettings.logic.ts b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
-index 066987bf33ebc73baaf6060c064ca3aef81d1827..1955ba41f9e66fdd0eeba6544bedf9b95fdc3836 100644
+index 5c971a1856942b63bd5a9e8f2169f51ab9f99a0d..44573be1c9869aef06876b6612bf54f69af57e09 100644
 --- a/apps/web/src/components/settings/KeybindingsSettings.logic.ts
 +++ b/apps/web/src/components/settings/KeybindingsSettings.logic.ts
-@@ -509,6 +509,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+@@ -521,6 +521,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
    "usage.open": msg("Usage: Toggle"),
    "theme.select": msg("Theme: Select"),
    "appearance.cycle": msg("Appearance: Cycle"),
@@ -41,7 +41,7 @@ index 066987bf33ebc73baaf6060c064ca3aef81d1827..1955ba41f9e66fdd0eeba6544bedf9b9
    "themeEditor.toggle": msg("Theme Editor: Toggle"),
    "composer.stash": msg("Composer: Stash"),
    "composer.host": msg("Composer: Host"),
-@@ -555,6 +556,10 @@ const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
+@@ -567,6 +568,10 @@ const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
    "view.reopenClosed": msg("Reopen Closed Tab"),
    "preview.focusUrl": msg("Preview: Focus URL"),
    "preview.find": msg("Preview: Find on Page"),
@@ -53,10 +53,10 @@ index 066987bf33ebc73baaf6060c064ca3aef81d1827..1955ba41f9e66fdd0eeba6544bedf9b9
  
  export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 4f06a217d346287309189e39154b27b32e969950..fcf220b1a04542aaa07cd446bd587661f2a3b86b 100644
+index 0f7c0e05a8871b3775785e70f7ae5bf9b37c0b12..1ba39172987f1adfa3f8e7521f362cc35dec8df4 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
 +++ b/apps/web/src/components/settings/SettingsPanels.tsx
-@@ -1478,6 +1478,10 @@ export function ChatSettingsPanel() {
+@@ -1471,6 +1471,10 @@ export function ChatSettingsPanel() {
          <ScreenReaderAnnouncementsRow />
          <ScreenReaderWindowTitleRow />
        </SettingsSection>
@@ -67,7 +67,7 @@ index 4f06a217d346287309189e39154b27b32e969950..fcf220b1a04542aaa07cd446bd587661
      </SettingsPageContainer>
    );
  }
-@@ -1636,6 +1640,28 @@ function ScreenReaderWindowTitleRow() {
+@@ -1623,6 +1627,28 @@ function ScreenReaderWindowTitleRow() {
    );
  }
  
@@ -97,7 +97,7 @@ index 4f06a217d346287309189e39154b27b32e969950..fcf220b1a04542aaa07cd446bd587661
    const setting = useSearchableSetting();
    const gt = useGT();
 diff --git a/apps/web/src/shortcuts/commandPaletteCommands.ts b/apps/web/src/shortcuts/commandPaletteCommands.ts
-index 68425ae552960a142b318d1f2bf89ca43ac63da8..e517f5753559150c6d4652da7e8b3f2e7c54324d 100644
+index 43359d2f359a8a36d2685e1dc8277ebd5359fac4..6be6f06e83f7d1110fe6dad8682041eb0618c85a 100644
 --- a/apps/web/src/shortcuts/commandPaletteCommands.ts
 +++ b/apps/web/src/shortcuts/commandPaletteCommands.ts
 @@ -10,6 +10,7 @@ import { overlayModeForCommand } from "../components/CommandPalette.logic";
@@ -107,8 +107,8 @@ index 68425ae552960a142b318d1f2bf89ca43ac63da8..e517f5753559150c6d4652da7e8b3f2e
 +import { getClientSettings, updateClientSettings } from "../hooks/useSettings";
  import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
  import { m } from "../i18n/messages";
- import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
-@@ -86,6 +87,11 @@ export function installCommandPaletteCommands(
+ import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+@@ -98,6 +99,11 @@ export function installCommandPaletteCommands(
            timeout: 1500,
          });
        },
