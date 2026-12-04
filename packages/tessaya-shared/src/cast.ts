@@ -32,6 +32,9 @@ export const formOf = (kind: string, cast: BodyCast | undefined): TessayaBodyFor
         ? "human"
         : "cartoon";
 
+/** A vessel's manifest item naming the forms it draws (`values`); one without it draws cartoon and body only. */
+export const BODY_FORM_ITEM = "body.form";
+
 /** A called-upon move: temporary, it returns home once the conversation lapses, unless he said "stay". */
 export interface Visit {
   readonly persona: string;

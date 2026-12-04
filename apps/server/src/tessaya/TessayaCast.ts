@@ -15,6 +15,7 @@ import {
   type Visit,
   visitLive,
   wearing,
+  BODY_FORM_ITEM,
 } from "@t3tools/tessaya-shared/cast";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -447,6 +448,15 @@ const make = Effect.gen(function* () {
           return yield* Effect.fail(
             `${body!.name} shows her cartoon or her full body; her animal is on the phone for now.`,
           );
+        // a form beyond cartoon and body only for a vessel that says it draws it (its `body.form` item): an older app
+        // can't read or draw it, so she says it needs the update rather than leave it blank
+        if (input.form === "animal" && body!.kind !== "desktop") {
+          const d = (yield* registry.list).find((x) => x.deviceId === body!.id);
+          if (d?.items.find((i) => i.id === BODY_FORM_ITEM)?.values?.includes("animal") !== true)
+            return yield* Effect.fail(
+              `${body!.name} needs the newer Tessaya app before she can take her animal form there.`,
+            );
+        }
         if (body!.kind !== "desktop") yield* setRule(body!.id, { form: input.form });
         // the desktop's own setting: a character he picked stays, unless it was her full body
         else if (input.form === "human" || body!.form === "human")

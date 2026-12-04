@@ -4,6 +4,7 @@
  * expo-battery and expo-location are added; the registry takes the new items with no server change.
  */
 import type { DeviceManifest } from "@t3tools/tessaya-contracts";
+import { BODY_FORM_ITEM } from "./cast.ts";
 
 export interface PhoneFacts {
   readonly installId: string;
@@ -156,6 +157,17 @@ export const phoneManifest = (facts: PhoneFacts): DeviceManifest => ({
   ...(facts.app?.version == null ? {} : { version: facts.app.version.slice(0, 60) }),
   ...(facts.app?.update == null ? {} : { firmware: `update ${facts.app.update.slice(0, 8)}` }),
   items: [
+    // the forms her body here draws and changes between (the Cast's form op reads it)
+    {
+      id: BODY_FORM_ITEM,
+      label: "Her forms",
+      type: "enum",
+      values: ["cartoon", "human", "animal"],
+      access: "read",
+      safety: "free",
+      group: "body",
+      description: "the forms her body on this phone can take",
+    },
     {
       id: "system.model",
       label: "Model",

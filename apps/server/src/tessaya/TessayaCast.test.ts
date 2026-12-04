@@ -140,6 +140,27 @@ it.effect(
   },
 );
 
+it.effect("takes her animal form only on a phone whose app says it draws it", () => {
+  const { devices, layer } = setup();
+  // the Tessaya app before the animal (build 15): its manifest names no forms
+  devices.push(device("phone-iphone13", "phone", "iPhone 13", "owner") as never);
+  return Effect.gen(function* () {
+    const cast = yield* TessayaCast;
+    expect(yield* Effect.flip(cast.call({ op: "form", body: "phone", form: "animal" }, true))).toBe(
+      "iPhone 13 needs the newer Tessaya app before she can take her animal form there.",
+    );
+    expect(yield* cast.form("phone-iphone13")).toBe("human");
+    // the newer app lists the forms its body draws (phoneManifest's body.form)
+    const phone = devices.find((d) => d.deviceId === "phone-iphone13")!;
+    devices.splice(devices.indexOf(phone), 1, {
+      ...phone,
+      items: [{ id: "body.form", values: ["cartoon", "human", "animal"] }],
+    } as never);
+    yield* cast.call({ op: "form", body: "phone", form: "animal" }, true);
+    expect(yield* cast.form("phone-iphone13")).toBe("animal");
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect('names a body by its kind when he has one of it: "move to my phone"', () => {
   const { devices, layer } = setup();
   devices.push(device("phone-iphone13", "phone", "iPhone 13", "owner") as never);
