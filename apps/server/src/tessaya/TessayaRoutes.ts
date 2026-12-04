@@ -63,7 +63,11 @@ import { DeskTurnBody, deskTurnStream } from "./DeskTurn.ts";
 import { runAskWorker } from "./AskWorker.ts";
 import { peerTurnHands, PeerTurnBody, relayDeskTurn, servePeerTurn } from "./DeskRelay.ts";
 import { memberOfSubject, OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
-import { callPrivate, PrivateCaller } from "./TessayaPrivateMemoryService.ts";
+import {
+  callPrivate,
+  PrivateCaller,
+  TessayaPrivateMemoryService,
+} from "./TessayaPrivateMemoryService.ts";
 import { HouseholdCaller, TessayaHousehold, answerCardAsCaller } from "./TessayaHousehold.ts";
 import { TessayaComms } from "./TessayaComms.ts";
 import * as BrainHost from "./BrainHost.ts";
@@ -890,6 +894,7 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
   const run = Effect.runPromiseWith(context);
   const registry = Context.getOption(context, PersonaLayers.PersonaLayers);
   if (Option.isNone(registry) || !PersonaLayers.internalBuild()) return;
+  const privateStores = Context.getOption(context, TessayaPrivateMemoryService);
   // The caller of each in-flight layer request, so a step-up is checked on that session and no other.
   const callers = new Map<string, ReturnType<typeof householdCallerOf> & { origin?: string }>();
   const decodeStepUp = Schema.decodeUnknownEffect(TessayaHouseholdCallInput);
@@ -1167,6 +1172,9 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
       if (!PUSHED.has(path)) return notHere;
       return yield* pushSocket(request, target, path, caller);
     }
+    // the PIN pad is up: what his PIN's check needs is fetched while he types it
+    if (rest.join("/") === "gate" && caller.member !== null && Option.isSome(privateStores))
+      yield* Effect.forkDetach(privateStores.value.readyPin(caller.member));
     callers.set(caller.session, caller);
     const answer = yield* Effect.promise(() =>
       target

@@ -2090,9 +2090,9 @@ export const createDesktopMascot = (input: {
           .executeJavaScript("window.tessayaLinkNow?.()")
           .catch(() => undefined);
         placeVeil();
-        // her cartoon stands exactly where her character stands
+        // she stands exactly where her character stands, as her cartoon or (private) as herself
         const feet = self.feet();
-        if (handOff === "on" && feet !== null) {
+        if ((handOff === "on" || page.private === true) && feet !== null) {
           const b = shown.getBounds();
           shown.setBounds({
             ...b,
