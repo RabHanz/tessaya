@@ -113,6 +113,8 @@ const VOICE_LOG_MAX_FILES = 5;
 
 /** After launch work has settled, so the sessions' start does not compete with it. */
 const LAUNCH_WARM_MS = 5_000;
+/** His private window made unseen as her menu opens goes if "Just us…" is not picked within this. */
+const WARM_WINDOW_MS = 60_000;
 /** How often, while an update waits, this machine's server is asked whether a session is mid-turn. */
 const IN_FLIGHT_MS = 5_000;
 /** Long enough for this machine's server to be up; a plan that still finds it down waits for the next start. */
@@ -780,17 +782,33 @@ export const startTessayaDesktop = Effect.gen(function* () {
       // her private form leaves the desk on the close itself
       shown: (on) => void showLayerBody(on && layerLink.isOpen()),
     });
-    const openLayerPage = async (chat = false, named?: string, path = chat ? "/chat" : "") => {
+    /**
+     * `warm`: made unseen as her menu opens, so "Just us…" only shows it (4 Dec: the click to his PIN pad was slow). Its
+     * page waits for tessayaReveal before it asks for the window; never shown, it goes after WARM_WINDOW_MS.
+     */
+    const openLayerPage = async (
+      chat = false,
+      named?: string,
+      path = chat ? "/chat" : "",
+      warm = false,
+      askedAt = performance.now(),
+    ) => {
       const page = layerLink.page();
       if (page === null) return;
+      if (!warm) turnLog.note("private_window_asked", { chat, warmed: privateChatWarm !== null });
       // one private window: asked again, the open one comes forward (redesign G3), on the page asked for
       if (chat && privateChatWindow !== null && !privateChatWindow.isDestroyed()) {
+        if (warm) return;
+        const win = privateChatWindow;
         if (path !== "/chat")
-          void privateChatWindow.webContents
+          void win.webContents
             .executeJavaScript(`location.assign(${JSON.stringify(`${page}${path}`)})`)
             .catch(() => undefined);
-        privateChatWindow.show();
-        privateChatWindow.focus();
+        if (privateChatWarm !== null) privateChatWarm.reveal(askedAt);
+        win.show();
+        win.focus();
+        if (environment.platform === "win32")
+          void activateWindowsForeground(win.getNativeWindowHandle()).catch(() => undefined);
         return;
       }
       const at = await layerSession();
@@ -832,8 +850,21 @@ export const startTessayaDesktop = Effect.gen(function* () {
         webPreferences: { session, contextIsolation: true, sandbox: true },
       });
       win.setContentProtection(true);
+      // its page's steps (PIN pad ready, PIN sent), timed from his ask: the click-to-pad number on his own machine
+      let markFrom = askedAt;
+      let seen = !warm;
+      win.webContents.on("console-message", (...args: ReadonlyArray<unknown>) => {
+        const first = args[0] as { message?: unknown } | undefined;
+        const message = typeof args[2] === "string" ? args[2] : first?.message;
+        if (seen && typeof message === "string" && message.startsWith("tessaya-mark:"))
+          turnLog.note("private_window_mark", {
+            mark: message.slice("tessaya-mark:".length).slice(0, 60),
+            ms: Math.round(performance.now() - markFrom),
+          });
+      });
       // opened from her menu or a link, Windows keeps a new window behind (2 Dec: it opened "minimized"): it comes forward
       win.once("ready-to-show", () => {
+        if (warm) return;
         win.show();
         win.focus();
         if (environment.platform === "win32")
@@ -857,17 +888,49 @@ export const startTessayaDesktop = Effect.gen(function* () {
         });
         return { action: "deny" };
       });
-      // the window is that soul's moment (the layer reads ?soul=); without one, the layer's own soul
-      void win.loadURL(
-        `${origin}${page}${path}${soul === undefined ? "" : `?soul=${encodeURIComponent(soul)}`}`,
-      );
+      // the window is that soul's moment (the layer reads ?soul=); without one, the layer's own soul. Shut, its PIN pad
+      // is in its first paint (locked); warm, it asks for nothing until revealed.
+      const query = new URLSearchParams({
+        ...(soul === undefined ? {} : { soul }),
+        ...(layerLink.isOpen() ? {} : { locked: "1" }),
+        ...(warm ? { warm: "1" } : {}),
+      }).toString();
+      void win.loadURL(`${origin}${page}${path}${query === "" ? "" : `?${query}`}`);
       win.on("closed", () => (coolHello(), cancelHello()));
-      layerWindows.opened();
-      void warmLayerBody(soul ?? null);
+      // counted as his window only once he sees it: a warm one that goes unseen ends nothing
+      let counted = false;
+      const opened = () => {
+        counted = true;
+        layerWindows.opened();
+        void warmLayerBody(soul ?? null);
+      };
+      if (warm) {
+        const unseen = setTimeout(() => win.destroy(), WARM_WINDOW_MS);
+        privateChatWarm = {
+          reveal: (at) => {
+            clearTimeout(unseen);
+            privateChatWarm = null;
+            markFrom = at;
+            seen = true;
+            opened();
+            // picked before its page finished loading: revealed as it loads, not into the blank page before it
+            const show = () =>
+              void win.webContents
+                .executeJavaScript(`window.tessayaReveal?.(${layerLink.isOpen()})`)
+                .catch(() => undefined);
+            if (win.webContents.isLoading()) win.webContents.once("did-finish-load", show);
+            else show();
+          },
+        };
+        win.on("closed", () => {
+          clearTimeout(unseen);
+          if (privateChatWindow === win) privateChatWarm = null;
+        });
+      } else opened();
       // closed, or its page died: counted once either way
       let gone = false;
       const closed = () => {
-        if (gone) return;
+        if (gone || !counted) return;
         gone = true;
         layerWindows.closed();
       };
@@ -882,6 +945,9 @@ export const startTessayaDesktop = Effect.gen(function* () {
     };
     // The private chat page's 3D body takes her desktop speech and mood as cues; it ignores them while hidden.
     let privateChatWindow: Electron.BrowserWindow | null = null;
+    /** The private window while it waits unseen (warm), and how "Just us…" shows it. */
+    let privateChatWarm: { readonly reveal: (askedAt: number) => void } | null = null;
+    let warmingChat: Promise<void> | null = null;
     const besideHer = (soul: string | undefined) => {
       const feet = (voice?.mascotOf(soul ?? null) ?? deskMascot)?.member.feet() ?? null;
       const display =
@@ -1259,8 +1325,18 @@ export const startTessayaDesktop = Effect.gen(function* () {
     markPhase("voice-start:begin");
     voice = startDesktopTessayaVoice({
       loginEntry: environment.appUserModelId,
-      privateChat: (soul) =>
-        layerLink.page() === null ? null : () => void openLayerPage(true, soul),
+      // asked as her menu is built: the window starts loading unseen while he reaches for "Just us…"
+      privateChat: (soul) => {
+        if (layerLink.page() === null) return null;
+        warmingChat ??= openLayerPage(true, soul, "/chat", true).finally(
+          () => (warmingChat = null),
+        );
+        const making = warmingChat;
+        return () => {
+          const at = performance.now();
+          void making.then(() => openLayerPage(true, soul, "/chat", false, at));
+        };
+      },
       privateChatOpen: () => privateChatWindow !== null && !privateChatWindow.isDestroyed(),
       // Lock from her menu: his window's own Lock when it is open (it shows the resume line), else the layer's end
       privateLock: () => {

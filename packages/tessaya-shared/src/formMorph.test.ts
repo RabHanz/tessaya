@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { MORPH, morphAt, morphSeconds, owlAt, swapAt, swapSeconds, wPart } from "./formMorph.ts";
+import {
+  MORPH,
+  morphAt,
+  morphSeconds,
+  owlAt,
+  riseAt,
+  riseSeconds,
+  swapAt,
+  swapSeconds,
+  wPart,
+} from "./formMorph.ts";
 
 const frames = (dir: "in" | "out") => Math.round(morphSeconds(dir) * MORPH.FPS * 2) / 2;
 
@@ -89,5 +99,14 @@ describe("formMorph clock", () => {
     expect(wPart(0, 14, 0, "in")).toBe(0);
     expect(wPart(0, 14, 14, "in")).toBe(1);
     expect(wPart(0, 14, 0, "out")).toBe(1);
+  });
+
+  it("raises her plain silhouette before her colours, all within the desk character's change and half a second", () => {
+    expect(riseAt(0)).toMatchObject({ grow: 0, colour: 0, done: false });
+    // standing at her height while still plain, so her colours never come through a half-grown figure
+    expect(riseAt(0.3).grow).toBeGreaterThan(0.97);
+    expect(riseAt(0.3).colour).toBe(0);
+    expect(riseAt(riseSeconds())).toMatchObject({ grow: 1, colour: 1, done: true });
+    expect(riseSeconds()).toBeLessThanOrEqual(0.8);
   });
 });

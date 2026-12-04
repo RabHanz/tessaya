@@ -7,6 +7,7 @@
 import {
   morphAt,
   morphSeconds,
+  riseAt,
   swapAt,
   swapSeconds,
   type MorphDir,
@@ -787,6 +788,21 @@ export function createFormMorph(
       skin.hands?.dispose();
     },
   };
+}
+
+/**
+ * Draws her body rising out of her desk character's change at `t` (s, the shared riseAt): her plain silhouette up from
+ * her feet, then her colours crown first. False once she stands whole and coloured (the uniforms then rest as "in").
+ */
+export function riseFrame(body: BodyForm, t: number): boolean {
+  const r = riseAt(t);
+  const floor = body.U.uFloor!.value as number;
+  const height = body.U.uH!.value as number;
+  body.U.uLevel!.value = r.done ? -10 : 10;
+  body.U.uLegs!.value = r.done ? -10 : floor - 0.05 + (height + 0.1) * r.grow;
+  body.U.uPP!.value = r.done ? 1 : r.colour;
+  body.U.uWtr!.value = 0;
+  return !r.done;
 }
 
 export interface FormSwap {

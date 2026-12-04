@@ -101,9 +101,11 @@ import type { BodyTarget } from "@t3tools/tessaya-shared/bodyLocomotion";
 import type { StageMount, StageSpot } from "@t3tools/tessaya-shared/rooms";
 import { meetPalms, palmOf, palmWorld, reach, turnWorld, type Arm, type Limb } from "./handIk.ts";
 import {
+  advanceMorph,
   createFormMorph,
   loadCartoonSkin,
   prepareBody,
+  riseFrame,
   type CartoonSpec,
   type CartoonHandsMode,
   createFormSwap,
@@ -901,6 +903,12 @@ export function mountBody(
     done: (() => void) | null;
     /** Standing as her cartoon: her body is hidden, so nothing of hers needs a frame. */
     cartoon: boolean;
+  } | null = null;
+  // her body rising out of her desk character's change (riseFrame); its clock holds across a stalled frame
+  let rising: {
+    readonly form: ReturnType<typeof prepareBody>;
+    t: number;
+    last: number | null;
   } | null = null;
   // her animal (shift): loaded through the page's own base (a layer's private assets), swapped in through her skin
   let beast: {
@@ -2818,6 +2826,11 @@ export function mountBody(
       if (u >= life.until) b.life = null;
       lastMove = now;
     }
+    if (rising !== null) {
+      lastMove = now;
+      advanceMorph(rising, now);
+      if (!riseFrame(rising.form, rising.t)) rising = null;
+    }
     if (morph !== null && morph.player.active()) {
       lastMove = now;
       if (!morph.player.frame(now)) {
@@ -2851,7 +2864,12 @@ export function mountBody(
       stepping !== null ||
       handHeld ||
       now - lastMove < SETTLE_MS;
-    if (morph?.player.active() === true || beast?.swap.active() === true || beast?.life != null)
+    if (
+      rising !== null ||
+      morph?.player.active() === true ||
+      beast?.swap.active() === true ||
+      beast?.life != null
+    )
       schedule(1000 / TIERS[tier]!.fps);
     // standing as her animal, her hidden body is not drawn: nothing of hers needs a frame (her springs never settle)
     else if (beast?.on === true) return;
@@ -4559,6 +4577,21 @@ export function mountBody(
      * her floating hands unless `hands` is "none". `instant` lands the change at once (she stands as it ends).
      * Resolves when the change has played; frames are drawn only while it runs, and none while she stands as her cartoon.
      */
+    /**
+     * Her body rising out of her desk character's change (the private open): her shaders are compiled first, hidden, so
+     * the rise never stalls on its first frame; resolves as it starts (nothing of her shows yet), false with no model.
+     */
+    rise: async (plain = "#f3e7df"): Promise<boolean> => {
+      const her = vrm;
+      if (her === null) return false;
+      const form = prepareBody(her.scene, new THREE.Color(plain));
+      riseFrame(form, 0);
+      await renderer.compileAsync(scene, camera).catch(() => undefined);
+      if (vrm !== her) return false;
+      rising = { form, t: 0, last: null };
+      invalidate();
+      return true;
+    },
     /** Starts loading her cartoon's skin before her model stands (2 Dec: loading it after held her change 2.5 s). */
     preloadMorph: (base: string, spec: CartoonSpec, hands: CartoonHandsMode = "floating") => {
       const key = skinKey(base, spec, hands);

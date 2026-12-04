@@ -99,6 +99,20 @@ export function morphAt(dir: MorphDir, t: number, look: MorphLook = "original"):
 }
 
 /**
+ * Her body rising out of her desk character's own change (the private open, Director 4 Dec: no 3D cartoon between): as
+ * the drawing squashes down into her feet (mascotPage `morph` "out", 0.36 s), her plain silhouette rises from the same
+ * place, then her colours come through crown first. `grow` and `colour` run 0 -> 1.
+ */
+export const RISE = { GROW: 0.42, COLOUR_AT: 0.3, COLOUR: 0.5 } as const;
+export const riseSeconds = () => RISE.COLOUR_AT + RISE.COLOUR;
+export const riseAt = (t: number) => ({
+  // eased out: she shoots up from the floor and settles into her height
+  grow: 1 - (1 - Math.min(1, Math.max(0, t / RISE.GROW))) ** 3,
+  colour: smooth((t - RISE.COLOUR_AT) / RISE.COLOUR),
+  done: t >= riseSeconds(),
+});
+
+/**
  * One form to another (her body <-> an animal, M2M): the skin closes over the first form ("cover", v4's "out" half up
  * to M2M.COVER), then reshapes from it into the second and lets the second's colours through ("reveal", the "in" half
  * from M2M.IN0). The skin stays plain throughout and holds the first form until "reveal" moves it.
