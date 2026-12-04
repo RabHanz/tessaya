@@ -68,7 +68,7 @@ index 3af49ceee034d5f9019789855d3aaaeacf7144ed..ac0c7c66daf1b4791c5692d5ab025c3e
    const ids = new Set<string>();
    const filenames = new Set<string>();
 diff --git a/apps/server/src/speech/SpeechService.test.ts b/apps/server/src/speech/SpeechService.test.ts
-index a4ed5455cdcae91188e385ae48f6ec871f18e006..eefeb82d709b8d3cf138d64345badfaa42e658b3 100644
+index 245e80f201c923d33d2d8ea418aa44d0b68b7180..dcb14a4a04949141dc8c86039154935bb3e0ed94 100644
 --- a/apps/server/src/speech/SpeechService.test.ts
 +++ b/apps/server/src/speech/SpeechService.test.ts
 @@ -1,3 +1,7 @@
@@ -118,7 +118,7 @@ index a4ed5455cdcae91188e385ae48f6ec871f18e006..eefeb82d709b8d3cf138d64345badfaa
  const pcm = () => new Uint8Array(new Float32Array([0.25]).buffer);
  
  beforeEach(() => {
-@@ -538,11 +557,14 @@ it.effect("uses vocabulary only for supported transcription and always applies a
+@@ -614,11 +633,14 @@ it.effect("uses vocabulary only for supported transcription and always applies a
                { term: "GitHub", aliases: [] },
                { term: "Bob", aliases: ["Robert"] },
                { term: "T3 Code", aliases: [] },
@@ -134,7 +134,7 @@ index a4ed5455cdcae91188e385ae48f6ec871f18e006..eefeb82d709b8d3cf138d64345badfaa
            native.transcribe.mockResolvedValueOnce({ text: "git hub and Robert on the server" });
            expect(yield* speech.transcribe(pcm(), options)).toBe(
              vocabulary ? "git hub and Bob on the server" : "GitHub and Bob on the server",
-@@ -579,6 +601,71 @@ it.effect("uses vocabulary only for supported transcription and always applies a
+@@ -655,6 +677,71 @@ it.effect("uses vocabulary only for supported transcription and always applies a
    }),
  );
  

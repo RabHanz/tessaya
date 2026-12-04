@@ -2,10 +2,10 @@ Dictation cleanup through his own Anthropic key: the secret settings field dicta
 status/save/test endpoints in the voice HTTP group, the client calls, and Settings -> APIs -> Anthropic.
 
 diff --git a/apps/server/src/serverSettings.test.ts b/apps/server/src/serverSettings.test.ts
-index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0d07183b8 100644
+index 154679c36e3676ca168e9ac2a76b5aae3eec89ab..2dcd6ea74d41ce6641e02cb2c015fce8b89f09e8 100644
 --- a/apps/server/src/serverSettings.test.ts
 +++ b/apps/server/src/serverSettings.test.ts
-@@ -1116,6 +1116,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+@@ -1247,6 +1247,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
      }).pipe(Effect.provide(layerServerSettings())),
    );
  
@@ -34,7 +34,7 @@ index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0
    it.effect("folds a legacy in-config enabled flag into the envelope on load", () =>
      Effect.gen(function* () {
        const serverConfig = yield* ServerConfig.ServerConfig;
-@@ -1804,6 +1826,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+@@ -1958,6 +1980,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
                enabled: true,
              },
            },
@@ -42,7 +42,7 @@ index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0
            usageLimitSources: {
              [hub]: {
                kind: "cliproxy",
-@@ -1860,6 +1883,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+@@ -2014,6 +2037,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
            xai: SECRET_REDACTED,
            openrouter: "",
          });
@@ -56,7 +56,7 @@ index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0
          assert.equal(legacy.sourceControlHosts.bitbucket?.accessToken, SECRET_REDACTED);
          assert.equal(legacy.usageLimitSources[hub]?.managementKey, SECRET_REDACTED);
          assert.deepEqual(
-@@ -1884,6 +1914,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+@@ -2038,6 +2068,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
          assert.equal(configOf(legacy, openCode)?.serverPassword, SECRET_REDACTED);
          const echoed = yield* serverSettings.updateSettings({
            cloudSpeechCredentials: legacy.cloudSpeechCredentials,
@@ -64,7 +64,7 @@ index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0
            sourceControlHosts: legacy.sourceControlHosts,
            usageLimitSources: legacy.usageLimitSources,
            textGenerators: legacy.textGenerators,
-@@ -1904,6 +1935,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+@@ -2058,6 +2089,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
            xai: "literal-fixture",
            openrouter: "",
          });
@@ -72,7 +72,7 @@ index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0
          assert.deepEqual(echoed.easDeviceHosts[0]?.accessToken, easReference);
          assert.deepEqual(echoed.simlockDeviceHosts[0]?.agentToken, simlockReference);
          assert.deepEqual(configOf(echoed, antigravity)?.apiKey, antigravityReference);
-@@ -2151,6 +2183,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+@@ -2305,6 +2337,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
          "cloudSpeechCredentials.openai",
          "cloudSpeechCredentials.xai",
          "cloudSpeechCredentials.openrouter",
@@ -81,7 +81,7 @@ index 39df0025e2c0074ded2b855d419e7859a1fc6f5e..8021b6eed652818a608a57b352ae86d0
          "simlockDeviceHosts.[].agentToken",
          "usageLimitSources.*.managementKey",
 diff --git a/apps/server/src/settingsSecrets.ts b/apps/server/src/settingsSecrets.ts
-index e0b49c1ba457d585bef687d3c1699354a8a8ea3d..89d1311b2dc9174aabfa8daddcd4768604383ec0 100644
+index 459f18ea504bc08cbfa6588b864417da081523af..33c93da68e35533706e89becf66285240fa3913c 100644
 --- a/apps/server/src/settingsSecrets.ts
 +++ b/apps/server/src/settingsSecrets.ts
 @@ -3,6 +3,7 @@ import {
@@ -92,7 +92,7 @@ index e0b49c1ba457d585bef687d3c1699354a8a8ea3d..89d1311b2dc9174aabfa8daddcd47686
    EasDeviceHostConfig,
    type ProviderInstanceConfig,
    type ProviderInstanceId,
-@@ -52,6 +53,7 @@ const providerSecretFields = new Map([
+@@ -43,6 +44,7 @@ const providerSecretFields = new Map([
  const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
  const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
  const voiceSecretFields = secretSettingsFields(CloudSpeechCredentials);
@@ -100,7 +100,7 @@ index e0b49c1ba457d585bef687d3c1699354a8a8ea3d..89d1311b2dc9174aabfa8daddcd47686
  const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
  const simlockDeviceHostSecretFields = secretSettingsFields(SimlockDeviceHostConfig);
  const encode = (value: string) => Buffer.from(value, "utf8").toString("base64url");
-@@ -257,6 +259,11 @@ function mapSecretFieldGroups(
+@@ -248,6 +250,11 @@ function mapSecretFieldGroups(
        voiceSecretFields,
        (provider) => `voice-cloud-${provider}`,
      ) as ServerSettings["cloudSpeechCredentials"],
@@ -145,7 +145,7 @@ index aaa6152e219fcaba9a8acff055eb3939408b78b1..f01d99ece1a9ba1e453a800bd06ee4b0
      Effect.orElseSucceed(() => undefined),
    );
 diff --git a/apps/server/src/speech/http.test.ts b/apps/server/src/speech/http.test.ts
-index c6d5405cfa82cdfa056c6112d4f61459a8305f87..e93aeda8ac0c5d537e02cd963ab7f69440814f87 100644
+index 7f83394508659cd898d88e5fc822da1ad31b5504..0bd113e900fa7cee46fcf8ccb615d7c8faa1d8fa 100644
 --- a/apps/server/src/speech/http.test.ts
 +++ b/apps/server/src/speech/http.test.ts
 @@ -31,6 +31,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
@@ -164,15 +164,15 @@ index c6d5405cfa82cdfa056c6112d4f61459a8305f87..e93aeda8ac0c5d537e02cd963ab7f694
    Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
    Layer.mock(ServerSettings.ServerSettingsService)({
      getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
-@@ -82,6 +84,7 @@ effectIt.live("rejects oversized chunked audio without invoking transcription",
-         Layer.succeed(SpeechService.SpeechService, {
+@@ -83,6 +85,7 @@ effectIt.live("rejects oversized chunked audio without invoking transcription",
            status: Effect.succeed({ supported: false as const, reason: "test" }),
            prepareModel: Effect.void,
+           unloadModel: () => Effect.die("Settings write scope is required"),
 +          heard: Effect.succeed(null),
            models: () => Effect.succeed({ models: [] }),
            downloadModel: () => Effect.succeed({ models: [], cancelled: false }),
            linkModels: () => Effect.succeed({ models: [] }),
-@@ -185,6 +188,14 @@ effectIt.effect(
+@@ -190,6 +193,14 @@ effectIt.effect(
          state: "installed",
          linkedFrom: "/home/someone/models/fixture.gguf",
        };
@@ -187,7 +187,7 @@ index c6d5405cfa82cdfa056c6112d4f61459a8305f87..e93aeda8ac0c5d537e02cd963ab7f694
        const { handler, dispose } = HttpRouter.toWebHandler(
          HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
            Layer.provide(speechHttpApiLayer),
-@@ -196,6 +207,7 @@ effectIt.effect(
+@@ -201,6 +212,7 @@ effectIt.effect(
              }),
            ),
            Layer.provide(cloud),
@@ -195,7 +195,7 @@ index c6d5405cfa82cdfa056c6112d4f61459a8305f87..e93aeda8ac0c5d537e02cd963ab7f694
            Layer.provide(dependencies),
            Layer.provide(HttpServer.layerServices),
            Layer.provide(NodeServices.layer),
-@@ -234,6 +246,23 @@ effectIt.effect(
+@@ -239,6 +251,23 @@ effectIt.effect(
        });
        expect(save).toHaveBeenCalledTimes(1);
        scopes.add(AuthProvidersManageScope);
@@ -219,15 +219,15 @@ index c6d5405cfa82cdfa056c6112d4f61459a8305f87..e93aeda8ac0c5d537e02cd963ab7f694
        expect((yield* setReference(reference)).status).toBe(204);
        expect(save).toHaveBeenLastCalledWith("xai", reference);
        expect((yield* setReference(reference.reference)).status).toBe(400);
-@@ -336,6 +365,7 @@ effectIt.effect.each([
-       const service = Layer.succeed(SpeechService.SpeechService, {
+@@ -342,6 +371,7 @@ effectIt.effect.each([
          status: Effect.succeed({ supported: false as const, reason: "test" }),
          prepareModel: Effect.void,
+         unloadModel: () => Effect.fail(error),
 +        heard: Effect.succeed(null),
          models: () => Effect.succeed({ models: [] }),
          downloadModel: () => Effect.fail(error),
          linkModels: () => Effect.fail(error),
-@@ -438,7 +468,8 @@ effectIt.effect("tells the client why transcript cleanup failed", () =>
+@@ -444,7 +474,8 @@ effectIt.effect("tells the client why transcript cleanup failed", () =>
            body: JSON.stringify({
              options: {
                speechCustomWords: [],
@@ -238,7 +238,7 @@ index c6d5405cfa82cdfa056c6112d4f61459a8305f87..e93aeda8ac0c5d537e02cd963ab7f694
              transcript: "um so hello world",
              draft: { text: "", selection: { start: 0, end: 0 } },
 diff --git a/apps/server/src/speech/http.ts b/apps/server/src/speech/http.ts
-index f73640044be898a69db8673880d037ab2bc619a9..aa0ec17cef2ebe5eed660aacd8e0547d14a93018 100644
+index 3683bb904ce6e59073f435cbda62e6461c301283..ff81bf1cad422eb3a9f5e0009d7ed8147afcbb6c 100644
 --- a/apps/server/src/speech/http.ts
 +++ b/apps/server/src/speech/http.ts
 @@ -29,6 +29,7 @@ import {
@@ -504,7 +504,7 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..f5b2906a5937ee03c33ac49ae665ce16
        Effect.scoped,
        Effect.mapError((cause) => new SpeechOperationError({ operation: "post-processing", cause })),
 diff --git a/apps/web/src/components/settings/CloudVoiceConfiguration.tsx b/apps/web/src/components/settings/CloudVoiceConfiguration.tsx
-index 21d8f20c9917754c1a9c12419f298ea0a682bab0..8709a1d991ef93c204d916c7f49e84aa92ecd52d 100644
+index cfaf6d98327800f9ed8690970bc026d4f3a11408..a9c45289c32a9bcd26cbd3458382d8739cc7b9f8 100644
 --- a/apps/web/src/components/settings/CloudVoiceConfiguration.tsx
 +++ b/apps/web/src/components/settings/CloudVoiceConfiguration.tsx
 @@ -69,7 +69,7 @@ import { SecretInput } from "./SecretInput";
@@ -537,7 +537,7 @@ index 01dffa4909543dd258b626e1158d0d6a4c8528f5..cb7c8032e54cdf2936add109d2562191
    ],
    ["work", ["Antigravity Work · OTHER_TOKEN", "GitHub · ghe.acme.test"]],
 diff --git a/apps/web/src/components/settings/SecretsSettings.logic.ts b/apps/web/src/components/settings/SecretsSettings.logic.ts
-index e3def3d9579acf02b32a56489b7db0866929368c..38f070d3076df9bde72868f94d9e1eff7be09cd4 100644
+index f606dfba000a5e031d44e74fdb4539e1c8a120c9..9c615d0a63e661777269e51ab293a152b70fef90 100644
 --- a/apps/web/src/components/settings/SecretsSettings.logic.ts
 +++ b/apps/web/src/components/settings/SecretsSettings.logic.ts
 @@ -26,6 +26,7 @@ type SecretUseSettings = Pick<
@@ -548,7 +548,7 @@ index e3def3d9579acf02b32a56489b7db0866929368c..38f070d3076df9bde72868f94d9e1eff
  >;
  
  interface SecretProviderUse {
-@@ -126,5 +127,9 @@ export function secretProviderUses(
+@@ -124,5 +125,9 @@ export function secretProviderUses(
            ]
          : [];
      }),
@@ -559,7 +559,7 @@ index e3def3d9579acf02b32a56489b7db0866929368c..38f070d3076df9bde72868f94d9e1eff
    ];
  }
 diff --git a/apps/web/src/components/settings/SettingsSidebarNav.tsx b/apps/web/src/components/settings/SettingsSidebarNav.tsx
-index 088673194ed48690a9f14eec0c69615c94eb00fc..8d37aa1989b60be539b5ec050ad1cac3e7719572 100644
+index 897e7a3329618fb071d36d150707b976dad29717..4ff5b9ca84410d9ab08bec5001a3f13e069568fc 100644
 --- a/apps/web/src/components/settings/SettingsSidebarNav.tsx
 +++ b/apps/web/src/components/settings/SettingsSidebarNav.tsx
 @@ -8,6 +8,7 @@ import {
@@ -580,7 +580,7 @@ index 088673194ed48690a9f14eec0c69615c94eb00fc..8d37aa1989b60be539b5ec050ad1cac3
    PaletteIcon,
    SearchIcon,
    ServerIcon,
-@@ -112,6 +116,10 @@ const SETTINGS_SECTION_ICONS: Readonly<
+@@ -113,6 +117,10 @@ const SETTINGS_SECTION_ICONS: Readonly<
    "/settings/connections": ServerIcon,
    "/settings/access": ShieldCheckIcon,
    "/settings/secrets": KeyRoundIcon,
@@ -591,7 +591,7 @@ index 088673194ed48690a9f14eec0c69615c94eb00fc..8d37aa1989b60be539b5ec050ad1cac3
    "/settings/maintenance": WrenchIcon,
    "/settings/labs": FlaskConicalIcon,
    "/settings/about": InfoIcon,
-@@ -122,6 +130,9 @@ const SETTINGS_SECTION_ICONS: Readonly<
+@@ -123,6 +131,9 @@ const SETTINGS_SECTION_ICONS: Readonly<
  const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
    "/settings/diagnostics": "/settings/maintenance",
    "/settings/open-source-licenses": "/settings/about",
@@ -600,7 +600,7 @@ index 088673194ed48690a9f14eec0c69615c94eb00fc..8d37aa1989b60be539b5ec050ad1cac3
 +  "/settings/apis": "/settings/tessaya",
  };
  
- // Attached only to the highlighted result, so it runs whenever the highlight lands on a row.
+ function scrollResultIntoView(row: HTMLElement | null) {
 diff --git a/apps/web/src/routeTree.gen.ts b/apps/web/src/routeTree.gen.ts
 index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d88280d8db704 100644
 --- a/apps/web/src/routeTree.gen.ts
@@ -1005,10 +1005,10 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  }
  export const routeTree = rootRouteImport
 diff --git a/apps/web/src/routes/_chat.settings.tsx b/apps/web/src/routes/_chat.settings.tsx
-index 04026e0373fa80a13f02f9a535ace219b9ba62c7..3f604e7bdd9e63efc3e55ee49b9e28db939cd0c9 100644
+index 42aaf780cd0e70a24258e2d0a9cb610df0d8921b..6c64d9911439d0c378f1b02fbc8f56a5e07ad248 100644
 --- a/apps/web/src/routes/_chat.settings.tsx
 +++ b/apps/web/src/routes/_chat.settings.tsx
-@@ -191,7 +191,11 @@ function SettingsRouteLayout() {
+@@ -183,7 +183,11 @@ function SettingsRouteLayout() {
    return (
      <SettingsScopeProvider
        search={rawSearch}
@@ -1022,7 +1022,7 @@ index 04026e0373fa80a13f02f9a535ace219b9ba62c7..3f604e7bdd9e63efc3e55ee49b9e28db
        onChange={(next) => {
          // Send every axis so retain middleware recognizes "all" as an explicit target.
 diff --git a/packages/client-runtime/src/voice-input/environment.ts b/packages/client-runtime/src/voice-input/environment.ts
-index 2aa18a7beb5a59f781a946f3eb7ae9854c900b3b..1e5539f727a450605b85b3f678898faaa017c0cd 100644
+index 07c6e95bddea77c56c7e16a1756d54103093e4cd..b521d4375110c3f0b51d4c5bf4e387b698258af8 100644
 --- a/packages/client-runtime/src/voice-input/environment.ts
 +++ b/packages/client-runtime/src/voice-input/environment.ts
 @@ -125,6 +125,37 @@ export const setCloudSpeechKey = (
@@ -1089,7 +1089,7 @@ index 2aa18a7beb5a59f781a946f3eb7ae9854c900b3b..1e5539f727a450605b85b3f678898faa
  export const postProcessEnvironmentTranscript = (
    prepared: PreparedConnection,
 diff --git a/packages/contracts/src/environmentHttp.ts b/packages/contracts/src/environmentHttp.ts
-index 2a6c0dc43d50c83126e71d74f489a833538615cc..133c9fe0042028f7c5b9eac1099683714ed8dabb 100644
+index fbbbfeab2404564bc4f9332076083e7ff7c62295..34358634fc0c0814ea26a3557e52cfe8f2a483bc 100644
 --- a/packages/contracts/src/environmentHttp.ts
 +++ b/packages/contracts/src/environmentHttp.ts
 @@ -60,6 +60,8 @@ import {
@@ -1101,7 +1101,7 @@ index 2a6c0dc43d50c83126e71d74f489a833538615cc..133c9fe0042028f7c5b9eac109968371
    EnvironmentSpeechAccelerationRequest,
    EnvironmentSpeechModelLinkRequest,
    EnvironmentSpeechModelRequest,
-@@ -872,6 +874,32 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
+@@ -877,6 +879,32 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
        error: EnvironmentScopedOperationErrors,
      }).middleware(EnvironmentAuthenticatedAuth),
    )
@@ -1135,10 +1135,10 @@ index 2a6c0dc43d50c83126e71d74f489a833538615cc..133c9fe0042028f7c5b9eac109968371
      // Public catalog; carries no credential and no audio.
      HttpApiEndpoint.get("cloudModels", "/api/voice/cloud/openrouter/models", {
 diff --git a/packages/contracts/src/speech.ts b/packages/contracts/src/speech.ts
-index 4ab399155ca19ed2b3634c6103de772dbbeb5f3f..2bef9125648c4692dcb03ec9ad7d7b9317bf599c 100644
+index 2e22de383ab51238b22b87e593b9272d4f0c3fa8..df5e3f7c7d0969989398c6a5bd4e0c87a8b51581 100644
 --- a/packages/contracts/src/speech.ts
 +++ b/packages/contracts/src/speech.ts
-@@ -365,3 +365,24 @@ export const SpeechStreamEvent = Schema.Union([
+@@ -366,3 +366,24 @@ export const SpeechStreamEvent = Schema.Union([
    Schema.Struct({ type: Schema.Literal("error"), message: Schema.String }),
  ]);
  export type SpeechStreamEvent = typeof SpeechStreamEvent.Type;

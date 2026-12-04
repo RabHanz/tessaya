@@ -16,10 +16,10 @@ index 51a61cf6a143530feb851154f7468855d9a3d81b..2ef5d8522870a7916092917f1b90f7c8
      const projections = yield* ProjectionStore.ProjectionStoreV2;
      const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
 diff --git a/apps/server/src/orchestration-v2/runtimeLayer.test.ts b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
-index 226df891b13282116e236bce9dcca52d829722a3..3b2042dd5af05c2c1a6af9ef8db5c03f97371830 100644
+index 42e10b681caa21f68e2278c35b521e8a5cf20a8f..b83496796800890be9d105d6bc3f0d0cc511559b 100644
 --- a/apps/server/src/orchestration-v2/runtimeLayer.test.ts
 +++ b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
-@@ -10848,6 +10848,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+@@ -11306,6 +11306,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
            text: key,
            attachments: [],
            modelSelection: selection,
@@ -28,7 +28,7 @@ index 226df891b13282116e236bce9dcca52d829722a3..3b2042dd5af05c2c1a6af9ef8db5c03f
            dispatchMode: { type: key === "active" ? "start_immediately" : "queue_after_active" },
            createdBy: "user",
            creationSource: "web",
-@@ -12201,6 +12203,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+@@ -12659,6 +12661,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
            attachments: [],
            modelSelection: selection,
            dispatchMode: { type },
@@ -37,7 +37,7 @@ index 226df891b13282116e236bce9dcca52d829722a3..3b2042dd5af05c2c1a6af9ef8db5c03f
          });
        }
        const before = yield* orchestrator.getThreadProjection(threadId);
-@@ -12591,6 +12595,75 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
+@@ -13466,6 +13470,75 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
        );
      }),
    );
@@ -114,10 +114,10 @@ index 226df891b13282116e236bce9dcca52d829722a3..3b2042dd5af05c2c1a6af9ef8db5c03f
  
  it.layer(layerSharedApplicationDataPlaneTest)("run output after a stop", (it) => {
 diff --git a/apps/server/src/provider/AntigravityInstallation.test.ts b/apps/server/src/provider/AntigravityInstallation.test.ts
-index 5dcd840991f836712212003379ec2df861976c6e..13409f7f8e6ee35cdeadb613c6d93a207ae2499c 100644
+index 3ef0a565075e7cbb5cb88729d8a7be016f81e578..e529b570c8e81f15d415902f75116944ddcec2f2 100644
 --- a/apps/server/src/provider/AntigravityInstallation.test.ts
 +++ b/apps/server/src/provider/AntigravityInstallation.test.ts
-@@ -639,8 +639,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
+@@ -680,8 +680,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
        }),
    );
  

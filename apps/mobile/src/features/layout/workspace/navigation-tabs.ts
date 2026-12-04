@@ -20,7 +20,7 @@ export const WORKSPACE_TAB_LABELS = {
   ...NAVIGATION_TAB_LABELS,
   // Tessaya keeps "Work" for threads on iOS too (M-124).
   ...(Platform.OS === "ios"
-    ? { pullRequests: msg("PRs", { $context: "navigation tab, pull requests" }) }
+    ? { pullRequests: msg({ context: "navigation tab, pull requests" })`PRs` }
     : {}),
 };
 

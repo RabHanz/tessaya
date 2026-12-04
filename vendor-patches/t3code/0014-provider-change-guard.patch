@@ -58,10 +58,10 @@ index e7e9fe9a302a0f0fa7361f0b3c80a83105ff050d..1973954ccc9c00a0a5aa1551da39132a
    readonly interactionMode?: ProviderInteractionModeType;
    /** Captured at enqueue because draining may occur long after the tap. */
 diff --git a/apps/mobile/src/state/threadOutboxDelivery.ts b/apps/mobile/src/state/threadOutboxDelivery.ts
-index ca7fbf4fda33763f62fd806e30f88ac42ee31aae..157cef7f2c76b823da40254b1424e68d5f48f027 100644
+index 718b17c4ee1810e2958a8d4fa3d941aba5ce6f10..a991d7b70f6c9c771f8643e32415bbba568703ee 100644
 --- a/apps/mobile/src/state/threadOutboxDelivery.ts
 +++ b/apps/mobile/src/state/threadOutboxDelivery.ts
-@@ -988,6 +988,7 @@ export function createThreadOutboxDelivery(): {
+@@ -1002,6 +1002,7 @@ export function createThreadOutboxDelivery(): {
              idleCompaction: "onReturn",
            },
            modelSelection: sendSettings.modelSelection,
@@ -69,7 +69,7 @@ index ca7fbf4fda33763f62fd806e30f88ac42ee31aae..157cef7f2c76b823da40254b1424e68d
            runtimeMode: sendSettings.runtimeMode,
            interactionMode: sendSettings.interactionMode,
            createdAt: queuedMessage.createdAt,
-@@ -1024,6 +1025,7 @@ export function createThreadOutboxDelivery(): {
+@@ -1038,6 +1039,7 @@ export function createThreadOutboxDelivery(): {
            attachments: prepared.attachments,
          },
          modelSelection: sendSettings.modelSelection,
@@ -78,7 +78,7 @@ index ca7fbf4fda33763f62fd806e30f88ac42ee31aae..157cef7f2c76b823da40254b1424e68d
            { text: queuedMessage.text, attachments: queuedMessage.attachments },
            m,
 diff --git a/apps/mobile/src/state/use-thread-composer-state.ts b/apps/mobile/src/state/use-thread-composer-state.ts
-index 45cbfc515232bf73e04e1f66fb524f8005be25da..630ddf1010a2c58e6736b97f3140301a06361855 100644
+index 21ad183f0dd31ff325276d42c088c8097bb6ca35..539de6b96adfe5346e43afe532c8a863d6fe106d 100644
 --- a/apps/mobile/src/state/use-thread-composer-state.ts
 +++ b/apps/mobile/src/state/use-thread-composer-state.ts
 @@ -12,6 +12,7 @@ import {
@@ -89,7 +89,7 @@ index 45cbfc515232bf73e04e1f66fb524f8005be25da..630ddf1010a2c58e6736b97f3140301a
  import {
    announcedRun,
    isDetailBehindShell,
-@@ -348,7 +349,13 @@ export function useThreadComposerState(input: {
+@@ -352,7 +353,13 @@ export function useThreadComposerState(input: {
    const threadDraftSettings = useComposerDraftSettings(selectedThreadKey);
    const selectedThreadQueueCount = selectedThreadQueuedMessages.length;
    const selectedThread = selectedThreadShell;
@@ -104,7 +104,7 @@ index 45cbfc515232bf73e04e1f66fb524f8005be25da..630ddf1010a2c58e6736b97f3140301a
    const serverConfig = selectedEnvironmentRuntime?.serverConfig;
    const pendingHandoff = resolvePendingHandoff(
      selectedThreadProjection?.projection,
-@@ -905,6 +912,7 @@ export function useThreadComposerState(input: {
+@@ -903,6 +910,7 @@ export function useThreadComposerState(input: {
        attachments,
        context: draft.context,
        modelSelection,
@@ -112,7 +112,7 @@ index 45cbfc515232bf73e04e1f66fb524f8005be25da..630ddf1010a2c58e6736b97f3140301a
        runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
        ...(compactBeforeSend
-@@ -1076,6 +1084,7 @@ export function useThreadComposerState(input: {
+@@ -1073,6 +1081,7 @@ export function useThreadComposerState(input: {
      cancelQueuedRunEdit,
      onRemoveQueuedEditAttachment,
      modelSelection,
@@ -121,10 +121,10 @@ index 45cbfc515232bf73e04e1f66fb524f8005be25da..630ddf1010a2c58e6736b97f3140301a
      canSwitchThreadProvider,
      runtimeMode,
 diff --git a/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts b/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts
-index 0c0cfc465b3d0f9bfd5851fa0ff90e3650fd70c3..bd33422a6bb3c5812407608276aec9c86e5bfbcd 100644
+index af8122c5e1bb4756c27cbaba1dc5d7c0ebc5b4f6..6eda4872cbc7b6b68d9f991afe24e2fcdf33e01b 100644
 --- a/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts
 +++ b/apps/server/src/orchestration-v2/SteeringCompletion.integration.test.ts
-@@ -1262,6 +1262,7 @@ it.effect(
+@@ -1264,6 +1264,7 @@ it.effect(
                text: id,
                attachments: [],
                modelSelection: selection,
@@ -132,7 +132,7 @@ index 0c0cfc465b3d0f9bfd5851fa0ff90e3650fd70c3..bd33422a6bb3c5812407608276aec9c8
                dispatchMode: { type: "steer_active", targetRunId: started[0]!.runId },
                createdBy: "user",
                creationSource: "web",
-@@ -3289,6 +3290,7 @@ const scheduledDeliveryAfterClaudeSwitch = (name: string, text: string) =>
+@@ -3326,6 +3327,7 @@ const scheduledDeliveryAfterClaudeSwitch = (name: string, text: string) =>
          commandId: CommandId.make("select-claude"),
          threadId,
          modelSelection: claudeSelection,
@@ -141,10 +141,10 @@ index 0c0cfc465b3d0f9bfd5851fa0ff90e3650fd70c3..bd33422a6bb3c5812407608276aec9c8
        return { threadId, queuedRun };
      });
 diff --git a/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts b/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts
-index 73dc4e746b1f8498201abf0c155b8b61dd461027..42cd4623f16aaa1460e89c62cb9097e03587746e 100644
+index 6f4aca18525a0d3379303906528ff29e7a871a9c..c12c072b8fd4be1a31a26396ed2795cb00dd2f0f 100644
 --- a/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts
 +++ b/apps/server/src/orchestration-v2/ThreadFork.execution.test.ts
-@@ -1805,6 +1805,7 @@ it.effect("prefers the provider-switch handoff item when a dispatch also consume
+@@ -1929,6 +1929,7 @@ it.effect("prefers the provider-switch handoff item when a dispatch also consume
        text: "Continue on Claude",
        attachments: [],
        modelSelection: forkCases[1]!.modelSelection,
@@ -1083,10 +1083,10 @@ index 5b77aee7746dcacfe0a7a28fd546cd0146a6d952..d54d0fc37620d3ca0249bab5e2d2dcd5
                creationSource: "web",
                commandId: CommandId.make(`command:carried-handoff-cut:msg-${step}`),
 diff --git a/apps/web/src/components/ChatView.logic.test.ts b/apps/web/src/components/ChatView.logic.test.ts
-index 8a777ce0d7b956255c33a89ff96563540e54e5e3..138887c9b114af980079aca9c7cd2087c3d0de99 100644
+index fbc8d654d553bd22cd188c40a63228ae34e9d5c3..4d4a7be6f6cb969899ea6e6661f4acdbe87b487a 100644
 --- a/apps/web/src/components/ChatView.logic.test.ts
 +++ b/apps/web/src/components/ChatView.logic.test.ts
-@@ -154,6 +154,18 @@ describe("deriveComposerSendState", () => {
+@@ -155,6 +155,18 @@ describe("deriveComposerSendState", () => {
      expect(state.expiredTerminalContextCount).toBe(1);
      expect(state.hasSendableContent).toBe(true);
    });
@@ -1105,7 +1105,7 @@ index 8a777ce0d7b956255c33a89ff96563540e54e5e3..138887c9b114af980079aca9c7cd2087
  });
  
  describe("isThreadEnvironmentLocked", () => {
-@@ -724,6 +736,30 @@ describe("resolveComposerProviderSelection", () => {
+@@ -725,6 +737,30 @@ describe("resolveComposerProviderSelection", () => {
      },
    );
  
@@ -1137,10 +1137,10 @@ index 8a777ce0d7b956255c33a89ff96563540e54e5e3..138887c9b114af980079aca9c7cd2087
      const signedOutEntry = entry("antigravity", "google_work", {
        status: "error",
 diff --git a/apps/web/src/components/ChatView.logic.ts b/apps/web/src/components/ChatView.logic.ts
-index 65d93da19b08e3ae46334cce8e16d2970c4043c7..e3c8168f4184ac7da3f4013ee1c7f9eb17537e72 100644
+index e20c5ed1b43524e66ed8884ed0d1b66d0228c408..a86e2a8f0ebc8cb18e8b77a211d008a8ed24f5e4 100644
 --- a/apps/web/src/components/ChatView.logic.ts
 +++ b/apps/web/src/components/ChatView.logic.ts
-@@ -91,6 +91,10 @@ import {
+@@ -95,6 +95,10 @@ import {
    removeInlineContextReference,
    stripInlineContextReferences,
  } from "~/lib/composerContextReferences";
@@ -1151,7 +1151,7 @@ index 65d93da19b08e3ae46334cce8e16d2970c4043c7..e3c8168f4184ac7da3f4013ee1c7f9eb
  import {
    previewAnnotationContextLabel,
    reviewCommentContextLabel,
-@@ -500,6 +504,8 @@ export function resolveComposerProviderSelection(input: {
+@@ -511,6 +515,8 @@ export function resolveComposerProviderSelection(input: {
    candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
    lockedProvider: ProviderDriverKind | null;
    lockedInstanceId: ProviderInstanceId | null | undefined;
@@ -1160,7 +1160,7 @@ index 65d93da19b08e3ae46334cce8e16d2970c4043c7..e3c8168f4184ac7da3f4013ee1c7f9eb
  }) {
    const requestedInstanceId = input.candidateInstanceIds.find(
      (candidate) => candidate != null && candidate !== NO_PROVIDER_MODEL_SELECTION.instanceId,
-@@ -524,7 +530,15 @@ export function resolveComposerProviderSelection(input: {
+@@ -535,7 +541,15 @@ export function resolveComposerProviderSelection(input: {
        (!lockedContinuationGroupKey || entry.continuationGroupKey === lockedContinuationGroupKey) &&
        (!requiresExactInstance || entry.instanceId === input.lockedInstanceId),
    );
@@ -1176,7 +1176,7 @@ index 65d93da19b08e3ae46334cce8e16d2970c4043c7..e3c8168f4184ac7da3f4013ee1c7f9eb
      input.candidateInstanceIds
        .map((candidate) =>
          compatibleEntries.find(
-@@ -755,6 +769,8 @@ export function deriveComposerSendState(options: {
+@@ -766,6 +780,8 @@ export function deriveComposerSendState(options: {
    prompt: string;
    imageCount: number;
    existingAttachmentCount?: number;
@@ -1185,7 +1185,7 @@ index 65d93da19b08e3ae46334cce8e16d2970c4043c7..e3c8168f4184ac7da3f4013ee1c7f9eb
    terminalContexts: ReadonlyArray<TerminalContextDraft>;
    elementContextCount?: number;
  }): {
-@@ -762,13 +778,31 @@ export function deriveComposerSendState(options: {
+@@ -773,13 +789,31 @@ export function deriveComposerSendState(options: {
    sendableTerminalContexts: TerminalContextDraft[];
    expiredTerminalContextCount: number;
    hasSendableContent: boolean;
@@ -1286,10 +1286,10 @@ index a38800c38ecbf79e6c49f5f7398d5f59c9d46ca5..0f71257df1f03b2d27d1c9f28088d2d2
              messageId: newMessageId(),
              role: "user",
 diff --git a/apps/web/src/components/chat/useThreadLifecycle.tsx b/apps/web/src/components/chat/useThreadLifecycle.tsx
-index 76a3978628a0c734d38974ab48b99a4187400841..4b3e79fb704764419b47584896fedbb8b901e008 100644
+index b0ac1f8b61fde85cc64ea8a99a1f7d6189632920..decf43f4c57373c9426f4cdcbc75911a9a48960e 100644
 --- a/apps/web/src/components/chat/useThreadLifecycle.tsx
 +++ b/apps/web/src/components/chat/useThreadLifecycle.tsx
-@@ -584,6 +584,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -585,6 +585,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
                threadId,
                message: { messageId, role: "user", text, attachments: [] },
                modelSelection: context.selectedModelSelection,
@@ -1336,10 +1336,10 @@ index 48a1227429312f786b4ee34f370cd9de2099d990..9c98d57678b81e4cd3af769da7e2a8a5
    const target = providers.find((provider) => provider.instanceId === selection.instanceId);
    const needsHandoff =
 diff --git a/packages/client-runtime/src/operations/commands.ts b/packages/client-runtime/src/operations/commands.ts
-index d9a95c7ee5e50fb051c91ef95ca22e41eb852e74..816a98e401b869fa098d6b1154842093a232b965 100644
+index 6a93ab0123696e30ad8ff97d95a9baffd7170bb6..70a7f1c5fbb67153381b31260cefaad70eb98e6d 100644
 --- a/packages/client-runtime/src/operations/commands.ts
 +++ b/packages/client-runtime/src/operations/commands.ts
-@@ -157,6 +157,8 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
+@@ -156,6 +156,8 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
    readonly limitRecovery?: import("@t3tools/contracts").OrchestrationV2LimitRecoveryUpdate | null;
    readonly title?: string;
    readonly modelSelection?: ModelSelection;
@@ -1348,7 +1348,7 @@ index d9a95c7ee5e50fb051c91ef95ca22e41eb852e74..816a98e401b869fa098d6b1154842093
    readonly branch?: string | null;
    readonly worktreePath?: string | null;
    readonly regenerateTitle?: boolean;
-@@ -210,6 +212,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
+@@ -209,6 +211,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
      readonly idleCompaction?: import("@t3tools/contracts").OrchestrationV2IdleCompaction;
    };
    readonly modelSelection?: ModelSelection;
@@ -1365,7 +1365,7 @@ index d9a95c7ee5e50fb051c91ef95ca22e41eb852e74..816a98e401b869fa098d6b1154842093
        });
      }
      return result ?? { sequence: 0 };
-@@ -948,6 +953,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
+@@ -950,6 +955,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
        attachments,
        ...(input.titleSeed === undefined ? {} : { titleSeed: input.titleSeed }),
        ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
