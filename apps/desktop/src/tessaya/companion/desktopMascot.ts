@@ -112,6 +112,31 @@ const BODY_MARGIN_PX = 24;
  * Her private body's window on a display: where he left her there, else bottom-right above the taskbar at her size's
  * share of the work area's height. As wide as tall, and always wholly on the display.
  */
+/**
+ * His private window docked beside her (redesign 3 Dec, G3): on the side of her feet with room, its foot level with
+ * hers, clear of her body (about a third of the work area's height wide around her feet). No feet: just its size.
+ */
+export const privateWindowBounds = (
+  work: Rect,
+  feet: { readonly x: number; readonly y: number } | null,
+): {
+  readonly width: number;
+  readonly height: number;
+  readonly x?: number;
+  readonly y?: number;
+} => {
+  const width = 480;
+  const height = Math.min(760, work.height - 32);
+  if (feet === null) return { width, height };
+  const gap = Math.round(work.height / 6) + 16;
+  const x =
+    feet.x + gap + width <= work.x + work.width
+      ? feet.x + gap
+      : Math.max(work.x, feet.x - gap - width);
+  const y = Math.min(Math.max(work.y, feet.y - height), work.y + work.height - height);
+  return { width, height, x: Math.round(x), y: Math.round(y) };
+};
+
 export const privateBodyBounds = (work: Rect, size: PrivateBodySize, place?: BodyPlace): Rect => {
   const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
   const height = clamp(
@@ -706,6 +731,8 @@ export const createDesktopMascot = (input: {
   readonly openSettings: () => void;
   /** Opens his private chat window, or null when there is none to open. */
   readonly privateChat?: () => (() => void) | null;
+  /** Whether his private window is open now. */
+  readonly privateChatOpen?: () => boolean;
   /** Her place file's name beside the others' (one per character on his desktop); unset is the first. */
   readonly key?: string;
   readonly crowd?: Crowd;
@@ -1337,7 +1364,14 @@ export const createDesktopMascot = (input: {
     const items: Electron.MenuItemConstructorOptions[] = [
       ...(chat === null
         ? []
-        : [{ label: "Private chat", click: chat }, { type: "separator" as const }]),
+        : [
+            // one window: open, the item brings it forward (redesign 3 Dec, G3/G4)
+            {
+              label: input.privateChatOpen?.() === true ? "Back to your window" : "Just us…",
+              click: chat,
+            },
+            { type: "separator" as const },
+          ]),
       ...(body === null
         ? []
         : [

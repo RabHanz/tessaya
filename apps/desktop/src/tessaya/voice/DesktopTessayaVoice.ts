@@ -1502,6 +1502,8 @@ export interface DesktopTessayaVoiceInput {
   readonly stateDir: string;
   /** Opens his private chat window for that soul (a pack id); null while no owner-only layer runs on this machine's server. */
   readonly privateChat?: (soul?: string) => (() => void) | null;
+  /** Whether his private window is open now (her menu then brings it forward). */
+  readonly privateChatOpen?: () => boolean;
   /** Her speech and mood as 3D body cues (bodyCues.ts), for the private window's body while it is open (M-047). */
   readonly bodyCue?: (cue: BodyCue) => void;
   /** What her desk world is now (a full-screen app in front), for her own wishes to keep out of his way. */
@@ -5367,6 +5369,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       ...(input.privateChat === undefined
         ? {}
         : { privateChat: () => input.privateChat!(persona().persona) }),
+      ...(input.privateChatOpen === undefined ? {} : { privateChatOpen: input.privateChatOpen }),
       onNote: (kind, detail) => input.onNote?.(kind, detail),
       crowd,
       ...(slot === undefined ? {} : slot),
