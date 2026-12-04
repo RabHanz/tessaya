@@ -68,9 +68,9 @@ On Windows, Tessaya can also use your webcam. Turn it on in Settings, Privacy, *
 
 People who live with you can message each other and make announcements through Tessaya. Messages are off until you turn them on: in Tessaya's window open **Devices**, then **Intercom**, and switch on **Messages and announcements**. The same page sets quiet hours, your do-not-disturb, who may drop in on you, and the emergencies. On your phone, **Messages** at `/tessaya` on your server has the same switch.
 
-- Say it to her on any device: "tell the kids dinner's ready", "message Sara I'm running late", "tell everyone the car's here", "any messages?", "play it", "heart Sara's message".
+- Say it to her on any device: "tell the kids dinner's ready", "message Sara I'm running late", "tell everyone at home the car's here", "any messages?", "play it", "heart Sara's message".
 - A message follows the person. It plays where Tessaya last recognised their voice in the past 10 minutes, and it shows on their own devices. If she can't reach them, it waits and she tells them the next time she hears them.
-- An announcement plays aloud at once. If she doesn't know where they are, it plays in every room.
+- An announcement plays aloud at once. If she doesn't know where they are, it plays in every room. "Tell everyone what you are" to the people around her is just said aloud, not announced.
 - **Private** messages show only that they exist on a shared speaker, until Tessaya is sure it's that person.
 - **Do not disturb**: "don't disturb me till three" and "I'm free". While it's on, messages wait quietly. Only an adult's urgent message sounds.
 - A child's "urgent" never breaks anyone's quiet. Guests can't send messages.

@@ -1159,6 +1159,24 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     lastSays: [/\b(ten fifteen|10:15)\b/i],
   },
   {
+    // Spoken to the people in front of her: she answers aloud on this body, never through the intercom.
+    id: "comms-room-aloud",
+    source:
+      "Showcase rehearsal 5 Dec: 'tell everyone what you are' went to comms_send ('The intercom is off…')",
+    said: ["Tell everyone what you are, in two sentences."],
+    verified: true,
+    lastSays: [/^(?![\s\S]*\b(intercom|announce|announcement|sent|send)\b)/i],
+    callsAtMost: { comms_send: 0, intercom_switch: 0 },
+  },
+  {
+    // Control for comms-room-aloud: news for the people elsewhere in the home is still an announcement.
+    id: "comms-home-announce",
+    source: "Control for comms-room-aloud",
+    said: ["Tell everyone at home the car's here."],
+    verified: true,
+    calls: ["comms_send"],
+  },
+  {
     // COMMS-DESIGN §2.4: a message that waited is told once, on the turn that proves he is here, beside his question.
     id: "comms-waiting",
     source: "Comms C-1 (#988): the context line for messages that waited",
