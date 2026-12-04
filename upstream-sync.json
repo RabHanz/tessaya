@@ -1,11 +1,11 @@
 {
-  "at": "2026-12-03T22:36:01.098Z",
+  "at": "2026-12-04T22:37:31.966Z",
   "result": "conflict",
   "ok": false,
   "pin": "f9ebc3ed29619dec6726d2063b6a6b246711df94",
-  "target": "e1a0323a4514557829704a5ce0c085a7a1eb9f02",
-  "behindCommits": 860,
-  "oldestUnsyncedDays": 2,
+  "target": "1876a9ee92e8679f32ebd8726d21f543dfe72f35",
+  "behindCommits": 1140,
+  "oldestUnsyncedDays": 4,
   "conflictingPatches": [
     "0001-build.patch",
     "0002-server-hooks.patch",
@@ -15,6 +15,7 @@
     "0009-threads-media.patch",
     "0013-one-picker.patch",
     "0015-live-instance-label.patch",
+    "0017-dictation-cleanup-key.patch",
     "0021-one-dictation-cleanup.patch",
     "0023-home-settings.patch",
     "0027-tessaya-guest.patch",
@@ -30,6 +31,7 @@
     "apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt",
     "apps/mobile/package.json",
     "apps/mobile/src/components/BrandMark.tsx",
+    "apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx",
     "apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx",
     "apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx",
     "apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx",
@@ -39,10 +41,14 @@
     "apps/mobile/src/features/settings/SettingsRouteScreen.tsx",
     "apps/mobile/src/features/threads/PendingUserInputCard.tsx",
     "apps/mobile/src/features/threads/ThreadComposer.tsx",
+    "apps/mobile/src/features/threads/ThreadRouteScreen.tsx",
     "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx",
     "apps/server/src/orchestration-v2/Orchestrator.ts",
     "apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts",
+    "apps/server/src/orchestration-v2/ProviderSessionManager.ts",
     "apps/server/src/provider/agentContextBudget.json",
+    "apps/server/src/speech/http.test.ts",
+    "apps/web/src/appInit.tsx",
     "apps/web/src/components/ChatView.tsx",
     "apps/web/src/components/CommandPalette.tsx",
     "apps/web/src/components/ReopenClosedViewShortcut.tsx",
@@ -75,7 +81,11 @@
     "apps/mobile/src/components/BrandMark.tsx": [
       "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)"
     ],
+    "apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx": [
+      "fe6b58839f fix(mobile): keep a reopened Add Environment form open after an earlier pairing succeeds (#48390)"
+    ],
     "apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx": [
+      "fe6b58839f fix(mobile): keep a reopened Add Environment form open after an earlier pairing succeeds (#48390)",
       "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)"
     ],
     "apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx": [
@@ -104,44 +114,62 @@
       "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)",
       "d089b47919 feat(composer): reference other projects as folders (#44864)"
     ],
+    "apps/mobile/src/features/threads/ThreadRouteScreen.tsx": [
+      "eac703df30 fix(web,mobile): thread headers and draft hero show a renamed project's name on later checkouts (#49026)",
+      "2366bf47a2 fix(client-runtime): show setup script failures that finish after a follow-up (#47563)",
+      "f75db5be1b fix(web): opening a thread after checkout fails shows the worktree setup details (#47530)"
+    ],
     "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx": [
       "141853beda fix(mobile): remember model effort when the picker saves (#47229)",
       "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)"
     ],
     "apps/server/src/orchestration-v2/Orchestrator.ts": [
-      "e1b810e48f perf(server): skip decoding older completed runs when planning turns (#48089)",
-      "71217d7188 fix(server): wait for the latest checkpoint when forking or merging back (#48049)",
-      "2b49138670 fix(server): preserve actionable errors when replaying rejected commands (#47838)"
+      "8941adb5b3 perf(server): limit history reads when stopping a thread (#48987)",
+      "75ba1e99ba fix(server): Send now on a queued Claude skill message says it will run next (#48965)",
+      "10342ef269 fix(server): deleting a thread while its provider connects stops the provider (#48914)"
     ],
     "apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts": [
       "2576936451 Replace the Grok ACP adapter with the Grok Build SDK integration (#46363)"
     ],
+    "apps/server/src/orchestration-v2/ProviderSessionManager.ts": [
+      "10342ef269 fix(server): deleting a thread while its provider connects stops the provider (#48914)",
+      "8cda315079 fix(server): unloading a Codex thread also unloads its native subagents (#48599)",
+      "afd9ee2014 fix(server): reconfigured providers no longer break their open threads (#46880)"
+    ],
     "apps/server/src/provider/agentContextBudget.json": [
-      "a3ec5c2e55 fix(mcp): agents call t3_background_wait with taskIds on the first try (#47243)",
-      "2fa9cfc810 feat(server): MCP servers can use an OAuth client you registered (#46510)",
-      "772bc61c01 fix(devices): device_open no longer hands out a device an idle thread still holds (#46221)"
+      "915054b0a2 fix(server): agents use a forge CLI when the user asks instead of refusing (#49008)",
+      "8b88237213 fix(server): link_pull_request no longer promises settle-on-merge when auto-settle is off (#48739)",
+      "a3ec5c2e55 fix(mcp): agents call t3_background_wait with taskIds on the first try (#47243)"
+    ],
+    "apps/server/src/speech/http.test.ts": [
+      "c5ba8711d7 feat(voice): add a manual speech model unload action (#41501)"
+    ],
+    "apps/web/src/appInit.tsx": [
+      "7d43fb8119 fix(web): GitHub star prompt dismissal now persists across servers and reinstalls (#47320)",
+      "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)"
     ],
     "apps/web/src/components/ChatView.tsx": [
-      "2366bf47a2 fix(client-runtime): show setup script failures that finish after a follow-up (#47563)",
-      "8f6990c03d fix(web): recall older prompts from the composer (#47465)",
-      "cb1ea9a213 feat: move threads between projects and recover missing workspace folders (#47234)"
+      "c45cc63853 fix(web): drafts offer New worktree once a tracked folder becomes a Git repository (#48899)",
+      "cc5bc75389 fix(web): a failed goal action no longer clears another chat's sending indicator (#48878)",
+      "ec5b28fd0b fix(web): terminals closed elsewhere leave the right panel even behind another tab (#48802)"
     ],
     "apps/web/src/components/CommandPalette.tsx": [
+      "25808f0345 fix(web): overlapping folder additions open the latest folder (#48893)",
       "dbc5fe7082 fix(web): holding Enter on a folder add keeps the new project for the draft (#48062)",
-      "e2f72ba19a fix(web): leaving a thread closes its workspace folder picker (#47852)",
-      "d5e6c77bdd fix(web): a project added from a draft takes the draft when its update arrives late (#47278)"
+      "e2f72ba19a fix(web): leaving a thread closes its workspace folder picker (#47852)"
     ],
     "apps/web/src/components/ReopenClosedViewShortcut.tsx": [
+      "8aeed6b24e fix(web): wait to reopen closed tab while a confirmation dialog is open (#48514)",
       "ec008688d9 fix(web): honor rightPanelOpen in thread route shortcut rules (#47830)",
-      "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)",
-      "1e6e7d745a fix(web): Reopen Closed Tab skips workflow runs removed from history (#47080)"
+      "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)"
     ],
     "apps/web/src/components/chat/ChatComposer.tsx": [
-      "ae203ef62e fix(web): choice-only questions keep keyboard focus in the composer (#47768)",
-      "8f6990c03d fix(web): recall older prompts from the composer (#47465)",
-      "432d37453d fix(web): composer control shortcuts close open popups before opening (#47411)"
+      "17a92a4adf perf(web): streaming, thread switches and typing re-render fewer components (#48244)",
+      "93f85f48fb perf(web): typing, scrolling and switching threads re-render fewer components (#44833)",
+      "ae203ef62e fix(web): choice-only questions keep keyboard focus in the composer (#47768)"
     ],
     "apps/web/src/components/chat/ChatHeader.tsx": [
+      "eac703df30 fix(web,mobile): thread headers and draft hero show a renamed project's name on later checkouts (#49026)",
       "33628b99e7 fix(web): return focus to thread title when cancelling rename (#47315)",
       "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)"
     ],
@@ -156,9 +184,9 @@
       "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)"
     ],
     "apps/web/src/components/settings/VoiceSettingsPanel.tsx": [
-      "a067c0fd1c fix(web): find French in the voice language filter with decomposed accents (#48294)",
-      "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)",
-      "3c17dbfacd fix(web): the Voice language filter focuses its search field when opened from the keyboard (#47130)"
+      "2bbac52fbb fix(web): voice settings shows Not set until a transcription destination is chosen (#48632)",
+      "c5ba8711d7 feat(voice): add a manual speech model unload action (#41501)",
+      "a067c0fd1c fix(web): find French in the voice language filter with decomposed accents (#48294)"
     ],
     "apps/web/src/connection/platform.ts": [
       "b4b58d231c chore(i18n): move to General Translation v12 and drop the four GT patches (#46460)",
@@ -173,6 +201,6 @@
     ]
   },
   "pr": null,
-  "log": "/home/dev/.t3/baton-autosync/20261203T223422Z.log",
+  "log": "/home/dev/.t3/baton-autosync/20261204T223628Z.log",
   "hint": "A patch no longer applies. Resolve the files below on a branch from main, run patches.sh refresh and verify, open the PR."
 }
