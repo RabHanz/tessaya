@@ -719,7 +719,8 @@ export const startTessayaDesktop = Effect.gen(function* () {
         url: layerBodyUrl(at.origin, page, soul),
         session: at.session,
         waitShown: true,
-        handOff: true,
+        // her private body comes in directly, no cartoon between (Director, 4 Dec)
+        handOff: false,
         private: true,
         warm: true,
       });
@@ -738,10 +739,10 @@ export const startTessayaDesktop = Effect.gen(function* () {
           // the moment's soul wears it; with none open, the layer shows whichever soul has an everyday look
           url: layerBodyUrl(at.origin, page, layerLink.persona()),
           session: at.session,
-          // her character hands over to her 3D cartoon, which morphs into her body: her everyday body and her
-          // private form alike (M-122), so her character stays until that body is seen drawn
+          // her character stays until her body is drawn; her everyday body comes through her 3D cartoon (M-122), her
+          // private one directly (Director, 4 Dec: "2D, to 3D, and then 3D to the 3D body")
           waitShown: true,
-          handOff: true,
+          handOff: !layerLink.isOpen(),
           private: layerLink.isOpen(),
         });
     };

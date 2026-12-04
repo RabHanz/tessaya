@@ -256,6 +256,8 @@ export class TessayaPrivateMemoryService extends Context.Service<
       personId: string,
       pin: string,
     ) => Effect.Effect<boolean, TessayaPrivateRefusedError>;
+    /** Fetches what a PIN check needs ahead (her brain's pepper, the person's row) while the PIN is being typed. */
+    readonly readyPin: (personId: string) => Effect.Effect<void>;
     readonly changePin: (input: {
       readonly storeId: string;
       readonly pin?: string | undefined;
@@ -1108,6 +1110,14 @@ export const make = Effect.gen(function* () {
     confirmSetup: Effect.fn("BatonPrivateMemoryService.confirmSetup")(function* (input) {
       return yield* sealStore(input.pending, input.recoveryCode);
     }, serial),
+
+    // from a laptop each is a brain round trip (0.8 s each on 4 Dec); with both held, his PIN's stretch starts at once
+    readyPin: Effect.fn("BatonPrivateMemoryService.readyPin")(function* (personId) {
+      yield* Effect.all([pepperNow, storeOfPerson(personId)], {
+        concurrency: 2,
+        discard: true,
+      }).pipe(Effect.ignoreCause);
+    }),
 
     checkPin: Effect.fn("BatonPrivateMemoryService.checkPin")(function* (personId, pin) {
       // From a laptop the row is a brain round trip, then the stretch (3 Dec: 0.8 s + 1.4 s): the stretch starts from the

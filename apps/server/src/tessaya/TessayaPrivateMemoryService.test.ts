@@ -512,6 +512,7 @@ describe("a member's own store, made when they accept (identity I-1)", () => {
 const laptopOn = (
   brainCtx: Context.Context<Layer.Success<typeof stack>>,
   secrets: Layer.Layer<ServerSecretStore>,
+  listed: () => void = () => {},
 ) =>
   Effect.gen(function* () {
     const db = yield* Layer.build(SqlitePersistenceMemory);
@@ -524,9 +525,12 @@ const laptopOn = (
         Layer.provideMerge(
           Layer.succeed(PeerLinks.PeerLinks, {
             enabled: Effect.succeed(true),
-            list: Effect.succeed([
-              { ...descriptorOf("env-brain", "brain"), label: "brain", status: "ok" } as never,
-            ]),
+            list: Effect.sync(() => {
+              listed();
+              return [
+                { ...descriptorOf("env-brain", "brain"), label: "brain", status: "ok" } as never,
+              ];
+            }),
           } as never),
         ),
         Layer.provideMerge(
@@ -613,6 +617,29 @@ it.effect(
         )).ok,
       );
     }).pipe(Effect.scoped),
+);
+
+it.effect("his laptop finds her brain once for a PIN check, not on every round trip", () =>
+  Effect.gen(function* () {
+    const brainCtx = yield* Layer.build(
+      Layer.mergeAll(privateLayer, memoryLayer).pipe(
+        Layer.provideMerge(secretsOf(9)),
+        Layer.provideMerge(fast),
+        Layer.provideMerge(SqlitePersistenceMemory),
+      ),
+    );
+    yield* as(desk)(made({ name: "Rab", pin: OWNER_PIN })).pipe(Effect.provideContext(brainCtx));
+    let lists = 0;
+    const { laptop } = yield* laptopOn(brainCtx, secretsOf(7), () => lists++);
+    yield* Effect.gen(function* () {
+      const p = yield* TessayaPrivateMemoryService;
+      // the PIN pad asks ahead; the check then has pepper and row in hand
+      yield* p.readyPin("owner");
+      assert.isTrue(yield* p.checkPin("owner", OWNER_PIN));
+      assert.isTrue(yield* p.checkPin("owner", OWNER_PIN));
+    }).pipe(Effect.provideContext(laptop));
+    assert.strictEqual(lists, 1);
+  }).pipe(Effect.scoped),
 );
 
 it.effect(
