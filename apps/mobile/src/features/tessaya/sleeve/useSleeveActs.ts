@@ -5,7 +5,7 @@
  */
 /* oxlint-disable t3code/no-untranslated-copy -- these answers go to her brain, which words them for him */
 import { useAtomValue } from "@effect/atom-react";
-import type { DeviceWrite } from "@t3tools/tessaya-contracts";
+import type { CastBody, DeviceWrite } from "@t3tools/tessaya-contracts";
 import { fromUpcoming } from "@t3tools/tessaya-shared/island";
 import { readStageAsk, stageCard, type StageFeed } from "@t3tools/tessaya-shared/sleeveEstate";
 import * as Notifications from "expo-notifications";
@@ -126,8 +126,11 @@ const run = async (
   }
 };
 
-/** `come` hears each change of who the Cast has on this phone (a persona called here, or back to its own). */
-export function useSleeveActs(on: boolean, come: (wearing: string | null) => void) {
+/**
+ * `come` hears each change of this phone's body in the Cast: who it wears (a persona called here, or back to its own),
+ * and where she is (gone to another body, or just brought here).
+ */
+export function useSleeveActs(on: boolean, come: (body: CastBody | null) => void) {
   const environmentId = useAtomValue(tessayaEnvironmentIdAtom);
   const devicesCall = useAtomCommand(tessayaWorkSessions.devicesCall, { reportFailure: false });
   const castCall = useAtomCommand(tessayaWorkSessions.castCall, { reportFailure: false });
@@ -143,16 +146,17 @@ export function useSleeveActs(on: boolean, come: (wearing: string | null) => voi
     };
     void (async () => {
       let acks: Array<Ack> = [];
-      let worn: string | null | undefined;
+      let seen: string | undefined;
       while (!stopped) {
         const cast = await castCall({ environmentId, input: { op: "view" } });
         if (stopped) return;
         if (cast._tag === "Success") {
           const id = thisPhoneManifest().deviceId;
-          const now = cast.value.bodies.find((b) => b.id === id)?.wearing ?? null;
-          if (now !== worn) {
-            worn = now;
-            come(now);
+          const body = cast.value.bodies.find((b) => b.id === id) ?? null;
+          const key = JSON.stringify([body?.wearing, body?.away, body?.cameAt, body?.form]);
+          if (key !== seen) {
+            seen = key;
+            come(body);
           }
         }
         const manifest = thisPhoneManifest();

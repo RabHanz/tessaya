@@ -143,6 +143,8 @@ export class DeviceRegistry extends Context.Service<
       acks: ReadonlyArray<{ readonly id: string; readonly ok: boolean; readonly error?: string }>,
       waitMs: number,
     ) => Effect.Effect<ReadonlyArray<DeviceWrite>>;
+    /** A client vessel's long wait ends now with no writes, so it reads what changed for it (the Cast) at once. */
+    readonly nudge: (deviceId: string) => Effect.Effect<void>;
     readonly forget: (deviceId: string) => Effect.Effect<void>;
     /**
      * A client vessel's member, from the session that reported it. The first claim stands: another member's session
@@ -511,6 +513,10 @@ const make = Effect.gen(function* () {
         owned = { items: items.map(withFloor), writer };
       }),
     ),
+    nudge: Effect.fn("DeviceRegistry.nudge")(function* (deviceId: string) {
+      const waiter = wake.get(deviceId);
+      if (waiter !== undefined) yield* Deferred.succeed(waiter, undefined);
+    }),
     forget: Effect.fn("DeviceRegistry.forget")(function* (deviceId: string) {
       devices.delete(deviceId);
       queued.delete(deviceId);

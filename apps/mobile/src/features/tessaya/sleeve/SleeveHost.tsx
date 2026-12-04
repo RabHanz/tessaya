@@ -28,6 +28,8 @@ import { setSleeveShowing, useSleeveSettings } from "./sleeveSettings";
 import { setSleeveUnlocked, useSleeve, useSleeveCovering } from "./useSleeve";
 
 const AWAKE_TAG = "tessaya-sleeve";
+/** How long she is out before she comes in, when called to the phone she already shows on. */
+const ARRIVE_MS = 450;
 const charged = (s: Battery.BatteryState) =>
   s === Battery.BatteryState.CHARGING || s === Battery.BatteryState.FULL;
 
@@ -39,12 +41,28 @@ export function SleeveHost() {
   const [active, setActive] = useState(AppState.currentState === "active");
   // turned face down she leaves this body for her others; turned back or picked up, she comes back
   const [away, setAway] = useState(false);
+  // moved to another body ("go back to Tumble"): she leaves this one, and the note names where she is
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
   // her brain's asks of this body (open a call or a text, share, a note), and who the Cast has here: called to this
-  // phone from any of her bodies, she comes back in front of him, as that persona
+  // phone from any of her bodies, she comes in front of him, as that persona
   const [wearing, setWearing] = useState<string | null>(null);
-  useSleeveActs(covering && active, (persona) => {
-    setWearing(persona);
-    setAway(false);
+  const cameAt = useRef<number | undefined>(undefined);
+  const read = useRef(false);
+  const arrive = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useSleeveActs(covering && active, (body) => {
+    setWearing(body?.wearing ?? null);
+    setElsewhere(body?.away ?? null);
+    // the first read is where she already is, not a move
+    const came = read.current && body?.cameAt !== undefined && body.cameAt !== cameAt.current;
+    read.current = true;
+    cameAt.current = body?.cameAt;
+    if (body?.away !== undefined) setAway(true);
+    else if (came) {
+      // brought here while she already showed: she steps out and comes in, so he sees her arrive
+      setAway(true);
+      if (arrive.current !== null) clearTimeout(arrive.current);
+      arrive.current = setTimeout(() => setAway(false), ARRIVE_MS);
+    } else setAway(false);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the app leaving the front locks his settings again
   useEffect(() => {
@@ -149,7 +167,9 @@ export function SleeveHost() {
           style={{ backgroundColor: "rgba(0,0,0,0.88)", paddingBottom: insets.bottom + 48 }}
         >
           <Text style={{ color: "rgba(238,237,228,0.55)", fontSize: 14, textAlign: "center" }}>
-            She is with you on your other devices. Turn me over or pick me up to bring her back.
+            {elsewhere === null
+              ? "She is with you on your other devices. Turn me over or pick me up to bring her back."
+              : `She is on ${elsewhere} now. Ask her to come to your phone to bring her back.`}
           </Text>
         </View>
       ) : null}

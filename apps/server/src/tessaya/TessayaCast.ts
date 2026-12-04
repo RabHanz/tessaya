@@ -39,11 +39,18 @@ import * as NodePath from "node:path";
 /** The desktop sandbox: the worn one and up to three more (the desktop's CREW_MAX). */
 const DESKTOP_HOLDS = 4;
 
+/** Where she is, as a body shows it: gone to another body (its name), and when she last came to this one. */
+export interface CastWhere {
+  readonly away: string | null;
+  readonly cameAt: number | null;
+}
+
 /** `follows` null: no rule set here, so the room loop keeps its own default (R1_PERSONA_FOLLOWS). */
 type Listener = (
   body: string,
   persona: string | null,
   follows: boolean | null,
+  where: CastWhere,
 ) => Effect.Effect<void>;
 
 export class TessayaCast extends Context.Service<
@@ -65,10 +72,13 @@ export class TessayaCast extends Context.Service<
     ) => Effect.Effect<CastView, string>;
     /** A turn on this body: a visit there lasts while the conversation does. */
     readonly touch: (body: string) => Effect.Effect<void>;
-    readonly told: (body: string) => Effect.Effect<{
-      readonly persona: string | null;
-      readonly follows: boolean | null;
-    } | null>;
+    readonly told: (body: string) => Effect.Effect<
+      | ({
+          readonly persona: string | null;
+          readonly follows: boolean | null;
+        } & Partial<CastWhere>)
+      | null
+    >;
     /** A Tessel's loop hears what it wears and whether it follows, on every change. */
     readonly listen: (listener: Listener) => Effect.Effect<void>;
     /** On her brain: another server's desk bodies as its desktop reported them now (`desks` brain op). */
@@ -189,6 +199,11 @@ const make = Effect.gen(function* () {
     { readonly body: CastBody; readonly at: number; readonly from: string }
   >();
   const listeners = new Set<Listener>();
+  /**
+   * Where each persona is now, once he has moved her (REQ-07-138): the body she was last called to or spoken to after a
+   * move. A body wearing her elsewhere shows her gone; none moved yet, every body shows her.
+   */
+  const at = new Map<string, { readonly body: string; readonly at: number }>();
   const roster = Effect.map(personasList, (l) =>
     l.personas.map((p) => ({ id: p.id, name: p.name })),
   );
@@ -265,7 +280,16 @@ const make = Effect.gen(function* () {
           online: r.body.online !== false && now - r.at < REMOTE_FRESH_MS,
           seenAt: r.at,
         });
-    return { personas, bodies: out };
+    return {
+      personas,
+      bodies: out.map((b) => {
+        const here = b.wearing === null ? undefined : at.get(b.wearing);
+        if (here === undefined) return b;
+        if (here.body === b.id) return { ...b, cameAt: here.at };
+        const there = out.find((x) => x.id === here.body);
+        return there === undefined || there.online === false ? b : { ...b, away: there.name };
+      }),
+    };
   });
 
   /** What a Tessel's loop is told: the persona it wears and its follow rule; null for the desktop or no such body. */
@@ -273,11 +297,35 @@ const make = Effect.gen(function* () {
     const b = (yield* bodies).bodies.find((x) => x.id === body);
     if (b === undefined || b.kind === "desktop") return null;
     const s = yield* Effect.orElseSucceed(settings.getSettings, () => null);
-    return { persona: b.wearing, follows: s?.tessayaCast[body]?.follows ?? null };
+    return {
+      persona: b.wearing,
+      follows: s?.tessayaCast[body]?.follows ?? null,
+      away: b.away ?? null,
+      cameAt: b.cameAt ?? null,
+    };
   });
   const tell = Effect.fn("TessayaCast.tell")(function* (body: string) {
     const t = yield* told(body);
-    if (t !== null) for (const l of listeners) yield* l(body, t.persona, t.follows);
+    if (t !== null)
+      for (const l of listeners)
+        yield* l(body, t.persona, t.follows, { away: t.away, cameAt: t.cameAt });
+    // a phone's Sleeve waits on the registry: it reads the Cast now, not at its next 15 s turn
+    yield* registry.nudge(body);
+  });
+  /** She moved: every body hears where she is now, the one she left showing her go and the one she came to her coming. */
+  const tellAll = Effect.fn("TessayaCast.tellAll")(function* () {
+    for (const b of (yield* bodies).bodies) if (b.kind !== "desktop") yield* tell(b.id);
+  });
+  const moveTo = Effect.fn("TessayaCast.moveTo")(function* (persona: string, body: string) {
+    at.set(persona, { body, at: yield* Clock.currentTimeMillis });
+    yield* emitAction({
+      kind: "cast.move",
+      actor: { kind: "rule", id: "presence", certainty: 1 },
+      subject: persona,
+      outcome: "moved",
+      data: { to: body },
+    });
+    yield* tellAll();
   });
 
   const setDesktop = (controls: ReadonlyArray<{ id: string; value: string | boolean }>) =>
@@ -382,6 +430,7 @@ const make = Effect.gen(function* () {
         } else if (persona !== body!.wearing || input.stay) {
           visits.set(body!.id, { persona: persona!, at: now, stay: input.stay });
         }
+        yield* moveTo(persona!, body!.id);
         break;
       }
       case "form":
@@ -401,6 +450,8 @@ const make = Effect.gen(function* () {
         break;
       case "sendHome":
         for (const id of body === undefined ? [...visits.keys()] : [body.id]) yield* leave(id);
+        for (const [p, h] of at) if (body === undefined || h.body === body.id) at.delete(p);
+        yield* tellAll();
         break;
     }
     if (body !== undefined && body.kind !== "desktop") yield* tell(body.id);
@@ -413,6 +464,16 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
         for (const [id, v] of visits) if (!visitLive(v, now)) yield* leave(id);
+        // a body she went to that is gone (the phone's app closed) can't hold her: every body shows her again
+        if (at.size === 0) return;
+        const all = (yield* bodies).bodies;
+        let gone = false;
+        for (const [p, h] of at)
+          if ((all.find((b) => b.id === h.body)?.online ?? false) === false) {
+            at.delete(p);
+            gone = true;
+          }
+        if (gone) yield* tellAll();
       }),
       Schedule.spaced("30 seconds"),
     ),
@@ -539,8 +600,12 @@ const make = Effect.gen(function* () {
         return;
       }
       const v = visits.get(body);
-      if (v === undefined) return;
-      visits.set(body, { ...v, at: yield* Clock.currentTimeMillis });
+      if (v !== undefined) visits.set(body, { ...v, at: yield* Clock.currentTimeMillis });
+      // spoken to on a body she left, she comes back to it (the body he is engaged with, REQ-07-138)
+      if (at.size === 0) return;
+      const worn = (yield* bodies).bodies.find((b) => b.id === body)?.wearing ?? null;
+      const here = worn === null ? undefined : at.get(worn);
+      if (worn !== null && here !== undefined && here.body !== body) yield* moveTo(worn, body);
     }),
     listen: Effect.fn("TessayaCast.listen")((listener: Listener) =>
       Effect.sync(() => void listeners.add(listener)),

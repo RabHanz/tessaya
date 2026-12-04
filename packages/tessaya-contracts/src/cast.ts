@@ -52,6 +52,10 @@ export const CastBody = Schema.Struct({
   screen: Schema.optionalKey(Schema.String),
   /** When the brain last heard of a body another server reports (epoch ms). */
   seenAt: Schema.optionalKey(Schema.Number),
+  /** The persona it wears was moved to another body and is there now: that body's name (it shows her gone). */
+  away: Schema.optionalKey(Schema.String),
+  /** When she was last moved to this body (epoch ms): a body shows her coming in when it changes. */
+  cameAt: Schema.optionalKey(Schema.Number),
 });
 export type CastBody = typeof CastBody.Type;
 
