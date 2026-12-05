@@ -377,7 +377,7 @@ export const voiceLine = (speaker: SpeakerLike | null | undefined): string => {
 export const nameOnceLine = (name: string | undefined): string =>
   name === undefined || name.trim() === ""
     ? ""
-    : `You know this voice: it is ${name.trim().slice(0, 40)}. Use their name once in this reply, naturally, and not again this conversation.`;
+    : `You know this voice: call them ${name.trim().slice(0, 40)} once in this reply, naturally, by that name even where you know another, and not again this conversation.`;
 
 export interface TurnContext {
   /** Standing memory (sessionless vessels only), then what matches this sentence. */

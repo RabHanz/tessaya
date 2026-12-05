@@ -1500,7 +1500,7 @@ it("carries who the turn is from and how sure, beside hisVoice and the speaker (
 });
 
 it("tells the brain a newly recognised speaker's name once, and nothing otherwise", () => {
-  assert.include(nameOnceLine("Maya"), "it is Maya");
+  assert.include(nameOnceLine("Maya"), "call them Maya");
   assert.include(nameOnceLine("Maya"), "not again");
   assert.strictEqual(nameOnceLine(undefined), "");
   assert.strictEqual(nameOnceLine("  "), "");
