@@ -84,6 +84,7 @@ const make = (connected = true) => {
         origin: "phone",
         hisVoice: false,
         persona: null,
+        vessel: null,
         status: "queued",
         createdAt: 0,
         expiresAt: 1,
