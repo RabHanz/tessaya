@@ -16,7 +16,7 @@ import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
 import { lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
 import { touchOpKind } from "@t3tools/tessaya-shared/touchReaction";
-import { modelOrder, type OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
+import type { OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
 import * as Battery from "expo-battery";
 import {
   createAudioPlayer,
@@ -308,7 +308,7 @@ export function TalkView(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read per environment; the command is stable
   }, [environmentId]);
 
-  // This persona's own body first (her:<persona>), then whatever else the server offers.
+  // This persona's own body (her:<persona>), as the server offers it.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the model's bytes once per environment and persona
   useEffect(() => {
     const base = connection?.httpBaseUrl;
@@ -324,7 +324,8 @@ export function TalkView(props: {
       })
         .then((r) => r.json())
         .catch(() => ({}))) as { models?: ReadonlyArray<OfferedModel> };
-      for (const m of modelOrder(hello.models ?? [], `her:${persona.id}`)) {
+      // only this persona's own body: another's would put the wrong person on screen, so none leaves the honest line
+      for (const m of (hello.models ?? []).filter((o) => o.id === `her:${persona.id}`)) {
         if (m.url === undefined) continue;
         // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
         const kept = new File(Paths.cache, bodyCacheName(m.url));
