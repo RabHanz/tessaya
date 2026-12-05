@@ -194,6 +194,24 @@ const WORK = {
       },
     ],
   },
+  // His one running house timer, as Coming up lists it: the timer a sleeve-stage-timer ask holds up (fromUpcoming).
+  tessaya_coming_up: {
+    items: [
+      {
+        id: "house-timer-pasta",
+        source: "house",
+        title: "Pasta timer",
+        line: "Pasta timer ends",
+        when: "in 9 min",
+        at: "10:24",
+        condition: null,
+        repeats: null,
+        paused: false,
+        can: { cancel: true, pause: true, move: true },
+      },
+    ],
+    unreadable: [],
+  },
   tessaya_in_flight: {
     turns: [{ session: "acme/app", title: "checkout refactor", agent: "Codex", minutes: 14 }],
   },
