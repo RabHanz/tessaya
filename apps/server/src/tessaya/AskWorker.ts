@@ -36,6 +36,8 @@ export const answerAsk = Effect.fn("AskWorker.answer")(function* (
     {
       text: ask.text,
       ...(ask.persona === null ? {} : { persona: ask.persona }),
+      // "here" and "this phone" are the device it came from (REQ-02-042).
+      ...(ask.vessel === null ? {} : { vessel: ask.vessel }),
       // His verified voice on the device that heard him: his own words, as the R1 took them.
       speaker: ask.hisVoice
         ? { kind: "owner", personId: "owner", verified: true, inherited: false }

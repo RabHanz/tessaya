@@ -504,7 +504,13 @@ export function TalkView(props: {
       environmentId,
       input: {
         op: "ask",
-        args: { id, text, origin: "phone talk", ...(persona ? { persona: persona.id } : {}) },
+        args: {
+          id,
+          text,
+          origin: "phone talk",
+          vessel: manifestNow().deviceId,
+          ...(persona ? { persona: persona.id } : {}),
+        },
       },
     });
     if (opened._tag !== "Success") {

@@ -39,6 +39,8 @@ export interface PhoneAsk {
   readonly hisVoice: boolean;
   /** The soul he asked (a pack persona id), when the device named one; else the brain's default. */
   readonly persona: string | null;
+  /** The device it was typed or said on (its registry id), so "here" and "this phone" are that one. */
+  readonly vessel: string | null;
   readonly status: AskStatus;
   readonly createdAt: number;
   readonly expiresAt: number;

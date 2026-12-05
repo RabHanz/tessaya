@@ -54,6 +54,7 @@ interface AskRow {
   readonly origin: string | null;
   readonly his_voice: number | null;
   readonly persona: string | null;
+  readonly vessel: string | null;
   readonly status: string;
   readonly created_at: number;
   readonly expires_at: number;
@@ -84,6 +85,7 @@ const fromAsk = (r: AskRow): PhoneAsk => ({
   origin: r.origin ?? (r.source === "phone" ? "phone" : null),
   hisVoice: r.his_voice === 1,
   persona: r.persona,
+  vessel: r.vessel,
   status: r.status as AskStatus,
   createdAt: r.created_at,
   expiresAt: r.expires_at,
@@ -148,6 +150,8 @@ export class TessayaPhoneInbox extends Context.Service<
       readonly hisVoice?: boolean;
       /** The soul he is talking to there (a pack persona id); the brain's default when absent. */
       readonly persona?: string;
+      /** The device it came from (its registry id). */
+      readonly vessel?: string;
     }) => Effect.Effect<PostResult>;
     readonly get: (id: string) => Effect.Effect<PhoneAsk | null>;
     readonly recent: (limit: number) => Effect.Effect<ReadonlyArray<PhoneAsk>>;
@@ -399,6 +403,7 @@ export const make = Effect.gen(function* () {
     readonly origin?: string;
     readonly hisVoice?: boolean;
     readonly persona?: string;
+    readonly vessel?: string;
   }) {
     const trimmed = input.text.trim();
     if (!CLIENT_ID.test(input.id))
@@ -412,8 +417,8 @@ export const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const source = yield* AskSource;
     yield* sql`
-      INSERT INTO fabric_phone_asks (id, text, source, origin, his_voice, persona, status, created_at, expires_at)
-      VALUES (${input.id}, ${trimmed}, ${source}, ${input.origin?.slice(0, 40) ?? null}, ${input.hisVoice === true ? 1 : 0}, ${input.persona?.slice(0, 80) ?? null}, 'queued', ${now}, ${now + (input.ttlMs ?? ASK_TTL_MS)})
+      INSERT INTO fabric_phone_asks (id, text, source, origin, his_voice, persona, vessel, status, created_at, expires_at)
+      VALUES (${input.id}, ${trimmed}, ${source}, ${input.origin?.slice(0, 40) ?? null}, ${input.hisVoice === true ? 1 : 0}, ${input.persona?.slice(0, 80) ?? null}, ${input.vessel?.slice(0, 120) ?? null}, 'queued', ${now}, ${now + (input.ttlMs ?? ASK_TTL_MS)})
     `.pipe(Effect.orDie);
     const was = arrived;
     arrived = yield* Deferred.make<void>();
@@ -791,6 +796,9 @@ export const phoneCall = Effect.fn("BatonPhoneInbox.call")(function* (
         ...(a["hisVoice"] === true ? { hisVoice: true } : {}),
         ...(typeof a["persona"] === "string" && a["persona"].trim() !== ""
           ? { persona: a["persona"].trim() }
+          : {}),
+        ...(typeof a["vessel"] === "string" && a["vessel"].trim() !== ""
+          ? { vessel: a["vessel"].trim() }
           : {}),
       });
       const made =

@@ -505,13 +505,14 @@ export const syncCredentialOf = (session: Pick<AuthenticatedSession, "scopes" | 
   session.scopes.includes(AuthTessayaMemorySyncScope) ? String(session.sessionId) : null;
 
 /**
- * Whose words an ask carries: his own from a browser he paired (the phone page, the web app) or the desktop app's own
- * session; any token's are a device's, which may be an agent's, and so is any cookie whose pairing is not one of his own
- * (a token bought it, or a path not yet listed in OWN_PAIRING_SUBJECTS).
+ * Whose words an ask carries: his own from a browser or app he paired (the phone page, the web app, the phone app's
+ * key-bound session) or the desktop app's own session; any bearer token's are a device's, which may be an agent's, and
+ * so is any session whose pairing is not one of his own (a token bought it, or a path not yet in OWN_PAIRING_SUBJECTS).
  */
 export const askSourceOf = (session: Pick<AuthenticatedSession, "method" | "scopes" | "subject">) =>
   session.scopes.includes(AuthTessayaHandsHostScope) ||
-  (session.method === "browser-session-cookie" && OWN_PAIRING_SUBJECTS.has(session.subject))
+  ((session.method === "browser-session-cookie" || session.method === "dpop-access-token") &&
+    OWN_PAIRING_SUBJECTS.has(session.subject))
     ? ("phone" as const)
     : ("device" as const);
 

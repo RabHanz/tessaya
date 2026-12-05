@@ -416,12 +416,17 @@ layer("BatonPhoneInbox", (it) => {
         assert.include(
           (yield* phoneCall({
             op: "ask",
-            args: { id: "phone-aaaa-0001", text: "Hey Alfred, you there?", persona: "alfred" },
+            args: {
+              id: "phone-aaaa-0001",
+              text: "Hey Alfred, you there?",
+              persona: "alfred",
+              vessel: "iphone-abc",
+            },
           })).value,
           { ok: true, status: "queued" },
         );
         const taken = yield* inbox.brainTake;
-        assert.include(taken, { id: "phone-aaaa-0001", persona: "alfred" });
+        assert.include(taken, { id: "phone-aaaa-0001", persona: "alfred", vessel: "iphone-abc" });
         yield* inbox.brainRenew("phone-aaaa-0001");
         assert.isFalse(yield* inbox.connected);
       }),

@@ -17,6 +17,7 @@ const ask = (id: string, source: "phone" | "device", origin: string | null) => (
   origin,
   hisVoice: false,
   persona: null,
+  vessel: null,
   status: "taken" as const,
   createdAt: 0,
   expiresAt: 0,
@@ -43,10 +44,17 @@ effectIt.effect(
       const begun: Array<TurnEnvelope> = [];
       const answered: Array<[string, string]> = [];
       const sessions: Array<SessionToolTurn> = [];
-      yield* answerAsk(ask("mcp-a-1", "device", null), {
-        specs: [],
-        run: () => Effect.succeed({ text: "", isError: false }),
-      }).pipe(
+      const asked = [
+        ask("mcp-a-1", "device", null),
+        // His own app's ask: the phone it was typed on is where the turn is, so "this phone" is that one.
+        { ...ask("phone-1", "phone", "phone talk"), vessel: "iphone-abc" },
+      ];
+      yield* Effect.forEach(asked, (one) =>
+        answerAsk(one, {
+          specs: [],
+          run: () => Effect.succeed({ text: "", isError: false }),
+        }),
+      ).pipe(
         Effect.provide(
           Layer.mergeAll(
             Layer.succeed(
@@ -84,8 +92,13 @@ effectIt.effect(
           ),
         ),
       );
-      expect(answered).toEqual([["mcp-a-1", "Two jobs are running."]]);
+      expect(answered).toEqual([
+        ["mcp-a-1", "Two jobs are running."],
+        ["phone-1", "Two jobs are running."],
+      ]);
       expect(begun[0]).toMatchObject({ vessel: { kind: "mcp" }, tainted: true });
+      expect(begun[1]).toMatchObject({ vessel: { kind: "phone", id: "iphone-abc" } });
+      expect(begun[1]?.tainted).toBeUndefined();
       // Never Claude Code's file tools for an ask: the words were not his at his own machine.
       expect(sessions[0]!.builtins).toBeUndefined();
     }),

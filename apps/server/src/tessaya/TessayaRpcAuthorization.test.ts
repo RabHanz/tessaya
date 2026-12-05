@@ -558,6 +558,20 @@ describe("whose words an ask carries", () => {
     expect(askSourceOf({ method: "dpop-access-token", scopes: standard, subject: "x" })).toBe(
       "device",
     );
+    // His phone app's key-bound session from a pairing of his own is his, like the browser he paired.
+    expect(
+      askSourceOf({ method: "dpop-access-token", scopes: standard, subject: "one-time-token" }),
+    ).toBe("phone");
+    expect(
+      askSourceOf({
+        method: "dpop-access-token",
+        scopes: standard,
+        subject: TOKEN_DELEGATED_SUBJECT,
+      }),
+    ).toBe("device");
+    expect(
+      askSourceOf({ method: "bearer-access-token", scopes: standard, subject: "one-time-token" }),
+    ).toBe("device");
   });
 
   it("lets only the desktop app's own session read memory as itself; every other token is a client", () => {
