@@ -8,7 +8,7 @@ import { resumeBody } from "./TessayaBody.ts";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { AGENT_PROMPT } from "@t3tools/tessaya-shared/agentPrompt";
+import { AGENT_PROMPT, personaLine, turnPersonaOf } from "@t3tools/tessaya-shared/agentPrompt";
 import { toneLine } from "@t3tools/tessaya-shared/expressionMap";
 import type { AffectVariant } from "@t3tools/tessaya-contracts";
 import { recordText } from "@t3tools/tessaya-shared/audit";
@@ -94,6 +94,8 @@ const OWN_MACHINE_TOOLS = [
 
 const deskData = (input: {
   readonly body: DeskTurnBody;
+  /** Who answers, in its own manner (`personaLine`): composed here from the pack for every vessel. */
+  readonly persona: string;
   readonly memory: string;
   readonly feeling: string;
   readonly tone: AffectVariant | null;
@@ -105,6 +107,7 @@ const deskData = (input: {
   readonly notes: TurnNotes;
 }) =>
   [
+    input.persona,
     input.body.context ?? "",
     input.feeling,
     input.tone === null ? "" : toneLine(input.tone),
@@ -152,6 +155,10 @@ export const deskTurnStream = (
         ? NodeOS.homedir()
         : NodePath.dirname(config.value.dbPath);
       const pack = readPack(userdata);
+      const personaOf = (turn: TurnEnvelope) => {
+        const p = turnPersonaOf(pack.personas, turn.persona, body.project ?? null);
+        return p === undefined ? "" : personaLine(p);
+      };
       const turn: TurnEnvelope = {
         vessel: { kind: from.kind, id: body.vessel ?? from.kind },
         origin: from.origin,
@@ -248,6 +255,7 @@ export const deskTurnStream = (
                     groupNote,
                     deskData({
                       body,
+                      persona: personaOf(turn),
                       memory: begun.block,
                       feeling: begun.feeling,
                       tone: begun.tone,

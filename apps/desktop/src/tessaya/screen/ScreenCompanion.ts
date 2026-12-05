@@ -3605,8 +3605,7 @@ export const startScreenCompanion = (input: {
             window: where.window,
             session: where.session,
             target: null,
-            // The server adds his profile from its own pack: sent here it would only run past the context cap.
-            ...(where.persona === undefined ? {} : { persona: { ...where.persona, owner: "" } }),
+            // The server says who answers and his profile from its own pack (REQ-04-001); only the id goes below.
             presence: (await actions?.presence?.()) ?? "",
           }),
           ...(where.persona === undefined ? {} : { persona: where.persona.id }),

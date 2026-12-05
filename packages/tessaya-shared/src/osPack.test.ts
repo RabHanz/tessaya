@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { mannerLine, personaLine, turnPersonaOf } from "./agentPrompt.ts";
+
 import {
   DEFAULT_OS_PACK,
   rosterMoves,
@@ -195,5 +197,17 @@ describe("the roster", () => {
     expect(pack.roles["butler"]).toBeUndefined();
     // A face he renamed on an old stem was never the default's, so nothing moves from it.
     expect(moves({ operations: "---\nname: Juno\n---\nx" }).ids.operations).toBeUndefined();
+  });
+});
+
+describe("each soul answers in its own manner (REQ-04-009)", () => {
+  it("says who answers with its self and its dials as a manner, and the lead for an unknown id", () => {
+    const alfred = turnPersonaOf(DEFAULT_OS_PACK.personas, "butler", null)!;
+    expect(alfred.lead).toBe("Tessaya");
+    expect(personaLine(alfred)).toContain("You are his butler.");
+    expect(personaLine(alfred)).toContain("formal and precise");
+    expect(mannerLine({ warmth: 0.35 })).toContain("reliability");
+    expect(mannerLine({ formal: 0.2, warmth: 0.9 })).toContain("close friend");
+    expect(turnPersonaOf(DEFAULT_OS_PACK.personas, "nobody", null)?.name).toBe("Tessaya");
   });
 });
