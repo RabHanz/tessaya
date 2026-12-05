@@ -307,7 +307,7 @@ export function TalkView(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read per environment; the command is stable
   }, [environmentId]);
 
-  // Her body's model: what the server offers him first (his last-used, then her worn body).
+  // This persona's own body first (her:<persona>), then whatever else the server offers.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the model's bytes once per environment and persona
   useEffect(() => {
     const base = connection?.httpBaseUrl;
@@ -323,7 +323,7 @@ export function TalkView(props: {
       })
         .then((r) => r.json())
         .catch(() => ({}))) as { models?: ReadonlyArray<OfferedModel> };
-      for (const m of modelOrder(hello.models ?? [], null)) {
+      for (const m of modelOrder(hello.models ?? [], `her:${persona.id}`)) {
         if (m.url === undefined) continue;
         // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
         const kept = new File(Paths.cache, bodyCacheName(m.url));
