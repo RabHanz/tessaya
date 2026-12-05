@@ -20,6 +20,7 @@ import { touchOpKind } from "@t3tools/tessaya-shared/touchReaction";
 import type { OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
 import * as Battery from "expo-battery";
 import {
+  type AudioPlayer,
   createAudioPlayer,
   getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
@@ -47,7 +48,21 @@ import { tessayaEnvironmentIdAtom } from "../../../state/tessayaHousehold";
 import { tessayaWorkSessions } from "../../../state/tessayaWorkSessions";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useVoiceInputController } from "../../voice-input/useVoiceInputController";
-import { askOutcome, askRefused, bodyCacheName, pronounsOf, talkPersona } from "./talk.logic";
+import { sentencesOf } from "@t3tools/tessaya-shared/textCommand";
+import {
+  acquireAudioSession,
+  activateAudioSession,
+  disposeAudioPlayer,
+  releaseAudioSession,
+} from "../../../lib/audioSession";
+import {
+  askOutcome,
+  askRefused,
+  bodyCacheName,
+  pronounsOf,
+  talkPersona,
+  wavMs,
+} from "./talk.logic";
 import { mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
 import { setHerPhase, useHerPhase } from "../island/herPhase";
 import { phoneSoulIs, usePrivateShown } from "../private/privateLayer";
@@ -124,7 +139,10 @@ export function TalkView(props: {
   const dock = sleeve && screenWidth > screenHeight;
   const [active, setActive] = useState(AppState.currentState === "active");
   const [personas, setPersonas] = useState<ReadonlyArray<TessayaPersona>>([]);
-  const [picked, setPicked] = useState<string | null>(null);
+  // who the Cast has on this phone, read on show and after each turn (a Sleeve hears it live through `wearing`)
+  const [castWearing, setCastWearing] = useState<string | null>(null);
+  // why her voice could not play, shown until her next line plays
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
   // his one conversation with her (M-124): the room transcript a page at a time, then this phone's own exchanges
   const [lines, setLines] = useState<ReadonlyArray<TalkLine>>([]);
   const [earliest, setEarliest] = useState<number | null>(null);
@@ -184,7 +202,7 @@ export function TalkView(props: {
   const listPersonas = useAtomCommand(tessayaWorkSessions.personasList, { reportFailure: false });
   const phoneCall = useAtomCommand(tessayaWorkSessions.phoneCall, { reportFailure: false });
   const voiceCall = useAtomCommand(tessayaWorkSessions.voiceCall, { reportFailure: false });
-  const persona = talkPersona(personas, picked ?? props.wearing ?? null);
+  const persona = talkPersona(personas, props.wearing ?? castWearing);
   // the private layer opens for the soul he is talking to here
   phoneSoulIs(persona?.id ?? null);
   const drawing = focused && active;
@@ -445,7 +463,7 @@ export function TalkView(props: {
     });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read each time she comes on screen here or a turn ends
   }, [drawing, environmentId, phase]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads her form on this phone from the Cast when she shows, and after each turn (he may have changed it)
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads who this phone wears and in what form from the Cast when she shows, and after each turn (he may have changed it)
   useEffect(() => {
     if (!drawing || environmentId === null || phase !== "idle") return;
     const id = manifestNow().deviceId;
@@ -454,6 +472,7 @@ export function TalkView(props: {
       const body = r.value.bodies.find((b) => b.id === id);
       const known = knownForm(body?.form);
       setForm(formOf("phone", known === undefined ? undefined : { form: known }));
+      setCastWearing(body?.wearing ?? null);
     });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read each time she comes on screen here or a turn ends
   }, [drawing, environmentId, phase]);
@@ -530,8 +549,33 @@ export function TalkView(props: {
     if (sleeve && drawing) void readMood();
   }, [sleeve, drawing, persona?.id]);
 
-  const speak = async (text: string) => {
+  // her voice now, so a new line, his hold (barge-in) or her leaving the screen stops it at once
+  const speech = useRef<{ readonly stop: () => void } | null>(null);
+  const hush = () => speech.current?.stop();
+  /**
+   * Her line out loud in this persona's own voice (the server's one voice library, local Pocket or its clone, as the
+   * room loop and the desk speak it), a sentence at a time so she starts while the rest is made. A reply to his voice
+   * plays even on silent, as a call would; a typed one only with the ringer on.
+   */
+  const speak = async (text: string, spoken: boolean) => {
     if (environmentId === null || persona === null || text.trim() === "") return;
+    hush();
+    let stopped = false;
+    let player: AudioPlayer | null = null;
+    let ended: (() => void) | null = null;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      if (player !== null) disposeAudioPlayer(player);
+      ended?.();
+      post({ type: "speak", on: false });
+      setHerPhase("idle");
+      void releaseAudioSession(session).catch(() => undefined);
+      if (speech.current === mine) speech.current = null;
+    };
+    const mine = { stop };
+    speech.current = mine;
+    const session = acquireAudioSession("playback", stop);
     // her body speaks in the brain's one mood for this persona (as every other body does), neutral if unread
     const felt = await readMood();
     const mood = typeof felt?.label === "string" ? felt.label : "neutral";
@@ -551,30 +595,89 @@ export function TalkView(props: {
         type: "cue",
         cue: { kind: "brows", dark: typeof felt.brows === "boolean" ? felt.brows : null },
       });
-    for (const cue of lineCues({ persona: persona.id, text, mood, intensity }))
-      post({ type: "cue", cue });
-    const reply = await voiceCall({
-      environmentId,
-      input: { kind: "act", op: "say", args: { engine: "pocket", voice: persona.voice, text } },
-    });
-    const clip = reply._tag === "Success" ? (reply.value as TessayaVoiceCallResult).value : null;
-    if (clip === null || clip === undefined) return;
-    const file = new File(Paths.cache, "tessaya-talk.wav");
-    file.write((clip as { base64: string }).base64, { encoding: "base64" });
-    const player = createAudioPlayer(file.uri);
-    setHerPhase("speaking");
-    post({ type: "speak", on: true, line: text });
-    const done = player.addListener("playbackStatusUpdate", (status) => {
-      if (!status.didJustFinish) return;
-      done.remove();
-      player.release();
-      post({ type: "speak", on: false });
-      setHerPhase("idle");
-    });
-    player.play();
+    const clip = (line: string) =>
+      voiceCall({
+        environmentId,
+        input: { kind: "act", op: "say", args: { persona: persona.id, text: line } },
+      }).then((r) => {
+        const v = r._tag === "Success" ? (r.value as TessayaVoiceCallResult) : null;
+        const b64 = (v?.value as { base64?: unknown } | null | undefined)?.base64;
+        return typeof b64 === "string"
+          ? { base64: b64 }
+          : { error: v?.error ?? `${persona.name}'s voice couldn't be reached.` };
+      });
+    const parts = sentencesOf(text)
+      .map((l) => l.trim())
+      .filter((l) => l !== "");
+    let next = parts.length === 0 ? null : clip(parts[0]!);
+    for (let i = 0; i < parts.length && next !== null && !stopped; i++) {
+      const got = await next;
+      next = i + 1 < parts.length ? clip(parts[i + 1]!) : null;
+      if (stopped) break;
+      if (got.base64 === undefined) {
+        setVoiceNote(got.error);
+        break;
+      }
+      if (!(await activateAudioSession(session, { followSilentSwitch: !spoken }))) break;
+      if (stopped) break;
+      setVoiceNote(null);
+      const file = new File(Paths.cache, `tessaya-talk-${i % 2}.wav`);
+      file.write(got.base64, { encoding: "base64" });
+      const durationMs = wavMs(got.base64) ?? undefined;
+      for (const cue of lineCues({
+        persona: persona.id,
+        text: parts[i]!,
+        mood,
+        intensity,
+        ...(durationMs === undefined ? {} : { durationMs }),
+      }))
+        post({ type: "cue", cue });
+      setHerPhase("speaking");
+      post({ type: "speak", on: true, line: parts[i] });
+      const now = createAudioPlayer(file.uri);
+      player = now;
+      await new Promise<void>((done) => {
+        ended = done;
+        const sub = now.addListener("playbackStatusUpdate", (status) => {
+          if (!status.didJustFinish) return;
+          sub.remove();
+          done();
+        });
+        now.play();
+      });
+      ended = null;
+      if (!stopped) disposeAudioPlayer(now);
+      player = null;
+    }
+    stop();
   };
 
-  const ask = async (text: string) => {
+  /** His pick puts that soul on this phone in the Cast (REQ-04-053): her body, voice and words all follow the one Cast. */
+  const wear = async (id: string) => {
+    if (environmentId === null || id === persona?.id) return;
+    const manifest = manifestNow();
+    // the Cast lists the bodies heard lately: this phone says it is here first
+    await devicesCall({
+      environmentId,
+      input: {
+        kind: "vessel",
+        op: "publish",
+        args: { deviceId: manifest.deviceId, manifest, values: [] },
+      },
+    });
+    const r = await castCall({
+      environmentId,
+      input: { op: "call", body: manifest.deviceId, persona: id, stay: true },
+    });
+    if (r._tag !== "Success") {
+      const name = personas.find((p) => p.id === id)?.name ?? "They";
+      return setVoiceNote(`${name} couldn't come to this phone. Try again.`);
+    }
+    hush();
+    setCastWearing(r.value.bodies.find((b) => b.id === manifest.deviceId)?.wearing ?? id);
+  };
+
+  const ask = async (text: string, spoken: boolean) => {
     if (environmentId === null || text.trim() === "") return;
     said("them", text);
     setPending("…");
@@ -618,7 +721,7 @@ export function TalkView(props: {
       if (outcome.done) {
         setPending(null);
         said("her", outcome.line);
-        return void speak(outcome.line);
+        return void speak(outcome.line, spoken);
       }
     }
     setHerPhase("idle");
@@ -631,10 +734,15 @@ export function TalkView(props: {
     hidden: !focused,
     readDraftMessage: () => "",
     selection: { start: 0, end: 0 },
-    onChangeDraftMessage: (text) => void ask(text),
+    onChangeDraftMessage: (text) => void ask(text, true),
     onChangeSelection: () => undefined,
   });
   const listening = voice.state.phase === "recording";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- his hold, or her going off screen, stops her voice (an audio player outside React)
+  useEffect(() => {
+    if (listening || !drawing) hush();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- hush reads the current line
+  }, [listening, drawing]);
   // his words as he speaks, from the server's live stream; null when this phone uploads after
   const hearing = voice.liveWords
     ? `${voice.liveWords.committed} ${voice.liveWords.tentative}`.trim() || null
@@ -824,6 +932,11 @@ export function TalkView(props: {
             earlier={earliest === null ? null : () => void readHistory(earliest)}
           />
         )}
+        {voiceNote === null ? null : (
+          <Text accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
+            {voiceNote}
+          </Text>
+        )}
         <ScrollView
           style={sleeve ? { display: "none" } : { flexGrow: 0 }}
           horizontal
@@ -835,7 +948,7 @@ export function TalkView(props: {
               key={p.id}
               accessibilityRole="button"
               accessibilityState={{ selected: p.id === persona?.id }}
-              onPress={() => setPicked(p.id)}
+              onPress={() => void wear(p.id)}
               className={`rounded-full px-3 py-1.5 ${p.id === persona?.id ? "bg-primary" : "bg-secondary"}`}
             >
               <Text
@@ -867,7 +980,7 @@ export function TalkView(props: {
                 placeholder={`Type to ${persona?.name ?? "her"}`}
                 returnKeyType="send"
                 onSubmitEditing={() => {
-                  void ask(typed);
+                  void ask(typed, false);
                   setTyped("");
                 }}
                 className="flex-1 py-3 text-base text-foreground"

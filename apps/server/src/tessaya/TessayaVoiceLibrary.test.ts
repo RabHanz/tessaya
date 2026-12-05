@@ -475,6 +475,58 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
     ),
   );
 
+  it.effect(
+    "says a soul's live line in its own local voice, with the room loop's Pocket when the library has none",
+    () =>
+      withLibrary((userdata) =>
+        Effect.gen(function* () {
+          yield* call("act", "setPersona", {
+            persona: "companion",
+            engine: "pocket",
+            voice: "jane",
+          });
+          yield* call("act", "setPersona", {
+            persona: "companion",
+            engine: "gemini",
+            voice: "en-gb-assistant-1",
+          });
+          // no Pocket on this machine yet: refused plainly, and never sent to the cloud voice instead
+          using cloud = vi.spyOn(globalThis, "fetch");
+          const missing = yield* call("act", "say", { persona: "companion", text: "Hello." });
+          assert.isFalse(missing.ok);
+          expect(cloud).not.toHaveBeenCalled();
+          // the room loop's install (program beside its model) serves the library too
+          const pocket = NodePath.join(userdata, "r1-voice", "models", "pocket");
+          const english = NodePath.join(pocket, "english");
+          NodeFS.mkdirSync(english, { recursive: true });
+          for (const f of ["config.yaml", "model.safetensors", "jane.safetensors"])
+            NodeFS.writeFileSync(NodePath.join(english, f), "x");
+          const samples = Int16Array.from({ length: 2_400 }, (_, i) =>
+            Math.round(9_000 * Math.sin(i / 3)),
+          );
+          NodeFS.writeFileSync(
+            NodePath.join(english, "tone.wav"),
+            writeWav({ rate: 24_000, samples }),
+          );
+          const bin = NodePath.join(pocket, "pocket-tts");
+          NodeFS.writeFileSync(
+            bin,
+            `#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in --voice) echo "$2" > voice.txt;; --output-path) cp tone.wav "$2";; esac; shift; done\n`,
+          );
+          NodeFS.chmodSync(bin, 0o755);
+          const said = yield* call("act", "say", { persona: "companion", text: "Hello." });
+          assert.isTrue(said.ok);
+          expect(NodeFS.readFileSync(NodePath.join(english, "voice.txt"), "utf8").trim()).toBe(
+            NodePath.join(english, "jane.safetensors"),
+          );
+          assert.deepStrictEqual(yield* call("act", "say", { persona: "nobody", text: "Hi." }), {
+            ok: false,
+            error: "That persona has no voice here.",
+          });
+        }),
+      ),
+  );
+
   it.effect("answers a preview from its cache, and says plainly when Pocket is not here", () =>
     withLibrary((userdata) =>
       Effect.gen(function* () {
