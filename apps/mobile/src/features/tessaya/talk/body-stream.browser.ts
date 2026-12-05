@@ -113,6 +113,9 @@ const settle = async (): Promise<void> => {
       const reached = await changeForm(body, persona, stands, to);
       if (reached !== to) break;
       stands = reached;
+      // back in her body from another form: she stays whole, as the change showed her, rather than the camera
+      // closing in on her after it (a double tap or pinch brings her close)
+      if (stands === "human" && !whole) toggle();
     }
   } catch {
     // a form's files did not load: she stays as she stands

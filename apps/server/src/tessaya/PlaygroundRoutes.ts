@@ -4,6 +4,7 @@
  */
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as Clock from "effect/Clock";
@@ -63,6 +64,38 @@ let runCount = 0;
 const ratingsFile = (userdata: string) =>
   NodePath.join(userdata, "tessaya", "body-playground-ratings.json");
 
+// Each persona's public, modest body, kept by whoever runs this server outside its data (not shipped: the files'
+// licences are private-use); TESSAYA_BODIES_DIR moves it.
+const bodiesDir = () =>
+  process.env.TESSAYA_BODIES_DIR?.trim() || NodePath.join(NodeOS.homedir(), ".tessaya", "bodies");
+const PERSONA_ID = /^[a-z0-9-]{1,40}$/;
+const publicBodies = () => {
+  const dir = bodiesDir();
+  const files = (() => {
+    try {
+      return NodeFS.readdirSync(dir)
+        .filter((f) => f.endsWith(".glb"))
+        .sort();
+    } catch {
+      return [];
+    }
+  })();
+  return files.flatMap((f) => {
+    const persona = f.slice(0, -4);
+    if (!PERSONA_ID.test(persona)) return [];
+    // the file's time in its address: a phone keeps a body by its address, so a changed body is fetched again
+    const at = Math.trunc(NodeFS.statSync(NodePath.join(dir, f)).mtimeMs);
+    return [
+      {
+        id: `her:${persona}`,
+        name: persona,
+        url: `/tessaya/playground/body/${persona}?v=${at}`,
+        from: "public",
+      },
+    ];
+  });
+};
+
 /** One call from the playground page: its bus, its state, its record, and which models to open. */
 export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
   op: string,
@@ -104,9 +137,11 @@ export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
     case "hello": {
       const layers = yield* Effect.serviceOption(PersonaLayers);
       const all = layers._tag === "Some" ? layers.value.all : [];
+      // his own models in his layer's order, then each persona's public body this server keeps (the layer's look wins)
+      const own = all.flatMap((l) => l.playgroundModels?.(who.member) ?? []);
+      const taken = new Set(own.map((m) => m.id));
       return {
-        // his own models in his layer's order; with none, the page asks for a model to be dropped
-        models: all.flatMap((l) => l.playgroundModels?.(who.member) ?? []).slice(0, 12),
+        models: [...own, ...publicBodies().filter((m) => !taken.has(m.id))].slice(0, 12),
       };
     }
     // "Agent drives her": a model he picked, spending his key or plan, so his own sessions only.
@@ -212,6 +247,22 @@ export const playgroundRoutes = Effect.fn("PlaygroundRoutes.mount")(function* (
     "GET",
     "/tessaya/playground/start.js",
     page(PLAYGROUND_START, "text/javascript; charset=utf-8"),
+  );
+  yield* router.add(
+    "GET",
+    "/tessaya/playground/body/*",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if ((yield* whoOf) === null) return json({ message: "Not paired." }, 401);
+      const persona = new URL(request.url, "http://local").pathname.split("/").pop() ?? "";
+      const file = NodePath.join(bodiesDir(), `${persona}.glb`);
+      if (!PERSONA_ID.test(persona) || !NodeFS.existsSync(file))
+        return json({ message: "Not here." }, 404);
+      return HttpServerResponse.uint8Array(NodeFS.readFileSync(file), {
+        contentType: "model/gltf-binary",
+        headers: { "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" },
+      });
+    }).pipe(Effect.catchCause(() => Effect.succeed(json({ message: "Not here." }, 404)))),
   );
   // The page's bus as a socket: nothing runs while nothing is published.
   yield* router.add(
