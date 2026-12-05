@@ -40,7 +40,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
 import { AppText as Text } from "../../../components/ui/AppText";
-import { useSavedRemoteConnection } from "../../../state/use-remote-environment-registry";
+import { authorizeRequest, environmentFetch } from "../../../state/environmentRequest";
+import { usePreparedConnection } from "../../../state/session";
 import { tessayaEnvironmentIdAtom } from "../../../state/tessayaHousehold";
 import { tessayaWorkSessions } from "../../../state/tessayaWorkSessions";
 import { useAtomCommand } from "../../../state/use-atom-command";
@@ -96,7 +97,8 @@ export function TalkView(props: {
   readonly form?: TessayaBodyForm | undefined;
 }) {
   const environmentId = useAtomValue(tessayaEnvironmentIdAtom);
-  const connection = useSavedRemoteConnection(environmentId);
+  // her body is fetched once the environment's session can sign requests
+  const connected = usePreparedConnection(environmentId)._tag === "Some";
   const insets = useSafeAreaInsets();
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const { focused, sleeve, away } = props;
@@ -312,19 +314,15 @@ export function TalkView(props: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the model's bytes once per environment and persona
   useEffect(() => {
-    const base = connection?.httpBaseUrl;
-    const token = connection?.bearerToken;
-    if (!base || !token || persona === null) return;
-    const auth = { authorization: `Bearer ${token}` };
+    if (environmentId === null || !connected || persona === null) return;
     let cancelled = false;
     void (async () => {
-      const hello = (await fetch(new URL("/tessaya/playground/api/hello", base), {
+      const hello = ((await environmentFetch(environmentId, "/tessaya/playground/api/hello", {
         method: "POST",
-        headers: { ...auth, "content-type": "application/json" },
         body: "{}",
       })
-        .then((r) => r.json())
-        .catch(() => ({}))) as { models?: ReadonlyArray<OfferedModel> };
+        .then((r) => r?.json())
+        .catch(() => null)) ?? {}) as { models?: ReadonlyArray<OfferedModel> };
       // only this persona's own body (his layer's look of it, else its character's public body): another's would put
       // the wrong person on screen, so none leaves the honest line
       const own = [
@@ -337,8 +335,11 @@ export function TalkView(props: {
         // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
         const kept = new File(Paths.cache, bodyCacheName(m.url));
         if (!kept.exists || kept.size === 0) {
-          const got = await File.downloadFileAsync(new URL(m.url, base).href, kept, {
-            headers: auth,
+          // each download signs its own request (a DPoP proof is single-use)
+          const auth = await authorizeRequest(environmentId, "GET", m.url);
+          if (auth === null) continue;
+          const got = await File.downloadFileAsync(auth.url, kept, {
+            headers: { ...auth.headers },
             idempotent: true,
           }).catch(() => null);
           if (got === null) continue;
@@ -361,7 +362,7 @@ export function TalkView(props: {
     return () => {
       cancelled = true;
     };
-  }, [connection?.httpBaseUrl, connection?.bearerToken, persona]);
+  }, [environmentId, connected, persona]);
 
   const post = (data: object) => webView.current?.postMessage(JSON.stringify(data));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads her form on this phone from the Cast when she shows, and after each turn (he may have changed it)
@@ -508,13 +509,16 @@ export function TalkView(props: {
     });
     if (opened._tag !== "Success") {
       setHerPhase("idle");
-      return setPending("She couldn't be reached. Try again.");
+      return setPending(`${persona?.name ?? "She"} couldn't be reached. Try again.`);
     }
     const refused = askRefused(opened.value.value);
     if (refused !== null) {
       setPending(null);
       setHerPhase("idle");
-      return said("her", refused || "She can't take that right now. Try again in a moment.");
+      return said(
+        "her",
+        refused || `${persona?.name ?? "She"} can't take that right now. Try again in a moment.`,
+      );
     }
     for (let i = 0; i < POLLS; i++) {
       await new Promise((r) => setTimeout(r, POLL_MS));
@@ -536,7 +540,7 @@ export function TalkView(props: {
 
   const voice = useVoiceInputController({
     ownerKey: "tessaya-talk",
-    label: "Talk to her",
+    label: `Talk to ${persona?.name ?? "her"}`,
     // the tab's Talk and the Sleeve's share this key; only the one on screen claims it
     hidden: !focused,
     readDraftMessage: () => "",
@@ -663,7 +667,7 @@ export function TalkView(props: {
             style={sleeve ? { display: "none" } : undefined}
           >
             {environmentId === null
-              ? "Pair a computer to talk to her"
+              ? "Pair a computer to start talking"
               : bodyless
                 ? `${persona?.name ?? "She"} has no body on your computer yet. You can still talk to ${pronounsOf(persona).them}.`
                 : `${persona?.name ?? "She"} is on ${pronounsOf(persona).their} way…`}
@@ -803,7 +807,7 @@ export function TalkView(props: {
             style={sleeve ? { color: PAPER, opacity: listening ? 1 : 0.7 } : undefined}
           >
             {environmentId === null
-              ? "Pair with one of your machines to talk to her"
+              ? "Pair with one of your machines to start talking"
               : handsFree
                 ? "Tap, or pick me up, to talk"
                 : listening
@@ -821,6 +825,12 @@ export function TalkView(props: {
 }
 
 /** His conversation with her, newest at the bottom: her last line is the largest thing here, his last words above it. */
+const endReached = (n: {
+  readonly contentOffset: { readonly y: number };
+  readonly layoutMeasurement: { readonly height: number };
+  readonly contentSize: { readonly height: number };
+}) => n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 24;
+
 function TalkHistory(props: {
   readonly lines: ReadonlyArray<TalkLine>;
   readonly pending: string | null;
@@ -842,12 +852,14 @@ function TalkHistory(props: {
       style={{ maxHeight: props.maxHeight }}
       contentContainerClassName="gap-2"
       showsVerticalScrollIndicator={false}
-      onScroll={(e) => {
-        const n = e.nativeEvent;
-        atEnd.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 24;
-      }}
-      scrollEventThrottle={200}
+      // only his own scrolling moves the mark: a scroll event from the content growing (the newest answer set larger)
+      // read as "scrolled up" and left that answer under the persona chips (real phone, 5 Dec)
+      onScrollEndDrag={(e) => void (atEnd.current = endReached(e.nativeEvent))}
+      onMomentumScrollEnd={(e) => void (atEnd.current = endReached(e.nativeEvent))}
       onContentSizeChange={() => {
+        if (atEnd.current) scroller.current?.scrollToEnd({ animated: false });
+      }}
+      onLayout={() => {
         if (atEnd.current) scroller.current?.scrollToEnd({ animated: false });
       }}
     >

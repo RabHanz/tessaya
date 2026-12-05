@@ -34,6 +34,7 @@ import {
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import { type RemoteEnvironmentRequestError } from "../rpc/http.ts";
 import * as RpcHttp from "../rpc/http.ts";
+import { authorizeEnvironmentRequest } from "./environmentHttpAuth.ts";
 import { resolveDeviceHubAccess } from "./deviceHubAccess.ts";
 import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
 import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";
@@ -717,6 +718,72 @@ describe("authenticated environment HTTP requests", () => {
         message: "No relay authorization service is available for the environment request.",
       });
       expect(harness.calls).toEqual([]);
+    }),
+  );
+});
+
+describe("requests to routes outside the HTTP API", () => {
+  const services = (harness: ReturnType<typeof makeHarness>) =>
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.succeed(
+          RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+          harness.remoteAuthorization,
+        ),
+        Layer.succeed(ManagedRelay.ManagedRelayDpopSigner, Option.getOrThrow(harness.input.signer)),
+      ),
+    );
+
+  it.effect(
+    "authorizes a DPoP session with its current token, endpoint and a proof of the URL sent",
+    () =>
+      Effect.gen(function* () {
+        const harness = makeHarness(() => Response.json({}));
+        const got = yield* authorizeEnvironmentRequest({
+          prepared: PREPARED,
+          method: "GET",
+          path: "/tessaya/playground/body/tweed?v=12",
+        }).pipe(services(harness));
+
+        expect(got.url).toBe(`${CURRENT_ORIGIN}/tessaya/playground/body/tweed?v=12`);
+        expect(got.headers).toEqual({ authorization: "DPoP current-token", dpop: "proof-1" });
+        expect(got.credentials).toBe("omit");
+        expect(harness.proofs).toEqual([
+          { method: "GET", url: got.url, accessToken: "current-token" },
+        ]);
+      }),
+  );
+
+  it.effect("renews after the token a route rejected", () =>
+    Effect.gen(function* () {
+      const harness = makeHarness(() => Response.json({}));
+      const got = yield* authorizeEnvironmentRequest({
+        prepared: PREPARED,
+        method: "POST",
+        path: "/tessaya/playground/api/hello",
+        rejectedAccessToken: "current-token",
+      }).pipe(services(harness));
+
+      expect(got.url).toBe(`${RENEWED_ORIGIN}/tessaya/playground/api/hello`);
+      expect(got.accessToken).toBe("renewed-token");
+      expect(harness.authorizations).toEqual([
+        { expectedEnvironmentId: TARGET.environmentId, rejectedAccessToken: "current-token" },
+      ]);
+    }),
+  );
+
+  it.effect("sends a bearer session's token as prepared, with no proof", () =>
+    Effect.gen(function* () {
+      const harness = makeHarness(() => Response.json({}));
+      const got = yield* authorizeEnvironmentRequest({
+        prepared: { ...PREPARED, httpAuthorization: { _tag: "Bearer", token: "bearer-1" } },
+        method: "GET",
+        path: "/tessaya/playground/form/felt.json",
+      }).pipe(services(harness));
+
+      expect(got.url).toBe("https://previous.example.test/tessaya/playground/form/felt.json");
+      expect(got.headers).toEqual({ authorization: "Bearer bearer-1" });
+      expect(harness.proofs).toEqual([]);
     }),
   );
 });
