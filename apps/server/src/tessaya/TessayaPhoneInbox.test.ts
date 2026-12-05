@@ -402,6 +402,30 @@ layer("BatonPhoneInbox", (it) => {
         });
       }),
   );
+
+  it.effect(
+    "with the desktop away, her own brain takes the phone's ask for the soul he picked, and no desktop counts as back",
+    () =>
+      Effect.gen(function* () {
+        const inbox = yield* TessayaPhoneInbox;
+        yield* TestClock.adjust(CONNECTED_MS + 1);
+        while ((yield* inbox.brainTake) !== null);
+        assert.isFalse(yield* inbox.connected);
+        // 5 Dec: "Hey Alfred, you there?" from the phone was refused because no desktop was open.
+        yield* inbox.brainListening;
+        assert.include(
+          (yield* phoneCall({
+            op: "ask",
+            args: { id: "phone-aaaa-0001", text: "Hey Alfred, you there?", persona: "alfred" },
+          })).value,
+          { ok: true, status: "queued" },
+        );
+        const taken = yield* inbox.brainTake;
+        assert.include(taken, { id: "phone-aaaa-0001", persona: "alfred" });
+        yield* inbox.brainRenew("phone-aaaa-0001");
+        assert.isFalse(yield* inbox.connected);
+      }),
+  );
 });
 
 it.effect(

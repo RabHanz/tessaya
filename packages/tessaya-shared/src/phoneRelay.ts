@@ -5,7 +5,7 @@ export const ASK_TTL_MS = 24 * 3_600_000;
 export const BAR_ASK_TTL_MS = 5 * 60_000;
 /** What the web intent bar says when no desktop is there to answer; nothing is queued. */
 export const BAR_NOT_CONNECTED =
-  "No Tessaya desktop is connected to this server, so nothing was asked. Open Tessaya on that computer and try again.";
+  "I can't reach your computer from here, so nothing was asked. Open Tessaya on it and try again.";
 /** A taken ask the desktop stops renewing for this long is dropped (the desktop closed mid-answer); it never runs twice. */
 export const ASK_LEASE_MS = 5 * 60_000;
 /** The desktop counts as connected if it asked for work this recently. */
@@ -37,6 +37,8 @@ export interface PhoneAsk {
   readonly origin: string | null;
   /** Said in his own verified voice on that device: his yes for a look it needs. */
   readonly hisVoice: boolean;
+  /** The soul he asked (a pack persona id), when the device named one; else the brain's default. */
+  readonly persona: string | null;
   readonly status: AskStatus;
   readonly createdAt: number;
   readonly expiresAt: number;
@@ -76,7 +78,7 @@ export const askLine = (ask: PhoneAsk, connected: boolean): string => {
     case "expired":
       return "That waited too long and was dropped. Ask again.";
     case "taken":
-      return "Working on it on your computer.";
+      return "Working on it.";
     default:
       return connected ? "Waiting for your computer to pick it up." : NOT_CONNECTED;
   }
