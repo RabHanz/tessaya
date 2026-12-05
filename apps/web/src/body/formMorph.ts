@@ -604,6 +604,8 @@ export interface FormMorph {
   /** Draws the change `now` (ms); false once it has finished (then the host stops asking for frames). */
   readonly frame: (now: number) => boolean;
   readonly active: () => boolean;
+  /** What of the cartoon is drawn (skin, parts, floating hands), in world space: what a shot of it frames. */
+  readonly bounds: () => THREE.Box3;
   readonly dispose: () => void;
 }
 
@@ -676,6 +678,12 @@ export function createFormMorph(
       run = { dir, look, t: instant ? Infinity : 0, last: null, loaf: loaf.clone() };
     },
     active: () => run !== null,
+    bounds: () => {
+      const box = new THREE.Box3();
+      for (const o of [skin.mesh, skin.parts?.mesh, skin.hands?.root])
+        if (o != null && o.visible) box.expandByObject(o, true);
+      return box;
+    },
     frame: (now) => {
       if (run === null) return false;
       advanceMorph(run, now);

@@ -198,8 +198,29 @@ const pixelRatioOf = (tier: number) => {
 };
 /** A frame slower than this on average (ms of our own work) steps the tier down. */
 const SLOW_FRAME_MS = 14;
-/** How long after a model, outfit or form appears its frames don't count toward stepping the tier down. */
+/** How long after a model, outfit or form starts loading or appears its frames don't count toward the tier. */
 const WARM_MS = 3000;
+/** Fast frames in a row (under half the slow line) that climb a stepped-down tier back; doubled by each step down. */
+const CLIMB_FRAMES = 120;
+export interface TierGauge {
+  readonly tier: number;
+  readonly slow: number;
+  readonly fast: number;
+  readonly drops: number;
+}
+/**
+ * The tier after one drawn frame that took `spent` ms of our own work: a run of slow frames steps it down, a run of fast
+ * ones climbs it back up to `top` (a persona switch left a phone soft for good, real phone 5 Dec), more slowly after
+ * each drop so a device on the edge does not flip between tiers.
+ */
+export const tierAfter = (g: TierGauge, spent: number, top: number): TierGauge => {
+  const slow = spent > SLOW_FRAME_MS ? g.slow + 1 : Math.max(0, g.slow - 1);
+  const fast = spent < SLOW_FRAME_MS / 2 ? g.fast + 1 : 0;
+  if (slow > 20 && g.tier > 0) return { tier: g.tier - 1, slow: 0, fast: 0, drops: g.drops + 1 };
+  if (g.tier < top && fast > CLIMB_FRAMES * 2 ** Math.min(g.drops, 4))
+    return { ...g, tier: g.tier + 1, slow: 0, fast: 0 };
+  return { ...g, slow, fast };
+};
 const BLEND_MS = 220;
 const BLINK_MS = 160;
 /**
@@ -1775,13 +1796,15 @@ export function mountBody(
 
   let frames = 0;
   let workMs = 0;
-  let slow = 0;
+  // the tier this device starts at: a tier stepped down climbs back to it, never past it
+  const top = tier;
+  let gauge: TierGauge = { tier, slow: 0, fast: 0, drops: 0 };
   // a new model, outfit or form compiles shaders and uploads textures for its first frames: those slow frames are not
   // this device being slow, and counting them dropped a phone to its lowest pixel ratio for good (real phone, 5 Dec)
   let warmUntil = 0;
   const warm = () => {
     warmUntil = performance.now() + WARM_MS;
-    slow = 0;
+    gauge = { ...gauge, slow: 0, fast: 0 };
   };
   let lastFrame = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -2414,9 +2437,8 @@ export function mountBody(
       dist: Math.max((top - bottom) / 2 / v, 0.5 / (v * camera.aspect)) + 0.3,
     };
   };
-  /** A still shot that fills the view with what stands there (her animal, as small as a cat), above the panel. */
-  const fillAim = (thing: THREE.Object3D) => {
-    const box = new THREE.Box3().setFromObject(thing, true);
+  /** A still shot that fills the view with what stands there (her cartoon or animal, as small as a cat), above the panel. */
+  const fillAim = (box: THREE.Box3) => {
     const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const pad = 0.12 * (box.max.y - box.min.y);
     const top = box.max.y + pad;
@@ -2920,11 +2942,9 @@ export function mountBody(
     frames++;
     const spent = performance.now() - t0;
     workMs += spent;
-    // too slow for this device: drop a tier (never climbs back on its own within a session)
-    if (t0 >= warmUntil) slow = spent > SLOW_FRAME_MS ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 20 && tier > 0) {
-      tier--;
-      slow = 0;
+    if (t0 >= warmUntil) gauge = tierAfter(gauge, spent, top);
+    if (gauge.tier !== tier) {
+      tier = gauge.tier;
       resize();
       // a resize clears her canvas: drawn again now, or that frame shows her gone (0.1.201: a one-frame vanish)
       if (shared === undefined) renderer.render(scene, camera);
@@ -3049,6 +3069,7 @@ export function mountBody(
     const token = ++wearToken;
     const her = vrm;
     if (her === null) return;
+    warm();
     const pack = id === "own" ? null : await outfitPack(id);
     if (token !== wearToken || vrm !== her) {
       if (pack !== null) disposeOutfit(pack);
@@ -3074,6 +3095,7 @@ export function mountBody(
   const loadModel = async (persona: string, url: string) => {
     if (model === url) return;
     model = url;
+    warm();
     const gltf = await loader.loadAsync(url);
     if (disposed || model !== url) return VRMUtils.deepDispose(gltf.scene);
     const next = gltf.userData["vrm"] as VRM | undefined;
@@ -4744,6 +4766,7 @@ export function mountBody(
       await renderer.compileAsync(scene, camera).catch(() => undefined);
       if (vrm !== her) return false;
       rising = { form, t: 0, last: null };
+      warm();
       invalidate();
       return true;
     },
@@ -4800,6 +4823,11 @@ export function mountBody(
       await new Promise<void>((done) => {
         m.done = () => {
           m.cartoon = dir === "out";
+          // landed as her cartoon: the camera fills the view with it as with her animal (it stood a third as wide)
+          if (m.cartoon && options.formShot === true) {
+            formView = fillAim(m.player.bounds());
+            if (cartoon.instant === true) camAim = formView;
+          }
           // back in her body: the camera eases back to her own framing
           if (dir === "in" && beast?.on !== true) formView = null;
           lastMove = performance.now();
@@ -4902,7 +4930,8 @@ export function mountBody(
           // arrived: the owl flies a few beats and lands, another animal plays its clip a while, then both hold still
           if (b.on) b.life = { start: performance.now(), until: b.wings ? 5 : b.mixer ? 3 : 0 };
           // arrived: the camera eases in until the animal fills the view, however small it is (a cat was a speck)
-          if (b.on && options.formShot === true) formView = fillAim(b.root);
+          if (b.on && options.formShot === true)
+            formView = fillAim(new THREE.Box3().setFromObject(b.root, true));
           // back in her body: the camera eases back to her own framing
           if (!b.on && morph?.cartoon !== true) formView = null;
           lastMove = performance.now();
