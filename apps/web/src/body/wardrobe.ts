@@ -1568,7 +1568,11 @@ function placeOn(Bd: Fitted, Bt: Body, key: Region, p: THREE.Vector3, cap: numbe
   const Mt = key === "torso" ? draped(Bt, key) : Bt.mes(key);
   const q = polar(Md, p);
   let d = q.r - radiusAt(Md, q.fr, q.th);
-  if ((key === "torso" && p.y > Bd.L.waist) || key.startsWith("arm")) d = Math.min(d, cap); // above the waist cloth stays close
+  // above the waist cloth stays close: a soft cap (linear to 60%, then easing towards it) keeps the donor's layers in
+  // order, where a hard one laid a loose coat and the shirt under it at the same depth and the shirt showed through
+  const knee = 0.6 * cap;
+  if (((key === "torso" && p.y > Bd.L.waist) || key.startsWith("arm")) && d > knee)
+    d = knee + (cap - knee) * Math.tanh((d - knee) / (cap - knee));
   const s2 = Md.ax ? mapLimb(Md, Mt, q.s) : mapY(Bd.L, Bt.L, q.s);
   const fr = frameAt(Mt, s2);
   const r2 = radiusAt(Mt, fr, q.th) + Math.max(d, clear); // cloth never sinks into the target body (or the shell under it)
@@ -2036,6 +2040,12 @@ function underGrid(G: Grid, p: THREE.Vector3) {
   const at = (kk: number) => (kk < 0 || kk >= G.M.nR ? -1 : G.R[kk * A + b]!);
   return at(k) > 0 && at(k + 2) > 0 && at(k - 2) > 0 && q.r < at(k) - 0.004;
 }
+// a point on or just off a region's body (5 cm)
+function within(B: Body, key: Region, p: THREE.Vector3) {
+  const M = B.mes(key);
+  const q = polar(M, p);
+  return q.s >= M.s0 && q.s <= M.s1 && q.r - radiusAt(M, q.fr, q.th) < 0.05;
+}
 function sourcedGrids(B: Body, src: ReadonlyArray<SrcPart>) {
   const grids = new Map<Region, Grid>();
   const gridOf = (key: Region) => {
@@ -2046,42 +2056,74 @@ function sourcedGrids(B: Body, src: ReadonlyArray<SrcPart>) {
     }
     return G;
   };
+  // the cloth's surface, not only its vertices: a sleeve has a dozen vertices round it against the grid's 48 bins, so
+  // each triangle is sampled at about a bin's width (a vertex-only grid read sleeves as open and left the arms showing)
+  const STEP = 0.008;
+  const seen = new Map<Region, Uint8Array>();
+  const keysAt = (p: THREE.Vector3, dom: string, out: Set<Region>) => {
+    const own = regionOf(dom, p.y, B.L);
+    out.add(own);
+    for (const lk of ["legL", "legR"] as const) if (within(B, lk, p)) out.add(lk);
+    // a sleeve's head is weighted to the arm but covers the shoulder, which the body weights to the torso
+    if (own.startsWith("arm") && within(B, "torso", p)) out.add("torso");
+    if (dom === "hips" || dom === "spine" || p.y < B.L.crotch) out.add("torso").add("skirt");
+  };
+  const mark = (p: THREE.Vector3, own: Region, keys: ReadonlySet<Region>) => {
+    for (const key of keys) {
+      const G = gridOf(key);
+      const q = polar(G.M, p);
+      if (q.s < G.M.s0 - G.M.dS || q.s > G.M.s1 + G.M.dS) continue;
+      const kr = Math.round(q.fr.f);
+      const k = Math.max(0, Math.min(G.M.nR - 1, kr));
+      const b = ((Math.floor(((q.th + Math.PI) / (2 * Math.PI)) * G.M.A) % G.M.A) + G.M.A) % G.M.A;
+      const c = k * G.M.A + b;
+      if (kr === k) G.R[c] = Math.max(G.R[c]!, q.r);
+      if (key !== own) continue;
+      // cloth weighted to this limb itself (each cell once), and its lowest row
+      let S = seen.get(key);
+      if (!S) seen.set(key, (S = new Uint8Array(G.M.nR * G.M.A)));
+      if (!S[c]) {
+        S[c] = 1;
+        (G.own ??= new Uint16Array(G.M.nR))[k]!++;
+      }
+      G.hem = Math.max(G.hem ?? 0, k);
+    }
+  };
+  const tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+  const p = new THREE.Vector3();
+  const keys = new Set<Region>();
   for (const P of src) {
     const pos = P.geo.getAttribute("position");
+    const ix = P.geo.index!.array;
     const mw = P.mesh!.matrixWorld;
-    for (let i = 0; i < pos.count; i++) {
-      _v.fromBufferAttribute(pos, i).applyMatrix4(mw);
-      let dom = "hips";
+    const dom = P.wl.map((wl) => {
+      let d = "hips";
       let dm = -1;
-      for (const [h, x] of P.wl[i]!) if (x > dm && typeof h === "string") [dm, dom] = [x, h];
-      const legs = (["legL", "legR"] as const).filter((lk) => {
-        const M = B.mes(lk);
-        const pq = polar(M, _v);
-        return pq.s >= M.s0 && pq.s <= M.s1 && pq.r - radiusAt(M, pq.fr, pq.th) < 0.05;
-      });
-      const home = regionOf(dom, _v.y, B.L);
-      const keys = new Set<Region>([
-        home,
-        ...legs,
-        ...(dom === "hips" || dom === "spine" || _v.y < B.L.crotch
-          ? (["torso", "skirt"] as const)
-          : []),
-      ]);
-      for (const key of keys) {
-        const G = gridOf(key);
-        const q = polar(G.M, _v);
-        const k = Math.round(q.fr.f);
-        const b =
-          ((Math.floor(((q.th + Math.PI) / (2 * Math.PI)) * G.M.A) % G.M.A) + G.M.A) % G.M.A;
-        if (q.s < G.M.s0 - G.M.dS || q.s > G.M.s1 + G.M.dS) continue;
-        G.R[k * G.M.A + b] = Math.max(G.R[k * G.M.A + b]!, q.r);
-        if (key === home) {
-          // cloth weighted to this limb itself, and its lowest row
-          const kk = Math.max(0, Math.min(G.M.nR - 1, k));
-          (G.own ??= new Uint16Array(G.M.nR))[kk]!++;
-          G.hem = Math.max(G.hem ?? 0, kk);
-        }
+      for (const [h, x] of wl) if (x > dm && typeof h === "string") [dm, d] = [x, h];
+      return d;
+    });
+    for (let t = 0; t < ix.length; t += 3) {
+      keys.clear();
+      for (let j = 0; j < 3; j++) {
+        const c = tri[j]!.fromBufferAttribute(pos, ix[t + j]!).applyMatrix4(mw);
+        keysAt(c, dom[ix[t + j]!]!, keys); // a triangle (a few cm) goes to every grid its corners reach
       }
+      const edge = Math.max(
+        tri[0].distanceTo(tri[1]),
+        tri[1].distanceTo(tri[2]),
+        tri[2].distanceTo(tri[0]),
+      );
+      const n = Math.max(1, Math.min(24, Math.ceil(edge / STEP)));
+      for (let i = 0; i <= n; i++)
+        for (let j = 0; i + j <= n; j++) {
+          const a = i / n;
+          const c = j / n;
+          const w0 = 1 - a - c;
+          p.copy(tri[0]).multiplyScalar(w0).addScaledVector(tri[1], a).addScaledVector(tri[2], c);
+          // a sample is its nearest corner's cloth
+          const corner = w0 >= a && w0 >= c ? 0 : a >= c ? 1 : 2;
+          mark(p, regionOf(dom[ix[t + corner]!]!, p.y, B.L), keys);
+        }
     }
   }
   for (const G of grids.values()) {
@@ -2140,26 +2182,30 @@ function underGrids(
       cov[v] = 1;
       continue;
     }
-    const G = grids.get(key);
-    if (!G) continue;
     if (key === "hood" && face) {
       // the face stays, whatever the scarf does
       const qq = polar(B.mes("hood"), r.p);
       const phi = face(qq.s);
       if (phi > 0 && Math.abs(qq.th) < phi + 0.25) continue;
     }
-    const q = polar(G.M, r.p);
+    // an arm's root is under the sleeve head, which the torso's grid holds too (sourcedGrids)
+    const keys = key.startsWith("arm") && within(B, "torso", r.p) ? [key, "torso" as const] : [key];
+    if (keys.some((kk) => under(kk, r.p))) cov[v] = 1;
+  }
+  function under(key: Region, p: THREE.Vector3) {
+    const G = grids.get(key);
+    if (!G) return false;
+    const q = polar(G.M, p);
     const k = Math.round(q.fr.f);
     const b = Math.floor(((q.th + Math.PI) / (2 * Math.PI)) * G.M.A);
-    if (q.s < G.M.s0 - G.M.dS || q.s > G.M.s1 + G.M.dS) continue;
+    if (q.s < G.M.s0 - G.M.dS || q.s > G.M.s1 + G.M.dS) return false;
     // the region mask (game outfits): a limb inside a closed sleeve or trouser leg is hidden whole, down to its hem
-    if (G.span && k >= G.span[0] && k <= G.span[1]) {
-      cov[v] = 1;
-      continue;
-    }
+    if (G.span && k >= G.span[0] && k <= G.span[1]) return true;
     const here = at(G, k, b);
-    if (here < 0 || at(G, k - 1, b) < 0 || at(G, k + 1, b) < 0) continue;
-    if (q.r < Math.max(here, at(G, k - 1, b), at(G, k + 1, b)) - 0.002) cov[v] = 1;
+    if (here < 0 || at(G, k - 1, b) < 0 || at(G, k + 1, b) < 0) return false;
+    // the torso under cloth above and below is covered even where it pokes through (a sleeve head fitted to the arm
+    // sits up to 2 cm inside the shoulder); a hood keeps its depth test, so a collar never takes the chin
+    return key === "torso" || q.r < Math.max(here, at(G, k - 1, b), at(G, k + 1, b)) - 0.002;
   }
 }
 interface PrimCover {
