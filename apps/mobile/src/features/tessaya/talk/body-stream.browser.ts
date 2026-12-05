@@ -5,7 +5,7 @@
  */
 import type { DrawnForm } from "@t3tools/tessaya-shared/formMorph";
 
-import { changeForm } from "../../../../../web/src/body/forms";
+import { changeForm, serveForms } from "../../../../../web/src/body/forms";
 import { mountBody } from "../../../../../web/src/body/vrmBody";
 
 type Incoming =
@@ -16,6 +16,8 @@ type Incoming =
       readonly character?: string;
       readonly base64: string;
     }
+  // her cartoon's and animal's files the server keeps (file -> bytes), when they do not ship with this page
+  | { readonly type: "forms"; readonly files: Readonly<Record<string, string>> }
   // the form she takes here; `from` is the one she stood in before this page (her cartoon on the Sleeve's stage)
   | { readonly type: "form"; readonly form: DrawnForm; readonly from?: DrawnForm }
   | { readonly type: "cue"; readonly cue: unknown }
@@ -137,6 +139,18 @@ const settle = async (): Promise<void> => {
   tell({ type: "formed", form: stands, done: stands === wanted });
 };
 
+const formUrls = new Map<string, { readonly size: number; readonly url: string }>();
+const typeOf = (file: string) =>
+  file.endsWith(".glb")
+    ? "model/gltf-binary"
+    : file.endsWith(".json")
+      ? "application/json"
+      : file.endsWith(".jpg")
+        ? "image/jpeg"
+        : file.endsWith(".png")
+          ? "image/png"
+          : "application/octet-stream";
+
 const onMessage = (raw: unknown) => {
   let m: Incoming;
   try {
@@ -156,6 +170,21 @@ const onMessage = (raw: unknown) => {
     shownUrl = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
     body.cue({ kind: "show" });
     body.cue({ kind: "model", persona: m.persona, url: shownUrl });
+  } else if (m.type === "forms") {
+    const urls: Record<string, string> = {};
+    for (const [file, base64] of Object.entries(m.files)) {
+      // the app sends them on "ready" and again on load: the same file twice is read once
+      const was = formUrls.get(file);
+      if (was?.size === base64.length) continue;
+      if (was !== undefined) URL.revokeObjectURL(was.url);
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: typeOf(file) }));
+      formUrls.set(file, { size: base64.length, url });
+      urls[file] = url;
+    }
+    serveForms(urls);
+    // a change that waited for these files goes on now
+    void settle();
   } else if (m.type === "form") {
     first ??= m.from ?? null;
     wanted = m.form;

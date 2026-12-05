@@ -4688,6 +4688,8 @@ export function mountBody(
           readonly height: number;
           readonly clip?: string;
           readonly wings?: boolean;
+          /** Meshes it carries but does not show (a lower level of detail drawn over the first). */
+          readonly hide?: ReadonlyArray<string>;
         };
       },
     ): Promise<void> => {
@@ -4705,6 +4707,8 @@ export function mountBody(
         obj.traverse((o) => void (o.frustumCulled = false));
         const meshes: THREE.Mesh[] = [];
         obj.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh)));
+        for (const m of meshes.filter((m) => opts.animal.hide?.some((h) => m.name.includes(h))))
+          m.removeFromParent();
         const birdMesh = opts.animal.wings
           ? meshes.find((m) => (m.geometry.morphAttributes["position"]?.length ?? 0) > 0)
           : undefined;

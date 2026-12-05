@@ -11,7 +11,7 @@ import bodyStreamScript from "@t3tools/mobile-body-stream";
 import stageStreamScript from "@t3tools/mobile-stage-stream";
 import type { TessayaBodyForm } from "@t3tools/contracts";
 import { formOf, knownForm } from "@t3tools/tessaya-shared/cast";
-import { formsOf } from "@t3tools/tessaya-shared/formMorph";
+import { formsOf, isOwnFormFile } from "@t3tools/tessaya-shared/formMorph";
 import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
 import { lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
@@ -146,6 +146,8 @@ export function TalkView(props: {
     readonly character?: string;
     readonly base64: string;
   } | null>(null);
+  // its cartoon's and animal's files from the server (file -> bytes), sent to her page after the model
+  const [forms, setForms] = useState<Readonly<Record<string, string>> | null>(null);
   const webView = useRef<WebView<object>>(null);
   // the hat her body here wears (renderFor for its form), sent only when it changes
   const hat = useRef<string | null>(null);
@@ -322,7 +324,25 @@ export function TalkView(props: {
         body: "{}",
       })
         .then((r) => r?.json())
-        .catch(() => null)) ?? {}) as { models?: ReadonlyArray<OfferedModel> };
+        .catch(() => null)) ?? {}) as {
+        models?: ReadonlyArray<OfferedModel>;
+        forms?: ReadonlyArray<{ file: string; url: string }>;
+      };
+      // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
+      const keep = async (url: string) => {
+        const kept = new File(Paths.cache, bodyCacheName(url));
+        if (!kept.exists || kept.size === 0) {
+          // each download signs its own request (a DPoP proof is single-use)
+          const auth = await authorizeRequest(environmentId, "GET", url);
+          if (auth === null) return null;
+          const got = await File.downloadFileAsync(auth.url, kept, {
+            headers: { ...auth.headers },
+            idempotent: true,
+          }).catch(() => null);
+          if (got === null) return null;
+        }
+        return kept.base64().catch(() => null);
+      };
       // only this persona's own body (his layer's look of it, else its character's public body): another's would put
       // the wrong person on screen, so none leaves the honest line
       const own = [
@@ -332,19 +352,7 @@ export function TalkView(props: {
       const offered = hello.models ?? [];
       for (const m of own.flatMap((id) => offered.filter((o) => o.id === id))) {
         if (m.url === undefined) continue;
-        // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
-        const kept = new File(Paths.cache, bodyCacheName(m.url));
-        if (!kept.exists || kept.size === 0) {
-          // each download signs its own request (a DPoP proof is single-use)
-          const auth = await authorizeRequest(environmentId, "GET", m.url);
-          if (auth === null) continue;
-          const got = await File.downloadFileAsync(auth.url, kept, {
-            headers: { ...auth.headers },
-            idempotent: true,
-          }).catch(() => null);
-          if (got === null) continue;
-        }
-        const base64 = await kept.base64().catch(() => null);
+        const base64 = await keep(m.url);
         if (base64 === null) continue;
         if (cancelled) return;
         const next = {
@@ -355,6 +363,17 @@ export function TalkView(props: {
         setModel(next);
         // her page may already have said "ready" while the model was still on its way: send it now too
         webView.current?.postMessage(JSON.stringify({ type: "model", ...next }));
+        // then its own cartoon's and animal's files, for the ones the page does not carry
+        const files: Record<string, string> = {};
+        for (const f of (hello.forms ?? []).filter((f) =>
+          isOwnFormFile(persona.character, f.file),
+        )) {
+          const got = await keep(f.url);
+          if (got !== null) files[f.file] = got;
+        }
+        if (cancelled || Object.keys(files).length === 0) return;
+        setForms(files);
+        webView.current?.postMessage(JSON.stringify({ type: "forms", files }));
         return;
       }
       if (!cancelled) setBodyless(true);
@@ -611,6 +630,7 @@ export function TalkView(props: {
               post({ type: "persona", id: persona.id });
             else if (data.includes('"ready"')) {
               if (model !== null) post({ type: "model", ...model });
+              if (forms !== null) post({ type: "forms", files: forms });
               if (drawnForm !== null)
                 post({
                   type: "form",
@@ -642,6 +662,7 @@ export function TalkView(props: {
           onLoadEnd={() => {
             post({ type: "inset", bottom: inset.current });
             if (model !== null && !cartoon) post({ type: "model", ...model });
+            if (forms !== null && !cartoon) post({ type: "forms", files: forms });
           }}
         />
       ) : (

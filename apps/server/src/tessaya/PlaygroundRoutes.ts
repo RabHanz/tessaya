@@ -64,37 +64,53 @@ let runCount = 0;
 const ratingsFile = (userdata: string) =>
   NodePath.join(userdata, "tessaya", "body-playground-ratings.json");
 
-// Each character's public, modest body (a persona's `character:` names its body), kept by whoever runs this server
-// outside its data (not shipped: the files' licences are private-use); TESSAYA_BODIES_DIR moves it.
-const bodiesDir = () =>
-  process.env.TESSAYA_BODIES_DIR?.trim() || NodePath.join(NodeOS.homedir(), ".tessaya", "bodies");
+// Each character's public, modest body (a persona's `character:` names its body) and its cartoon's and animal's files
+// (tessaya-shared PERSONA_FORMS), kept by whoever runs this server outside its data (not shipped: the files' licences
+// are private-use); TESSAYA_BODIES_DIR and TESSAYA_FORMS_DIR move them.
+const keptDir = (kind: "bodies" | "forms") =>
+  process.env[kind === "bodies" ? "TESSAYA_BODIES_DIR" : "TESSAYA_FORMS_DIR"]?.trim() ||
+  NodePath.join(NodeOS.homedir(), ".tessaya", kind);
 const PERSONA_ID = /^[a-z0-9-]{1,40}$/;
-const publicBodies = () => {
-  const dir = bodiesDir();
-  const files = (() => {
-    try {
-      return NodeFS.readdirSync(dir)
-        .filter((f) => f.endsWith(".glb"))
-        .sort();
-    } catch {
-      return [];
-    }
-  })();
-  return files.flatMap((f) => {
-    const persona = f.slice(0, -4);
-    if (!PERSONA_ID.test(persona)) return [];
-    // the file's time in its address: a phone keeps a body by its address, so a changed body is fetched again
-    const at = Math.trunc(NodeFS.statSync(NodePath.join(dir, f)).mtimeMs);
-    return [
-      {
+const FORM_FILE = /^[a-z0-9-]{1,60}\.(glb|bin|json|jpg|png)$/;
+// each file with its time in its address: a phone keeps a file by its address, so a changed one is fetched again
+const keptFiles = (kind: "bodies" | "forms", keep: (file: string) => boolean) => {
+  const dir = keptDir(kind);
+  try {
+    return NodeFS.readdirSync(dir)
+      .filter(keep)
+      .sort()
+      .map((file) => ({ file, at: Math.trunc(NodeFS.statSync(NodePath.join(dir, file)).mtimeMs) }));
+  } catch {
+    return [];
+  }
+};
+const publicBodies = () =>
+  keptFiles("bodies", (f) => f.endsWith(".glb") && PERSONA_ID.test(f.slice(0, -4))).map(
+    ({ file, at }) => {
+      const persona = file.slice(0, -4);
+      return {
         id: `body:${persona}`,
         name: persona,
         url: `/tessaya/playground/body/${persona}?v=${at}`,
         from: "public",
-      },
-    ];
-  });
-};
+      };
+    },
+  );
+const publicForms = () =>
+  keptFiles("forms", (f) => FORM_FILE.test(f)).map(({ file, at }) => ({
+    file,
+    url: `/tessaya/playground/form/${file}?v=${at}`,
+  }));
+const contentTypeOf = (file: string) =>
+  file.endsWith(".glb")
+    ? "model/gltf-binary"
+    : file.endsWith(".json")
+      ? "application/json"
+      : file.endsWith(".jpg")
+        ? "image/jpeg"
+        : file.endsWith(".png")
+          ? "image/png"
+          : "application/octet-stream";
 
 /** One call from the playground page: its bus, its state, its record, and which models to open. */
 export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
@@ -139,7 +155,7 @@ export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
       const all = layers._tag === "Some" ? layers.value.all : [];
       // his own models in his layer's order, then each character's public body this server keeps
       const own = all.flatMap((l) => l.playgroundModels?.(who.member) ?? []);
-      return { models: [...own, ...publicBodies()].slice(0, 12) };
+      return { models: [...own, ...publicBodies()].slice(0, 12), forms: publicForms() };
     }
     // "Agent drives her": a model he picked, spending his key or plan, so his own sessions only.
     case "agent.estimate": {
@@ -245,21 +261,41 @@ export const playgroundRoutes = Effect.fn("PlaygroundRoutes.mount")(function* (
     "/tessaya/playground/start.js",
     page(PLAYGROUND_START, "text/javascript; charset=utf-8"),
   );
+  const kept = Effect.fn("PlaygroundRoutes.kept")(
+    function* (
+      kind: "bodies" | "forms",
+      valid: (name: string) => boolean,
+      file: (name: string) => string,
+    ) {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if ((yield* whoOf) === null) return json({ message: "Not paired." }, 401);
+      const name = new URL(request.url, "http://local").pathname.split("/").pop() ?? "";
+      const path = NodePath.join(keptDir(kind), file(name));
+      if (!valid(name) || !NodeFS.existsSync(path)) return json({ message: "Not here." }, 404);
+      return HttpServerResponse.uint8Array(NodeFS.readFileSync(path), {
+        contentType: contentTypeOf(path),
+        headers: { "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" },
+      });
+    },
+    Effect.catchCause(() => Effect.succeed(json({ message: "Not here." }, 404))),
+  );
   yield* router.add(
     "GET",
     "/tessaya/playground/body/*",
-    Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      if ((yield* whoOf) === null) return json({ message: "Not paired." }, 401);
-      const persona = new URL(request.url, "http://local").pathname.split("/").pop() ?? "";
-      const file = NodePath.join(bodiesDir(), `${persona}.glb`);
-      if (!PERSONA_ID.test(persona) || !NodeFS.existsSync(file))
-        return json({ message: "Not here." }, 404);
-      return HttpServerResponse.uint8Array(NodeFS.readFileSync(file), {
-        contentType: "model/gltf-binary",
-        headers: { "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" },
-      });
-    }).pipe(Effect.catchCause(() => Effect.succeed(json({ message: "Not here." }, 404)))),
+    kept(
+      "bodies",
+      (n) => PERSONA_ID.test(n),
+      (n) => `${n}.glb`,
+    ),
+  );
+  yield* router.add(
+    "GET",
+    "/tessaya/playground/form/*",
+    kept(
+      "forms",
+      (n) => FORM_FILE.test(n),
+      (n) => n,
+    ),
   );
   // The page's bus as a socket: nothing runs while nothing is published.
   yield* router.add(

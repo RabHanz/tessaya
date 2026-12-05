@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   formSteps,
   formsOf,
+  isOwnFormFile,
   MORPH,
   morphAt,
   morphSeconds,
@@ -134,5 +135,15 @@ describe("form route", () => {
     // a persona with no forms of its own gets none, never the lead's
     expect(formsOf("someone-new")).toBeNull();
     expect(formsOf(undefined)).toBeNull();
+  });
+
+  it("takes only a character's own form files from a server's forms", () => {
+    const kept = ["felt.json", "felt-parts.bin", "cat.glb", "tweed.bin", "dog.glb", "feltish.bin"];
+    expect(kept.filter((f) => isOwnFormFile("felt", f))).toEqual([
+      "felt.json",
+      "felt-parts.bin",
+      "cat.glb",
+    ]);
+    expect(kept.filter((f) => isOwnFormFile("someone-new", f))).toEqual([]);
   });
 });
