@@ -1484,6 +1484,33 @@ index 98188b0becdc8d3772b1dd0d58344aa04560aae4..c52967cae15343da50df58bb144c85e4
      elapsedSeconds: global.elapsedSeconds,
      isBusy,
      freezesEditor: isBusy,
+diff --git a/apps/mobile/src/lib/audioSession.ts b/apps/mobile/src/lib/audioSession.ts
+index 5bbb4e3eb7ecc3b6b1c1ebe5bb6ddbc0ae862666..ff70e0c19d438c81e1a7d72dc927b731567d8d43 100644
+--- a/apps/mobile/src/lib/audioSession.ts
++++ b/apps/mobile/src/lib/audioSession.ts
+@@ -62,7 +62,12 @@ export function isAudioSessionOwner(token: AudioSessionToken): boolean {
+ 
+ export function activateAudioSession(
+   token: AudioSessionToken,
+-  options: { readonly nativePlayback?: boolean; readonly allowBluetoothRecording?: boolean } = {},
++  options: {
++    readonly nativePlayback?: boolean;
++    readonly allowBluetoothRecording?: boolean;
++    /** Sound only with the ringer on (iOS's silent switch mutes it), as a reply he did not ask for out loud. */
++    readonly followSilentSwitch?: boolean;
++  } = {},
+ ): Promise<boolean> {
+   return enqueue(async () => {
+     if (!isAudioSessionOwner(token)) return false;
+@@ -74,7 +79,7 @@ export function activateAudioSession(
+         ? { allowBluetoothRecording: false }
+         : {}),
+       interruptionMode: "doNotMix",
+-      playsInSilentMode: true,
++      playsInSilentMode: options.followSilentSwitch !== true,
+       shouldPlayInBackground: false,
+     });
+     if (!isAudioSessionOwner(token)) return false;
 diff --git a/apps/mobile/src/state/use-remote-environment-registry.ts b/apps/mobile/src/state/use-remote-environment-registry.ts
 index f8495bd3c3888bbb1d38084f6aeb2ddcd8c4452d..65d770b8f6e0612c0ad82b16a2aaa3aab91075a9 100644
 --- a/apps/mobile/src/state/use-remote-environment-registry.ts

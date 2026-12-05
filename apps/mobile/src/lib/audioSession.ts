@@ -62,7 +62,12 @@ export function isAudioSessionOwner(token: AudioSessionToken): boolean {
 
 export function activateAudioSession(
   token: AudioSessionToken,
-  options: { readonly nativePlayback?: boolean; readonly allowBluetoothRecording?: boolean } = {},
+  options: {
+    readonly nativePlayback?: boolean;
+    readonly allowBluetoothRecording?: boolean;
+    /** Sound only with the ringer on (iOS's silent switch mutes it), as a reply he did not ask for out loud. */
+    readonly followSilentSwitch?: boolean;
+  } = {},
 ): Promise<boolean> {
   return enqueue(async () => {
     if (!isAudioSessionOwner(token)) return false;
@@ -74,7 +79,7 @@ export function activateAudioSession(
         ? { allowBluetoothRecording: false }
         : {}),
       interruptionMode: "doNotMix",
-      playsInSilentMode: true,
+      playsInSilentMode: options.followSilentSwitch !== true,
       shouldPlayInBackground: false,
     });
     if (!isAudioSessionOwner(token)) return false;

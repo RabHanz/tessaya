@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { askOutcome, askRefused, bodyCacheName, pronounsOf, talkPersona } from "./talk.logic";
+import {
+  askOutcome,
+  askRefused,
+  bodyCacheName,
+  pronounsOf,
+  talkPersona,
+  wavMs,
+} from "./talk.logic";
 
 const persona = (id: string, extra: object = {}) => ({
   id,
@@ -13,7 +20,7 @@ const persona = (id: string, extra: object = {}) => ({
 });
 
 describe("the Talk tab", () => {
-  it("answers as his pick while it is on the team, never a private persona, else the lead", () => {
+  it("answers as the persona this phone wears while it is on the team, never a private persona, else the lead", () => {
     const team = [
       persona("tessaya", { lead: true }),
       persona("freya"),
@@ -62,5 +69,31 @@ describe("pronounsOf", () => {
     expect(pronounsOf({ pronouns: "They/Them" }).them).toBe("them");
     expect(pronounsOf({ pronouns: "she/her" }).their).toBe("her");
     expect(pronounsOf(null).them).toBe("her");
+  });
+});
+
+describe("her clip's length", () => {
+  const wav = (rate: number, samples: number) => {
+    const out = new DataView(new ArrayBuffer(44 + samples * 2));
+    const put = (at: number, s: string) =>
+      [...s].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
+    put(0, "RIFF");
+    out.setUint32(4, 36 + samples * 2, true);
+    put(8, "WAVE");
+    put(12, "fmt ");
+    out.setUint32(16, 16, true);
+    out.setUint16(20, 1, true);
+    out.setUint16(22, 1, true);
+    out.setUint32(24, rate, true);
+    out.setUint32(28, rate * 2, true);
+    out.setUint16(32, 2, true);
+    out.setUint16(34, 16, true);
+    put(36, "data");
+    out.setUint32(40, samples * 2, true);
+    return btoa(String.fromCharCode(...new Uint8Array(out.buffer)));
+  };
+  it("reads how long a WAV plays from its header, and nothing from what is not one", () => {
+    expect(wavMs(wav(24_000, 12_000))).toBe(500);
+    expect(wavMs(btoa("not a wav at all"))).toBeNull();
   });
 });

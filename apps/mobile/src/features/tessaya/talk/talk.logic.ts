@@ -1,11 +1,11 @@
 import type { TessayaPersona } from "@t3tools/tessaya-contracts";
 
-/** The persona the Talk tab answers as: the one he picked if it is still on the team, else the lead. */
+/** Who Talk answers as: the persona the Cast has on this phone (his pick puts it there), else the lead. */
 export const talkPersona = (
   personas: ReadonlyArray<TessayaPersona>,
-  picked: string | null,
+  wearing: string | null,
 ): TessayaPersona | null =>
-  personas.find((p) => p.id === picked && p.private !== true) ??
+  personas.find((p) => p.id === wearing && p.private !== true) ??
   personas.find((p) => p.lead) ??
   personas[0] ??
   null;
@@ -43,4 +43,24 @@ export const pronounsOf = (persona: Pick<TessayaPersona, "pronouns"> | null) => 
     : they === "they"
       ? { them: "them", their: "their" }
       : { them: "her", their: "her" };
+};
+
+/** How long a WAV clip plays (its `fmt` byte rate and `data` size), so her mouth moves for as long as her voice. */
+export const wavMs = (base64: string): number | null => {
+  const bytes = Uint8Array.from(atob(base64.slice(0, 4_096)), (c) => c.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
+  if (bytes.length < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
+  let byteRate = 0;
+  for (let at = 12; at + 8 <= bytes.length;) {
+    const size = view.getUint32(at + 4, true);
+    if (tag(at) === "fmt " && at + 16 <= bytes.length) byteRate = view.getUint32(at + 16, true);
+    // the data chunk's own size can be a streaming placeholder: the clip's real length counts then
+    if (tag(at) === "data") {
+      const real = Math.floor((base64.replace(/=+$/, "").length * 3) / 4) - (at + 8);
+      return byteRate > 0 ? (1000 * Math.min(size, real)) / byteRate : null;
+    }
+    at += 8 + size + (size % 2);
+  }
+  return null;
 };

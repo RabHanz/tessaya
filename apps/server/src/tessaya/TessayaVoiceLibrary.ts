@@ -143,6 +143,10 @@ const sha256 = (bytes: Uint8Array | string) =>
 /** Where the desktop app keeps Pocket: its program under `bin/<release>/`, the English model under `english/`. */
 export const pocketFiles = (root: string) => {
   let binary: string | null = null;
+  // the room loop stages its program beside its model (models/pocket/pocket-tts), the library under bin/<release>
+  for (const name of ["pocket-tts.exe", "pocket-tts"])
+    if (binary === null && NodeFS.existsSync(NodePath.join(root, name)))
+      binary = NodePath.join(root, name);
   try {
     for (const release of NodeFS.readdirSync(NodePath.join(root, "bin"))) {
       for (const name of ["pocket-tts.exe", "pocket-tts"]) {
@@ -254,8 +258,11 @@ const pocketRun = async (files: PocketFiles, embedding: string, text: string): P
   return bytes;
 };
 
-const pocketSay = async (root: string, voice: string, text: string): Promise<Buffer> => {
-  const files = pocketFiles(root);
+const pocketSay = async (
+  files: PocketFiles | null,
+  voice: string,
+  text: string,
+): Promise<Buffer> => {
   if (files === null) throw new Error("Tessaya's voice is not installed on this machine.");
   return pocketRun(files, await ensureEmbedding(files.english, voice), text);
 };
@@ -547,6 +554,9 @@ export const make = Effect.gen(function* () {
   const userdata = config.stateDir;
   const packDir = NodePath.join(userdata, "operating-system");
   const pocketRoot = NodePath.join(userdata, "voice", "pocket");
+  // One Pocket per machine: a server with no desktop (her brain on a box) speaks with the one its room loop installed.
+  const roomPocket = NodePath.join(NodePath.dirname(config.dbPath), "r1-voice", "models", "pocket");
+  const pocketAt = () => pocketFiles(pocketRoot) ?? pocketFiles(roomPocket);
   const previews = NodePath.join(userdata, "voice", "previews");
   const commercial = commercialBuild(process.env);
   // One Pocket run at a time: each loads the 220 MB model.
@@ -614,7 +624,7 @@ export const make = Effect.gen(function* () {
   const library = Effect.fn("BatonVoiceLibrary.library")(function* () {
     const cloud = Option.isSome(yield* googleKey);
     const pack = readPack(userdata);
-    const pocket = pocketFiles(pocketRoot);
+    const pocket = pocketAt();
     return {
       clones: yield* savedClones,
       cloning: {
@@ -687,7 +697,7 @@ export const make = Effect.gen(function* () {
       return clip(
         yield* oneAtATime.withPermits(1)(
           Effect.tryPromise({
-            try: () => cachedClip(file, () => pocketSay(pocketRoot, input.voice, line)),
+            try: () => cachedClip(file, () => pocketSay(pocketAt(), input.voice, line)),
             catch: refuse,
           }),
         ),
@@ -712,7 +722,7 @@ export const make = Effect.gen(function* () {
         return yield* new VoiceRefusedError({ why: "There is no clone by that name." });
       if (!stands(yield* grants, cloneGrant(input.voice), { his: true }))
         return yield* new VoiceRefusedError({ why: "The consent for that clone was withdrawn." });
-      const files = pocketFiles(pocketRoot);
+      const files = pocketAt();
       if (files === null)
         return yield* new VoiceRefusedError({ why: "Tessaya's voice is not installed here." });
       return syntheticClip(
@@ -730,7 +740,7 @@ export const make = Effect.gen(function* () {
       return clip(
         yield* oneAtATime.withPermits(1)(
           Effect.tryPromise({
-            try: () => pocketSay(pocketRoot, input.voice, pronounce(text)),
+            try: () => pocketSay(pocketAt(), input.voice, pronounce(text)),
             catch: refuse,
           }),
         ),
@@ -784,7 +794,7 @@ export const make = Effect.gen(function* () {
       return yield* new VoiceRefusedError({ why: "Send the clip as a 16-bit PCM WAV." });
     const problem = cloneClipProblem(pcm);
     if (problem !== null) return yield* new VoiceRefusedError({ why: problem });
-    const files = pocketFiles(pocketRoot);
+    const files = pocketAt();
     if (files === null)
       return yield* new VoiceRefusedError({
         why: "Tessaya's voice is not installed on this machine yet; it downloads the first time she speaks.",
@@ -838,7 +848,7 @@ export const make = Effect.gen(function* () {
       return yield* new VoiceRefusedError({ why: "Send the clip as a 16-bit PCM WAV." });
     const problem = cloneClipProblem(pcm);
     if (problem !== null) return yield* new VoiceRefusedError({ why: problem });
-    const files = pocketFiles(pocketRoot);
+    const files = pocketAt();
     if (files === null)
       return yield* new VoiceRefusedError({
         why: "Tessaya's voice is not installed on this machine yet; it downloads the first time she speaks.",
@@ -1260,16 +1270,25 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
       const a = decode(
         Schema.Struct({
           engine: Schema.optionalKey(Schema.Literals(["pocket", "gemini", "clone"])),
-          voice: Text(80),
+          voice: Schema.optionalKey(Text(80)),
+          // A soul's live line (the phone's Talk): its own voice on this machine, as the room loop and desk speak it
+          persona: Schema.optionalKey(Text(80)),
           text: Text(4_000),
           tone: Schema.optionalKey(Text(20)),
         }),
       );
       if (Option.isNone(a)) return bad;
+      if (a.value.persona !== undefined) {
+        // live speech stays local (never a cloud voice); a clone set as that soul's voice is its own voice
+        const pick = privateVoice(yield* voices.library, a.value.persona);
+        if (pick === null) return { ok: false, error: "That persona has no voice here." };
+        return yield* answer(voices.say({ ...pick, text: a.value.text }));
+      }
+      if (a.value.voice === undefined) return bad;
       // Speaking in his cloned voice is the owner's alone, as cloning it is.
       if (a.value.engine === "clone" && input.kind !== "owner")
         return { ok: false, error: "Only the owner can speak in a cloned voice." };
-      return yield* answer(voices.say(a.value));
+      return yield* answer(voices.say({ ...a.value, voice: a.value.voice }));
     }
     case "clone": {
       const a = decode(Schema.Struct({ wav: Text(CLIP_BASE64_MAX), consent: Schema.Boolean }));
