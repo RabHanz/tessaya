@@ -5,7 +5,6 @@ import * as NodePath from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 
 import { PersonaLayers, type PersonaLayer } from "./PersonaLayers.ts";
 import { playgroundCall } from "./PlaygroundRoutes.ts";
@@ -35,7 +34,7 @@ describe("playground hello", () => {
         playgroundModels: () => [{ id: "her:tessaya", name: "Hers", url: "/layer/tessaya" }],
       } as unknown as PersonaLayer;
       const r = yield* playgroundCall("hello", {}, who(userdata())).pipe(
-        Effect.provide(Layer.succeed(PersonaLayers, { all: [layer] })),
+        Effect.provideService(PersonaLayers, { all: [layer] }),
       );
       expect(ids(r)).toEqual(["her:tessaya", "her:alfred"]);
       expect((r as { models: ReadonlyArray<{ url: string }> }).models[0]!.url).toBe(
