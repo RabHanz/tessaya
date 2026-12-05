@@ -1,6 +1,7 @@
 /**
- * Her forms as the public renderer carries them (assets/forms, CREDITS.md): the cartoon skins and animals whose files
- * ship with it, and one change between any two forms along the shared route (tessaya-shared formMorph `formSteps`).
+ * Her forms as the public renderer carries them: the cartoon skins and animals whose files ship with it (assets/forms,
+ * CREDITS.md), the other personas' from the server that keeps them (`serveForms`), and one change between any two forms
+ * along the shared route (tessaya-shared formMorph `formSteps`).
  * Every surface that mounts the body plays changes through `changeForm`; a layer may still pass its own files.
  */
 import {
@@ -42,18 +43,55 @@ const CARTOONS: Readonly<
   },
 };
 
-const ANIMALS: Readonly<
-  Record<string, { readonly url: string; readonly height: number; readonly clip?: string }>
-> = {
-  fox: { url: FOX_URL, height: 0.62, clip: "Survey" },
+type Animal = {
+  readonly url: string;
+  readonly height: number;
+  readonly clip?: string;
+  readonly wings?: boolean;
+  readonly hide?: ReadonlyArray<string>;
+};
+// each animal's own fit (Library film-shapeshift-morph-live); the fox ships here, the others' files a server keeps
+const ANIMALS: Readonly<Record<string, Omit<Animal, "url">>> = {
+  fox: { height: 0.62, clip: "Survey" },
+  cat: { height: 0.46, clip: "idle", hide: ["LOD1"] },
+  dog: { height: 0.6, clip: "Idle" },
+  owl: { height: 0.6, wings: true },
+  wolf: { height: 0.7, clip: "Idle" },
+};
+const SHIPPED_ANIMALS: Readonly<Record<string, string>> = { fox: FOX_URL };
+
+// the form files a server keeps (its forms dir), handed in by the surface that holds its credentials: file -> address
+const served = new Map<string, string>();
+const servedSpecs = new Map<string, Promise<CartoonSpec | null>>();
+/** Adds a server's form files (file name -> an address this page can read) for the cartoons and animals not shipped. */
+export function serveForms(files: Readonly<Record<string, string>>) {
+  for (const [file, url] of Object.entries(files)) served.set(file, url);
+  servedSpecs.clear();
+}
+const servedCartoon = (id: string) => {
+  const at = served.get(`${id}.json`);
+  if (at === undefined) return null;
+  let spec = servedSpecs.get(id);
+  if (spec === undefined) {
+    spec = fetch(at)
+      .then((r) => (r.ok ? (r.json() as Promise<CartoonSpec>) : null))
+      .catch(() => null);
+    servedSpecs.set(id, spec);
+  }
+  return spec.then((s) =>
+    s === null ? null : { spec: s, files: (file: string) => served.get(file) ?? "" },
+  );
 };
 
-/** The persona's own cartoon and animal (by its `character`) where their files ship here; null for one that does not (yet). */
-const shippedForms = (character: string | null) => {
+/** The persona's own cartoon and animal (by its `character`) where their files are here; null for one that is not (yet). */
+const formsHere = async (character: string | null) => {
   const f = formsOf(character);
+  if (f === null) return { cartoon: null, animal: null };
+  const fit = ANIMALS[f.animal];
+  const url = SHIPPED_ANIMALS[f.animal] ?? served.get(`${f.animal}.glb`);
   return {
-    cartoon: f === null ? null : (CARTOONS[f.cartoon] ?? null),
-    animal: f === null ? null : (ANIMALS[f.animal] ?? null),
+    cartoon: CARTOONS[f.cartoon] ?? (await servedCartoon(f.cartoon)),
+    animal: fit === undefined || url === undefined ? null : { ...fit, url },
   };
 };
 
@@ -69,7 +107,7 @@ export async function changeForm(
   look: MorphLook = "original",
   instant = false,
 ): Promise<DrawnForm> {
-  const { cartoon, animal } = shippedForms(character);
+  const { cartoon, animal } = await formsHere(character);
   const steps = formSteps(from, to);
   if (steps.some((s) => (s.kind === "morph" ? cartoon === null : animal === null))) return from;
   // an animal's change wears her cartoon's skin plain, so any cartoon here serves when hers is not

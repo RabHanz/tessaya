@@ -234,3 +234,13 @@ export const PERSONA_FORMS: Readonly<
 };
 export const formsOf = (character: string | null | undefined) =>
   PERSONA_FORMS[character ?? ""] ?? null;
+/** Whether a form file a server keeps (its forms dir) is this character's own: its cartoon's files or its animal. */
+export const isOwnFormFile = (character: string | null | undefined, file: string) => {
+  const f = formsOf(character);
+  return (
+    f !== null &&
+    (file.startsWith(`${f.cartoon}.`) ||
+      file.startsWith(`${f.cartoon}-`) ||
+      file === `${f.animal}.glb`)
+  );
+};

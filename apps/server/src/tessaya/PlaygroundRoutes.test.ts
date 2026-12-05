@@ -15,6 +15,10 @@ const userdata = () => {
   process.env.TESSAYA_BODIES_DIR = NodePath.join(dir, "tessaya", "bodies");
   for (const f of ["selvedge.glb", "tweed.glb", "notes.txt"])
     NodeFS.writeFileSync(NodePath.join(dir, "tessaya", "bodies", f), "glb");
+  NodeFS.mkdirSync(NodePath.join(dir, "tessaya", "forms"), { recursive: true });
+  process.env.TESSAYA_FORMS_DIR = NodePath.join(dir, "tessaya", "forms");
+  for (const f of ["felt.json", "cat.glb", "../x.glb.txt", "Notes.md"])
+    NodeFS.writeFileSync(NodePath.join(dir, "tessaya", "forms", NodePath.basename(f)), "{}");
   return dir;
 };
 const who = (dir: string) => ({ owner: "o", member: null, userdata: dir });
@@ -42,5 +46,17 @@ describe("playground hello", () => {
         "/layer/tessaya",
       );
     }),
+  );
+
+  it.effect(
+    "offers the cartoon and animal files this server keeps, each at an address that changes with it",
+    () =>
+      Effect.gen(function* () {
+        const r = (yield* playgroundCall("hello", {}, who(userdata()))) as {
+          forms: ReadonlyArray<{ file: string; url: string }>;
+        };
+        expect(r.forms.map((f) => f.file)).toEqual(["cat.glb", "felt.json"]);
+        expect(r.forms[1]!.url).toMatch(/^\/tessaya\/playground\/form\/felt\.json\?v=\d+$/);
+      }),
   );
 });
