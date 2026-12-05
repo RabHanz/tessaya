@@ -258,10 +258,10 @@ index b4f9e912b7be316d8a5e679875be2fe3562de8e5..e3f18da93ed08bd6b5e35c4b17170c84
      "@vercel/config": "^0.3.0",
      "@vitejs/plugin-react": "^6.1.2",
 diff --git a/evals/README.md b/evals/README.md
-index d2ecb73dd71be26d84597d338be69ba7385dc3b7..910e21edafd279cad8f704d0e7d64228aad04fd5 100644
+index d2ecb73dd71be26d84597d338be69ba7385dc3b7..b37c18b4bd1d30721bbdcea3db68c277a1442ee8 100644
 --- a/evals/README.md
 +++ b/evals/README.md
-@@ -4,14 +4,30 @@ An eval runs a real model against T3 Code's real text or code and scores what th
+@@ -4,14 +4,31 @@ An eval runs a real model against T3 Code's real text or code and scores what th
  
  Write or run an eval when a change affects what a model sees or does: agent instructions, MCP tool descriptions and schemas, tool results, generated titles, or the guidance an agent gets for a feature such as Device Manager.
  
@@ -297,14 +297,15 @@ index d2ecb73dd71be26d84597d338be69ba7385dc3b7..910e21edafd279cad8f704d0e7d64228
 +| [tessaya-wish](tessaya-wish/)                     | Whether her rare wish of her own, with nobody talking to her, fits how she feels and stays calm in ordinary moments.            |
 +| [tessaya-felt-memory](tessaya-felt-memory/)       | Whether she recalls what her body felt (a pat, being picked up, a hurt) and never claims a touch that did not happen.           |
 +| [tessaya-memory-voice](tessaya-memory-voice/)     | Whether what a persona keeps after a turn speaks of her as herself, never as "the assistant" or a kind.                         |
++| [tessaya-persona-manner](tessaya-persona-manner/) | Whether the same greeting to each soul gets answers a judge can tell apart, each in its own manner.                             |
  
  ## Run an eval
  
 diff --git a/evals/package.json b/evals/package.json
-index 21f022a680466bb95e149436f070cafd284207e8..4d0b9b3639ace585b5ebf5e7f3e2bd2a3f707245 100644
+index 21f022a680466bb95e149436f070cafd284207e8..3ab369c8d97579969defb6e502fa6130da04bf4d 100644
 --- a/evals/package.json
 +++ b/evals/package.json
-@@ -12,8 +12,29 @@
+@@ -12,8 +12,30 @@
      "voice-cleanup": "node --env-file-if-exists=../.env voice-cleanup/run.ts",
      "test-signal": "node --env-file-if-exists=../.env test-signal/run.ts",
      "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts",
@@ -329,6 +330,7 @@ index 21f022a680466bb95e149436f070cafd284207e8..4d0b9b3639ace585b5ebf5e7f3e2bd2a
 +    "tessaya-wish": "node tessaya-wish/run.ts",
 +    "tessaya-felt-memory": "node tessaya-felt-memory/run.ts",
 +    "tessaya-memory-voice": "node tessaya-memory-voice/run.ts",
++    "tessaya-persona-manner": "node tessaya-persona-manner/run.ts",
 +    "tessaya-hire": "node tessaya-hire/run.ts",
 +    "tessaya-body-direction": "node tessaya-body-direction/run.ts",
 +    "tessaya-body-direction:harvest": "node tessaya-body-direction/harvest.ts"

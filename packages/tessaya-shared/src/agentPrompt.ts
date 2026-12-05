@@ -21,6 +21,7 @@ import {
   WAKE_WORD,
 } from "./assistantPrompt.ts";
 import { conversationBlock, type ConversationTurn } from "./conversation.ts";
+import { leadsProject, rosterLine, type Persona, type Trait } from "./osPack.ts";
 
 export const AGENT_PROMPT = `${SELF}. here you are on his own computer. ${FOR_THE_EAR} name a file the way a person would say it ("the security policy", "the web app manifest", "the voice settings file"), never by its path, folders or extension, unless he asks for the exact name. ${NAMES} you hold the whole conversation, your memory and every tool at once and you decide what to do, using several tools in one turn when that is what it takes.
 
@@ -91,6 +92,8 @@ export interface TurnPersona {
   readonly pronouns?: string;
   /** Who it is as a person (`Persona.self`). */
   readonly self?: string;
+  /** Its temperament dials (`Persona.traits`): said as its manner, so each soul sounds like itself. */
+  readonly traits?: Readonly<Partial<Record<Trait, number>>>;
   /** The lead's name when this persona is a specialist: only the lead hands out work. */
   readonly lead?: string;
   /** Who the others are and what they do (`rosterLine`), so it can say who to ask. */
@@ -98,6 +101,33 @@ export interface TurnPersona {
   /** Its line about him (`ownerLine`), on his own turns. */
   readonly owner?: string;
 }
+
+/**
+ * Who answers this turn, from the pack: its name, role, own self and roster, so the soul answering any vessel speaks in
+ * its own manner (REQ-04-001). Unknown or absent is the lead.
+ */
+export const turnPersonaOf = (
+  personas: ReadonlyArray<Persona>,
+  id: string | null | undefined,
+  project: string | null,
+): TurnPersona | undefined => {
+  const lead = personas.find((p) => p.lead);
+  const face = personas.find((p) => p.id === id) ?? lead;
+  if (face === undefined) return undefined;
+  const ref = project === null ? null : { title: project, computer: null };
+  return {
+    id: face.id,
+    name: face.name,
+    role: face.role,
+    ...(face.self === undefined ? {} : { self: face.self }),
+    ...(face.pronouns === undefined ? {} : { pronouns: face.pronouns }),
+    ...(face.traits === undefined ? {} : { traits: face.traits }),
+    ...(lead === undefined || face.lead || (ref !== null && leadsProject(face, ref, [ref]))
+      ? {}
+      : { lead: lead.name }),
+    roster: rosterLine(personas, face.id),
+  };
+};
 
 /** A day number in his zone, so "yesterday" is his calendar's and not 24 hours. */
 const dayIn = (ms: number, timeZone: string | undefined): number => {
@@ -141,10 +171,42 @@ export const sinceLine = (
   return `you last spoke with him ${ago}; he had said (data): ${JSON.stringify(said)}${replied}`;
 };
 
-const personaLine = (p: TurnPersona) =>
+/**
+ * A soul's temperament dials as how it speaks (REQ-04-009): without them every soul answered a greeting the same
+ * friendly way (5 Dec: five near-identical "I'm well today, how did you sleep?").
+ */
+export const mannerLine = (traits: TurnPersona["traits"]): string => {
+  if (traits === undefined) return "";
+  const { formal = 0.5, warmth = 0.6, energy = 0.5, play = 0.4, sass = 0.3 } = traits;
+  const parts = [
+    formal >= 0.75
+      ? "formal and precise: complete sentences, no slang, no exclamation marks"
+      : formal <= 0.3
+        ? "casual, the way a close friend talks"
+        : "",
+    warmth <= 0.4
+      ? "your warmth shows as reliability, not words: no fussing over how he slept or feels unless he raises it"
+      : warmth >= 0.8
+        ? "openly warm and affectionate"
+        : "",
+    energy >= 0.7 ? "lively and quick" : energy <= 0.35 ? "calm and unhurried" : "",
+    play >= 0.6 ? "playful" : "",
+    sass >= 0.7
+      ? "with a dry, sardonic edge"
+      : sass >= 0.5
+        ? "with a dry understatement now and then"
+        : "",
+  ].filter((part) => part !== "");
+  return parts.length === 0
+    ? ""
+    : `your manner, in every reply including a hello: ${parts.join("; ")}. sound like yourself, not like the others.`;
+};
+
+export const personaLine = (p: TurnPersona) =>
   [
     `you answer this turn as ${p.name}${p.pronouns === undefined ? "" : ` (said of you: ${p.pronouns.split("/")[0]})`}${p.role === "" ? "." : `: ${p.role}`}`,
     p.self ?? "",
+    mannerLine(p.traits),
     p.roster === undefined || p.roster === ""
       ? ""
       : `the others: ${p.roster}. when he asks who handles something, name them in one short sentence and leave it to them.`,
