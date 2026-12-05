@@ -12,6 +12,8 @@ export interface Stretch {
   readonly frames: number;
   readonly lateMs: number;
   readonly lastTick: number;
+  /** The renderer's quality tier last reported (0 lowest): how sharply she was drawn. */
+  readonly tier?: number;
 }
 
 export const startStretch = (now: number): Stretch => ({
@@ -28,9 +30,10 @@ export const tick = (s: Stretch, now: number): Stretch => ({
   lastTick: now,
 });
 
-export const addFrames = (s: Stretch, n: number): Stretch => ({
+export const addFrames = (s: Stretch, n: number, tier?: number): Stretch => ({
   ...s,
   frames: s.frames + Math.max(0, n),
+  ...(tier === undefined ? {} : { tier }),
 });
 
 /** The stretch as one line for the brain, once it has run its ten minutes; null before. */
@@ -42,7 +45,7 @@ export const stretchSummary = (
   const ms = now - s.startedAt;
   if (ms < STRETCH_MS) return null;
   const minutes = ms / 60_000;
-  return `${where}: ${Math.round(s.frames / minutes)} frames/min, JS busy ${((100 * s.lateMs) / ms).toFixed(1)}% over ${Math.round(minutes)} min`;
+  return `${where}: ${Math.round(s.frames / minutes)} frames/min, JS busy ${((100 * s.lateMs) / ms).toFixed(1)}% over ${Math.round(minutes)} min${s.tier === undefined ? "" : `, drawn at tier ${s.tier}`}`;
 };
 
 export interface BatteryRead {

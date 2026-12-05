@@ -198,6 +198,8 @@ const pixelRatioOf = (tier: number) => {
 };
 /** A frame slower than this on average (ms of our own work) steps the tier down. */
 const SLOW_FRAME_MS = 14;
+/** How long after a model, outfit or form appears its frames don't count toward stepping the tier down. */
+const WARM_MS = 3000;
 const BLEND_MS = 220;
 const BLINK_MS = 160;
 /**
@@ -1774,6 +1776,13 @@ export function mountBody(
   let frames = 0;
   let workMs = 0;
   let slow = 0;
+  // a new model, outfit or form compiles shaders and uploads textures for its first frames: those slow frames are not
+  // this device being slow, and counting them dropped a phone to its lowest pixel ratio for good (real phone, 5 Dec)
+  let warmUntil = 0;
+  const warm = () => {
+    warmUntil = performance.now() + WARM_MS;
+    slow = 0;
+  };
   let lastFrame = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let raf = 0;
@@ -2897,7 +2906,7 @@ export function mountBody(
     const spent = performance.now() - t0;
     workMs += spent;
     // too slow for this device: drop a tier (never climbs back on its own within a session)
-    slow = spent > SLOW_FRAME_MS ? slow + 1 : Math.max(0, slow - 1);
+    if (t0 >= warmUntil) slow = spent > SLOW_FRAME_MS ? slow + 1 : Math.max(0, slow - 1);
     if (slow > 20 && tier > 0) {
       tier--;
       slow = 0;
@@ -3041,6 +3050,7 @@ export function mountBody(
     });
     if (was !== null) disposeOutfit(was.pack);
     fitMs = performance.now() - t0;
+    warm();
     options.onWear?.(id, Math.round(fitMs));
     lastMove = performance.now();
     invalidate();
@@ -3187,6 +3197,7 @@ export function mountBody(
     if (worn !== null) disposeOutfit(worn.pack);
     worn = null;
     if (wearing !== "own") void wear(wearing);
+    warm();
     options.onOutfit?.([...outfit.keys()]);
     lastMove = performance.now();
     wake();
@@ -4749,6 +4760,7 @@ export function mountBody(
         const skin = await (early ?? loadCartoonSkin(cartoon.base, cartoon.spec, hands));
         if (vrm !== her) return;
         morph?.player.dispose();
+        warm();
         morph = {
           of: her,
           key,
@@ -4845,6 +4857,7 @@ export function mountBody(
         const mixer = clip && !wings ? new THREE.AnimationMixer(obj) : null;
         if (mixer && clip) mixer.clipAction(clip).play();
         mixer?.setTime(0);
+        warm();
         beast = {
           of: her,
           url: opts.animal.url,

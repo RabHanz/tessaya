@@ -5,7 +5,12 @@ export interface TalkLine {
   readonly role: "them" | "her";
   readonly text: string;
   readonly private: boolean;
+  /** Shown here as he sent it or she answered, before the brain's own copy of the line was read. */
+  readonly local?: boolean;
 }
+
+/** A line shown here and its copy from the brain carry different times: within this, the same words are one line. */
+const ECHO_MS = 2 * 60_000;
 
 export type TalkRow =
   | { readonly kind: "day"; readonly key: string; readonly label: string }
@@ -38,7 +43,19 @@ export const mergeLines = (
   newer: ReadonlyArray<TalkLine>,
 ): ReadonlyArray<TalkLine> => {
   const seen = new Set<string>();
-  return [...older, ...newer]
+  const all = [...older, ...newer];
+  // the brain's copy replaces the one shown here: read again after a reconnect, both showed (real phone, 5 Dec)
+  const kept = (l: TalkLine) =>
+    l.local !== true ||
+    !all.some(
+      (o) =>
+        o.local !== true &&
+        o.role === l.role &&
+        o.text === l.text &&
+        Math.abs(o.at - l.at) <= ECHO_MS,
+    );
+  return all
+    .filter(kept)
     .filter((l) => {
       const key = `${l.at}|${l.role}|${l.text}`;
       if (seen.has(key)) return false;

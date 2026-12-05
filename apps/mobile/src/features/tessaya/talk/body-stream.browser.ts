@@ -34,12 +34,14 @@ let frames = 0;
 const raf = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = (cb) => raf((t) => (frames++, cb(t)));
 setInterval(() => {
-  if (frames > 0) tell({ type: "frames", n: frames });
+  // its tier with them, so the cost line says how sharply she was drawn
+  if (frames > 0) tell({ type: "frames", n: frames, tier: body.stats().tier });
   frames = 0;
 }, 10_000);
 
 const canvas = document.createElement("canvas");
-canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;touch-action:none";
+// only the stage above his panel: drawing under it filled pixels nobody sees, at a phone's full density
+canvas.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none";
 document.body.append(canvas);
 // a phone shows all of her, head to feet, turned a little (a closer frame cut her at the waist and knees); a double
 // tap or pinch brings her close
@@ -210,7 +212,8 @@ const onMessage = (raw: unknown) => {
   } else if (m.type === "cue") body.cue(m.cue);
   // backgrounded or another tab: the canvas is hidden, so the renderer draws nothing at all
   else if (m.type === "visible") canvas.style.visibility = m.on ? "visible" : "hidden";
-  else if (m.type === "inset") body.inset(m.bottom);
+  else if (m.type === "inset")
+    canvas.style.height = `${(1 - Math.max(0, Math.min(0.85, m.bottom))) * 100}%`;
 };
 // iOS posts to window, Android to document
 window.addEventListener("message", (e) => onMessage(e.data));
