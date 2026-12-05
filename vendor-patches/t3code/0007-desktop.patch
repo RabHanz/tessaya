@@ -104,10 +104,10 @@ index 5c9ea2f78c490e80a74af4f91b9b026ab6006e41..cf6fdc4e5e9b0a3c9fa793fa1d8b4a48
          [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
        },
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.test.ts b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-index ea263cd0144f73192dea1e05ce0f78174090ffb0..c9d0e33774a75243e0ade00d621b53972e94ae98 100644
+index 1c192c4fab41389738e9841dd8fe65c28b654065..013c05add7f9ff1fe3230041175a79cab0cc56ff 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.test.ts
 +++ b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-@@ -995,6 +995,57 @@ describe("DesktopBackendManager", () => {
+@@ -997,6 +997,57 @@ describe("DesktopBackendManager", () => {
      }).pipe(Effect.provide(TestClock.layer())),
    );
  
@@ -497,7 +497,7 @@ index 69d4f70c15a0ec16cf0596313a8044b799aa1aaf..0ce9fdf0d39e7214870ffce5d9329944
        );
      }),
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index 838e435d381f8d914f4ce7225d55ec0bd3f0531a..7fba5cd882d94b88154566c21cb4c76e22bd9651 100644
+index 7f21dfbce094485540d1d3985669b3a20b5ac838..43e16f891628777a52b56d22b2f0700f1f75d0fd 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
 @@ -13,6 +13,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
@@ -548,7 +548,7 @@ index 838e435d381f8d914f4ce7225d55ec0bd3f0531a..7fba5cd882d94b88154566c21cb4c76e
    setLocalEnvironmentEnabled: (enabled) =>
      ipcRenderer.invoke(IpcChannels.SET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL, enabled),
    getHostEnvironmentId: () => ipcRenderer.invoke(IpcChannels.GET_HOST_ENVIRONMENT_ID_CHANNEL),
-@@ -578,3 +590,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -580,3 +592,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
      },
    },
  } satisfies DesktopBridge);
@@ -780,7 +780,7 @@ index 490591084e1ffd0d75be2a6ab767527fb975d317..05c0dc683aa0046ca07ff37146121116
        assert.deepEqual(
          DesktopWindow.resolveInitialMainWindowBounds(bounds, displays),
 diff --git a/apps/desktop/src/window/DesktopWindow.ts b/apps/desktop/src/window/DesktopWindow.ts
-index 570902165ab2fee0810464ee5cf5b33cef051e72..60320a6df8d478a2a06e3b78b69a093fd0a88a23 100644
+index 5ad1515efb487464d4f21d767cd6432cc0fb039c..416fcf4a933d4f20c3d500c7746f2452e23487f1 100644
 --- a/apps/desktop/src/window/DesktopWindow.ts
 +++ b/apps/desktop/src/window/DesktopWindow.ts
 @@ -20,6 +20,9 @@ import {

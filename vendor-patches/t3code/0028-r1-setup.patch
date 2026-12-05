@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index 08f475f97a61be26371c3af13f6a6d9984a842d1..fb40e2a94cc5c59fc253edc0ff231e428723713e 100644
+index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b378e33eec 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -2,8 +2,9 @@ import type { ExpoConfig } from "expo/config";
@@ -79,7 +79,7 @@ index 08f475f97a61be26371c3af13f6a6d9984a842d1..fb40e2a94cc5c59fc253edc0ff231e42
 +  slug: easIdentity.slug,
    platforms: ["ios", "android"],
    scheme: variant.scheme,
-   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.4.0",
+   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.4.1",
 @@ -249,12 +278,13 @@ const config: ExpoConfig = {
      // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
      policy: runtimeVersionPolicy,
@@ -111,17 +111,17 @@ index 08f475f97a61be26371c3af13f6a6d9984a842d1..fb40e2a94cc5c59fc253edc0ff231e42
      ],
      entitlements: {
        "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
-@@ -287,6 +319,9 @@ const config: ExpoConfig = {
-       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
+@@ -288,6 +320,9 @@ const config: ExpoConfig = {
        UIViewControllerBasedStatusBarAppearance: true,
-       NSPhotoLibraryAddUsageDescription: "Allow T3 Code to save images to your photo library.",
+       NSPhotoLibraryAddUsageDescription:
+         "Allow T3 Code to save images and videos to your photo library.",
 +      // Tessaya: Face ID stands in for his PIN for Sleeve's settings and the private layer (M-120, M-133).
 +      NSFaceIDUsageDescription:
 +        "Use Face ID instead of your PIN to unlock Tessaya's private layer and settings.",
        // System picture in picture needs background audio to start and survive outside the app.
        UIBackgroundModes: ["audio"],
        ITSAppUsesNonExemptEncryption: false,
-@@ -380,6 +415,17 @@ const config: ExpoConfig = {
+@@ -381,6 +416,17 @@ const config: ExpoConfig = {
      ],
      "expo-secure-store",
      "expo-sqlite",
@@ -139,7 +139,7 @@ index 08f475f97a61be26371c3af13f6a6d9984a842d1..fb40e2a94cc5c59fc253edc0ff231e42
      ...(isIosPersonalTeamBuild
        ? [sharingPlugin]
        : ["./plugins/withShareExtensionDisplayName.cjs", sharingPlugin]),
-@@ -408,6 +454,8 @@ const config: ExpoConfig = {
+@@ -409,6 +455,8 @@ const config: ExpoConfig = {
          },
        },
      ],
@@ -148,7 +148,7 @@ index 08f475f97a61be26371c3af13f6a6d9984a842d1..fb40e2a94cc5c59fc253edc0ff231e42
      [
        "expo-audio",
        {
-@@ -439,11 +487,11 @@ const config: ExpoConfig = {
+@@ -440,11 +488,11 @@ const config: ExpoConfig = {
        {
          image: variant.assets.splashIcon,
          resizeMode: "contain",
@@ -162,7 +162,7 @@ index 08f475f97a61be26371c3af13f6a6d9984a842d1..fb40e2a94cc5c59fc253edc0ff231e42
          },
          android: {
            // Android 12+ masks the central two thirds of the 288dp canvas; adaptive layers avoid clipped corners.
-@@ -475,6 +523,7 @@ const config: ExpoConfig = {
+@@ -476,6 +524,7 @@ const config: ExpoConfig = {
        },
      ],
      "./plugins/withIosCocoaPodsUuidCache.cjs",
@@ -170,7 +170,7 @@ index 08f475f97a61be26371c3af13f6a6d9984a842d1..fb40e2a94cc5c59fc253edc0ff231e42
      // Compile out the unused pedometer to avoid an iOS motion purpose string.
      ["expo-sensors", { motionPermission: false }],
      // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
-@@ -511,15 +560,15 @@ const config: ExpoConfig = {
+@@ -512,15 +561,15 @@ const config: ExpoConfig = {
        tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
      },
      eas: {

@@ -51,10 +51,10 @@ index 5517910d754db6b7bc05905f7343feb5bbfc3be3..9c9cfed88018ac0420c1ed3e33fd6a0b
        await NodeFSP.copyFile(new URL(`../${file}`, import.meta.url), NodePath.join(root, file));
      }
 diff --git a/apps/web/src/components/settings/SettingsScopeSentence.tsx b/apps/web/src/components/settings/SettingsScopeSentence.tsx
-index ad79b332c3f721818db6cab95705804a7cef8350..b2afc65b4eeed4768e76015adb9b59cf5d4e0520 100644
+index f84927f73f4b68e479209157ba3b21901a972ef2..2eaa1ec561e63d54afd7697fa2d584fd9edfa51b 100644
 --- a/apps/web/src/components/settings/SettingsScopeSentence.tsx
 +++ b/apps/web/src/components/settings/SettingsScopeSentence.tsx
-@@ -72,7 +72,13 @@ export function SettingsScopeSentence() {
+@@ -73,7 +73,13 @@ export function SettingsScopeSentence() {
    const scope = useOptionalSettingsScope();
    const pathname = useRenderedSettingsPathname();
    const { environments } = useEnvironments();
@@ -70,10 +70,10 @@ index ad79b332c3f721818db6cab95705804a7cef8350..b2afc65b4eeed4768e76015adb9b59cf
      value: scope.search,
      singleEnvironment: scope.singleEnvironment,
 diff --git a/apps/web/src/connection/platform.ts b/apps/web/src/connection/platform.ts
-index 59ff544e1f27ee7188c9fec359fe0f8386706d0c..5cf49bc2acbbd5443c6ffc308e6929e6139a07e9 100644
+index c77af0451163ba3f199d1b10380df2fe57e1747d..aef6cb05c9c549f5199d84bb6fd33a7be83b2398 100644
 --- a/apps/web/src/connection/platform.ts
 +++ b/apps/web/src/connection/platform.ts
-@@ -51,7 +51,6 @@ import {
+@@ -52,7 +52,6 @@ import {
    readPrimaryEnvironmentTarget,
    type PrimaryEnvironmentTarget,
  } from "../environments/primary/target";
@@ -81,24 +81,26 @@ index 59ff544e1f27ee7188c9fec359fe0f8386706d0c..5cf49bc2acbbd5443c6ffc308e6929e6
  import { isHostedStaticApp } from "../hostedPairing";
  import { isLocalEnvironmentDisabled } from "../localEnvironment";
  import { randomUUID } from "../lib/utils";
-@@ -893,9 +892,12 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
+@@ -877,10 +876,13 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
    Persistence.EnvironmentOwnedDataCleanup,
    Persistence.EnvironmentOwnedDataCleanup.of({
      clear: Effect.fn("Persistence.EnvironmentOwnedDataCleanup.clear")(function (environmentId) {
 -      return Effect.sync(() => {
 -        clearComposerDraftsEnvironment(environmentId);
+-        clearIssueCommentDraftsEnvironment(appAtomRegistry, environmentId);
 -      }).pipe(
 +      // Lazy: Tessaya's guest page connects environments but must never load (and persist) the drafts store.
 +      return Effect.promise(() =>
-+        import("../composerDraftStore").then((drafts) =>
-+          drafts.clearComposerDraftsEnvironment(environmentId),
-+        ),
++        import("../composerDraftStore").then((drafts) => {
++          drafts.clearComposerDraftsEnvironment(environmentId);
++          clearIssueCommentDraftsEnvironment(appAtomRegistry, environmentId);
++        }),
 +      ).pipe(
          Effect.andThen(
            Effect.ignore(browserThreadTriageOutboxStore.clearEnvironment(environmentId)),
          ),
 diff --git a/apps/web/src/lib/utils.ts b/apps/web/src/lib/utils.ts
-index 2202c44765303cb71f76c1ecbcef1d6ef5ed8dbd..49a4b4985c52fa3f9304a2975883550b44bfedf5 100644
+index ae8a40c5262eb6e585747aaa01218144b5835db0..5c3cb48abb6fa982becd77b83c949c1d0c83c8c8 100644
 --- a/apps/web/src/lib/utils.ts
 +++ b/apps/web/src/lib/utils.ts
 @@ -4,7 +4,7 @@ import { type CxOptions, cx } from "class-variance-authority";

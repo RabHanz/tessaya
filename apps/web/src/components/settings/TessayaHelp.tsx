@@ -101,7 +101,7 @@ function Phrase({ text }: { readonly text: string }) {
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label={gt("Copy “{text}”", { text })}
+        aria-label={gt`Copy “${{ text }}”`}
         onClick={() =>
           void navigator.clipboard.writeText(text).then(
             () => setCopied(true),
@@ -251,7 +251,7 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
 
   const ask = (q: string) => {
     if (q.trim() === "") return;
-    setAnswer({ q: q.trim(), line: gt("Asking Tessaya…") });
+    setAnswer({ q: q.trim(), line: gt`Asking Tessaya…` });
     void lead.ask(q.trim());
   };
   // A question handed over from the window's Ctrl+K is asked once, as he typed it there.
@@ -281,7 +281,7 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
   );
   return (
     <SettingsPageContainer>
-      <SettingsSection title={gt("What do you want to do?")}>
+      <SettingsSection title={gt`What do you want to do?`}>
         <div className="flex flex-col gap-3 p-4">
           <form
             className="flex gap-2"
@@ -293,8 +293,8 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
             <Input
               nativeInput
               type="search"
-              aria-label={gt("Search Help or ask Tessaya")}
-              placeholder={gt("Search or ask")}
+              aria-label={gt`Search Help or ask Tessaya`}
+              placeholder={gt`Search or ask`}
               value={query}
               data-testid="help-search"
               onChange={(e) => setQuery(e.target.value)}
@@ -343,22 +343,19 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
       </SettingsSection>
 
       {here.length === 0 ? null : (
-        <SettingsSection title={gt("On this page")}>
+        <SettingsSection title={gt`On this page`}>
           <FeatureRows features={here} onOpen={setOpen} />
         </SettingsSection>
       )}
 
-      <SettingsSection title={gt("Lessons")}>
+      <SettingsSection title={gt`Lessons`}>
         {DOC_LESSONS.map((lesson) => {
           const done = lessonDone(lesson, used);
           const count = done.filter(Boolean).length;
           return (
             <SettingsRow
               key={lesson.id}
-              title={gt("{title} · {minutes} min", {
-                title: lesson.title,
-                minutes: lesson.minutes,
-              })}
+              title={gt`${{ title: lesson.title }} · ${{ minutes: lesson.minutes }} min`}
               description={
                 <span className="flex flex-col gap-1">
                   <span>{lesson.blurb}</span>
@@ -396,10 +393,10 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
         })}
       </SettingsSection>
 
-      <SettingsSection title={gt("Where you use her")}>
+      <SettingsSection title={gt`Where you use her`}>
         <div className="flex flex-col gap-3 p-4">
           <ToggleGroup
-            aria-label={gt("Where you use her")}
+            aria-label={gt`Where you use her`}
             value={surface === null ? [] : [surface]}
             onValueChange={(v) => setSurface((v[0] as DocSurface | undefined) ?? null)}
           >
@@ -410,7 +407,7 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
             ))}
           </ToggleGroup>
           <ToggleGroup
-            aria-label={gt("Who you are")}
+            aria-label={gt`Who you are`}
             value={audience === null ? [] : [audience]}
             onValueChange={(v) => setAudience((v[0] as DocAudience | undefined) ?? null)}
           >

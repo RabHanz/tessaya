@@ -273,7 +273,7 @@ const config: ExpoConfig = {
   slug: easIdentity.slug,
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.4.0",
+  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.4.1",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
@@ -318,7 +318,8 @@ const config: ExpoConfig = {
         "Allow T3 Code to connect to T3 Code servers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
-      NSPhotoLibraryAddUsageDescription: "Allow T3 Code to save images to your photo library.",
+      NSPhotoLibraryAddUsageDescription:
+        "Allow T3 Code to save images and videos to your photo library.",
       // Tessaya: Face ID stands in for his PIN for Sleeve's settings and the private layer (M-120, M-133).
       NSFaceIDUsageDescription:
         "Use Face ID instead of your PIN to unlock Tessaya's private layer and settings.",

@@ -2,7 +2,7 @@ Accounts settings (ACCOUNTS-4): Tessaya's one-card-per-account section above T3'
 settings page named "Accounts & providers".
 
 diff --git a/apps/mobile/src/features/usage/UsageLimitsPooled.tsx b/apps/mobile/src/features/usage/UsageLimitsPooled.tsx
-index 0a7aa604c79cea27082e4aa1fd2f70c63c6e6d54..c03bed171a54c0726d0a876916d41bea8d0df05d 100644
+index 06c9c42e98892f14c844bb7c77e6dc1e4322f11a..787ceb33e75ddcf1741ceb66b0b532b123cc9f0c 100644
 --- a/apps/mobile/src/features/usage/UsageLimitsPooled.tsx
 +++ b/apps/mobile/src/features/usage/UsageLimitsPooled.tsx
 @@ -35,6 +35,7 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -13,7 +13,7 @@ index 0a7aa604c79cea27082e4aa1fd2f70c63c6e6d54..c03bed171a54c0726d0a876916d41bea
  import { refillLabel, ResetCredits, resetLabels } from "./UsageLimitsSection";
  import { usageProviderKind, useProviderColors } from "./usageProviders";
  
-@@ -738,6 +739,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
+@@ -708,6 +709,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                  <Text className="text-sm text-foreground-muted">{account.sourceLabel}</Text>
                )}
              </View>
@@ -22,7 +22,7 @@ index 0a7aa604c79cea27082e4aa1fd2f70c63c6e6d54..c03bed171a54c0726d0a876916d41bea
                <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
                  <Text className="text-sm font-t3-medium text-foreground">
 diff --git a/apps/web/src/components/settings/ProviderSettingsPanel.tsx b/apps/web/src/components/settings/ProviderSettingsPanel.tsx
-index a3da5a3fdf49a9061c82ec15cac4a87ea5d9f5e7..989f8eea52d0b4ceebddfa38f183b244ea5c8624 100644
+index 97217cdfc6c740c7464e302b4dd92be8703dbf6f..6aa63a7bb35af272739e4719eae000ce4c76bc20 100644
 --- a/apps/web/src/components/settings/ProviderSettingsPanel.tsx
 +++ b/apps/web/src/components/settings/ProviderSettingsPanel.tsx
 @@ -1,4 +1,5 @@
@@ -31,7 +31,7 @@ index a3da5a3fdf49a9061c82ec15cac4a87ea5d9f5e7..989f8eea52d0b4ceebddfa38f183b244
  import { RefreshIcon } from "~/components/ui/refresh-icon";
  import {
    AuthSettingsWriteScope,
-@@ -1026,6 +1027,7 @@ export function EnvironmentProviderSettings({
+@@ -1031,6 +1032,7 @@ export function EnvironmentProviderSettings({
  
    return (
      <>
@@ -40,7 +40,7 @@ index a3da5a3fdf49a9061c82ec15cac4a87ea5d9f5e7..989f8eea52d0b4ceebddfa38f183b244
          {...searchableSetting("providers")}
          variant="plain"
 diff --git a/apps/web/src/components/settings/settingsSearch.test.ts b/apps/web/src/components/settings/settingsSearch.test.ts
-index 456fb864bf22c9430164c1bdacf23da179070e9e..774bde51b33f9939abcf1bdd2635d86b0258f37a 100644
+index c660288d015c1222bbf77dd7790313827830f3a5..5ea25475d281a1dddd5b1a06bcea57770616945a 100644
 --- a/apps/web/src/components/settings/settingsSearch.test.ts
 +++ b/apps/web/src/components/settings/settingsSearch.test.ts
 @@ -1,3 +1,4 @@
@@ -48,7 +48,7 @@ index 456fb864bf22c9430164c1bdacf23da179070e9e..774bde51b33f9939abcf1bdd2635d86b
  import { describe, expect, it, vi } from "vite-plus/test";
  import {
    EnvironmentId,
-@@ -320,6 +321,42 @@ describe("searchSettings", () => {
+@@ -377,6 +378,42 @@ describe("searchSettings", () => {
      }
    });
  
@@ -92,7 +92,7 @@ index 456fb864bf22c9430164c1bdacf23da179070e9e..774bde51b33f9939abcf1bdd2635d86b
      const ids = SETTINGS_SEARCH_ITEMS.map((item) => item.id);
      expect(new Set(ids).size).toBe(ids.length);
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index b269d82ac9352604611e15231da1e38c476dc136..22503246f40a5a1d6dd32096ba2b63737a3be925 100644
+index fa34aaf2d279934602d18e5d24d9b0dd95e114fa..06749a04f08a0df75645c19aa578a43081448932 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
 @@ -1,3 +1,4 @@
@@ -131,7 +131,7 @@ index b269d82ac9352604611e15231da1e38c476dc136..22503246f40a5a1d6dd32096ba2b6373
    "/settings/maintenance": msg("Maintenance"),
    "/settings/labs": msg("Labs"),
    "/settings/about": msg("About"),
-@@ -173,7 +182,13 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+@@ -171,7 +180,13 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
    {
      heading: msg("More"),
      headingHidden: true,
@@ -146,7 +146,7 @@ index b269d82ac9352604611e15231da1e38c476dc136..22503246f40a5a1d6dd32096ba2b6373
    },
  ];
  
-@@ -566,6 +581,14 @@ export const SETTINGS_SEARCH_ITEMS = [
+@@ -564,6 +579,14 @@ export const SETTINGS_SEARCH_ITEMS = [
        ),
      ],
    },
@@ -161,7 +161,7 @@ index b269d82ac9352604611e15231da1e38c476dc136..22503246f40a5a1d6dd32096ba2b6373
    {
      id: "guest-links",
      title: msg("Guest links"),
-@@ -1555,6 +1578,60 @@ export const SETTINGS_SEARCH_ITEMS = [
+@@ -1559,6 +1582,60 @@ export const SETTINGS_SEARCH_ITEMS = [
      searchTerms: [msg("new 1password vault op cli account")],
      secretProvidersOnly: true,
    },
@@ -222,7 +222,7 @@ index b269d82ac9352604611e15231da1e38c476dc136..22503246f40a5a1d6dd32096ba2b6373
    {
      id: "archive",
      title: msg("Archived threads"),
-@@ -1586,6 +1663,10 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
+@@ -1590,6 +1667,10 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
    "/settings/connections": "connections",
    "/settings/access": "connections",
    "/settings/secrets": null,

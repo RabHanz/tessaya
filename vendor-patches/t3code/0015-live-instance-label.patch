@@ -23,7 +23,7 @@ index 1319083cca03053f591a62ae3b1f60123efbab86..ed22c993305e67d9ae850bcb827d0320
  }
  
 diff --git a/apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts b/apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts
-index dd0e8f8cb48e27c5ca2f2574ff1217b2ff893f48..f6132d2501bdbee011dad026dd46e215e12a84e3 100644
+index 76b1512e6e86a42dbcff195d6e67417492a6602b..cf6ba01c5908bf28458b69abec40fd1c8bfd09d0 100644
 --- a/apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts
 +++ b/apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts
 @@ -15,6 +15,7 @@ import { brokenRuntimeError } from "../provider/providerCompatibility.ts";
@@ -34,28 +34,28 @@ index dd0e8f8cb48e27c5ca2f2574ff1217b2ff893f48..f6132d2501bdbee011dad026dd46e215
  
  const isProviderSetupError = Schema.is(ProviderSetupError);
  
-@@ -25,7 +26,7 @@ export class ProviderAdapterRegistryLookupError extends Schema.TaggedError<Provi
-   },
- ) {
-   override get message(): string {
+@@ -28,7 +29,7 @@ export class ProviderAdapterRegistryLookupError extends Schema.TaggedError<Provi
+     if (this.instanceId === "grok") {
+       return "The legacy Grok Build ACP integration was retired. Choose another provider to continue.";
+     }
 -    return `No orchestration provider adapter is registered for ${this.instanceId}.`;
 +    return `No orchestration provider adapter is registered for ${instanceLabel(this.instanceId)}.`;
    }
  }
  
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-index 7e53f53eba197dff39509b9b29255be77ef28155..0f56b0e491e9b633c848d9935821e596da44adb7 100644
+index 5bc6305a61758c377514d9b5ffa188c097cf8da2..e51c4d8cdaf25a6a676dfc53b00e1f921f6bf012 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-@@ -89,6 +89,7 @@ import {
- } from "@t3tools/provider-core/server/subagentProjection";
+@@ -91,6 +91,7 @@ import {
  import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
  import * as ProjectionStore from "./ProjectionStore.ts";
+ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 +import { instanceLabel } from "@t3tools/tessaya-shared/liveThread";
  
  const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
  // Without native resume, a released session comes back as a summary of the thread, so it stays longer.
-@@ -191,7 +192,7 @@ export class ProviderSessionOpenError extends Schema.TaggedError<ProviderSession
+@@ -193,7 +194,7 @@ export class ProviderSessionOpenError extends Schema.TaggedError<ProviderSession
    },
  ) {
    override get message(): string {
@@ -64,7 +64,7 @@ index 7e53f53eba197dff39509b9b29255be77ef28155..0f56b0e491e9b633c848d9935821e596
    }
  }
  
-@@ -275,6 +276,11 @@ export interface ProviderSessionManagerV2Shape {
+@@ -284,6 +285,11 @@ export interface ProviderSessionManagerV2Shape {
      ProviderSessionManagerV2Error
    >;
    readonly isLive: (providerSessionId: ProviderSessionId) => Effect.Effect<boolean>;
@@ -76,7 +76,7 @@ index 7e53f53eba197dff39509b9b29255be77ef28155..0f56b0e491e9b633c848d9935821e596
    readonly close: (
      providerSessionId: ProviderSessionId,
    ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
-@@ -3579,6 +3585,13 @@ export const layerWithOptions = (
+@@ -3762,6 +3768,13 @@ export const layerWithOptions = (
            Ref.get(sessions).pipe(
              Effect.map((current) => current.has(sessionKey(providerSessionId))),
            ),
@@ -90,7 +90,7 @@ index 7e53f53eba197dff39509b9b29255be77ef28155..0f56b0e491e9b633c848d9935821e596
          get: Effect.fn("ProviderSessionManager.get")(
            function* (providerSessionId) {
              const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
-@@ -3620,7 +3633,7 @@ export const layerWithOptions = (
+@@ -3803,7 +3816,7 @@ export const layerWithOptions = (
                  releaseEntry({
                    providerSessionId: entry.runtime.providerSessionId,
                    reason: "manual_shutdown",
@@ -100,16 +100,17 @@ index 7e53f53eba197dff39509b9b29255be77ef28155..0f56b0e491e9b633c848d9935821e596
                { concurrency: "unbounded" },
              );
 diff --git a/apps/server/src/provider/Errors.ts b/apps/server/src/provider/Errors.ts
-index b1ef6192faf3be6b65f1dca2a10706d55b3907a7..f6658abc37c2c5b64c2d9b4718975f075be015b4 100644
+index 3cd312b3b879b5d9ece2bf05700db76b96f5fb1f..ae93842036c20de70c0198c9e8cd9613874c97ac 100644
 --- a/apps/server/src/provider/Errors.ts
 +++ b/apps/server/src/provider/Errors.ts
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
+ import { missingWorkspaceMessage } from "@t3tools/contracts";
  import * as Schema from "effect/Schema";
 +import { instanceLabel } from "@t3tools/tessaya-shared/liveThread";
  
  export class ProviderInstanceNotFoundError extends Schema.TaggedError<ProviderInstanceNotFoundError>()(
    "ProviderInstanceNotFoundError",
-@@ -8,7 +9,7 @@ export class ProviderInstanceNotFoundError extends Schema.TaggedError<ProviderIn
+@@ -9,7 +10,7 @@ export class ProviderInstanceNotFoundError extends Schema.TaggedError<ProviderIn
    },
  ) {
    override get message(): string {

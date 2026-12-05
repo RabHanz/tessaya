@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/provider/Drivers/ClaudeDriver.ts b/apps/server/src/provider/Drivers/ClaudeDriver.ts
-index 88cc96ddde2e3b21292c0842e49abb96fd94e666..e6c327d29045451db9dc260c02aa256fa03f96fc 100644
+index ddbdfa46546e81f3481f6e64ee6996f73cf3e4a6..1c02d53417d08f8889b53393ee10cc7af9eeff4b 100644
 --- a/apps/server/src/provider/Drivers/ClaudeDriver.ts
 +++ b/apps/server/src/provider/Drivers/ClaudeDriver.ts
 @@ -54,6 +54,7 @@ import {
@@ -19,18 +19,18 @@ index 88cc96ddde2e3b21292c0842e49abb96fd94e666..e6c327d29045451db9dc260c02aa256f
          ),
        ),
 diff --git a/apps/web/src/components/chat/ComposerUsageLimits.tsx b/apps/web/src/components/chat/ComposerUsageLimits.tsx
-index 5e2ed683225b93d0c7ed8be12ecdbaf48cccfc73..705ba6a44e25fb76bf35b17034b128581e6e45ce 100644
+index 2513d3e8484ebc7ef04075115f3c6c0df989a635..321fd5923aa9a925fbb4c6578a5e3333d1fa941f 100644
 --- a/apps/web/src/components/chat/ComposerUsageLimits.tsx
 +++ b/apps/web/src/components/chat/ComposerUsageLimits.tsx
 @@ -2,6 +2,7 @@ import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
  import type { TimestampFormat } from "@t3tools/contracts/settings";
  import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
- import { msg, T, useGT, useMessages } from "gt-react";
+ import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 +import { TessayaLimitsAge } from "./TessayaLimitsAge";
  import { GaugeIcon } from "lucide-react";
  
  import { m, type MessageResolver } from "../../i18n/messages";
-@@ -162,6 +163,7 @@ function UsageLimitsBannerBody({
+@@ -165,6 +166,7 @@ function UsageLimitsBannerBody({
                    now={now}
                  />
                )}
@@ -39,7 +39,7 @@ index 5e2ed683225b93d0c7ed8be12ecdbaf48cccfc73..705ba6a44e25fb76bf35b17034b12858
                  <Button
                    size="sm"
 diff --git a/apps/web/src/components/chat/ThreadDetailsUsage.tsx b/apps/web/src/components/chat/ThreadDetailsUsage.tsx
-index 81e3d415a16b2addbc18041fc0d99d0db2f554a9..630fd7c54dfe781aea39d3b38dcda56f697b7695 100644
+index 8d702d2654a96c9c858575d93ce35b317f624871..5a34fe7d928bd09bd8e6756b8a6f915eed24799e 100644
 --- a/apps/web/src/components/chat/ThreadDetailsUsage.tsx
 +++ b/apps/web/src/components/chat/ThreadDetailsUsage.tsx
 @@ -1,3 +1,4 @@
@@ -52,10 +52,10 @@ index 81e3d415a16b2addbc18041fc0d99d0db2f554a9..630fd7c54dfe781aea39d3b38dcda56f
  import { Link } from "@tanstack/react-router";
  import { msg, useGT, useLocale, useMessages } from "gt-react";
 +import { TessayaLimitsAge } from "./TessayaLimitsAge";
- import { useState, type ReactNode } from "react";
+ import { useId, useState, type ReactNode } from "react";
  
  import { usePrimarySettings } from "../../hooks/useSettings";
-@@ -126,7 +128,26 @@ function InstanceRows({
+@@ -127,7 +129,26 @@ function InstanceRows({
        />
      );
    }
@@ -64,13 +64,13 @@ index 81e3d415a16b2addbc18041fc0d99d0db2f554a9..630fd7c54dfe781aea39d3b38dcda56f
 +    <>
 +      {absentSessionWindow(limits.windows) ? (
 +        <UsageRow
-+          label={gt("Session")}
++          label={gt`Session`}
 +          fill={null}
 +          tone={null}
 +          value={NOT_APPLICABLE}
 +          muted
 +          tooltip={
-+            <span className="text-foreground">{gt("This account has no session limit.")}</span>
++            <span className="text-foreground">{gt`This account has no session limit.`}</span>
 +          }
 +        />
 +      ) : null}
@@ -84,7 +84,7 @@ index 81e3d415a16b2addbc18041fc0d99d0db2f554a9..630fd7c54dfe781aea39d3b38dcda56f
  
  /** Limits that need T3 to read the agent's sign-in, which the user has not allowed yet. */
 diff --git a/apps/web/src/components/usage/UsageLimits.tsx b/apps/web/src/components/usage/UsageLimits.tsx
-index fbb98c18489e3ec3b2a6f8f6741ef24548b13794..65aad8bcb0e798ac67ca95953643f3cf6d267eac 100644
+index 7153983d4d1ab4293f629242fd9f9e34842a4a10..0408fc2a2a32658ed80cadaf01827e29fda741d6 100644
 --- a/apps/web/src/components/usage/UsageLimits.tsx
 +++ b/apps/web/src/components/usage/UsageLimits.tsx
 @@ -1,3 +1,4 @@
@@ -92,7 +92,7 @@ index fbb98c18489e3ec3b2a6f8f6741ef24548b13794..65aad8bcb0e798ac67ca95953643f3cf
  import {
    AuthProvidersManageScope,
    type EnvironmentId,
-@@ -238,6 +239,14 @@ export function LimitWindows({
+@@ -229,6 +230,14 @@ export function LimitWindows({
            : "grid grid-cols-[11rem_minmax(0,1fr)_7rem] gap-x-4 gap-y-1"
        }
      >
@@ -108,7 +108,7 @@ index fbb98c18489e3ec3b2a6f8f6741ef24548b13794..65aad8bcb0e798ac67ca95953643f3cf
          const pace = paceOf(window, now);
          const resetsIn = formatResetsIn(window, now, m);
 diff --git a/apps/web/src/components/usage/UsageLimitsPooled.tsx b/apps/web/src/components/usage/UsageLimitsPooled.tsx
-index 144bab9a1a27ba16ea8ad6799fe5a9e087896a4e..8a48954c3dcf65923cd08443f4ac52bf9d8b6053 100644
+index 7d1447433e387aa8fa1acbc59d102213253b28ee..befb7a9e6f3f63cbd43223de9818cfd7202c5e09 100644
 --- a/apps/web/src/components/usage/UsageLimitsPooled.tsx
 +++ b/apps/web/src/components/usage/UsageLimitsPooled.tsx
 @@ -1,3 +1,4 @@
@@ -133,7 +133,7 @@ index 144bab9a1a27ba16ea8ad6799fe5a9e087896a4e..8a48954c3dcf65923cd08443f4ac52bf
      </div>
    );
  }
-@@ -661,6 +665,11 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
+@@ -663,6 +667,11 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
          />
          {label}
        </h2>
@@ -145,7 +145,7 @@ index 144bab9a1a27ba16ea8ad6799fe5a9e087896a4e..8a48954c3dcf65923cd08443f4ac52bf
        {windows.map((window) => {
          const details =
            pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
-@@ -675,6 +684,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
+@@ -677,6 +686,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
            />
          );
        })}
@@ -176,7 +176,7 @@ index 2acdb0ba15d797790caf77add90bc5540ab67272..9af720300938c4b00c5d4ebd56624ef0
      const unsupported = { checkedAt, windows: [], unavailable: { reason: "unsupported" as const } };
      expect(
 diff --git a/packages/provider-core/src/server/usageLimits.ts b/packages/provider-core/src/server/usageLimits.ts
-index ef2bdf4fe7ceda48edf5c053bed8f848b99289c2..772768b59b14bfef189b6bf1890ca03a5c60dc63 100644
+index 37bc816040f0261c063a1f6302f1cc25c9a7c3a2..2c06b4ef027111c6c0fcba77e621ed4aa903b059 100644
 --- a/packages/provider-core/src/server/usageLimits.ts
 +++ b/packages/provider-core/src/server/usageLimits.ts
 @@ -87,6 +87,9 @@ export function applyUsageLimitsUpdate(input: {
@@ -190,10 +190,10 @@ index ef2bdf4fe7ceda48edf5c053bed8f848b99289c2..772768b59b14bfef189b6bf1890ca03a
    };
  }
 diff --git a/packages/shared/src/usageLimits.ts b/packages/shared/src/usageLimits.ts
-index f0fef38aff6e5f79c9fa5e4ed0b5858e12724f10..e057a01fc5c86c742c70bc005f0aea901f05a1e3 100644
+index 79473f6771eb011a6fae7bfcda4bbc38663c7652..77a3e081d9fb3e0880fe48405fa63d9cd07d0327 100644
 --- a/packages/shared/src/usageLimits.ts
 +++ b/packages/shared/src/usageLimits.ts
-@@ -214,7 +214,7 @@ function accountKey(
+@@ -226,7 +226,7 @@ function accountKey(
      : null;
  }
  
@@ -202,7 +202,7 @@ index f0fef38aff6e5f79c9fa5e4ed0b5858e12724f10..e057a01fc5c86c742c70bc005f0aea90
    readonly driver: ServerProvider["driver"];
    readonly email?: string | undefined;
    readonly workspaceId?: string | undefined;
-@@ -229,7 +229,7 @@ const nativeReport = (provider: ServerProvider): AccountReport => ({
+@@ -241,7 +241,7 @@ const nativeReport = (provider: ServerProvider): AccountReport => ({
  });
  
  // Include every enabled login, even unreadable workspaces.

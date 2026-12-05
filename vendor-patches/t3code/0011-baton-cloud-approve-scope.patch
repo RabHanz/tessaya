@@ -616,7 +616,7 @@ index f995c27fb6a94bcc3fa1b2e9ce9d432006ade0a1..bb0196b2978b2d8a43e7b0fb7b50df44
  
  const MCP_APPROVAL_CODE_PATTERN = new RegExp(
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index 86a5408e7a5a7f68e751f241d78e9ec64cfb3d86..f872da8090b7248ac4754153647f08ed919bd174 100644
+index f841c5e870fafdca470208662022d0217041b537..6a44d671518aef3b2b2ff6d66a291873c70c864f 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
 @@ -1,7 +1,9 @@
@@ -629,7 +629,7 @@ index 86a5408e7a5a7f68e751f241d78e9ec64cfb3d86..f872da8090b7248ac4754153647f08ed
    AuthEnvironmentMaintainScope,
    AuthOrchestrationOperateScope,
    AuthOrchestrationReadScope,
-@@ -116,6 +118,27 @@ const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThread
+@@ -117,6 +119,27 @@ const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThread
  const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
  const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
  
@@ -657,7 +657,7 @@ index 86a5408e7a5a7f68e751f241d78e9ec64cfb3d86..f872da8090b7248ac4754153647f08ed
  export function clientRpcRequiredScopes(
    method: string,
    input: unknown,
-@@ -145,6 +168,32 @@ export function clientRpcRequiredScopes(
+@@ -146,6 +169,32 @@ export function clientRpcRequiredScopes(
    if (method === WS_METHODS.serverCheckSecretSource) {
      return [AuthSettingsWriteScope, AuthProvidersManageScope];
    }

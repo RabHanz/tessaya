@@ -61,7 +61,7 @@ export function ApprovalsRouteScreen() {
     });
     setBusy(null);
     if (r._tag !== "Success") {
-      setNotes((n) => ({ ...n, [card.id]: gt("Her brain can't be reached. Try again.") }));
+      setNotes((n) => ({ ...n, [card.id]: gt`Her brain can't be reached. Try again.` }));
       return;
     }
     const outcome = outcomeOf(card, index, r.value.value);
@@ -80,7 +80,7 @@ export function ApprovalsRouteScreen() {
   };
 
   return (
-    <SettingsScreen title={gt("Approvals")}>
+    <SettingsScreen title={gt`Approvals`}>
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -145,7 +145,7 @@ export function ApprovalsRouteScreen() {
       </ScreenScrollView>
       {stepping === null ? null : (
         <UnlockSheet
-          title={gt("Confirm it's you")}
+          title={gt`Confirm it's you`}
           detail={stepping.card.detail}
           onCancel={() => setStepping(null)}
           onUnlocked={() => {
@@ -186,9 +186,7 @@ function WaitingCard(props: {
         </Text>
         {left === null ? null : (
           <Text textRole="footnote" className="text-foreground-muted">
-            {gt("{count, plural, one {{count} min left} other {{count} min left}}", {
-              count: left,
-            })}
+            {gt`{count, plural, one {${{ count: left }} min left} other {${{ count: left }} min left}}`}
           </Text>
         )}
       </View>
@@ -229,15 +227,15 @@ function WaitingCard(props: {
         <Button
           tone="primary"
           fullWidth
-          label={card.buttons[card.yes] ?? gt("Yes")}
+          label={card.buttons[card.yes] ?? gt`Yes`}
           icon={risky ? { ios: "faceid", android: "lock" } : undefined}
-          accessibilityHint={risky ? gt("Asks for Face ID or your PIN first") : undefined}
+          accessibilityHint={risky ? gt`Asks for Face ID or your PIN first` : undefined}
           loading={props.busy}
           disabled={props.locked && !props.busy}
           onPress={() => props.onPress(card.yes)}
         />
         <View className="flex-row gap-2.5">
-          {[{ label: card.buttons[card.cancel] ?? gt("No"), index: card.cancel }, ...others].map(
+          {[{ label: card.buttons[card.cancel] ?? gt`No`, index: card.cancel }, ...others].map(
             (b) => (
               <View key={b.index} className="flex-1">
                 <Button
@@ -261,12 +259,12 @@ function SettledRow(props: { readonly card: PhonePrompt; readonly outcome: CardO
   const { kind } = props.outcome;
   const line =
     kind === "approved"
-      ? gt("Approved. She's doing it now.")
+      ? gt`Approved. She's doing it now.`
       : kind === "declined"
-        ? gt("Declined. Nothing was done.")
+        ? gt`Declined. Nothing was done.`
         : kind === "expired"
-          ? gt("Expired before an answer. Ask her again if it still matters.")
-          : gt("Answered somewhere else.");
+          ? gt`Expired before an answer. Ask her again if it still matters.`
+          : gt`Answered somewhere else.`;
   return (
     <View className="flex-row items-center gap-3 rounded-2xl bg-grouped-card px-4 py-3 opacity-80">
       <SymbolView

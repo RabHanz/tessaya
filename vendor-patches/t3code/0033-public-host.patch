@@ -14,7 +14,7 @@ index 96d05320aec60059ff0d25e64b5fa76f8cac44f4..e512d53259c5dd12d27477e79fa98da6
    signature, whoever holds the URL can start that task's run, and the request's
    content, within the route's limits, is theirs to choose. It is a finding when
 diff --git a/apps/server/src/cli/pair.ts b/apps/server/src/cli/pair.ts
-index 2d45d45befeec3b77f1f58f68dbd87895eee33bc..f37cfa8591ba3306559f0a4d9f56c4bb822794b0 100644
+index d86a06e6faca0f9a9d5b8116dfeee9052078122d..8ff9dc3a5651a47f193675373b2157a94eeaa799 100644
 --- a/apps/server/src/cli/pair.ts
 +++ b/apps/server/src/cli/pair.ts
 @@ -32,6 +32,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } fr
@@ -43,7 +43,7 @@ index 2d45d45befeec3b77f1f58f68dbd87895eee33bc..f37cfa8591ba3306559f0a4d9f56c4bb
          pairingBaseUrl = resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
          if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
 diff --git a/apps/server/src/environment/DirectEndpoints.test.ts b/apps/server/src/environment/DirectEndpoints.test.ts
-index d6d2856635670f4be766722f3f20a49ac6a8878e..2071b4175ffd9620b36c56e6004deb5d2f30fe63 100644
+index 0e88eef7519f5d452528c7938486a1d907fdc752..8cd40a90ebfd3d98c1cae094812f45fd406f007c 100644
 --- a/apps/server/src/environment/DirectEndpoints.test.ts
 +++ b/apps/server/src/environment/DirectEndpoints.test.ts
 @@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -54,7 +54,7 @@ index d6d2856635670f4be766722f3f20a49ac6a8878e..2071b4175ffd9620b36c56e6004deb5d
  import * as Effect from "effect/Effect";
  import * as FileSystem from "effect/FileSystem";
  import * as Deferred from "effect/Deferred";
-@@ -351,14 +352,14 @@ const layerServeProbe = (status: number) =>
+@@ -352,14 +353,14 @@ const layerServeProbe = (status: number) =>
      HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, status))),
    );
  
@@ -71,7 +71,7 @@ index d6d2856635670f4be766722f3f20a49ac6a8878e..2071b4175ffd9620b36c56e6004deb5d
        tailscaleServePort: 443,
      })),
    ).pipe(
-@@ -372,16 +373,27 @@ const layerServeConfig = (host = "127.0.0.1") =>
+@@ -373,16 +374,27 @@ const layerServeConfig = (host = "127.0.0.1") =>
      ),
    );
  
@@ -101,7 +101,7 @@ index d6d2856635670f4be766722f3f20a49ac6a8878e..2071b4175ffd9620b36c56e6004deb5d
            ),
          ),
        ),
-@@ -458,4 +470,96 @@ describe("DirectEndpoints Tailscale Serve", () => {
+@@ -459,4 +471,96 @@ describe("DirectEndpoints Tailscale Serve", () => {
        expect(yield* resolveWithServe(502)).toEqual([]);
      }),
    );
@@ -402,7 +402,7 @@ index a1a0371c5f97f2c91640d44dedddf6111cdc2b81..49bbd929e16db99497f4d94f1a811bc1
        : request,
    );
 diff --git a/apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx b/apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx
-index 71afddaa33b3229202c059c9e3c6803849436716..b866105005473dfab1d14c91a954ed4c8662da4c 100644
+index 8267ac1e487e97400af7a24d182b1b86c78abf93..4da7f19d8502db3446882a0dfc13390607ebcc47 100644
 --- a/apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx
 +++ b/apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx
 @@ -58,6 +58,7 @@ import { LinkAccessPicker } from "./LinkAccessPicker";
@@ -413,7 +413,7 @@ index 71afddaa33b3229202c059c9e3c6803849436716..b866105005473dfab1d14c91a954ed4c
  import { useLiveRefresh } from "../../hooks/useLiveRefresh";
  import { m as resolveMessage } from "../../i18n/messages";
  import { useNowMinute } from "../../hooks/useNowMinute";
-@@ -179,6 +180,7 @@ function LinkedEnvironmentRow({
+@@ -177,6 +178,7 @@ function LinkedEnvironmentRow({
              {m(accessConfig[link.access].label)} · {status}
            </p>
            <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
@@ -480,7 +480,7 @@ index e7299edd171adf57327fd27d6cc1cac6bd9bec33..366edbed7a56295959d3a78cd0f7f9a2
      const first = mergeLearnedRoutes({
        entry: relayOnly,
 diff --git a/packages/client-runtime/src/connection/routes.ts b/packages/client-runtime/src/connection/routes.ts
-index 68f00832c742caf832370a6043cf791e05995713..2d8b6d7b81ead38769e7913cf0b47bee8d567fc2 100644
+index 9b90c395ee8affc65f8fba9a8c9ee6ea36d1471d..8be43d2e9b3aa6873a99395d1a07a032933039b3 100644
 --- a/packages/client-runtime/src/connection/routes.ts
 +++ b/packages/client-runtime/src/connection/routes.ts
 @@ -159,16 +159,34 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
@@ -522,10 +522,10 @@ index 68f00832c742caf832370a6043cf791e05995713..2d8b6d7b81ead38769e7913cf0b47bee
    return index === -1
      ? [...routes, route]
 diff --git a/packages/client-runtime/src/connection/supervisor.ts b/packages/client-runtime/src/connection/supervisor.ts
-index 43a8640d69b893332b4585ccd7f2e4040de60cbd..7a65865ad2b9d3d79fd7880ee41edf79c320dc4a 100644
+index ac94f132cf3a4c9cae12c4593d73eb9c3a48add2..1a534779c8a5270a9cd04e118259a53e2eb18de9 100644
 --- a/packages/client-runtime/src/connection/supervisor.ts
 +++ b/packages/client-runtime/src/connection/supervisor.ts
-@@ -433,7 +433,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
+@@ -515,7 +515,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
          const activeId = connectionRouteId(lease.prepared.target);
          const index = routes.findIndex((route) => connectionRouteId(route.target) === activeId);
          return index === -1 && lease.activeRoute !== undefined

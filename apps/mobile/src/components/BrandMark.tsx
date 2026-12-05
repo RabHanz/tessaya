@@ -11,10 +11,10 @@ const DEFAULT_STAGE_LABEL =
   appVariant === "tessaya"
     ? null
     : appVariant === "development"
-      ? msg("Dev", { $context: "app release stage badge" })
+      ? msg({ context: "app release stage badge" })`Dev`
       : appVariant === "preview"
-        ? msg("Preview", { $context: "app release stage badge" })
-        : msg("Beta", { $context: "app release stage badge" });
+        ? msg({ context: "app release stage badge" })`Preview`
+        : msg({ context: "app release stage badge" })`Beta`;
 
 export function BrandMark(props: {
   readonly compact?: boolean;

@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx
-index 6e18e2146dd92f15f4b59ab63564ede0d9a27fca..15d284be5872211f023f9eb1d3214aaff5c1bde7 100644
+index 7b69bb1cbd8be5bfdf511c938b0f8077dbb4acde..beaee4e7f3f02fd2fe185b110b2f80fdcf14ade4 100644
 --- a/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx
 @@ -35,10 +35,12 @@ import {
@@ -15,7 +15,7 @@ index 6e18e2146dd92f15f4b59ab63564ede0d9a27fca..15d284be5872211f023f9eb1d3214aaf
  import { SettingsScreen } from "./components/SettingsScreen";
  import { SettingsSection } from "./components/SettingsSection";
  import {
-@@ -340,6 +342,7 @@ export function SettingsVoiceRouteScreen() {
+@@ -337,6 +339,7 @@ export function SettingsVoiceRouteScreen() {
              }
            />
          ) : null}
@@ -23,19 +23,19 @@ index 6e18e2146dd92f15f4b59ab63564ede0d9a27fca..15d284be5872211f023f9eb1d3214aaf
          {!grant && transcriber === null ? (
            <Text className="px-2 text-sm text-foreground-muted">{m(UNAVAILABLE_EXPLANATION)}</Text>
          ) : null}
-@@ -406,6 +409,7 @@ export function SettingsVoiceRouteScreen() {
-                 "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.",
-               )}
+@@ -397,6 +400,7 @@ export function SettingsVoiceRouteScreen() {
+             ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`
+             : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`}
          </Text>
 +        <VoiceIdSection />
        </ScrollView>
      </SettingsScreen>
    );
 diff --git a/apps/server/src/serverSettings.ts b/apps/server/src/serverSettings.ts
-index bb928e457a4fe4535a18daede6a7e00981314f9d..d527e1a8a774c778680f289780be5e472d2ab940 100644
+index a16736eac1e30fc531c48ba455b3f2d1b920fe8f..1757932db06835a86480b08d47a376f633fb1895 100644
 --- a/apps/server/src/serverSettings.ts
 +++ b/apps/server/src/serverSettings.ts
-@@ -20,6 +20,7 @@ import {
+@@ -21,6 +21,7 @@ import {
    type ServerSettingsPatch,
    type ManagedPolicySummary,
    globalIdleCompaction,
@@ -43,7 +43,7 @@ index bb928e457a4fe4535a18daede6a7e00981314f9d..d527e1a8a774c778680f289780be5e47
    isSecretReference,
    type SecretReference,
    withIdleCompaction,
-@@ -700,6 +701,8 @@ const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
+@@ -776,6 +777,8 @@ const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
    "textGenerationModelSelection",
    "fallbackModelSelection",
    "pullRequestMergeMethod",
@@ -52,7 +52,7 @@ index bb928e457a4fe4535a18daede6a7e00981314f9d..d527e1a8a774c778680f289780be5e47
    // Empty by default, these hold one whole value, which a managed policy can default.
    ...Object.entries(DEFAULT_SERVER_SETTINGS).flatMap(([key, value]) =>
      value === null ? [key] : [],
-@@ -978,6 +981,7 @@ const make = Effect.gen(function* () {
+@@ -1054,6 +1057,7 @@ const make = Effect.gen(function* () {
      // it to `idleCompaction`, so that switch goes to clients as a boolean. The
      // defaults gain the field too, which tells clients this server reads modes.
      settings = withIdleCompaction(settings, globalIdleCompaction(settings));
@@ -61,10 +61,10 @@ index bb928e457a4fe4535a18daede6a7e00981314f9d..d527e1a8a774c778680f289780be5e47
      // A file that failed to decode must stay on disk for the user to repair.
      const settingsFileTrusted = Option.isNone(parseFailure);
 diff --git a/apps/web/src/appInit.tsx b/apps/web/src/appInit.tsx
-index df7cd77df41150627f937ffc4657a18a7d21788a..3cf1bf326fb34eb6b797a3f529a9db7e3a402685 100644
+index 4f638948216a9b365035a700540aea0c452524cb..080ba4ba5d1db93a768ce78605fbc53ba4e45359 100644
 --- a/apps/web/src/appInit.tsx
 +++ b/apps/web/src/appInit.tsx
-@@ -46,6 +46,7 @@ import {
+@@ -48,6 +48,7 @@ import {
    startModelPreferencesMigration,
    subscribeClientSettings,
  } from "./hooks/useSettings";
@@ -72,15 +72,15 @@ index df7cd77df41150627f937ffc4657a18a7d21788a..3cf1bf326fb34eb6b797a3f529a9db7e
  import { syncBrowserChromeTheme } from "./hooks/useTheme";
  import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
  import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
-@@ -64,6 +65,7 @@ import { startWorkspaceFocus } from "./lib/workspaceFocus";
+@@ -66,6 +67,7 @@ import { startWorkspaceFocus } from "./lib/workspaceFocus";
  import { m } from "./i18n/messages";
- import { startI18n, subscribeI18n } from "./i18n/runtime";
+ import { startI18n } from "./i18n/runtime";
  import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 +import { startStillIndicators } from "./lib/visibleAnimation";
  import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
  import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
  import { environmentThreadShells, threadEnvironment } from "./state/threads";
-@@ -178,8 +180,8 @@ function startDocumentTitle(router: AppRouter): void {
+@@ -180,8 +182,8 @@ function startDocumentTitle(router: AppRouter): void {
          primaryServerVersion:
            appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
        }),
@@ -91,7 +91,7 @@ index df7cd77df41150627f937ffc4657a18a7d21788a..3cf1bf326fb34eb6b797a3f529a9db7e
        ...(getClientSettings().screenReaderWindowTitle && {
          screenReader: {
            threadStatus: windowTitleThreadStatus(thread),
-@@ -275,6 +277,7 @@ export function startAppServices(): AppRouter {
+@@ -277,6 +279,7 @@ export function startAppServices(): AppRouter {
    guardDomAgainstPageTranslation();
  
    startClientAppearance();
@@ -99,28 +99,28 @@ index df7cd77df41150627f937ffc4657a18a7d21788a..3cf1bf326fb34eb6b797a3f529a9db7e
    startI18n();
    startDocumentTitle(router);
    startHostEnvironmentLookup();
-@@ -286,6 +289,7 @@ export function startAppServices(): AppRouter {
-   startBrowserChromeThemeSync(router);
+@@ -289,6 +292,7 @@ export function startAppServices(): AppRouter {
    startDefaultThemeAdoption();
    startModelPreferencesMigration();
+   startGitHubStarPromptSync();
 +  startDictationCleanupSync();
    startAgentOpenedPreviews();
    if (isElectron) startElectronBrowserHost();
    startPreviewTitleRecording();
 diff --git a/apps/web/src/components/settings/VoiceSettingsPanel.tsx b/apps/web/src/components/settings/VoiceSettingsPanel.tsx
-index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd816657615bfce 100644
+index df20c9abea8b5676f4cd425e08c478a285b4fec8..6ac6221425f043d796a17ccd014ad19432a9c752 100644
 --- a/apps/web/src/components/settings/VoiceSettingsPanel.tsx
 +++ b/apps/web/src/components/settings/VoiceSettingsPanel.tsx
-@@ -60,6 +60,8 @@ import {
+@@ -62,6 +62,8 @@ import {
  import { useEffect, useRef, useState, type ReactNode } from "react";
- import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
+ import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } from "gt-react";
  
 +import { useAtomValue } from "@effect/atom-react";
 +import { changesFromCustomWords } from "@t3tools/tessaya-shared/vocabulary";
  import { useStableCallback } from "~/hooks/useStableCallback";
  import { supportsAppleSpeechLocale, useAppleSpeechLocales } from "../../speech/appleSpeech";
  import { cn } from "~/lib/utils";
-@@ -79,6 +81,7 @@ import {
+@@ -81,6 +83,7 @@ import {
    chooseTranscriptCleanup,
    useCleanupGrant,
  } from "../../speech/voiceConsent";
@@ -128,7 +128,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
  import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
  import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
  import {
-@@ -86,9 +89,15 @@ import {
+@@ -88,9 +91,15 @@ import {
    resolveAppModelSelectionState,
  } from "../../modelSelection";
  import { useTextGenerationTargets } from "../../textGenerators";
@@ -145,7 +145,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
  import {
    useEnvironmentSpeechInput,
    APPLE_SPEECH_LABEL,
-@@ -128,6 +137,7 @@ import {
+@@ -130,6 +139,7 @@ import {
    SelectValue,
  } from "../ui/select";
  import { Switch } from "../ui/switch";
@@ -153,7 +153,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
  import { Textarea } from "../ui/textarea";
  import { toastManager } from "../ui/toast";
  import { MicrophoneOrderList } from "./MicrophoneOrderList";
-@@ -137,6 +147,7 @@ import { ModelBenchmarks, orderSpeechLanguages } from "./SpeechModelComparison";
+@@ -139,6 +149,7 @@ import { ModelBenchmarks, orderSpeechLanguages } from "./SpeechModelComparison";
  import { languageLabel, SpeechLanguageSelect } from "./SpeechLanguageSelect";
  import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
  import { AdvancedSettings } from "./AdvancedSettings";
@@ -161,7 +161,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
  import {
    SETTINGS_PICKER_TRIGGER_CLASSNAME,
    SettingsPageContainer,
-@@ -528,8 +539,24 @@ function ProjectDictionaryRow() {
+@@ -533,8 +544,24 @@ function ProjectDictionaryRow() {
    const scope = useOptionalSettingsScope();
    const words = useScopedSettings((settings) => settings.speechProjectCustomWords);
    const updateScopedSettings = useUpdateScopedSettings();
@@ -186,19 +186,17 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
    return (
      <SettingsRow
        serverScoped
-@@ -539,28 +566,35 @@ function ProjectDictionaryRow() {
+@@ -544,28 +571,33 @@ function ProjectDictionaryRow() {
        description={
          isProjectScope
-           ? gt("Used by everyone who dictates in {label}.", { label: scope.scope.label })
--          : gt("Used by everyone who dictates on this environment.")
-+          : gt(
-+              "Your dictionary, used by dictation, the Tessel and everyone who dictates on this environment. Shows the 100 most used words.",
-+            )
+           ? gt`Used by everyone who dictates in ${{ label: scope.scope.label }}.`
+-          : gt`Used by everyone who dictates on this environment.`
++          : gt`Your dictionary, used by dictation, the Tessel and everyone who dictates on this environment. Shows the 100 most used words.`
        }
      >
        <div className="mt-3 pb-2">
          <DictionaryEditor
-           label={isProjectScope ? gt("project dictionary") : gt("shared dictionary")}
+           label={isProjectScope ? gt`project dictionary` : gt`shared dictionary`}
            words={words}
 -          disabled={scope.connectedEnvironments.length === 0}
 -          onChange={(next) => updateScopedSettings({ speechProjectCustomWords: next })}
@@ -226,7 +224,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
    const providersByEnvironment = useEnvironmentProviders();
    const providers =
      (environment?.serverConfig
-@@ -571,15 +605,13 @@ function CleanupModelRow() {
+@@ -576,15 +608,13 @@ function CleanupModelRow() {
      settings,
      providers: providers.filter((provider) => provider.supportsTextGeneration !== false),
      projectId: null,
@@ -245,7 +243,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
    const selection = resolveAppModelSelectionState(
      {
        ...settings,
-@@ -608,17 +640,22 @@ function CleanupModelRow() {
+@@ -613,15 +643,18 @@ function CleanupModelRow() {
        });
        return;
      }
@@ -258,23 +256,17 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
 -      settingKeys={["speechPostProcessingModelSelection"]}
 +      settingKeys={["dictationCleanup"]}
        {...setting("speech-post-processing-model")}
-       title={gt("Cleanup model")}
--      description={gt(
--        "Model for transcript cleanup, such as a cheaper or faster one. When disabled, use the text generation model configured for this environment.",
--      )}
+       title={gt`Cleanup model`}
+-      description={gt`Model for transcript cleanup, such as a cheaper or faster one. When disabled, use the text generation model configured for this environment.`}
 +      description={
 +        dedicated
-+          ? gt(
-+              "Every environment, the desktop and the phone use this model for cleanup instead of the environment’s text generation model.",
-+            )
-+          : gt(
-+              "Cleanup uses each environment’s text generation model. Pick another model if you want a cheaper or faster one; the choice applies everywhere.",
-+            )
++          ? gt`Every environment, the desktop and the phone use this model for cleanup instead of the environment’s text generation model.`
++          : gt`Cleanup uses each environment’s text generation model. Pick another model if you want a cheaper or faster one; the choice applies everywhere.`
 +      }
        control={
          connectedEnvironments.length === 0 ? (
            <span className="text-sm text-muted-foreground">
-@@ -663,8 +700,8 @@ function CleanupModelRow() {
+@@ -666,8 +699,8 @@ function CleanupModelRow() {
                checked={dedicated}
                disabled={!dedicated && !hasProvider}
                onCheckedChange={(checked) =>
@@ -285,7 +277,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
                      ? createModelSelection(
                          settings.textGenerationModelSelection.instanceId,
                          settings.textGenerationModelSelection.model,
-@@ -1343,6 +1380,7 @@ export function VoiceSettingsPanel() {
+@@ -1408,6 +1441,7 @@ export function VoiceSettingsPanel() {
    const setting = useSearchableSetting();
    const gt = useGT();
    const cleanupEnabled = useCleanupGrant() !== null;
@@ -293,7 +285,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
    const settings = useClientSettings();
    const settingsScope = useOptionalSettingsScope();
    const destination = useVoiceTranscriptionDestination();
-@@ -1362,6 +1400,7 @@ export function VoiceSettingsPanel() {
+@@ -1427,6 +1461,7 @@ export function VoiceSettingsPanel() {
      environmentId: EnvironmentId;
    } | null>(null);
    const { environments } = useEnvironments();
@@ -301,16 +293,15 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
    const [microphones, setMicrophones] = useState<BrowserMicrophone[]>([]);
    const prepared = destination.cloudProvider ? null : destination.prepared;
    const catalog = useVoiceModels(prepared);
-@@ -1834,13 +1873,16 @@ export function VoiceSettingsPanel() {
+@@ -1898,12 +1933,15 @@ export function VoiceSettingsPanel() {
+       <SettingsSection id={setting("speech-post-processing").id} title={gt`Cleanup`}>
          <SettingsRow
-           title={gt("Clean up transcripts")}
-           description={gt(
--            "Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.",
-+            "Off by default; one setting everywhere. Sends the transcript and nearby draft text, never audio, to the draft environment’s text generation provider.",
-           )}
+           title={gt`Clean up transcripts`}
+-          description={gt`Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.`}
++          description={gt`Off by default; one setting everywhere. Sends the transcript and nearby draft text, never audio, to the draft environment’s text generation provider.`}
            control={
              <Switch
-               aria-label={gt("Clean up transcripts")}
+               aria-label={gt`Clean up transcripts`}
                checked={cleanupEnabled}
 -              onCheckedChange={chooseTranscriptCleanup}
 +              onCheckedChange={(enabled) => {
@@ -320,7 +311,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
              />
            }
          />
-@@ -1930,6 +1972,10 @@ export function VoiceSettingsPanel() {
+@@ -1993,6 +2031,10 @@ export function VoiceSettingsPanel() {
            />
          ) : null}
        </SettingsSection>
@@ -332,7 +323,7 @@ index 8def64e072e69779a10d5adf0b7c34a77bbdee5d..1bd0b82fa984ea94ab79f9ca7cd81665
    );
  }
 diff --git a/apps/web/src/speech/voiceInputSession.ts b/apps/web/src/speech/voiceInputSession.ts
-index 577b26595efed753a85ac8ffce14868e78e4cda5..aa6858618105950a6f83f5dc5cc4cd18c0cca6d2 100644
+index bbbf0ffd5200e94a4633edf5b82b6fe946230810..cba2edf99708074aad56f3419fd3b92542fcaa8a 100644
 --- a/apps/web/src/speech/voiceInputSession.ts
 +++ b/apps/web/src/speech/voiceInputSession.ts
 @@ -1,4 +1,5 @@
@@ -383,7 +374,7 @@ index 77dbddadb6bbbb4eede94b66bb423aacbc659326..476f2edf5a8d179817864197b0622dd3
  
  const SHARED_KEY_SET = new Set<string>(SHARED_SERVER_SETTING_KEYS);
 diff --git a/packages/client-runtime/src/voice-input/index.ts b/packages/client-runtime/src/voice-input/index.ts
-index d607b32aad355a9e70c1cbd8f7f9bdc2e89f043d..cc1284091c9947ac083360e6bd8b40696f3b3e5c 100644
+index 9875f05500ecaecbe9fd302978e0840f6c02b8b6..74ac91d85feeafb2746c2aac7570f536819113e0 100644
 --- a/packages/client-runtime/src/voice-input/index.ts
 +++ b/packages/client-runtime/src/voice-input/index.ts
 @@ -19,12 +19,16 @@ export {
@@ -496,7 +487,7 @@ index d9f2047fb0acf5cea80c837cea141689d329d769..b97bd50962108a9e33813b7c31231989
 +  });
  });
 diff --git a/packages/shared/src/serverSettings.ts b/packages/shared/src/serverSettings.ts
-index 6c05434ca552bbace06e5158ffb4e6538550cbc6..5b8d1dc428f53375cdf0a74ea57295eeea4ef18b 100644
+index 72398e3f3e243635ec5ffb86447f5887eb893c7b..2a018605dc47e622eb99918901dfcb121aa556eb 100644
 --- a/packages/shared/src/serverSettings.ts
 +++ b/packages/shared/src/serverSettings.ts
 @@ -12,6 +12,7 @@ import {
@@ -507,7 +498,7 @@ index 6c05434ca552bbace06e5158ffb4e6538550cbc6..5b8d1dc428f53375cdf0a74ea57295ee
    isProviderTextGenerationCapable,
    type ModelSelection,
    type ProjectId,
-@@ -168,7 +169,7 @@ export function resolveSpeechPostProcessingModelSelection(
+@@ -167,7 +168,7 @@ export function resolveSpeechPostProcessingModelSelection(
    settings: ServerSettings,
    providers?: ReadonlyArray<ServerProvider>,
  ): ModelSelection {
@@ -516,7 +507,7 @@ index 6c05434ca552bbace06e5158ffb4e6538550cbc6..5b8d1dc428f53375cdf0a74ea57295ee
    return selection &&
      isModelSelectionProviderEnabled(settings, selection) &&
      isTextGenerationTargetUsable(settings, providers, selection.instanceId)
-@@ -402,6 +403,8 @@ export function applyServerSettingsPatch(
+@@ -401,6 +402,8 @@ export function applyServerSettingsPatch(
      backgroundActivityProfile,
      backgroundActivity,
      worktreeCleanup: worktreeCleanupPatch,
@@ -525,7 +516,7 @@ index 6c05434ca552bbace06e5158ffb4e6538550cbc6..5b8d1dc428f53375cdf0a74ea57295ee
      // Merged per entry below; its `null` removals must not reach deepMerge.
      usageLimitSources: usageLimitSourcesPatch,
      textGenerators: textGeneratorsPatch,
-@@ -412,6 +415,10 @@ export function applyServerSettingsPatch(
+@@ -411,6 +414,10 @@ export function applyServerSettingsPatch(
      mcpServers: mcpServersPatch,
      // Entry replacement: deepMerge would keep keys the client meant to clear.
      projectSettingsOverrides: projectSettingsOverridesPatch,
@@ -536,7 +527,7 @@ index 6c05434ca552bbace06e5158ffb4e6538550cbc6..5b8d1dc428f53375cdf0a74ea57295ee
      projectAgentBrowserAccessOverrides: _legacyBrowserAccess,
      projectAutoPullOverrides: _legacyAutoPull,
      projectScriptOverrides: _legacyScripts,
-@@ -507,6 +514,8 @@ export function applyServerSettingsPatch(
+@@ -506,6 +513,8 @@ export function applyServerSettingsPatch(
    const next = deepMerge(current, patchForMerge);
    const nextWithReplacementsBase = {
      ...next,
@@ -545,7 +536,7 @@ index 6c05434ca552bbace06e5158ffb4e6538550cbc6..5b8d1dc428f53375cdf0a74ea57295ee
      favorites,
      providerModelPreferences: nextModelPreferences,
      ...(worktreeCleanupPatch === undefined
-@@ -547,6 +556,10 @@ export function applyServerSettingsPatch(
+@@ -546,6 +555,10 @@ export function applyServerSettingsPatch(
      ...(patch.providerInstances !== undefined
        ? { providerInstances: patch.providerInstances }
        : {}),
