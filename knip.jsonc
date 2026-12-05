@@ -130,7 +130,13 @@
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
       // fixtures run under node.
-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
+      // The garment pack builder runs in the ops pack script's browser page (REQ-22-186), not in the app.
+      "entry": [
+        "src/epubPreviewMain.tsx!",
+        "scripts/warm-dep-cache.ts",
+        "test/fixtures/**/*.mjs",
+        "src/body/wardrobePack.ts",
+      ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.

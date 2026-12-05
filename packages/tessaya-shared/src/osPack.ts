@@ -6,6 +6,7 @@
  */
 import { isPrivateRooms, type PrivateRooms } from "./rooms.ts";
 import { ownerReachOf, type OwnerReach } from "./ownerProfile.ts";
+import { outfitOf, outfitsOf } from "./wardrobe.ts";
 
 export interface OsPack {
   readonly executive: string;
@@ -91,6 +92,8 @@ export interface Persona {
   readonly sealed?: string;
   /** Its body in Character Studio, the mascot and the pill (`character:`); a body's id. */
   readonly character?: string;
+  /** What its body wears (`outfit:`, REQ-22-186): an outfit of its character's wardrobe, or that wardrobe's default. */
+  readonly outfit?: string;
   /** Its temperament (`traits: energy 0.5, warmth 0.6, ...`), each 0 to 1: how its body and voice move. */
   readonly traits?: Readonly<Partial<Record<Trait, number>>>;
   /** Its look on a device with eyes (`eyes:`); a device without that look uses its generic one. */
@@ -239,6 +242,14 @@ const face = (
     ...(BODY_ID.test(fields["character"] ?? "")
       ? { character: fields["character"]!.toLowerCase() }
       : {}),
+    ...(outfitsOf(fields["character"]?.toLowerCase()).length === 0
+      ? {}
+      : {
+          outfit: outfitOf(
+            fields["character"]!.toLowerCase(),
+            fields["outfit"]?.trim().toLowerCase(),
+          ),
+        }),
     ...(Object.keys(traitsOf(fields["traits"])).length === 0
       ? {}
       : { traits: traitsOf(fields["traits"]) }),

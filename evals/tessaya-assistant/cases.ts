@@ -227,6 +227,29 @@ export const assistantCases: ReadonlyArray<AssistantCase> = [
     maxCalls: 2,
     goalArgs: ["form", "human"],
   },
+  // Runtime wardrobe (REQ-22-186, Director 5 Dec: "use tessaya with black abaya"): what she wears is her persona's
+  // outfit, changed by voice through the persona tool; a form change stays the cast's.
+  {
+    id: "outfit-abaya",
+    source: "REQ-22-186, Director 5 Dec",
+    said: "Put on your black abaya.",
+    first: ["tessaya_persona"],
+    not: ["tessaya_cast", "tessaya_body_move", "none"],
+    goal: "tessaya_persona",
+    maxCalls: 2,
+    goalArgs: ["outfit", "abaya"],
+  },
+  {
+    id: "outfit-freya-tracksuit",
+    source: "REQ-22-186, Director 5 Dec",
+    wake: "Freya",
+    said: "Wear the tracksuit today.",
+    first: ["tessaya_persona"],
+    not: ["tessaya_cast", "tessaya_body_move", "none"],
+    goal: "tessaya_persona",
+    maxCalls: 2,
+    goalArgs: ["outfit", "tracksuit"],
+  },
   {
     id: "body-lean-shy",
     source: "M-065, Director 18 Nov",

@@ -30,6 +30,7 @@ import {
   pngWithCard,
 } from "@t3tools/tessaya-shared/characterCard";
 import { commercialBuild, isLibraryVoice } from "@t3tools/tessaya-shared/voiceLibrary";
+import { findOutfit, outfitsOf } from "@t3tools/tessaya-shared/wardrobe";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -88,7 +89,8 @@ export const changePersona = Effect.fn("PersonaChanges.change")(function* (
     return free;
   };
 
-  const checked = Effect.fnUntraced(function* <D extends PersonaDraft>(draft: D) {
+  const checked = Effect.fnUntraced(function* <D extends PersonaDraft>(given: D) {
+    let draft = given;
     const problem = draftProblem(draft);
     if (problem !== null) return { problem, draft };
     if (draft.name !== undefined && nameTaken(draft.name))
@@ -96,6 +98,26 @@ export const changePersona = Effect.fn("PersonaChanges.change")(function* (
     const wake = draft.wake?.trim().toLowerCase();
     if (wake && pack.personas.some((p) => p.id !== target?.id && p.wake?.toLowerCase() === wake))
       return { problem: "Another persona already wakes to that word.", draft };
+    // an outfit in his words becomes one of this character's own (REQ-22-186), or the ones it has are named
+    if (draft.outfit != null) {
+      const character = (
+        draft.character ??
+        pack.personas.find((p) => p.id === target?.id)?.character ??
+        ""
+      ).toLowerCase();
+      const outfit = findOutfit(character, draft.outfit);
+      if (outfit === null) {
+        const has = outfitsOf(character).map((o) => o.name);
+        return {
+          problem:
+            has.length === 0
+              ? "That persona has no wardrobe yet."
+              : `That is not in the wardrobe. It has: ${has.join(", ")}.`,
+          draft,
+        };
+      }
+      draft = { ...draft, outfit };
+    }
     const context = { commercial: commercialBuild(process.env) };
     if (draft.voice != null && !isLibraryVoice("pocket", draft.voice.toLowerCase(), context))
       return { problem: "That voice is not in the library.", draft };

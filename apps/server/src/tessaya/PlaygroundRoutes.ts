@@ -16,6 +16,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import { emitAction } from "../provenance/ActionLog.ts";
 import { BUS_ID, pollBus, reportBus, watchBus } from "./BodyPlayground.ts";
+import { readPack } from "./OperatingSystemPack.ts";
 import { PersonaLayers } from "./PersonaLayers.ts";
 import {
   DIRECT_MODELS,
@@ -66,14 +67,21 @@ const ratingsFile = (userdata: string) =>
 
 // Each character's public, modest body (a persona's `character:` names its body) and its cartoon's and animal's files
 // (tessaya-shared PERSONA_FORMS), kept by whoever runs this server outside its data (not shipped: the files' licences
-// are private-use); TESSAYA_BODIES_DIR and TESSAYA_FORMS_DIR move them.
-const keptDir = (kind: "bodies" | "forms") =>
-  process.env[kind === "bodies" ? "TESSAYA_BODIES_DIR" : "TESSAYA_FORMS_DIR"]?.trim() ||
-  NodePath.join(NodeOS.homedir(), ".tessaya", kind);
+// are private-use), and its outfits' garment packs (the runtime wardrobe, REQ-22-186; made by the ops pack script);
+// TESSAYA_BODIES_DIR, TESSAYA_FORMS_DIR and TESSAYA_OUTFITS_DIR move them.
+type Kept = "bodies" | "forms" | "outfits";
+const KEPT_ENV: Readonly<Record<Kept, string>> = {
+  bodies: "TESSAYA_BODIES_DIR",
+  forms: "TESSAYA_FORMS_DIR",
+  outfits: "TESSAYA_OUTFITS_DIR",
+};
+const keptDir = (kind: Kept) =>
+  process.env[KEPT_ENV[kind]]?.trim() || NodePath.join(NodeOS.homedir(), ".tessaya", kind);
 const PERSONA_ID = /^[a-z0-9-]{1,40}$/;
 const FORM_FILE = /^[a-z0-9-]{1,60}\.(glb|bin|json|jpg|png)$/;
+const OUTFIT_FILE = /^[a-z0-9-]{1,60}\.bin$/;
 // each file with its time in its address: a phone keeps a file by its address, so a changed one is fetched again
-const keptFiles = (kind: "bodies" | "forms", keep: (file: string) => boolean) => {
+const keptFiles = (kind: Kept, keep: (file: string) => boolean) => {
   const dir = keptDir(kind);
   try {
     return NodeFS.readdirSync(dir)
@@ -84,22 +92,32 @@ const keptFiles = (kind: "bodies" | "forms", keep: (file: string) => boolean) =>
     return [];
   }
 };
-const publicBodies = () =>
-  keptFiles("bodies", (f) => f.endsWith(".glb") && PERSONA_ID.test(f.slice(0, -4))).map(
+// each public body with what its persona wears (`wear`, REQ-22-186), so a page that opens it dresses it the same way
+const publicBodies = (userdata: string) => {
+  const personas = readPack(userdata).personas;
+  return keptFiles("bodies", (f) => f.endsWith(".glb") && PERSONA_ID.test(f.slice(0, -4))).map(
     ({ file, at }) => {
       const persona = file.slice(0, -4);
+      const wear = personas.find((p) => p.character === persona)?.outfit;
       return {
         id: `body:${persona}`,
         name: persona,
         url: `/tessaya/playground/body/${persona}?v=${at}`,
         from: "public",
+        ...(wear === undefined ? {} : { wear }),
       };
     },
   );
+};
 const publicForms = () =>
   keptFiles("forms", (f) => FORM_FILE.test(f)).map(({ file, at }) => ({
     file,
     url: `/tessaya/playground/form/${file}?v=${at}`,
+  }));
+const publicOutfits = () =>
+  keptFiles("outfits", (f) => OUTFIT_FILE.test(f)).map(({ file, at }) => ({
+    id: file.slice(0, -4),
+    url: `/tessaya/playground/outfit/${file}?v=${at}`,
   }));
 const contentTypeOf = (file: string) =>
   file.endsWith(".glb")
@@ -155,7 +173,11 @@ export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
       const all = layers._tag === "Some" ? layers.value.all : [];
       // his own models in his layer's order, then each character's public body this server keeps
       const own = all.flatMap((l) => l.playgroundModels?.(who.member) ?? []);
-      return { models: [...own, ...publicBodies()].slice(0, 12), forms: publicForms() };
+      return {
+        models: [...own, ...publicBodies(who.userdata)].slice(0, 12),
+        forms: publicForms(),
+        outfits: publicOutfits(),
+      };
     }
     // "Agent drives her": a model he picked, spending his key or plan, so his own sessions only.
     case "agent.estimate": {
@@ -262,11 +284,7 @@ export const playgroundRoutes = Effect.fn("PlaygroundRoutes.mount")(function* (
     page(PLAYGROUND_START, "text/javascript; charset=utf-8"),
   );
   const kept = Effect.fn("PlaygroundRoutes.kept")(
-    function* (
-      kind: "bodies" | "forms",
-      valid: (name: string) => boolean,
-      file: (name: string) => string,
-    ) {
+    function* (kind: Kept, valid: (name: string) => boolean, file: (name: string) => string) {
       const request = yield* HttpServerRequest.HttpServerRequest;
       if ((yield* whoOf) === null) return json({ message: "Not paired." }, 401);
       const name = new URL(request.url, "http://local").pathname.split("/").pop() ?? "";
@@ -294,6 +312,15 @@ export const playgroundRoutes = Effect.fn("PlaygroundRoutes.mount")(function* (
     kept(
       "forms",
       (n) => FORM_FILE.test(n),
+      (n) => n,
+    ),
+  );
+  yield* router.add(
+    "GET",
+    "/tessaya/playground/outfit/*",
+    kept(
+      "outfits",
+      (n) => OUTFIT_FILE.test(n),
       (n) => n,
     ),
   );

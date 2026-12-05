@@ -12,6 +12,7 @@ import stageStreamScript from "@t3tools/mobile-stage-stream";
 import type { TessayaBodyForm } from "@t3tools/contracts";
 import { formOf, knownForm } from "@t3tools/tessaya-shared/cast";
 import { formsOf, isOwnFormFile } from "@t3tools/tessaya-shared/formMorph";
+import { OWN_OUTFIT } from "@t3tools/tessaya-shared/wardrobe";
 import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
 import { lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
@@ -69,6 +70,22 @@ import {
   TICK_MS,
   type Stretch,
 } from "./talkCost";
+
+// fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
+const keepFile = async (environmentId: Parameters<typeof authorizeRequest>[0], url: string) => {
+  const kept = new File(Paths.cache, bodyCacheName(url));
+  if (!kept.exists || kept.size === 0) {
+    // each download signs its own request (a DPoP proof is single-use)
+    const auth = await authorizeRequest(environmentId, "GET", url);
+    if (auth === null) return null;
+    const got = await File.downloadFileAsync(auth.url, kept, {
+      headers: { ...auth.headers },
+      idempotent: true,
+    }).catch(() => null);
+    if (got === null) return null;
+  }
+  return kept.base64().catch(() => null);
+};
 
 const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}</style></head><body><script>${bodyStreamScript}</script></body></html>`;
 // her estate in the Sleeve: her character's own stage, the whole screen hers (sleeve/stage-stream.browser.ts)
@@ -148,7 +165,14 @@ export function TalkView(props: {
   } | null>(null);
   // its cartoon's and animal's files from the server (file -> bytes), sent to her page after the model
   const [forms, setForms] = useState<Readonly<Record<string, string>> | null>(null);
+  // what the persona wears (REQ-22-186) and its garment pack from the server (none for its own clothes)
+  const [outfit, setOutfit] = useState<{
+    readonly id: string;
+    readonly files: Readonly<Record<string, string>>;
+  } | null>(null);
   const webView = useRef<WebView<object>>(null);
+  // the body shown is a character's public one (`body:`), which wears the persona's outfit
+  const publicBody = useRef(false);
   // the hat her body here wears (renderFor for its form), sent only when it changes
   const hat = useRef<string | null>(null);
   const inset = useRef(0);
@@ -328,21 +352,7 @@ export function TalkView(props: {
         models?: ReadonlyArray<OfferedModel>;
         forms?: ReadonlyArray<{ file: string; url: string }>;
       };
-      // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
-      const keep = async (url: string) => {
-        const kept = new File(Paths.cache, bodyCacheName(url));
-        if (!kept.exists || kept.size === 0) {
-          // each download signs its own request (a DPoP proof is single-use)
-          const auth = await authorizeRequest(environmentId, "GET", url);
-          if (auth === null) return null;
-          const got = await File.downloadFileAsync(auth.url, kept, {
-            headers: { ...auth.headers },
-            idempotent: true,
-          }).catch(() => null);
-          if (got === null) return null;
-        }
-        return kept.base64().catch(() => null);
-      };
+      const keep = (url: string) => keepFile(environmentId, url);
       // only this persona's own body (his layer's look of it, else its character's public body): another's would put
       // the wrong person on screen, so none leaves the honest line
       const own = [
@@ -360,6 +370,7 @@ export function TalkView(props: {
           ...(persona.character === undefined ? {} : { character: persona.character }),
           base64,
         };
+        publicBody.current = m.id?.startsWith("body:") === true;
         setModel(next);
         // her page may already have said "ready" while the model was still on its way: send it now too
         webView.current?.postMessage(JSON.stringify({ type: "model", ...next }));
@@ -384,6 +395,54 @@ export function TalkView(props: {
   }, [environmentId, connected, persona]);
 
   const post = (data: object) => webView.current?.postMessage(JSON.stringify(data));
+  const postOutfit = (o: NonNullable<typeof outfit>) => {
+    // only a character's public body is dressed; his layer's own look of her stays as he made it
+    if (!publicBody.current) return;
+    if (Object.keys(o.files).length > 0) post({ type: "outfits", files: o.files });
+    post({ type: "cue", cue: { kind: "outfit", wear: o.id } });
+  };
+  // the outfit she wears is her persona's, read from the server's roster (her voice may change it: re-read after turns)
+  const wears = persona?.outfit ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the outfit's garment pack once per environment and outfit
+  useEffect(() => {
+    if (environmentId === null || !connected || wears === null || model === null) return;
+    let cancelled = false;
+    void (async () => {
+      if (wears === OWN_OUTFIT) {
+        const own = { id: wears, files: {} };
+        setOutfit(own);
+        postOutfit(own);
+        return;
+      }
+      const hello = ((await environmentFetch(environmentId, "/tessaya/playground/api/hello", {
+        method: "POST",
+        body: "{}",
+      })
+        .then((r) => r?.json())
+        .catch(() => null)) ?? {}) as { outfits?: ReadonlyArray<{ id: string; url: string }> };
+      // a server that keeps no pack for it leaves her in her own clothes
+      const offered = hello.outfits?.find((o) => o.id === wears);
+      const got = offered === undefined ? null : await keepFile(environmentId, offered.url);
+      if (got === null || cancelled) return;
+      const next = { id: wears, files: { [wears]: got } };
+      setOutfit(next);
+      postOutfit(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per outfit and per body shown (only a public one wears it); post reads the page's ref
+  }, [environmentId, connected, wears, model]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- re-reads the roster when she shows and after each turn: what she wears may have changed by voice
+  useEffect(() => {
+    if (!drawing || environmentId === null || phase !== "idle") return;
+    void listPersonas({ environmentId, input: {} }).then((r) => {
+      if (r._tag !== "Success") return;
+      const next = r.value.personas.filter((p) => p.private !== true);
+      setPersonas((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+    });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read each time she comes on screen here or a turn ends
+  }, [drawing, environmentId, phase]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads her form on this phone from the Cast when she shows, and after each turn (he may have changed it)
   useEffect(() => {
     if (!drawing || environmentId === null || phase !== "idle") return;
@@ -631,6 +690,7 @@ export function TalkView(props: {
             else if (data.includes('"ready"')) {
               if (model !== null) post({ type: "model", ...model });
               if (forms !== null) post({ type: "forms", files: forms });
+              if (outfit !== null) postOutfit(outfit);
               if (drawnForm !== null)
                 post({
                   type: "form",
@@ -663,6 +723,7 @@ export function TalkView(props: {
             post({ type: "inset", bottom: inset.current });
             if (model !== null && !cartoon) post({ type: "model", ...model });
             if (forms !== null && !cartoon) post({ type: "forms", files: forms });
+            if (outfit !== null && !cartoon) postOutfit(outfit);
           }}
         />
       ) : (

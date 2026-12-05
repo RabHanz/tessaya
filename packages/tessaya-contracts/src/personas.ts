@@ -31,6 +31,8 @@ export const TessayaPersona = Schema.Struct({
   /** A private character of his layer (D6): her brief stays sealed there; Settings shows only her name. */
   sealed: Schema.optionalKey(Schema.String),
   character: Schema.optionalKey(Schema.String),
+  /** What its body wears (REQ-22-186): an outfit id of its character's wardrobe, "own" for the body's own clothes. */
+  outfit: Schema.optionalKey(Schema.String),
   traits: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
   eyes: Schema.optionalKey(Schema.String),
   guilt: Schema.optionalKey(Schema.Number),
@@ -60,6 +62,8 @@ export const TessayaPersonaDraft = Schema.Struct({
   /** Personality, backstory and relationship to him: the brief its turns read. */
   about: Schema.optionalKey(Line(4_000)),
   character: Schema.optionalKey(Schema.NullOr(Line(40))),
+  /** What it wears, in his words ("your black abaya", "the tracksuit", "your own clothes"); null: its default. */
+  outfit: Schema.optionalKey(Schema.NullOr(Line(60))),
   eyes: Schema.optionalKey(Schema.NullOr(Line(40))),
   traits: Schema.optionalKey(
     Schema.Struct({

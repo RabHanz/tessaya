@@ -19,6 +19,10 @@ const userdata = () => {
   process.env.TESSAYA_FORMS_DIR = NodePath.join(dir, "tessaya", "forms");
   for (const f of ["felt.json", "cat.glb", "../x.glb.txt", "Notes.md"])
     NodeFS.writeFileSync(NodePath.join(dir, "tessaya", "forms", NodePath.basename(f)), "{}");
+  NodeFS.mkdirSync(NodePath.join(dir, "tessaya", "outfits"), { recursive: true });
+  process.env.TESSAYA_OUTFITS_DIR = NodePath.join(dir, "tessaya", "outfits");
+  for (const f of ["tessaya-abaya.bin", "felt.glb", "Bad Name.bin"])
+    NodeFS.writeFileSync(NodePath.join(dir, "tessaya", "outfits", f), "TSW1");
   return dir;
 };
 const who = (dir: string) => ({ owner: "o", member: null, userdata: dir });
@@ -30,6 +34,10 @@ describe("playground hello", () => {
     Effect.gen(function* () {
       const r = yield* playgroundCall("hello", {}, who(userdata()));
       expect(ids(r)).toEqual(["body:selvedge", "body:tweed"]);
+      // each dressed as its persona: Tessaya in her black abaya until he picks, Alfred in his own clothes
+      expect((r as { models: ReadonlyArray<{ wear?: string }> }).models.map((m) => m.wear)).toEqual(
+        ["tessaya-abaya", "own"],
+      );
     }),
   );
 
@@ -58,5 +66,17 @@ describe("playground hello", () => {
         expect(r.forms.map((f) => f.file)).toEqual(["cat.glb", "felt.json"]);
         expect(r.forms[1]!.url).toMatch(/^\/tessaya\/playground\/form\/felt\.json\?v=\d+$/);
       }),
+  );
+
+  it.effect("offers the outfits' garment packs this server keeps, by outfit id", () =>
+    Effect.gen(function* () {
+      const r = (yield* playgroundCall("hello", {}, who(userdata()))) as {
+        outfits: ReadonlyArray<{ id: string; url: string }>;
+      };
+      expect(r.outfits.map((o) => o.id)).toEqual(["tessaya-abaya"]);
+      expect(r.outfits[0]!.url).toMatch(
+        /^\/tessaya\/playground\/outfit\/tessaya-abaya\.bin\?v=\d+$/,
+      );
+    }),
   );
 });

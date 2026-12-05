@@ -7,6 +7,7 @@ import type { DrawnForm } from "@t3tools/tessaya-shared/formMorph";
 
 import { changeForm, serveForms } from "../../../../../web/src/body/forms";
 import { mountBody } from "../../../../../web/src/body/vrmBody";
+import { serveOutfits } from "../../../../../web/src/body/wardrobe";
 
 type Incoming =
   // `character`: the persona's own (TessayaPersona.character), which names its cartoon and animal
@@ -18,6 +19,8 @@ type Incoming =
     }
   // her cartoon's and animal's files the server keeps (file -> bytes), when they do not ship with this page
   | { readonly type: "forms"; readonly files: Readonly<Record<string, string>> }
+  // her outfits' garment packs the server keeps (outfit id -> bytes); a `cue` with `wear` then puts one on
+  | { readonly type: "outfits"; readonly files: Readonly<Record<string, string>> }
   // the form she takes here; `from` is the one she stood in before this page (her cartoon on the Sleeve's stage)
   | { readonly type: "form"; readonly form: DrawnForm; readonly from?: DrawnForm }
   | { readonly type: "cue"; readonly cue: unknown }
@@ -54,6 +57,8 @@ const body = mountBody(canvas, {
       ...(t.area === undefined ? {} : { areaCm2: t.area }),
       ...(t.self === true ? { self: true } : {}),
     }),
+  // an outfit is on (`ms`, its fit on this phone) or could not be put on (null)
+  onWear: (outfit, ms) => tell({ type: "worn", outfit, ms }),
   // her model has loaded and drawn: the app takes away her face placeholder, and she takes the form asked of her
   onOutfit: () => {
     tell({ type: "shown" });
@@ -140,6 +145,7 @@ const settle = async (): Promise<void> => {
 };
 
 const formUrls = new Map<string, { readonly size: number; readonly url: string }>();
+const outfitUrls = new Map<string, { readonly size: number; readonly url: string }>();
 const typeOf = (file: string) =>
   file.endsWith(".glb")
     ? "model/gltf-binary"
@@ -185,6 +191,18 @@ const onMessage = (raw: unknown) => {
     serveForms(urls);
     // a change that waited for these files goes on now
     void settle();
+  } else if (m.type === "outfits") {
+    const urls: Record<string, string> = {};
+    for (const [id, base64] of Object.entries(m.files)) {
+      const was = outfitUrls.get(id);
+      if (was?.size === base64.length) continue;
+      if (was !== undefined) URL.revokeObjectURL(was.url);
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      outfitUrls.set(id, { size: base64.length, url });
+      urls[id] = url;
+    }
+    serveOutfits(urls);
   } else if (m.type === "form") {
     first ??= m.from ?? null;
     wanted = m.form;
