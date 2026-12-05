@@ -181,13 +181,21 @@ import {
   type Style,
 } from "./intimate";
 
-/** Tiers from cheapest: pixel ratio, antialiasing and the frame ceiling while talking. */
+/**
+ * Tiers from cheapest: pixel ratio (`ratio`, or `share` of the screen's own when that is more), antialiasing and the
+ * frame ceiling while talking. A fixed ratio drew her at a third of a 3x phone's pixels, blocky (real phone, 5 Dec); the
+ * share keeps every tier the same on 1x and 2x screens.
+ */
 const TIERS = [
-  { ratio: 0.75, aa: false, fps: 20 },
-  { ratio: 1, aa: false, fps: 30 },
+  { ratio: 0.75, share: 0.375, aa: false, fps: 20 },
+  { ratio: 1, share: 0.5, aa: false, fps: 30 },
   // a desktop-class device draws her moves at 60: at 30 a moving body judders on a 60 Hz screen; at rest nothing draws
-  { ratio: 1.5, aa: true, fps: 60 },
+  { ratio: 1.5, share: 0.75, aa: true, fps: 60 },
 ] as const;
+const pixelRatioOf = (tier: number) => {
+  const screen = window.devicePixelRatio || 1;
+  return Math.min(screen, Math.max(TIERS[tier]!.ratio, screen * TIERS[tier]!.share));
+};
 /** A frame slower than this on average (ms of our own work) steps the tier down. */
 const SLOW_FRAME_MS = 14;
 const BLEND_MS = 220;
@@ -1723,7 +1731,7 @@ export function mountBody(
   let ankleRest = Number.NaN;
   let idleUntil = 0;
   let framing = options.framing ?? "bust";
-  // how much of the view a panel over her bottom edge covers (0..0.6): the framing keeps her above it
+  // how much of the view a panel over her bottom edge covers (0..0.85): the framing keeps her above it
   let insetBottom = 0;
   let headY = 1.4;
   // an offline render's own light (`stageLight`); the live stage never asks, so neither is ever made there
@@ -1774,7 +1782,7 @@ export function mountBody(
     if (shared !== undefined) return invalidate();
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TIERS[tier]!.ratio));
+    renderer.setPixelRatio(pixelRatioOf(tier));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -4535,7 +4543,8 @@ export function mountBody(
     },
     /** The share of the view a panel covers at the bottom (the phone's reply and controls), so she stays above it. */
     inset: (bottom: number) => {
-      insetBottom = Math.max(0, Math.min(0.6, bottom));
+      // a phone's reply, chips and box can cover two thirds of its screen: a lower cap cut her at the shins (5 Dec)
+      insetBottom = Math.max(0, Math.min(0.85, bottom));
       lastMove = performance.now();
       invalidate();
     },
@@ -4983,7 +4992,7 @@ export function mountBodies(
   const resize = () => {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
-    base.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TIERS[tier]!.ratio));
+    base.renderer.setPixelRatio(pixelRatioOf(tier));
     base.renderer.setSize(w, h, false);
     base.camera.aspect = w / h;
     base.camera.updateProjectionMatrix();

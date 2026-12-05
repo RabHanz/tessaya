@@ -8,7 +8,7 @@ import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { DeviceSync } from "../home/DeviceSync.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import * as CurrentPersona from "./CurrentPersona.ts";
-import { TessayaCast, layer as castLayer } from "./TessayaCast.ts";
+import { bodyAsked, TessayaCast, layer as castLayer } from "./TessayaCast.ts";
 import { TessayaDesktopSettings } from "./TessayaDesktopSettings.ts";
 import type { CastView } from "@t3tools/tessaya-contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -443,3 +443,19 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+it('"this phone" typed on one of his two phones is that phone, never the other (real phone, 5 Dec)', () => {
+  const sony = { kind: "phone", id: "phone-sog09" };
+  expect(bodyAsked("this phone", sony)).toEqual({ body: "phone-sog09", here: true });
+  expect(bodyAsked("phone", sony)).toEqual({ body: "phone-sog09", here: true });
+  expect(bodyAsked("My Phone", sony)).toEqual({ body: "phone-sog09", here: true });
+  expect(bodyAsked(undefined, sony)).toEqual({ body: "phone-sog09", here: true });
+  // a body he names is that body, wherever he says it
+  expect(bodyAsked("iPhone 13", sony)).toEqual({ body: "iPhone 13", here: false });
+  expect(bodyAsked("Tumble", sony)).toEqual({ body: "Tumble", here: false });
+  // said at the desktop, "my phone" is still his phone by kind (the Cast's one-of-a-kind rule)
+  expect(bodyAsked("phone", { kind: "desktop", id: "desk-1" })).toEqual({
+    body: "phone",
+    here: false,
+  });
+});
