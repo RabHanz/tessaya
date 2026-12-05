@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { askOutcome, askRefused, bodyCacheName, talkPersona } from "./talk.logic";
+import { askOutcome, askRefused, bodyCacheName, pronounsOf, talkPersona } from "./talk.logic";
 
 const persona = (id: string, extra: object = {}) => ({
   id,
@@ -53,5 +53,14 @@ describe("the Talk tab", () => {
     expect(bodyCacheName("/tessaya/playground/model/abc123")).not.toBe(
       bodyCacheName("/tessaya/playground/model/def456"),
     );
+  });
+});
+
+describe("pronounsOf", () => {
+  it("speaks of each persona with its own pronouns", () => {
+    expect(pronounsOf({ pronouns: "he/him" }).their).toBe("his");
+    expect(pronounsOf({ pronouns: "They/Them" }).them).toBe("them");
+    expect(pronounsOf({ pronouns: "she/her" }).their).toBe("her");
+    expect(pronounsOf(null).them).toBe("her");
   });
 });

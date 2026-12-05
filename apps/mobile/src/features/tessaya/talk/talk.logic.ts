@@ -34,3 +34,13 @@ export const bodyCacheName = (url: string): string =>
     .replace(/^[a-z]+:\/\/[^/]+/i, "")
     .replace(/[^A-Za-z0-9._-]+/g, "_")
     .slice(-120)}.vrm`;
+
+/** The words for a persona in the phone's own lines, from its pronouns ("he/him"); "she" when it has none. */
+export const pronounsOf = (persona: Pick<TessayaPersona, "pronouns"> | null) => {
+  const they = persona?.pronouns?.split("/")[0]?.trim().toLowerCase();
+  return they === "he"
+    ? { them: "him", their: "his" }
+    : they === "they"
+      ? { them: "them", their: "their" }
+      : { them: "her", their: "her" };
+};

@@ -11,11 +11,12 @@ import bodyStreamScript from "@t3tools/mobile-body-stream";
 import stageStreamScript from "@t3tools/mobile-stage-stream";
 import type { TessayaBodyForm } from "@t3tools/contracts";
 import { formOf, knownForm } from "@t3tools/tessaya-shared/cast";
+import { formsOf } from "@t3tools/tessaya-shared/formMorph";
 import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
 import { lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
 import { touchOpKind } from "@t3tools/tessaya-shared/touchReaction";
-import { modelOrder, type OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
+import type { OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
 import * as Battery from "expo-battery";
 import {
   createAudioPlayer,
@@ -44,7 +45,7 @@ import { tessayaEnvironmentIdAtom } from "../../../state/tessayaHousehold";
 import { tessayaWorkSessions } from "../../../state/tessayaWorkSessions";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useVoiceInputController } from "../../voice-input/useVoiceInputController";
-import { askOutcome, askRefused, bodyCacheName, talkPersona } from "./talk.logic";
+import { askOutcome, askRefused, bodyCacheName, pronounsOf, talkPersona } from "./talk.logic";
 import { mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
 import { setHerPhase, useHerPhase } from "../island/herPhase";
 import { phoneSoulIs, usePrivateShown } from "../private/privateLayer";
@@ -307,7 +308,7 @@ export function TalkView(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read per environment; the command is stable
   }, [environmentId]);
 
-  // This persona's own body first (her:<persona>), then whatever else the server offers.
+  // This persona's own body (her:<persona>), as the server offers it.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the model's bytes once per environment and persona
   useEffect(() => {
     const base = connection?.httpBaseUrl;
@@ -323,7 +324,8 @@ export function TalkView(props: {
       })
         .then((r) => r.json())
         .catch(() => ({}))) as { models?: ReadonlyArray<OfferedModel> };
-      for (const m of modelOrder(hello.models ?? [], `her:${persona.id}`)) {
+      // only this persona's own body: another's would put the wrong person on screen, so none leaves the honest line
+      for (const m of (hello.models ?? []).filter((o) => o.id === `her:${persona.id}`)) {
         if (m.url === undefined) continue;
         // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
         const kept = new File(Paths.cache, bodyCacheName(m.url));
@@ -627,12 +629,21 @@ export function TalkView(props: {
           className="absolute inset-x-0 items-center justify-center gap-3 px-8"
           style={{ top: sleeve ? insets.top : 0, bottom: panel }}
         >
-          <Image
-            source={require("../welcome/face-neutral.webp")}
-            style={sleeve ? { width: 195, height: 158 } : { width: 160, height: 160 }}
-            contentFit="contain"
-            accessibilityIgnoresInvertColors
-          />
+          {formsOf(persona?.id).cartoon === "tessaya" ? (
+            <Image
+              source={require("../welcome/face-neutral.webp")}
+              style={sleeve ? { width: 195, height: 158 } : { width: 160, height: 160 }}
+              contentFit="contain"
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            // her face is hers alone: another persona waits as its own initial until its body stands
+            <View className="size-32 items-center justify-center rounded-full bg-secondary">
+              <Text className="text-5xl font-semibold text-foreground">
+                {persona?.name.slice(0, 1) ?? ""}
+              </Text>
+            </View>
+          )}
           <Text
             className="text-center text-base text-foreground-muted"
             style={sleeve ? { display: "none" } : undefined}
@@ -640,8 +651,8 @@ export function TalkView(props: {
             {environmentId === null
               ? "Pair a computer to talk to her"
               : bodyless
-                ? `${persona?.name ?? "She"} has no body on your computer yet. You can still talk to her.`
-                : `${persona?.name ?? "She"} is on her way…`}
+                ? `${persona?.name ?? "She"} has no body on your computer yet. You can still talk to ${pronounsOf(persona).them}.`
+                : `${persona?.name ?? "She"} is on ${pronounsOf(persona).their} way…`}
           </Text>
         </View>
       )}
