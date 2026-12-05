@@ -338,7 +338,7 @@ index 21f022a680466bb95e149436f070cafd284207e8..3ab369c8d97579969defb6e502fa6130
    "dependencies": {
      "@effect/platform-node": "catalog:",
 diff --git a/knip.jsonc b/knip.jsonc
-index 421f1b2a549dcee73519a7344472d8213db50c35..c0db0fa61de0ba5e021543c9cfb62fb4509b36aa 100644
+index 421f1b2a549dcee73519a7344472d8213db50c35..162ba03ea39bc10a319644fbcefebe3d6331638d 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
 @@ -45,6 +45,9 @@
@@ -410,7 +410,7 @@ index 421f1b2a549dcee73519a7344472d8213db50c35..c0db0fa61de0ba5e021543c9cfb62fb4
          "src/boot.ts!",
          "src/compileCache.ts!",
          "src/serverCompileCache.ts!",
-@@ -100,7 +124,8 @@
+@@ -100,22 +124,43 @@
        ],
        // The injected runtime resolves Playwright by string; release tooling runs
        // electron-builder from this workspace, outside its package scripts.
@@ -420,7 +420,15 @@ index 421f1b2a549dcee73519a7344472d8213db50c35..c0db0fa61de0ba5e021543c9cfb62fb4
      },
      "apps/web": {
        // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
-@@ -109,13 +134,27 @@
+       // fixtures run under node.
+-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
++      // The garment pack builder runs in the ops pack script's browser page (REQ-22-186), not in the app.
++      "entry": [
++        "src/epubPreviewMain.tsx!",
++        "scripts/warm-dep-cache.ts",
++        "test/fixtures/**/*.mjs",
++        "src/body/wardrobePack.ts",
++      ],
        // UI component modules are copied and adapted as cohesive sets. Keep their
        // named subcomponents even before they have callers; the file audit still
        // reports an entire component module when nothing imports it.
@@ -449,7 +457,7 @@ index 421f1b2a549dcee73519a7344472d8213db50c35..c0db0fa61de0ba5e021543c9cfb62fb4
        // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
        "entry": [
          "index.ts!",
-@@ -124,6 +163,8 @@
+@@ -124,6 +169,8 @@
          "scripts/generate-device-stream.mts",
          "src/features/devices/device-stream.browser.ts!",
          "src/features/browser/preview-stream.browser.ts!",
@@ -458,7 +466,7 @@ index 421f1b2a549dcee73519a7344472d8213db50c35..c0db0fa61de0ba5e021543c9cfb62fb4
        ],
        // Fonts are configured as asset paths; Expo autolinks the native packages.
        "ignoreDependencies": [
-@@ -161,6 +202,19 @@
+@@ -161,6 +208,19 @@
        // These workspace packages are private to this monorepo.
        "includeEntryExports": true,
      },
