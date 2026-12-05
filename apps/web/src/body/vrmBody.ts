@@ -192,10 +192,12 @@ const TIERS = [
   // a desktop-class device draws her moves at 60: at 30 a moving body judders on a 60 Hz screen; at rest nothing draws
   { ratio: 1.5, share: 0.75, aa: true, fps: 60 },
 ] as const;
-const pixelRatioOf = (tier: number) => {
-  const screen = window.devicePixelRatio || 1;
-  return Math.min(screen, Math.max(TIERS[tier]!.ratio, screen * TIERS[tier]!.share));
-};
+/**
+ * The pixel ratio for a tier, at a zoom: zoomed in, she is drawn finer, up to the screen's own (a pinch on a phone showed
+ * her blocky, 5 Dec), so the pixels she fills on screen stay about as many as unzoomed.
+ */
+export const pixelRatioOf = (tier: number, zoom = 1, screen = window.devicePixelRatio || 1) =>
+  Math.min(screen, Math.max(TIERS[tier]!.ratio, screen * Math.min(1, TIERS[tier]!.share * zoom)));
 /** A frame slower than this on average (ms of our own work) steps the tier down. */
 const SLOW_FRAME_MS = 14;
 /** How long after a model, outfit or form starts loading or appears its frames don't count toward the tier. */
@@ -834,6 +836,11 @@ export function mountBody(
     readonly framing?: "bust" | "body" | "half";
     /** Holds one shot of where she stands while she changes form or stands as another (a phone); a desk window sizes itself. */
     readonly formShot?: boolean;
+    /**
+     * A touch screen's own camera hands (a phone): a finger off her turns round her and pans, a pinch zooms where the
+     * fingers are, two fingers twist round her, a double tap zooms in and back. Fingers on her stay touch.
+     */
+    readonly cameraGestures?: boolean;
     /** Each time she comes to rest after moving: what her body is doing now (proprioception), for the layer to keep. */
     readonly onSettle?: (state: BodyState) => void;
     /**
@@ -948,6 +955,8 @@ export function mountBody(
     readonly key: string;
     readonly player: FormMorph;
     readonly hands: CartoonHandsMode;
+    /** Its skin's plain colour, which the form it changes into wears while the skin hugs it. */
+    readonly plain: THREE.Color;
     done: (() => void) | null;
     /** Standing as her cartoon: her body is hidden, so nothing of hers needs a frame. */
     cartoon: boolean;
@@ -1765,6 +1774,11 @@ export function mountBody(
   let camYaw = 0;
   let camPitch = 0;
   let cameraHeld = false;
+  // his own zoom over the framing (cameraGestures): 1 is the framing's shot; `camLift` moves the aim up or down her (m)
+  let zoom = 1;
+  let camLift = 0;
+  // the zoom her pixels are drawn for (resize), set when a gesture ends rather than on every move
+  let drawnZoom = 1;
   let speechReach: number = MOUTH_REACH.speech;
   let touchAs: string | null = null;
   // owner extensions: a playing clip, extra touch regions, and model expressions standing in for states and faces
@@ -1814,7 +1828,7 @@ export function mountBody(
     if (shared !== undefined) return invalidate();
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
-    renderer.setPixelRatio(pixelRatioOf(tier));
+    renderer.setPixelRatio(pixelRatioOf(tier, drawnZoom));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -2423,19 +2437,109 @@ export function mountBody(
   };
 
   // where the camera aims and how far back it stands; eased so a posture change glides rather than cuts
-  let camAim = { x: 0, y: 0, dist: 0 };
-  // while she changes form or stands as her cartoon or animal: one still shot of where she stands, all of her height and
-  // a cartoon's width, so no part of the change leaves the screen and the camera never chases her shrinking body
-  let formView: { x: number; y: number; dist: number } | null = null;
-  const formAim = () => {
-    const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const top = headY + 0.3;
-    const bottom = top - (top + 0.1) / (1 - insetBottom);
-    return {
-      x: worldOf("hips")?.x ?? 0,
-      y: (top + bottom) / 2,
-      dist: Math.max((top - bottom) / 2 / v, 0.5 / (v * camera.aspect)) + 0.3,
-    };
+  let camAim: { x: number; y: number; z?: number; dist: number } = { x: 0, y: 0, dist: 0 };
+  // while she changes form or stands as her cartoon or animal: what the one still shot keeps whole (every form the change
+  // passes through), so no part of it leaves the screen, whatever the panel covers, and the camera never chases her
+  let formBox: THREE.Box3 | null = null;
+  /** Her animal (`shift`, or her cartoon's change straight into it), loaded once per model and animal. */
+  type AnimalSpec = {
+    readonly url: string;
+    readonly height: number;
+    readonly clip?: string;
+    readonly wings?: boolean;
+    /** Meshes it carries but does not show (a lower level of detail drawn over the first). */
+    readonly hide?: ReadonlyArray<string>;
+  };
+  const loadBeast = async (
+    her: VRM,
+    opts: { readonly base: FormFiles; readonly spec: CartoonSpec; readonly animal: AnimalSpec },
+  ): Promise<boolean> => {
+    if (beast === null || beast.of !== her || beast.url !== opts.animal.url) {
+      const [skin, gltf] = await Promise.all([
+        loadCartoonSkin(opts.base, opts.spec, "none"),
+        loader.loadAsync(opts.animal.url),
+      ]);
+      if (vrm !== her) return false;
+      beast?.swap.dispose();
+      beast?.root.removeFromParent();
+      const obj = gltf.scene;
+      obj.traverse((o) => void (o.frustumCulled = false));
+      const meshes: THREE.Mesh[] = [];
+      obj.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh)));
+      for (const m of meshes.filter((m) => opts.animal.hide?.some((h) => m.name.includes(h))))
+        m.removeFromParent();
+      const birdMesh = opts.animal.wings
+        ? meshes.find((m) => (m.geometry.morphAttributes["position"]?.length ?? 0) > 0)
+        : undefined;
+      const wings = birdMesh ? makeWingRig(birdMesh) : null;
+      if (wings) {
+        wings.pose(OWL.READY, 0, 0);
+        obj.rotation.x = -OWL.perch;
+      }
+      const fit = new THREE.Group();
+      fit.add(obj);
+      const place = new THREE.Group();
+      place.add(fit);
+      let box = new THREE.Box3().setFromObject(fit, true);
+      fit.scale.setScalar(opts.animal.height / (box.max.y - box.min.y || 1));
+      place.updateMatrixWorld(true);
+      box = new THREE.Box3().setFromObject(fit, true);
+      fit.position.y -= box.min.y;
+      // it stands where she stands, turned three-quarters so its shape reads (head-on, a fox is a thin column)
+      place.rotation.y = her.scene.rotation.y - baseYaw + ANIMAL_TURN;
+      place.visible = false;
+      root.add(place);
+      place.updateMatrixWorld(true);
+      const clip = gltf.animations.find((c) => c.name === opts.animal.clip) ?? null;
+      const mixer = clip && !wings ? new THREE.AnimationMixer(obj) : null;
+      if (mixer && clip) mixer.clipAction(clip).play();
+      mixer?.setTime(0);
+      warm();
+      beast = {
+        of: her,
+        url: opts.animal.url,
+        root: place,
+        mixer,
+        wings,
+        swap: createFormSwap(
+          root,
+          skin,
+          { form: prepareBody(her.scene, skin.plain), root: her.scene },
+          { form: prepareBody(place, skin.plain), root: place },
+        ),
+        done: null,
+        on: false,
+        life: null,
+      };
+    }
+    return vrm === her;
+  };
+  /** All of her body where she stands: her joints, her crown above her head, a little room round them. */
+  const herBox = () => {
+    const box = new THREE.Box3();
+    for (const b of BODY_JOINTS) {
+      const p = worldOf(b);
+      if (p) box.expandByPoint(p);
+    }
+    const head = worldOf("head");
+    if (head) box.expandByPoint(new THREE.Vector3(head.x, head.y + crown, head.z));
+    return box.isEmpty() ? box : box.expandByScalar(0.08 * headY);
+  };
+  /** Her animal where it stands, with the height an owl's flight takes it to. */
+  const animalBox = (b: NonNullable<typeof beast>) => {
+    const box = new THREE.Box3().setFromObject(b.root, true);
+    if (b.wings) box.max.y += OWL.height;
+    return box;
+  };
+  /** Her cartoon at rest where it will stand (`loaf`), from its skin's own bounds, with room for its floating hands. */
+  const cartoonBox = (spec: CartoonSpec, loaf: THREE.Matrix4) =>
+    new THREE.Box3(new THREE.Vector3(...spec.min), new THREE.Vector3(...spec.max))
+      .applyMatrix4(loaf)
+      .expandByScalar(0.06);
+  /** Holds the shot on these forms (null lets her framing back); `now` puts the camera there at once. */
+  const holdShot = (box: THREE.Box3 | null, now = false) => {
+    formBox = box;
+    if (box !== null && now) camAim = fillAim(box);
   };
   /** A still shot that fills the view with what stands there (her cartoon or animal, as small as a cat), above the panel. */
   const fillAim = (box: THREE.Box3) => {
@@ -2447,14 +2551,16 @@ export function mountBody(
     return {
       x: (box.min.x + box.max.x) / 2,
       y: (top + bottom) / 2,
+      // aimed at its middle in depth too: an animal turned three-quarters sat off to one side of a turned camera
+      z: (box.min.z + box.max.z) / 2,
       dist:
         Math.max((top - bottom) / 2 / v, half / (v * camera.aspect)) + (box.max.z - box.min.z) / 2,
     };
   };
   const placeCamera = (f: number) => {
     if (cameraHeld || (shared !== undefined && !shared.stage.leads(shared.id))) return false;
-    let want: { x: number; y: number; dist: number };
-    if (formView !== null && shared === undefined) want = formView;
+    let want: { x: number; y: number; z?: number; dist: number };
+    if (formBox !== null && shared === undefined) want = fillAim(formBox);
     else if (framing === "body" || shared !== undefined) {
       // all of her (all of them on a shared stage), whatever the posture: fit the joints (plus head room) into view
       const pts =
@@ -2496,23 +2602,31 @@ export function mountBody(
     } else want = { x: 0, y: (worldOf("head")?.y ?? headY) - 0.08, dist: 1.4 };
     // a dead band, so her breath never nudges the camera
     const far =
-      Math.abs(want.x - camAim.x) + Math.abs(want.y - camAim.y) + Math.abs(want.dist - camAim.dist);
+      Math.abs(want.x - camAim.x) +
+      Math.abs(want.y - camAim.y) +
+      Math.abs((want.z ?? 0) - (camAim.z ?? 0)) +
+      Math.abs(want.dist - camAim.dist);
     if (camAim.dist === 0) camAim = want;
     else if (far > 0.02) {
       camAim = {
         x: camAim.x + (want.x - camAim.x) * f,
         y: camAim.y + (want.y - camAim.y) * f,
+        z: (camAim.z ?? 0) + ((want.z ?? 0) - (camAim.z ?? 0)) * f,
         dist: camAim.dist + (want.dist - camAim.dist) * f,
       };
     }
-    const lift = framing === "body" ? 0.02 * headY : 0.08;
+    const rise = framing === "body" ? 0.02 * headY : 0.08;
+    // his zoom and camLift go straight on the eased shot, so a pinch follows his fingers and never fights the framing
+    const dist = camAim.dist / zoom;
+    const aimY = camAim.y + camLift;
+    const aimZ = camAim.z ?? 0;
     camera.position.set(
-      camAim.x + Math.sin(camYaw) * Math.cos(camPitch) * camAim.dist,
-      camAim.y + lift + Math.sin(camPitch) * camAim.dist,
-      Math.cos(camYaw) * Math.cos(camPitch) * camAim.dist,
+      camAim.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
+      aimY + rise + Math.sin(camPitch) * dist,
+      aimZ + Math.cos(camYaw) * Math.cos(camPitch) * dist,
     );
     // the camera stays where he is: when she walks over she comes closer to him
-    camera.lookAt(camAim.x, camAim.y, 0);
+    camera.lookAt(camAim.x, aimY, aimZ);
     return far > 0.02;
   };
 
@@ -3117,6 +3231,8 @@ export function mountBody(
     beast?.swap.dispose();
     beast?.root.removeFromParent();
     beast = null;
+    // a new model stands in her own body: no shot of another form holds the camera
+    formBox = null;
     vrm = next;
     overlays?.dispose();
     style = styleOf(next);
@@ -4419,6 +4535,169 @@ export function mountBody(
   canvas.addEventListener("pointercancel", onUp);
   canvas.addEventListener("pointerleave", offHer);
 
+  // his camera hands (cameraGestures): every finger on the canvas, and what they are doing to the view
+  const camPts = new Map<number, { x: number; y: number }>();
+  let camMove: {
+    /** "turn": one finger off her; "pinch": two fingers (zoom, pan and twist), once they have moved. */
+    kind: "turn" | "pinch" | "wait";
+    spread0: number;
+    angle0: number;
+    zoom0: number;
+    yaw0: number;
+    /** The height on her (m) under the fingers' midpoint when the pinch began: it stays under them. */
+    anchor: number;
+    mid0: { x: number; y: number };
+  } | null = null;
+  let lastTap = 0;
+  const ZOOM_MAX = 4;
+  const halfView = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camAim.dist;
+  // the aim may move no further than her own height allows at this zoom (none at all unzoomed)
+  const clampLift = (want: number) => {
+    const reach = (headY * 0.6 + 0.2) * (1 - 1 / zoom);
+    return Math.max(-reach, Math.min(reach, want));
+  };
+  /** Canvas y (px) to the share of the view's half height from its centre (+1 top, -1 bottom). */
+  const ndcY = (y: number) => {
+    const r = canvas.getBoundingClientRect();
+    return -(((y - r.top) / (r.height || 1)) * 2 - 1);
+  };
+  const setZoom = (next: number, keepY: number | null, at: number) => {
+    zoom = Math.max(1, Math.min(ZOOM_MAX, next));
+    // the height on her under the fingers stays under them as the view grows or shrinks
+    camLift =
+      keepY === null
+        ? clampLift(camLift)
+        : clampLift(keepY - camAim.y - ndcY(at) * (halfView() / zoom));
+    lastMove = performance.now();
+    invalidate();
+  };
+  /** Draws her at the pixel ratio her zoom needs, once his fingers have settled it. */
+  const settleZoom = () => {
+    const want = zoom > 1.15 ? zoom : 1;
+    if (Math.abs(want - drawnZoom) < 0.1) return;
+    drawnZoom = want;
+    resize();
+  };
+  /** Back to her own shot: a change of form shows all of it. */
+  const unzoom = () => {
+    zoom = 1;
+    camLift = 0;
+    settleZoom();
+    invalidate();
+  };
+  /** His fingers have become a camera move: what they began on her is not a touch any more. */
+  const letHerGo = () => {
+    if (holdTimer !== null) clearTimeout(holdTimer);
+    holdTimer = null;
+    if (grip !== null) endGrab();
+    press = null;
+    pointers.clear();
+    offHer();
+  };
+  const spreadAngle = () => {
+    const [a, b] = [...camPts.values()];
+    return a && b
+      ? {
+          spread: Math.hypot(a.x - b.x, a.y - b.y),
+          angle: Math.atan2(b.y - a.y, b.x - a.x),
+          mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        }
+      : null;
+  };
+  const camDown = (e: PointerEvent) => {
+    camPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const two = spreadAngle();
+    if (camPts.size === 2 && two !== null) {
+      camMove = {
+        kind: "wait",
+        spread0: two.spread || 1,
+        angle0: two.angle,
+        zoom0: zoom,
+        yaw0: camYaw,
+        anchor: camAim.y + camLift + ndcY(two.mid.y) * (halfView() / zoom),
+        mid0: two.mid,
+      };
+      return;
+    }
+    if (camPts.size !== 1) return;
+    const now = performance.now();
+    // a double tap anywhere zooms in where it lands, and a second one back out (as a photo does)
+    if (now - lastTap < 300) {
+      lastTap = 0;
+      const y = e.clientY;
+      const keep = camAim.y + camLift + ndcY(y) * (halfView() / zoom);
+      setZoom(zoom > 1.15 ? 1 : 2.4, zoom > 1.15 ? null : keep, y);
+      if (zoom === 1) camLift = 0;
+      settleZoom();
+      letHerGo();
+      return;
+    }
+    lastTap = now;
+    // a finger off her turns round her (and pans her when zoomed); one on her is his touch
+    if (press === null) {
+      canvas.setPointerCapture?.(e.pointerId);
+      camMove = {
+        kind: "turn",
+        spread0: 1,
+        angle0: 0,
+        zoom0: zoom,
+        yaw0: camYaw,
+        anchor: 0,
+        mid0: { x: e.clientX, y: e.clientY },
+      };
+    }
+  };
+  const camMoveTo = (e: PointerEvent) => {
+    const p = camPts.get(e.pointerId);
+    if (p === undefined || camMove === null) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (Math.abs(dx) + Math.abs(dy) > 4) lastTap = 0;
+    if (camMove.kind === "turn" && camPts.size === 1) {
+      camYaw = Math.max(-1.6, Math.min(1.6, camYaw - dx * 0.008));
+      const h = canvas.getBoundingClientRect().height || 1;
+      camLift = clampLift(camLift + (dy / h) * 2 * (halfView() / zoom));
+      lastMove = performance.now();
+      return invalidate();
+    }
+    const two = spreadAngle();
+    if (two === null) return;
+    const m = camMove;
+    if (
+      m.kind === "wait" &&
+      Math.abs(two.spread - m.spread0) < 10 &&
+      Math.hypot(two.mid.x - m.mid0.x, two.mid.y - m.mid0.y) < 10 &&
+      Math.abs(two.angle - m.angle0) < 0.12
+    )
+      return;
+    if (m.kind === "wait") letHerGo();
+    m.kind = "pinch";
+    // a twist of two fingers turns round her, as a map turns
+    camYaw = Math.max(-1.6, Math.min(1.6, m.yaw0 - (two.angle - m.angle0)));
+    setZoom(m.zoom0 * (two.spread / m.spread0), m.anchor, two.mid.y);
+  };
+  const camUp = (e: PointerEvent) => {
+    camPts.delete(e.pointerId);
+    if (camPts.size === 0 || camMove?.kind === "pinch") {
+      if (camMove?.kind === "pinch" || camMove?.kind === "turn") settleZoom();
+      camMove = null;
+      // eased back to her own shot when he lets go close to it
+      if (zoom < 1.1) {
+        zoom = 1;
+        camLift = 0;
+        invalidate();
+      }
+    }
+  };
+  if (options.cameraGestures === true) {
+    canvas.addEventListener("pointerdown", camDown);
+    canvas.addEventListener("pointermove", camMoveTo);
+    canvas.addEventListener("pointerup", camUp);
+    canvas.addEventListener("pointercancel", camUp);
+  }
+
   const onVisibility = () => {
     onScreen = document.visibilityState === "visible";
     if (onScreen) invalidate();
@@ -4786,10 +5065,14 @@ export function mountBody(
         readonly spec: CartoonSpec;
         readonly hands?: CartoonHandsMode;
         readonly instant?: boolean;
+        /** The cartoon changes straight into this animal ("in") or out of it ("out"), not her body. */
+        readonly animal?: AnimalSpec;
       },
     ): Promise<void> => {
       const her = vrm;
       if (her === null) return;
+      const animal = cartoon.animal;
+      if (animal !== undefined && !(await loadBeast(her, { ...cartoon, animal }))) return;
       const hands = cartoon.hands ?? "floating";
       const key = skinKey(cartoon.base, cartoon.spec, hands);
       if (morph === null || morph.of !== her || morph.key !== key) {
@@ -4804,6 +5087,7 @@ export function mountBody(
           key,
           hands,
           player: createFormMorph(root, skin, prepareBody(her.scene, skin.plain), her.scene),
+          plain: skin.plain,
           done: null,
           cartoon: false,
         };
@@ -4811,25 +5095,44 @@ export function mountBody(
       const m = morph;
       m.done?.();
       m.cartoon = false;
+      // the form the cartoon changes with: her animal straight from or to it, else her body
+      const b = animal === undefined ? null : beast;
+      const partner = b?.root ?? her.scene;
+      m.player.onto(prepareBody(partner, m.plain), partner);
+      if (b !== null) {
+        b.done?.();
+        b.done = null;
+        b.life = null;
+        b.on = false;
+      }
       // the cartoon stands where she stands, facing the way she faces (less the VRM 0 half turn in baseYaw)
       root.updateMatrixWorld(true);
       const loaf = root.matrixWorld
         .clone()
         .multiply(new THREE.Matrix4().makeRotationY(her.scene.rotation.y - baseYaw));
-      if (options.formShot === true) formView ??= formAim();
+      // the shot holds the form she leaves and the one she takes, whole, from the change's first frame to its last
+      const toon = cartoonBox(cartoon.spec, loaf);
+      const other = b !== null ? animalBox(b) : herBox();
       // landing at once (the first form a page stands in): the camera is there at once too
-      if (formView !== null && cartoon.instant === true) camAim = formView;
+      if (options.formShot === true) {
+        unzoom();
+        holdShot(toon.clone().union(other), cartoon.instant === true);
+      }
       m.player.start(dir, look, loaf, cartoon.instant === true);
       await new Promise<void>((done) => {
         m.done = () => {
           m.cartoon = dir === "out";
           // landed as her cartoon: the camera fills the view with it as with her animal (it stood a third as wide)
-          if (m.cartoon && options.formShot === true) {
-            formView = fillAim(m.player.bounds());
-            if (cartoon.instant === true) camAim = formView;
+          if (m.cartoon && options.formShot === true)
+            holdShot(m.player.bounds(), cartoon.instant === true);
+          // arrived as her animal: it settles (its clip, or the owl's flight) and the camera fills the view with it
+          if (dir === "in" && b !== null) {
+            b.on = true;
+            b.life = { start: performance.now(), until: b.wings ? 5 : b.mixer ? 3 : 0 };
+            if (options.formShot === true) holdShot(animalBox(b), cartoon.instant === true);
           }
           // back in her body: the camera eases back to her own framing
-          if (dir === "in" && beast?.on !== true) formView = null;
+          if (dir === "in" && b === null && beast?.on !== true) holdShot(null);
           lastMove = performance.now();
           done();
         };
@@ -4848,81 +5151,19 @@ export function mountBody(
       opts: {
         readonly base: FormFiles;
         readonly spec: CartoonSpec;
-        readonly animal: {
-          readonly url: string;
-          readonly height: number;
-          readonly clip?: string;
-          readonly wings?: boolean;
-          /** Meshes it carries but does not show (a lower level of detail drawn over the first). */
-          readonly hide?: ReadonlyArray<string>;
-        };
+        readonly animal: AnimalSpec;
       },
     ): Promise<void> => {
       const her = vrm;
-      if (her === null) return;
-      if (beast === null || beast.of !== her || beast.url !== opts.animal.url) {
-        const [skin, gltf] = await Promise.all([
-          loadCartoonSkin(opts.base, opts.spec, "none"),
-          loader.loadAsync(opts.animal.url),
-        ]);
-        if (vrm !== her) return;
-        beast?.swap.dispose();
-        beast?.root.removeFromParent();
-        const obj = gltf.scene;
-        obj.traverse((o) => void (o.frustumCulled = false));
-        const meshes: THREE.Mesh[] = [];
-        obj.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh)));
-        for (const m of meshes.filter((m) => opts.animal.hide?.some((h) => m.name.includes(h))))
-          m.removeFromParent();
-        const birdMesh = opts.animal.wings
-          ? meshes.find((m) => (m.geometry.morphAttributes["position"]?.length ?? 0) > 0)
-          : undefined;
-        const wings = birdMesh ? makeWingRig(birdMesh) : null;
-        if (wings) {
-          wings.pose(OWL.READY, 0, 0);
-          obj.rotation.x = -OWL.perch;
-        }
-        const fit = new THREE.Group();
-        fit.add(obj);
-        const place = new THREE.Group();
-        place.add(fit);
-        let box = new THREE.Box3().setFromObject(fit, true);
-        fit.scale.setScalar(opts.animal.height / (box.max.y - box.min.y || 1));
-        place.updateMatrixWorld(true);
-        box = new THREE.Box3().setFromObject(fit, true);
-        fit.position.y -= box.min.y;
-        // it stands where she stands, turned three-quarters so its shape reads (head-on, a fox is a thin column)
-        place.rotation.y = her.scene.rotation.y - baseYaw + ANIMAL_TURN;
-        place.visible = false;
-        root.add(place);
-        place.updateMatrixWorld(true);
-        const clip = gltf.animations.find((c) => c.name === opts.animal.clip) ?? null;
-        const mixer = clip && !wings ? new THREE.AnimationMixer(obj) : null;
-        if (mixer && clip) mixer.clipAction(clip).play();
-        mixer?.setTime(0);
-        warm();
-        beast = {
-          of: her,
-          url: opts.animal.url,
-          root: place,
-          mixer,
-          wings,
-          swap: createFormSwap(
-            root,
-            skin,
-            { form: prepareBody(her.scene, skin.plain), root: her.scene },
-            { form: prepareBody(place, skin.plain), root: place },
-          ),
-          done: null,
-          on: false,
-          life: null,
-        };
-      }
+      if (her === null || !(await loadBeast(her, opts)) || beast === null) return;
       const b = beast;
       b.done?.();
       b.life = null;
       b.on = false;
-      if (options.formShot === true) formView ??= formAim();
+      if (options.formShot === true) {
+        unzoom();
+        holdShot(herBox().union(animalBox(b)));
+      }
       b.swap.start(to === "animal" ? "second" : "first", look);
       await new Promise<void>((done) => {
         b.done = () => {
@@ -4930,10 +5171,9 @@ export function mountBody(
           // arrived: the owl flies a few beats and lands, another animal plays its clip a while, then both hold still
           if (b.on) b.life = { start: performance.now(), until: b.wings ? 5 : b.mixer ? 3 : 0 };
           // arrived: the camera eases in until the animal fills the view, however small it is (a cat was a speck)
-          if (b.on && options.formShot === true)
-            formView = fillAim(new THREE.Box3().setFromObject(b.root, true));
+          if (b.on && options.formShot === true) holdShot(animalBox(b));
           // back in her body: the camera eases back to her own framing
-          if (!b.on && morph?.cartoon !== true) formView = null;
+          if (!b.on && morph?.cartoon !== true) holdShot(null);
           lastMove = performance.now();
           done();
         };
@@ -4954,6 +5194,10 @@ export function mountBody(
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("pointerleave", offHer);
+      canvas.removeEventListener("pointerdown", camDown);
+      canvas.removeEventListener("pointermove", camMoveTo);
+      canvas.removeEventListener("pointerup", camUp);
+      canvas.removeEventListener("pointercancel", camUp);
       offHer();
       if (holdTimer !== null) clearTimeout(holdTimer);
       for (const t of seqTimers) clearTimeout(t);

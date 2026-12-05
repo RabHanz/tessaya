@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   addFrames,
   batteryDrain,
+  startTierFor,
   startStretch,
   STRETCH_MS,
   stretchSummary,
@@ -37,5 +38,13 @@ describe("the Talk tab's cost", () => {
     expect(batteryDrain(at(0.8, 0, true), at(0.82, 10))).toBeNull();
     expect(batteryDrain(at(-1, 0), at(0.7, 10))).toBeNull();
     expect(batteryDrain(null, at(0.7, 10))).toBeNull();
+  });
+
+  it("starts a recent phone at the top tier and an old or small one lower", () => {
+    // iPhone 13: 4 GB, 2021
+    expect(startTierFor(3.9e9, 2021)).toBe(2);
+    expect(startTierFor(3e9, 2017)).toBe(1);
+    expect(startTierFor(2e9, 2016)).toBe(0);
+    expect(startTierFor(null, null)).toBe(1);
   });
 });

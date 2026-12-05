@@ -115,17 +115,13 @@ describe("formMorph clock", () => {
 });
 
 describe("form route", () => {
-  it("changes between any two forms through her body, and not at all to the same one", () => {
-    expect(formSteps("cartoon", "animal")).toEqual([
-      { kind: "morph", dir: "in" },
-      { kind: "shift", to: "animal" },
-    ]);
-    expect(formSteps("animal", "cartoon")).toEqual([
-      { kind: "shift", to: "body" },
-      { kind: "morph", dir: "out" },
-    ]);
+  it("changes straight from any form to any other in one change, and not at all to the same one", () => {
+    expect(formSteps("cartoon", "animal")).toEqual([{ kind: "morph", dir: "in", with: "animal" }]);
+    expect(formSteps("animal", "cartoon")).toEqual([{ kind: "morph", dir: "out", with: "animal" }]);
     expect(formSteps("human", "animal")).toEqual([{ kind: "shift", to: "animal" }]);
+    expect(formSteps("animal", "human")).toEqual([{ kind: "shift", to: "body" }]);
     expect(formSteps("cartoon", "human")).toEqual([{ kind: "morph", dir: "in" }]);
+    expect(formSteps("human", "cartoon")).toEqual([{ kind: "morph", dir: "out" }]);
     expect(formSteps("animal", "animal")).toEqual([]);
   });
 

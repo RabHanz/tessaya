@@ -84,3 +84,9 @@ export const talkRows = (lines: ReadonlyArray<TalkLine>, now: number): ReadonlyA
   });
   return rows;
 };
+
+/** The latest exchange: his last words and what she said after them (her last line alone when he has said none). */
+export const lastExchange = (lines: ReadonlyArray<TalkLine>): ReadonlyArray<TalkLine> => {
+  const his = lines.findLastIndex((l) => l.role === "them");
+  return lines.slice(his === -1 ? Math.max(0, lines.length - 1) : his);
+};
