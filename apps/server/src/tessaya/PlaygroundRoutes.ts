@@ -4,6 +4,7 @@
  */
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as Clock from "effect/Clock";
@@ -63,11 +64,13 @@ let runCount = 0;
 const ratingsFile = (userdata: string) =>
   NodePath.join(userdata, "tessaya", "body-playground-ratings.json");
 
-// Each persona's public, modest body, kept by whoever runs this server (not shipped: the files' licences are private-use).
-const bodiesDir = (userdata: string) => NodePath.join(userdata, "tessaya", "bodies");
+// Each persona's public, modest body, kept by whoever runs this server outside its data (not shipped: the files'
+// licences are private-use); TESSAYA_BODIES_DIR moves it.
+const bodiesDir = () =>
+  process.env.TESSAYA_BODIES_DIR?.trim() || NodePath.join(NodeOS.homedir(), ".tessaya", "bodies");
 const PERSONA_ID = /^[a-z0-9-]{1,40}$/;
-const publicBodies = (userdata: string) => {
-  const dir = bodiesDir(userdata);
+const publicBodies = () => {
+  const dir = bodiesDir();
   const files = (() => {
     try {
       return NodeFS.readdirSync(dir)
@@ -138,10 +141,7 @@ export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
       const own = all.flatMap((l) => l.playgroundModels?.(who.member) ?? []);
       const taken = new Set(own.map((m) => m.id));
       return {
-        models: [...own, ...publicBodies(who.userdata).filter((m) => !taken.has(m.id))].slice(
-          0,
-          12,
-        ),
+        models: [...own, ...publicBodies().filter((m) => !taken.has(m.id))].slice(0, 12),
       };
     }
     // "Agent drives her": a model he picked, spending his key or plan, so his own sessions only.
@@ -255,7 +255,7 @@ export const playgroundRoutes = Effect.fn("PlaygroundRoutes.mount")(function* (
       const request = yield* HttpServerRequest.HttpServerRequest;
       if ((yield* whoOf) === null) return json({ message: "Not paired." }, 401);
       const persona = new URL(request.url, "http://local").pathname.split("/").pop() ?? "";
-      const file = NodePath.join(bodiesDir(userdata), `${persona}.glb`);
+      const file = NodePath.join(bodiesDir(), `${persona}.glb`);
       if (!PERSONA_ID.test(persona) || !NodeFS.existsSync(file))
         return json({ message: "Not here." }, 404);
       return HttpServerResponse.uint8Array(NodeFS.readFileSync(file), {

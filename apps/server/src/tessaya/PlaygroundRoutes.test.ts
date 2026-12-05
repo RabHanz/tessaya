@@ -12,6 +12,7 @@ import { playgroundCall } from "./PlaygroundRoutes.ts";
 const userdata = () => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "playground-"));
   NodeFS.mkdirSync(NodePath.join(dir, "tessaya", "bodies"), { recursive: true });
+  process.env.TESSAYA_BODIES_DIR = NodePath.join(dir, "tessaya", "bodies");
   for (const f of ["tessaya.glb", "alfred.glb", "notes.txt"])
     NodeFS.writeFileSync(NodePath.join(dir, "tessaya", "bodies", f), "glb");
   return dir;
