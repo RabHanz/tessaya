@@ -30,10 +30,11 @@ setInterval(() => {
 const canvas = document.createElement("canvas");
 canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;touch-action:none";
 document.body.append(canvas);
-// a phone frames her from mid-thigh up, face in the upper third, turned a little: her face reads on a small screen
+// a phone shows all of her, head to feet, turned a little (a closer frame cut her at the waist and knees); a double
+// tap or pinch brings her close
 // his finger on her is felt by her one nervous system: the app sends it on (TessayaVoiceLibrary `touch`)
 const body = mountBody(canvas, {
-  framing: "half",
+  framing: "body",
   formShot: true,
   onTouch: (_bone, zone, t) =>
     tell({
@@ -55,7 +56,7 @@ const body = mountBody(canvas, {
   },
 });
 body.orbit(0.35);
-let whole = false;
+let whole = true;
 const toggle = () => {
   whole = !whole;
   body.frame(whole ? "body" : "half");
