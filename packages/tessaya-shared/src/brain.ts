@@ -169,6 +169,11 @@ export const clockLine = (
   style: ClockStyle = "12h",
 ): string => {
   const zone = timeZone === undefined ? {} : { timeZone };
+  // 5 Dec gate: at 04:25 "wake me at 8:45 tomorrow morning" was set for the day after; before dawn people mean the coming morning.
+  const smallHours =
+    hourIn(now, timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone) < 5
+      ? `; it is the small hours, so "tomorrow" or "tomorrow morning" means this coming ${new Intl.DateTimeFormat("en-GB", { weekday: "long", ...zone }).format(now)} morning, today's date`
+      : "";
   return `(his clock, for your reference: ${new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -179,7 +184,7 @@ export const clockLine = (
     timeZoneName: "short",
     hourCycle: style === "12h" ? "h12" : "h23",
     ...zone,
-  }).format(now)}; said as ${spokenTime(now, timeZone, style)}, in just those words)`;
+  }).format(now)}; said as ${spokenTime(now, timeZone, style)}, in just those words${smallHours})`;
 };
 
 /**
