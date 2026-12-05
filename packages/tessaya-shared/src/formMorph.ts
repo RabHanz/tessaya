@@ -219,18 +219,18 @@ export function formSteps(from: DrawnForm, to: DrawnForm): ReadonlyArray<FormSte
 }
 
 /**
- * Each persona's cartoon and animal (Library film-shapeshift-morph-live), by persona id; the lead's for anyone else.
+ * Each persona's cartoon and animal (Library film-shapeshift-morph-live), by the persona's own `character` (its pack
+ * file, TessayaPersona.character); none for a character with no forms yet, never another persona's.
  * Every renderer reads this one list; which of their files ship with the public renderer is apps/web/src/body/forms.ts.
  */
 export const PERSONA_FORMS: Readonly<
   Record<string, { readonly cartoon: string; readonly animal: string }>
 > = {
-  tessaya: { cartoon: "tessaya", animal: "fox" },
   selvedge: { cartoon: "tessaya", animal: "fox" },
-  freya: { cartoon: "felt", animal: "cat" },
-  alfred: { cartoon: "tweed", animal: "dog" },
-  sebastian: { cartoon: "spool", animal: "owl" },
-  onyx: { cartoon: "pebble", animal: "wolf" },
+  felt: { cartoon: "felt", animal: "cat" },
+  tweed: { cartoon: "tweed", animal: "dog" },
+  spool: { cartoon: "spool", animal: "owl" },
+  shuttle: { cartoon: "pebble", animal: "wolf" },
 };
-export const formsOf = (persona: string | null | undefined) =>
-  PERSONA_FORMS[persona ?? ""] ?? PERSONA_FORMS["tessaya"]!;
+export const formsOf = (character: string | null | undefined) =>
+  PERSONA_FORMS[character ?? ""] ?? null;

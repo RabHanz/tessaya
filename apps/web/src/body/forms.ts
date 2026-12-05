@@ -48,10 +48,13 @@ const ANIMALS: Readonly<
   fox: { url: FOX_URL, height: 0.62, clip: "Survey" },
 };
 
-/** The persona's own cartoon and animal where their files ship here; null for one that does not (yet). */
-const shippedForms = (persona: string | null) => {
-  const f = formsOf(persona);
-  return { cartoon: CARTOONS[f.cartoon] ?? null, animal: ANIMALS[f.animal] ?? null };
+/** The persona's own cartoon and animal (by its `character`) where their files ship here; null for one that does not (yet). */
+const shippedForms = (character: string | null) => {
+  const f = formsOf(character);
+  return {
+    cartoon: f === null ? null : (CARTOONS[f.cartoon] ?? null),
+    animal: f === null ? null : (ANIMALS[f.animal] ?? null),
+  };
 };
 
 /**
@@ -60,13 +63,13 @@ const shippedForms = (persona: string | null) => {
  */
 export async function changeForm(
   body: Body,
-  persona: string | null,
+  character: string | null,
   from: DrawnForm,
   to: DrawnForm,
   look: MorphLook = "original",
   instant = false,
 ): Promise<DrawnForm> {
-  const { cartoon, animal } = shippedForms(persona);
+  const { cartoon, animal } = shippedForms(character);
   const steps = formSteps(from, to);
   if (steps.some((s) => (s.kind === "morph" ? cartoon === null : animal === null))) return from;
   // an animal's change wears her cartoon's skin plain, so any cartoon here serves when hers is not

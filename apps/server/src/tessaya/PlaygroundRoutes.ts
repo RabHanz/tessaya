@@ -64,8 +64,8 @@ let runCount = 0;
 const ratingsFile = (userdata: string) =>
   NodePath.join(userdata, "tessaya", "body-playground-ratings.json");
 
-// Each persona's public, modest body, kept by whoever runs this server outside its data (not shipped: the files'
-// licences are private-use); TESSAYA_BODIES_DIR moves it.
+// Each character's public, modest body (a persona's `character:` names its body), kept by whoever runs this server
+// outside its data (not shipped: the files' licences are private-use); TESSAYA_BODIES_DIR moves it.
 const bodiesDir = () =>
   process.env.TESSAYA_BODIES_DIR?.trim() || NodePath.join(NodeOS.homedir(), ".tessaya", "bodies");
 const PERSONA_ID = /^[a-z0-9-]{1,40}$/;
@@ -87,7 +87,7 @@ const publicBodies = () => {
     const at = Math.trunc(NodeFS.statSync(NodePath.join(dir, f)).mtimeMs);
     return [
       {
-        id: `her:${persona}`,
+        id: `body:${persona}`,
         name: persona,
         url: `/tessaya/playground/body/${persona}?v=${at}`,
         from: "public",
@@ -137,12 +137,9 @@ export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
     case "hello": {
       const layers = yield* Effect.serviceOption(PersonaLayers);
       const all = layers._tag === "Some" ? layers.value.all : [];
-      // his own models in his layer's order, then each persona's public body this server keeps (the layer's look wins)
+      // his own models in his layer's order, then each character's public body this server keeps
       const own = all.flatMap((l) => l.playgroundModels?.(who.member) ?? []);
-      const taken = new Set(own.map((m) => m.id));
-      return {
-        models: [...own, ...publicBodies().filter((m) => !taken.has(m.id))].slice(0, 12),
-      };
+      return { models: [...own, ...publicBodies()].slice(0, 12) };
     }
     // "Agent drives her": a model he picked, spending his key or plan, so his own sessions only.
     case "agent.estimate": {

@@ -139,9 +139,11 @@ export function TalkView(props: {
   const [pageForm, setPageForm] = useState<TessayaBodyForm | null>(null);
   // her stage was the last thing drawn here, so her body page starts as her cartoon and changes from it
   const fromStage = useRef(false);
-  const [model, setModel] = useState<{ readonly persona: string; readonly base64: string } | null>(
-    null,
-  );
+  const [model, setModel] = useState<{
+    readonly persona: string;
+    readonly character?: string;
+    readonly base64: string;
+  } | null>(null);
   const webView = useRef<WebView<object>>(null);
   // the hat her body here wears (renderFor for its form), sent only when it changes
   const hat = useRef<string | null>(null);
@@ -308,7 +310,6 @@ export function TalkView(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read per environment; the command is stable
   }, [environmentId]);
 
-  // This persona's own body (her:<persona>), as the server offers it.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the model's bytes once per environment and persona
   useEffect(() => {
     const base = connection?.httpBaseUrl;
@@ -324,8 +325,14 @@ export function TalkView(props: {
       })
         .then((r) => r.json())
         .catch(() => ({}))) as { models?: ReadonlyArray<OfferedModel> };
-      // only this persona's own body: another's would put the wrong person on screen, so none leaves the honest line
-      for (const m of (hello.models ?? []).filter((o) => o.id === `her:${persona.id}`)) {
+      // only this persona's own body (his layer's look of it, else its character's public body): another's would put
+      // the wrong person on screen, so none leaves the honest line
+      const own = [
+        `her:${persona.id}`,
+        ...(persona.character ? [`body:${persona.character}`] : []),
+      ];
+      const offered = hello.models ?? [];
+      for (const m of own.flatMap((id) => offered.filter((o) => o.id === id))) {
         if (m.url === undefined) continue;
         // fetched once into the phone's cache and read back natively: a JS base64 of a large model took minutes (20 Nov)
         const kept = new File(Paths.cache, bodyCacheName(m.url));
@@ -339,7 +346,11 @@ export function TalkView(props: {
         const base64 = await kept.base64().catch(() => null);
         if (base64 === null) continue;
         if (cancelled) return;
-        const next = { persona: persona.id, base64 };
+        const next = {
+          persona: persona.id,
+          ...(persona.character === undefined ? {} : { character: persona.character }),
+          base64,
+        };
         setModel(next);
         // her page may already have said "ready" while the model was still on its way: send it now too
         webView.current?.postMessage(JSON.stringify({ type: "model", ...next }));
@@ -632,7 +643,7 @@ export function TalkView(props: {
           className="absolute inset-x-0 items-center justify-center gap-3 px-8"
           style={{ top: sleeve ? insets.top : 0, bottom: panel }}
         >
-          {formsOf(persona?.id).cartoon === "tessaya" ? (
+          {formsOf(persona?.character)?.cartoon === "tessaya" ? (
             <Image
               source={require("../welcome/face-neutral.webp")}
               style={sleeve ? { width: 195, height: 158 } : { width: 160, height: 160 }}
@@ -759,7 +770,8 @@ export function TalkView(props: {
             </View>
             <Pressable accessibilityRole="link" onPress={() => void Linking.openSettings()}>
               <Text className="text-center text-xs text-foreground-muted">
-                The microphone is off for Tessaya. Turn it on in Settings to talk.
+                The microphone is off for {persona?.name ?? "Tessaya"}. Turn it on in Settings to
+                talk.
               </Text>
             </Pressable>
           </View>

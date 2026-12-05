@@ -13,7 +13,7 @@ const userdata = () => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "playground-"));
   NodeFS.mkdirSync(NodePath.join(dir, "tessaya", "bodies"), { recursive: true });
   process.env.TESSAYA_BODIES_DIR = NodePath.join(dir, "tessaya", "bodies");
-  for (const f of ["tessaya.glb", "alfred.glb", "notes.txt"])
+  for (const f of ["selvedge.glb", "tweed.glb", "notes.txt"])
     NodeFS.writeFileSync(NodePath.join(dir, "tessaya", "bodies", f), "glb");
   return dir;
 };
@@ -22,14 +22,14 @@ const ids = (r: unknown) =>
   (r as { models: ReadonlyArray<{ id: string }> }).models.map((m) => m.id);
 
 describe("playground hello", () => {
-  it.effect("offers each persona's public body this server keeps, with no layer", () =>
+  it.effect("offers each character's public body this server keeps, with no layer", () =>
     Effect.gen(function* () {
       const r = yield* playgroundCall("hello", {}, who(userdata()));
-      expect(ids(r)).toEqual(["her:alfred", "her:tessaya"]);
+      expect(ids(r)).toEqual(["body:selvedge", "body:tweed"]);
     }),
   );
 
-  it.effect("his layer's look for a persona wins over the public body", () =>
+  it.effect("his layer's own looks come first", () =>
     Effect.gen(function* () {
       const layer = {
         playgroundModels: () => [{ id: "her:tessaya", name: "Hers", url: "/layer/tessaya" }],
@@ -37,7 +37,7 @@ describe("playground hello", () => {
       const r = yield* playgroundCall("hello", {}, who(userdata())).pipe(
         Effect.provideService(PersonaLayers, { all: [layer] }),
       );
-      expect(ids(r)).toEqual(["her:tessaya", "her:alfred"]);
+      expect(ids(r)).toEqual(["her:tessaya", "body:selvedge", "body:tweed"]);
       expect((r as { models: ReadonlyArray<{ url: string }> }).models[0]!.url).toBe(
         "/layer/tessaya",
       );
