@@ -101,6 +101,15 @@ import type { BodyTarget } from "@t3tools/tessaya-shared/bodyLocomotion";
 import type { StageMount, StageSpot } from "@t3tools/tessaya-shared/rooms";
 import { meetPalms, palmOf, palmWorld, reach, turnWorld, type Arm, type Limb } from "./handIk.ts";
 import {
+  disposeOutfit,
+  dress,
+  outfitPack,
+  stripBody,
+  undress,
+  type Body as WornBody,
+  type Dressed,
+} from "./wardrobe";
+import {
   advanceMorph,
   createFormMorph,
   loadCartoonSkin,
@@ -701,6 +710,8 @@ export interface BodyStats {
   readonly visible: boolean;
   readonly model: string | null;
   readonly posture: PostureName;
+  /** The outfit she wears (REQ-22-186): "own" is the model's own clothes; `fitMs` is how long its fit took. */
+  readonly outfit: { readonly id: string; readonly fitMs: number };
 }
 
 const startTier = () => {
@@ -783,6 +794,8 @@ export function mountBody(
         };
       },
     ) => void;
+    /** An outfit asked by `wear` is on (or failed: `ms` null), and how long its fit took. */
+    readonly onWear?: (outfit: string, ms: number | null) => void;
     /** The outfit pieces this model can take off, once it loads (none when clothing is painted on). */
     readonly onOutfit?: (pieces: ReadonlyArray<OutfitPiece>) => void;
     /** "body" frames all of her (the phone's touch view); the default frames head and shoulders. */
@@ -1732,6 +1745,15 @@ export function mountBody(
   let expMap: Extract<BodyCue, { kind: "expressions" }>["map"] = {};
   let moodKey = "";
   let outfit = new Map<OutfitPiece, THREE.Object3D[]>();
+  // her wardrobe: the outfit asked for, the body stripped once per model, what she wears and its pack
+  let wearing = "own";
+  let wearToken = 0;
+  let stripped: WornBody | null = null;
+  let worn: {
+    readonly dressed: Dressed;
+    readonly pack: Awaited<ReturnType<typeof outfitPack>>;
+  } | null = null;
+  let fitMs = 0;
   let mood = { mood: "neutral", intensity: 0.5 };
   // kemonomimi parts on this model (ear and tail nodes by name) and their rest rotations
   let ears: Array<{ node: THREE.Object3D; x: number }> = [];
@@ -2950,6 +2972,72 @@ export function mountBody(
     invalidate();
   };
 
+  /**
+   * Holds her still at the origin in her rest pose (springs settled) while `fit` runs, then puts her back as she was:
+   * the wardrobe measures and fits in that pose, whatever she was doing.
+   */
+  const atRest = (her: VRM, fit: () => void) => {
+    const parent = her.scene.parent;
+    // the Euler itself, not the quaternion: a half turn read back from a quaternion is x and z flipped, and her
+    // frame sets only rotation.y, so she would face away
+    const at = {
+      p: her.scene.position.clone(),
+      r: her.scene.rotation.clone(),
+      s: her.scene.scale.clone(),
+    };
+    // her pose exactly as its nodes hold it, put back as it was
+    const pose = Object.values(her.humanoid.normalizedHumanBones).flatMap((b) =>
+      b ? [{ node: b.node, q: b.node.quaternion.clone(), p: b.node.position.clone() }] : [],
+    );
+    parent?.remove(her.scene);
+    her.scene.position.set(0, 0, 0);
+    her.scene.rotation.set(0, baseYaw, 0);
+    her.scene.scale.set(1, 1, 1);
+    her.humanoid.resetNormalizedPose();
+    her.humanoid.update();
+    her.springBoneManager?.reset();
+    her.scene.updateMatrixWorld(true);
+    try {
+      fit();
+    } finally {
+      for (const b of pose) {
+        b.node.quaternion.copy(b.q);
+        b.node.position.copy(b.p);
+      }
+      her.humanoid.update();
+      her.scene.position.copy(at.p);
+      her.scene.rotation.copy(at.r);
+      her.scene.scale.copy(at.s);
+      parent?.add(her.scene);
+    }
+  };
+  /** Puts on an outfit by id (its pack read once from the server), or "own", her model's own clothes; the latest ask wins. */
+  const wear = async (id: string) => {
+    wearing = id;
+    const token = ++wearToken;
+    const her = vrm;
+    if (her === null) return;
+    const pack = id === "own" ? null : await outfitPack(id);
+    if (token !== wearToken || vrm !== her) {
+      if (pack !== null) disposeOutfit(pack);
+      return;
+    }
+    const t0 = performance.now();
+    const was = worn;
+    atRest(her, () => {
+      if (was !== null) undress(was.dressed);
+      worn = null;
+      if (pack === null) return;
+      stripped ??= stripBody(her);
+      worn = { dressed: dress(stripped, pack), pack };
+    });
+    if (was !== null) disposeOutfit(was.pack);
+    fitMs = performance.now() - t0;
+    options.onWear?.(id, Math.round(fitMs));
+    lastMove = performance.now();
+    invalidate();
+  };
+
   const loadModel = async (persona: string, url: string) => {
     if (model === url) return;
     model = url;
@@ -3087,6 +3175,10 @@ export function mountBody(
         if (piece) outfit.set(piece, [...(outfit.get(piece) ?? []), o]);
       }
     });
+    stripped = null;
+    if (worn !== null) disposeOutfit(worn.pack);
+    worn = null;
+    if (wearing !== "own") void wear(wearing);
     options.onOutfit?.([...outfit.keys()]);
     lastMove = performance.now();
     wake();
@@ -3710,6 +3802,8 @@ export function mountBody(
       case "hide":
         return hideNow();
       case "model":
+        // a new model wears its own clothes until it is asked to wear an outfit (a layer's private look never is)
+        if (c.url !== model) wearing = "own";
         return void loadModel(c.persona, c.url).catch(() => {
           model = null;
         });
@@ -3863,6 +3957,12 @@ export function mountBody(
         lastMove = now;
         return invalidate();
       case "outfit":
+        if (c.wear !== undefined) {
+          const id = c.wear;
+          return void wear(id).catch(() => options.onWear?.(id, null));
+        }
+        // a stripped body's own pieces stay off while an outfit is on
+        if (worn !== null) return;
         for (const [piece, nodes] of outfit)
           for (const n of nodes) n.visible = !c.off.includes(piece);
         lastMove = now;
@@ -4589,6 +4689,7 @@ export function mountBody(
       visible: shown && onScreen,
       model,
       posture: scenePose ?? affectPose,
+      outfit: { id: worn === null ? "own" : wearing, fitMs },
     }),
     /**
      * Her shapeshift (Library film-shapeshift-morph-live): "out" melts her body into her cartoon, "in" brings her body

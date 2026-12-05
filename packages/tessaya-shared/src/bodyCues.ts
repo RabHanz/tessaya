@@ -470,7 +470,8 @@ export type BodyCue =
   /** Something she does with her body now (bodyMotion ACTS): she chose it in her reply, or a beat did. */
   | { readonly kind: "act"; readonly act: Act }
   /** The outfit pieces she has off right now; every other piece is on. */
-  | { readonly kind: "outfit"; readonly off: ReadonlyArray<OutfitPiece> }
+  /** `wear` puts on one of her persona's outfits by id (REQ-22-186), or "own", her model's own clothes. */
+  | { readonly kind: "outfit"; readonly off: ReadonlyArray<OutfitPiece>; readonly wear?: string }
   /** Her brows where they show over her fringe: a darker tone (a pale-browed model's default), plain, or the model's own pick (null). */
   | { readonly kind: "brows"; readonly dark: boolean | null }
   /** A keyframed clip from the owner's extensions (humanoid Euler per bone), played now; held at its end unless it loops. */
@@ -863,6 +864,11 @@ export const parseCue = (raw: unknown): BodyCue | null => {
       const off = Array.isArray(c["off"])
         ? c["off"].filter((p): p is OutfitPiece => typeof p === "string" && pieces.has(p))
         : null;
+      const wear =
+        typeof c["wear"] === "string" && /^[a-z0-9-]{1,60}$/.test(c["wear"])
+          ? c["wear"]
+          : undefined;
+      if (wear !== undefined) return { kind: "outfit", off: [...new Set(off ?? [])], wear };
       return off === null ? null : { kind: "outfit", off: [...new Set(off)] };
     }
     case "prop": {

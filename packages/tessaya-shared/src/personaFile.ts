@@ -74,6 +74,8 @@ export interface PersonaDraft {
   /** Its personality, backstory and relationship to him: the brief its turns read. */
   readonly about?: string;
   readonly character?: string | null;
+  /** An outfit of its character's wardrobe by id (wardrobe.ts `findOutfit`); null puts it back to the default. */
+  readonly outfit?: string | null;
   readonly eyes?: string | null;
   /** Dials 0 to 1, merged over the ones it has. */
   readonly traits?: Readonly<Partial<Record<Trait, number>>>;
@@ -149,6 +151,7 @@ export const withDraft = (text: string, draft: PersonaDraft): string => {
       draft.pronouns === undefined ? undefined : draft.pronouns?.trim().toLowerCase() || null,
     ],
     ["character", draft.character === undefined ? undefined : draft.character?.trim() || null],
+    ["outfit", draft.outfit === undefined ? undefined : draft.outfit?.trim() || null],
     ["eyes", draft.eyes === undefined ? undefined : draft.eyes?.trim() || null],
     [
       "traits",

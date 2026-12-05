@@ -33,6 +33,8 @@ export interface PlaygroundModel {
   readonly buf?: ArrayBuffer;
   readonly why?: string;
   readonly from: string;
+  /** What this body wears (a public body's persona outfit, REQ-22-186); a model without one wears its own clothes. */
+  readonly wear?: string;
 }
 /** A model's licence as its own file states it (VRM meta), in plain words. */
 export interface Licence {
@@ -738,6 +740,7 @@ export function mountPlayground(host: HTMLElement, hooks: PlaygroundHooks = {}):
               s.loaded = res;
               setTimeout(res, 20_000);
               s.body?.cue({ kind: "model", persona: "viewer", url: blobUrl! });
+              s.body?.cue({ kind: "outfit", off: [], wear: m.wear ?? "own" });
             }),
         ),
       );

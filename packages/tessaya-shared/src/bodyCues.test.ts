@@ -188,6 +188,11 @@ describe("cue wire", () => {
       { kind: "outfit", off: ["tops"] },
     ],
     [
+      { kind: "outfit", wear: "tessaya-abaya" },
+      { kind: "outfit", off: [], wear: "tessaya-abaya" },
+    ],
+    [{ kind: "outfit", wear: "../secret" }, null],
+    [
       {
         kind: "speak",
         track: [],

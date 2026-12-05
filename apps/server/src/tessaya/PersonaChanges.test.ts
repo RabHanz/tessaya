@@ -77,6 +77,32 @@ it.layer(Layer.mergeAll(oneShot, config))("PersonaChanges cards", (it) => {
     }),
   );
 
+  it.effect(
+    "changes what a persona wears by his words, from its own wardrobe only (REQ-22-186)",
+    () =>
+      Effect.gen(function* () {
+        const userdata = (yield* ServerConfig.ServerConfig).stateDir;
+        const owner = { owner: true };
+        const lead = () => readPack(userdata).personas.find((p) => p.lead)!;
+        assert.strictEqual(lead().outfit, "tessaya-abaya");
+        const worn = yield* changePersona(
+          { op: "edit", id: lead().id, draft: { outfit: "your lilac jubah" } },
+          owner,
+        );
+        assert.isTrue(worn.ok);
+        assert.strictEqual(lead().outfit, "tessaya-jubah");
+        const freya = readPack(userdata).personas.find((p) => p.name === "Freya")!;
+        const no = yield* changePersona(
+          { op: "edit", id: freya.id, draft: { outfit: "the abaya" } },
+          owner,
+        );
+        assert.isFalse(no.ok);
+        assert.include(no.error, "coral maxi dress");
+        yield* changePersona({ op: "edit", id: lead().id, draft: { outfit: null } }, owner);
+        assert.strictEqual(lead().outfit, "tessaya-abaya");
+      }),
+  );
+
   it.effect("hires from one sentence as a draft he confirms, saving nothing until then", () =>
     Effect.gen(function* () {
       const userdata = (yield* ServerConfig.ServerConfig).stateDir;
