@@ -16,6 +16,7 @@ const ask = (id: string, source: "phone" | "device", origin: string | null) => (
   source,
   origin,
   hisVoice: false,
+  persona: null,
   status: "taken" as const,
   createdAt: 0,
   expiresAt: 0,

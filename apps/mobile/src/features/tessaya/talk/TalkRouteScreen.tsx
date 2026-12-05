@@ -490,7 +490,10 @@ export function TalkView(props: {
     const id = `phone-${Date.now().toString(36)}`;
     const opened = await phoneCall({
       environmentId,
-      input: { op: "ask", args: { id, text, origin: "phone talk" } },
+      input: {
+        op: "ask",
+        args: { id, text, origin: "phone talk", ...(persona ? { persona: persona.id } : {}) },
+      },
     });
     if (opened._tag !== "Success") {
       setHerPhase("idle");

@@ -53,6 +53,7 @@ interface AskRow {
   readonly source: string;
   readonly origin: string | null;
   readonly his_voice: number | null;
+  readonly persona: string | null;
   readonly status: string;
   readonly created_at: number;
   readonly expires_at: number;
@@ -82,6 +83,7 @@ const fromAsk = (r: AskRow): PhoneAsk => ({
   source: r.source === "phone" ? "phone" : "device",
   origin: r.origin ?? (r.source === "phone" ? "phone" : null),
   hisVoice: r.his_voice === 1,
+  persona: r.persona,
   status: r.status as AskStatus,
   createdAt: r.created_at,
   expiresAt: r.expires_at,
@@ -144,6 +146,8 @@ export class TessayaPhoneInbox extends Context.Service<
       readonly origin?: string;
       /** Said in his own verified voice on that device. */
       readonly hisVoice?: boolean;
+      /** The soul he is talking to there (a pack persona id); the brain's default when absent. */
+      readonly persona?: string;
     }) => Effect.Effect<PostResult>;
     readonly get: (id: string) => Effect.Effect<PhoneAsk | null>;
     readonly recent: (limit: number) => Effect.Effect<ReadonlyArray<PhoneAsk>>;
@@ -155,6 +159,13 @@ export class TessayaPhoneInbox extends Context.Service<
     readonly answer: (id: string, spoken: string, card: string) => Effect.Effect<boolean>;
     readonly fail: (id: string, message: string) => Effect.Effect<boolean>;
     readonly connected: Effect.Effect<boolean>;
+    /** Something answers asks here: the desktop taking them, or this server's own brain listening for them. */
+    readonly answerable: Effect.Effect<boolean>;
+    /** This server's brain takes and renews an ask; unlike the desktop's, that never counts as a desktop connected. */
+    readonly brainTake: Effect.Effect<PhoneAsk | null>;
+    readonly brainRenew: (id: string) => Effect.Effect<void>;
+    /** This server's brain is listening for asks (REQ-25-171): it answers when no desktop is there to. */
+    readonly brainListening: Effect.Effect<void>;
     /** The one brain on this server answers asks (SPINE-UNIFY S6), as the desktop's one-brain setting says. */
     readonly brainAnswers: Effect.Effect<boolean>;
     readonly setBrainAnswers: (on: boolean) => Effect.Effect<void>;
@@ -348,6 +359,7 @@ export const make = Effect.gen(function* () {
   let latestState: { readonly at: number; readonly state: TessayaDesktopState } | null = null;
   const sql = yield* SqlClient.SqlClient;
   let lastSeen: number | null = null;
+  let brainSeen: number | null = null;
   const settings = yield* Effect.serviceOption(ServerSettingsService);
   const cardLife = Option.isNone(settings)
     ? Effect.succeed(PROMPT_TTL_MS)
@@ -386,6 +398,7 @@ export const make = Effect.gen(function* () {
     readonly ttlMs?: number;
     readonly origin?: string;
     readonly hisVoice?: boolean;
+    readonly persona?: string;
   }) {
     const trimmed = input.text.trim();
     if (!CLIENT_ID.test(input.id))
@@ -399,8 +412,8 @@ export const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const source = yield* AskSource;
     yield* sql`
-      INSERT INTO fabric_phone_asks (id, text, source, origin, his_voice, status, created_at, expires_at)
-      VALUES (${input.id}, ${trimmed}, ${source}, ${input.origin?.slice(0, 40) ?? null}, ${input.hisVoice === true ? 1 : 0}, 'queued', ${now}, ${now + (input.ttlMs ?? ASK_TTL_MS)})
+      INSERT INTO fabric_phone_asks (id, text, source, origin, his_voice, persona, status, created_at, expires_at)
+      VALUES (${input.id}, ${trimmed}, ${source}, ${input.origin?.slice(0, 40) ?? null}, ${input.hisVoice === true ? 1 : 0}, ${input.persona?.slice(0, 80) ?? null}, 'queued', ${now}, ${now + (input.ttlMs ?? ASK_TTL_MS)})
     `.pipe(Effect.orDie);
     const was = arrived;
     arrived = yield* Deferred.make<void>();
@@ -413,10 +426,10 @@ export const make = Effect.gen(function* () {
       Effect.asVoid,
     );
 
-  const take = Effect.gen(function* () {
+  const takeAs = Effect.fn("BatonPhoneInbox.take")(function* (desk: boolean) {
     yield* sweep;
     const now = yield* Clock.currentTimeMillis;
-    lastSeen = now;
+    if (desk) lastSeen = now;
     const rows = yield* sql<AskRow>`
       SELECT * FROM fabric_phone_asks WHERE status = 'queued' ORDER BY created_at, id LIMIT 1
     `.pipe(Effect.orDie);
@@ -429,12 +442,13 @@ export const make = Effect.gen(function* () {
   });
 
   /** The desktop is still working on it: its lease and its deadline move on, so it is not taken twice. */
-  const renew = Effect.fn("BatonPhoneInbox.renew")(function* (id: string) {
-    const now = yield* Clock.currentTimeMillis;
-    lastSeen = now;
-    yield* sql`UPDATE fabric_phone_asks SET taken_at = ${now}, expires_at = MAX(expires_at, ${now + ASK_LEASE_MS})
+  const renewAs = (desk: boolean) =>
+    Effect.fn("BatonPhoneInbox.renew")(function* (id: string) {
+      const now = yield* Clock.currentTimeMillis;
+      if (desk) lastSeen = now;
+      yield* sql`UPDATE fabric_phone_asks SET taken_at = ${now}, expires_at = MAX(expires_at, ${now + ASK_LEASE_MS})
       WHERE id = ${id} AND status = 'taken'`.pipe(Effect.orDie);
-  });
+    });
 
   const get = Effect.fn("BatonPhoneInbox.get")(function* (id: string) {
     yield* sweep;
@@ -670,12 +684,19 @@ export const make = Effect.gen(function* () {
     post,
     get,
     recent,
-    take,
+    take: takeAs(true),
+    brainTake: takeAs(false),
     waitForAsk,
-    renew,
+    renew: renewAs(true),
+    brainRenew: renewAs(false),
     answer,
     fail,
     connected: Effect.map(Clock.currentTimeMillis, (now) => isConnected(lastSeen, now)),
+    answerable: Effect.map(
+      Clock.currentTimeMillis,
+      (now) => isConnected(lastSeen, now) || isConnected(brainSeen, now),
+    ),
+    brainListening: Effect.map(Clock.currentTimeMillis, (now) => void (brainSeen = now)),
     brainAnswers: sql<{
       value: string;
     }>`SELECT value FROM fabric_settings WHERE key = ${BRAIN_ANSWERS_KEY}`.pipe(
@@ -752,8 +773,8 @@ export const phoneCall = Effect.fn("BatonPhoneInbox.call")(function* (
   switch (input.op) {
     // The web intent bar leaves words for the lead the same way the phone page does, and reads where they stand.
     case "ask": {
-      // Nothing is queued with no desktop to take it, and what is queued expires in minutes, not a day.
-      if (!(yield* inbox.connected)) return { value: { ok: false, line: BAR_NOT_CONNECTED } };
+      // Nothing is queued with nobody to answer it, and what is queued expires in minutes, not a day.
+      if (!(yield* inbox.answerable)) return { value: { ok: false, line: BAR_NOT_CONNECTED } };
       // An outside agent's (tessaya_ask): one open request each and three in all, so agents never fill his queue.
       // Only the MCP toolkit names an owner; an `mcp-` id from anyone else would count against the agents'.
       const owner = yield* AskOwner;
@@ -768,6 +789,9 @@ export const phoneCall = Effect.fn("BatonPhoneInbox.call")(function* (
           ? { origin: a["origin"].trim() }
           : {}),
         ...(a["hisVoice"] === true ? { hisVoice: true } : {}),
+        ...(typeof a["persona"] === "string" && a["persona"].trim() !== ""
+          ? { persona: a["persona"].trim() }
+          : {}),
       });
       const made =
         owner === null
@@ -791,7 +815,7 @@ export const phoneCall = Effect.fn("BatonPhoneInbox.call")(function* (
         value: {
           ok: true,
           status: made.ask.status,
-          line: askLine(made.ask, yield* inbox.connected),
+          line: askLine(made.ask, yield* inbox.answerable),
         },
       };
     }
@@ -805,7 +829,7 @@ export const phoneCall = Effect.fn("BatonPhoneInbox.call")(function* (
       }
       return {
         value:
-          ask === null ? null : { status: ask.status, line: askLine(ask, yield* inbox.connected) },
+          ask === null ? null : { status: ask.status, line: askLine(ask, yield* inbox.answerable) },
       };
     }
     // The desktop's account of itself: only the fields TessayaDesktopState names survive the decode.

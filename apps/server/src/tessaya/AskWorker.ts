@@ -35,6 +35,7 @@ export const answerAsk = Effect.fn("AskWorker.answer")(function* (
   const said = yield* deskTurnStream(
     {
       text: ask.text,
+      ...(ask.persona === null ? {} : { persona: ask.persona }),
       // His verified voice on the device that heard him: his own words, as the R1 took them.
       speaker: ask.hisVoice
         ? { kind: "owner", personId: "owner", verified: true, inherited: false }
@@ -57,22 +58,30 @@ export const answerAsk = Effect.fn("AskWorker.answer")(function* (
   return yield* inbox.answer(ask.id, said, said);
 });
 
-/** Takes asks while the setting is on; one at a time, each kept alive while it runs. */
+/**
+ * Takes asks while the setting is on, or while no desktop is there to take them (REQ-25-171: her brain answers the
+ * phone when the desktop is away); one at a time, each kept alive while it runs.
+ */
 export const runAskWorker = (tools: RoomToolSet) => askOnce(tools).pipe(Effect.forever);
 
 const askOnce = Effect.fn("AskWorker.once")(function* (tools: RoomToolSet) {
   const inbox = yield* TessayaPhoneInbox;
-  if (!(yield* inbox.brainAnswers)) return yield* Effect.sleep("5 seconds");
+  yield* inbox.brainListening;
+  const mine = Effect.map(
+    Effect.all([inbox.brainAnswers, inbox.connected]),
+    ([on, desk]) => on || !desk,
+  );
+  if (!(yield* mine)) return yield* Effect.sleep("5 seconds");
   yield* inbox.waitForAsk(15_000);
-  // The setting may have gone off while it waited: the desktop takes the ask then.
-  if (!(yield* inbox.brainAnswers)) return;
-  const ask = yield* inbox.take;
+  // The setting may have gone off, or the desktop come back, while it waited: the desktop takes the ask then.
+  if (!(yield* mine)) return;
+  const ask = yield* inbox.brainTake;
   if (ask === null) return;
   // Its lease moves on while she works, so a long answer is never taken twice.
   yield* Effect.scoped(
     Effect.gen(function* () {
       yield* inbox
-        .renew(ask.id)
+        .brainRenew(ask.id)
         .pipe(Effect.delay("15 seconds"), Effect.forever, Effect.forkScoped);
       yield* answerAsk(ask, tools).pipe(
         Effect.catchCause(() => inbox.fail(ask.id, "Something went wrong on my side.")),
