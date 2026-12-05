@@ -43,12 +43,16 @@ const canvas = document.createElement("canvas");
 // only the stage above his panel: drawing under it filled pixels nobody sees, at a phone's full density
 canvas.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none";
 document.body.append(canvas);
-// a phone shows all of her, head to feet, turned a little (a closer frame cut her at the waist and knees); a double
-// tap or pinch brings her close
+// a phone shows all of her, head to feet, turned a little (a closer frame cut her at the waist and knees); his own
+// fingers zoom, pan and turn round her (cameraGestures)
 // his finger on her is felt by her one nervous system: the app sends it on (TessayaVoiceLibrary `touch`)
+// the app knows this phone's class (WebKit reports any iPhone as a 2-4 core device, which drew her at the lowest tier)
+const startTier = (window as { tessayaTier?: number }).tessayaTier;
 const body = mountBody(canvas, {
   framing: "body",
   formShot: true,
+  cameraGestures: true,
+  ...(typeof startTier === "number" ? { tier: startTier } : {}),
   onTouch: (_bone, zone, t) =>
     tell({
       type: "touch",
@@ -71,32 +75,6 @@ const body = mountBody(canvas, {
   },
 });
 body.orbit(0.35);
-let whole = true;
-const toggle = () => {
-  whole = !whole;
-  body.frame(whole ? "body" : "half");
-};
-// a double tap or a pinch shows all of her, and again brings her back close
-canvas.addEventListener("dblclick", toggle);
-let pinchFrom = 0;
-canvas.addEventListener("touchstart", (e) => {
-  if (e.touches.length === 2)
-    pinchFrom = Math.hypot(
-      e.touches[0]!.clientX - e.touches[1]!.clientX,
-      e.touches[0]!.clientY - e.touches[1]!.clientY,
-    );
-});
-canvas.addEventListener("touchmove", (e) => {
-  if (e.touches.length !== 2 || pinchFrom === 0) return;
-  const d = Math.hypot(
-    e.touches[0]!.clientX - e.touches[1]!.clientX,
-    e.touches[0]!.clientY - e.touches[1]!.clientY,
-  );
-  if ((d < pinchFrom * 0.7 && !whole) || (d > pinchFrom * 1.4 && whole)) {
-    toggle();
-    pinchFrom = 0;
-  }
-});
 let shownUrl: string | null = null;
 let shownKey = "";
 let character: string | null = null;
@@ -126,17 +104,17 @@ const settle = async (): Promise<void> => {
     for (;;) {
       if (restart || stands === wanted) break;
       const to: DrawnForm = wanted;
+      // the app clears her stage while she changes (his words step back), and brings them back after
+      tell({ type: "changing", on: true });
       const reached = await changeForm(body, character, stands, to);
       if (reached !== to) break;
       stands = reached;
-      // back in her body from another form: she stays whole, as the change showed her, rather than the camera
-      // closing in on her after it (a double tap or pinch brings her close)
-      if (stands === "human" && !whole) toggle();
     }
   } catch {
     // a form's files did not load: she stays as she stands
   } finally {
     changing = false;
+    tell({ type: "changing", on: false });
   }
   if (restart) {
     stands = null;

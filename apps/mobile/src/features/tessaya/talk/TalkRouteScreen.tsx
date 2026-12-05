@@ -19,6 +19,8 @@ import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expr
 import { touchOpKind } from "@t3tools/tessaya-shared/touchReaction";
 import type { OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
 import * as Battery from "expo-battery";
+import * as Device from "expo-device";
+import * as Haptics from "expo-haptics";
 import {
   type AudioPlayer,
   createAudioPlayer,
@@ -31,6 +33,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AppState,
   Linking,
+  PanResponder,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -38,10 +41,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
 import { AppText as Text } from "../../../components/ui/AppText";
+import { environmentCatalog } from "../../../connection/catalog";
 import { authorizeRequest, environmentFetch } from "../../../state/environmentRequest";
 import { usePreparedConnection } from "../../../state/session";
 import { tessayaEnvironmentIdAtom } from "../../../state/tessayaHousehold";
@@ -63,7 +68,7 @@ import {
   talkPersona,
   wavMs,
 } from "./talk.logic";
-import { mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
+import { lastExchange, mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
 import { setHerPhase, useHerPhase } from "../island/herPhase";
 import { phoneSoulIs, usePrivateShown } from "../private/privateLayer";
 import { useBottomClearance } from "../layout/screenInsets";
@@ -79,6 +84,7 @@ import {
   batteryDrain,
   type BatteryRead,
   startStretch,
+  startTierFor,
   STRETCH_MS,
   stretchSummary,
   tick,
@@ -105,7 +111,14 @@ const keepFile = async (environmentId: Parameters<typeof authorizeRequest>[0], u
 const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}</style></head><body><script>${bodyStreamScript}</script></body></html>`;
 // her estate in the Sleeve: her character's own stage, the whole screen hers (sleeve/stage-stream.browser.ts)
 const STAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"></head><body><script>${stageStreamScript}</script></body></html>`;
+// set before her page's script runs, so her body is drawn from its first frame at this phone's tier
+const TIER_SCRIPT = `window.tessayaTier=${startTierFor(Device.totalMemory, Device.deviceYearClass)};true;`;
 const POLL_MS = 1500;
+// under the registry's 45 s online window for a client vessel
+const VESSEL_BEAT_MS = 30_000;
+// a held talk button stays held wherever his finger goes; this far up (pt) locks it on
+const HOLD_ANYWHERE = { top: 2000, bottom: 2000, left: 2000, right: 2000 };
+const LOCK_SLIDE = 64;
 const POLLS = 60;
 
 export function TalkRouteScreen() {
@@ -152,6 +165,12 @@ export function TalkView(props: {
   // the microphone, asked for by a tap with its reason first, never as a system prompt in the middle of a hold
   const [mic, setMic] = useState<"unknown" | "ask" | "granted" | "denied">("unknown");
   const [typed, setTyped] = useState("");
+  // a machine is paired, though none may be connected this moment (a dropped link is "reconnecting", never "pair one")
+  const paired = useAtomValue(environmentCatalog.catalogValueAtom).entries.size > 0;
+  // his whole conversation shown over her (he opened it), else only the latest exchange, so she has the screen
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // she is changing form: the stage is hers alone until she has landed, then his words come back
+  const [changingForm, setChangingForm] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the system's microphone permission when she shows, and again on return from Settings
   useEffect(() => {
     if (!active) return;
@@ -292,6 +311,24 @@ export function TalkView(props: {
       },
     });
   };
+
+  // while she is on screen here this phone is one of her bodies: it keeps calling, so her registry holds it online (a
+  // client vessel is online only while it calls; the Talk tab called once in ten minutes and showed offline)
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer tells her brain this body is live while it is drawn
+  useEffect(() => {
+    if (!drawing || environmentId === null) return;
+    const beat = () => {
+      const manifest = manifestNow();
+      void devicesCall({
+        environmentId,
+        input: { kind: "vessel", op: "publish", args: { deviceId: manifest.deviceId, manifest } },
+      });
+    };
+    beat();
+    const timer = setInterval(beat, VESSEL_BEAT_MS);
+    return () => clearInterval(timer);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one beat loop per stretch on screen and environment
+  }, [drawing, environmentId]);
 
   const readBattery = (): Promise<BatteryRead | null> =>
     Promise.all([Battery.getBatteryLevelAsync(), Battery.getBatteryStateAsync()]).then(
@@ -749,6 +786,25 @@ export function TalkView(props: {
     : null;
   // in the Sleeve a tap starts and a second tap sends (no hold), and raising the phone starts it too
   const toggleTalk = () => (listening ? void voice.stop() : voice.start());
+  // hold to talk: his finger may wander while he holds (it never cuts him off), and a slide up locks it on so he can let
+  // go and use his hands (on her, on the screen); a tap then sends, as a voice note does on iOS
+  const [talkLocked, setTalkLocked] = useState(false);
+  const holdFrom = useRef<{ y: number; locked: boolean } | null>(null);
+  // a lock lasts only while she listens (a talk that ended on its own leaves none)
+  const lockedOn = talkLocked && listening;
+  const holdIn = () => {
+    holdFrom.current = { y: holdFrom.current?.y ?? 0, locked: lockedOn };
+    if (!lockedOn) voice.start();
+  };
+  const holdOut = () => {
+    const was = holdFrom.current;
+    holdFrom.current = null;
+    if (was?.locked === true) {
+      setTalkLocked(false);
+      return void voice.stop();
+    }
+    if (!lockedOn) void voice.stop();
+  };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Sleeve's motion sensor (outside this view) starts her listening
   useEffect(() => {
     if (!sleeve || handsFree) return;
@@ -789,6 +845,7 @@ export function TalkView(props: {
           ref={webView}
           key={cartoon ? "stage" : "body"}
           source={{ html: cartoon ? STAGE : PAGE }}
+          injectedJavaScriptBeforeContentLoaded={TIER_SCRIPT}
           originWhitelist={["*"]}
           scrollEnabled={false}
           bounces={false}
@@ -826,6 +883,8 @@ export function TalkView(props: {
               }
             }
             if (data.includes('"shown"')) setBodyShown(true);
+            const change = /"changing","on":(true|false)/.exec(data);
+            if (change !== null) setChangingForm(change[1] === "true");
             const [, frames, tier] = /"frames","n":(\d+)(?:,"tier":(\d+))?/.exec(data) ?? [];
             if (frames !== undefined && cost.current !== null)
               cost.current = addFrames(
@@ -836,6 +895,7 @@ export function TalkView(props: {
           }}
           onLoadStart={() => {
             setBodyShown(false);
+            setChangingForm(false);
             setPageForm(null);
             fromStage.current = cartoon;
           }}
@@ -875,15 +935,18 @@ export function TalkView(props: {
             style={sleeve ? { display: "none" } : undefined}
           >
             {environmentId === null
-              ? "Pair a computer to start talking"
+              ? paired
+                ? "Reconnecting to your machine…"
+                : "Pair a computer to start talking"
               : bodyless
                 ? `${persona?.name ?? "She"} has no body on your computer yet. You can still talk to ${pronounsOf(persona).them}.`
                 : `${persona?.name ?? "She"} is on ${pronounsOf(persona).their} way…`}
           </Text>
         </View>
       )}
-      <View
-        className={`absolute bottom-0 gap-3 pt-4 ${dock ? "justify-center" : "inset-x-0"} ${sleeve ? "" : "rounded-t-3xl bg-screen"}`}
+      <Animated.View
+        layout={LinearTransition.duration(220)}
+        className={`absolute bottom-0 gap-3 ${sleeve ? "pt-4" : "pt-2"} ${dock ? "justify-center" : "inset-x-0"} ${sleeve ? "" : "rounded-t-3xl bg-screen"}`}
         style={
           dock
             ? { top: insets.top + 32, right: 0, width: "42%", paddingRight: insets.right + 24 }
@@ -922,15 +985,19 @@ export function TalkView(props: {
                   : (pending ?? lines.findLast((l) => l.role === "her")?.text ?? null)
             }
           />
-        ) : (
-          <TalkHistory
-            lines={lines}
-            pending={pending}
-            hearing={hearing}
-            // with the chips and box under it, a taller one left her stage too small for all of her
-            maxHeight={screenHeight * 0.25}
-            earlier={earliest === null ? null : () => void readHistory(earliest)}
-          />
+        ) : changingForm ? null : (
+          // the latest exchange under her by default, so she has the screen; his whole conversation when he opens it.
+          // While she changes form it steps away and comes back once she has landed
+          <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)}>
+            <TalkHandle open={historyOpen} shown={lines.length > 1} onOpen={setHistoryOpen} />
+            <TalkHistory
+              lines={historyOpen ? lines : lastExchange(lines)}
+              pending={pending}
+              hearing={hearing}
+              maxHeight={screenHeight * (historyOpen ? 0.5 : 0.2)}
+              earlier={historyOpen && earliest !== null ? () => void readHistory(earliest) : null}
+            />
+          </Animated.View>
         )}
         {voiceNote === null ? null : (
           <Text accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
@@ -959,7 +1026,7 @@ export function TalkView(props: {
             </Pressable>
           ))}
         </ScrollView>
-        {mic === "ask" && environmentId !== null ? (
+        {mic === "ask" && paired ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => void allowMic()}
@@ -971,7 +1038,7 @@ export function TalkView(props: {
             </Text>
           </Pressable>
         ) : null}
-        {mic === "denied" && environmentId !== null ? (
+        {mic === "denied" && paired ? (
           <View className="gap-2">
             <View className="flex-row items-center gap-2 rounded-full bg-secondary px-4">
               <TextInput
@@ -980,6 +1047,8 @@ export function TalkView(props: {
                 placeholder={`Type to ${persona?.name ?? "her"}`}
                 returnKeyType="send"
                 onSubmitEditing={() => {
+                  // kept while no machine is reached, so a dropped link never loses what he typed
+                  if (environmentId === null) return;
                   void ask(typed, false);
                   setTyped("");
                 }}
@@ -999,9 +1068,11 @@ export function TalkView(props: {
           accessibilityLabel={
             handsFree
               ? `Talk to ${persona?.name ?? "her"}`
-              : listening
-                ? "Let go to send"
-                : `Hold to talk to ${persona?.name ?? "her"}`
+              : lockedOn
+                ? "Tap to send"
+                : listening
+                  ? "Let go to send, or slide up to keep listening"
+                  : `Hold to talk to ${persona?.name ?? "her"}`
           }
           style={
             mic === "granted" || mic === "unknown" || environmentId === null
@@ -1012,8 +1083,20 @@ export function TalkView(props: {
           }
           disabled={!voice.isAvailable || environmentId === null}
           onPress={handsFree ? () => void phoneTalk() : sleeve ? toggleTalk : undefined}
-          onPressIn={sleeve ? undefined : voice.start}
-          onPressOut={sleeve ? undefined : () => void voice.stop()}
+          onPressIn={sleeve ? undefined : holdIn}
+          onPressOut={sleeve ? undefined : holdOut}
+          pressRetentionOffset={sleeve ? undefined : HOLD_ANYWHERE}
+          onTouchStart={(e) => {
+            if (!sleeve) holdFrom.current = { y: e.nativeEvent.pageY, locked: lockedOn };
+          }}
+          onTouchMove={(e) => {
+            const from = holdFrom.current;
+            if (sleeve || from === null || lockedOn || !listening) return;
+            if (from.y - e.nativeEvent.pageY > LOCK_SLIDE) {
+              setTalkLocked(true);
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+            }
+          }}
           className={`items-center rounded-full py-4 ${sleeve ? "" : listening ? "bg-primary" : "bg-secondary"}`}
         >
           <Text
@@ -1021,20 +1104,56 @@ export function TalkView(props: {
             style={sleeve ? { color: PAPER, opacity: listening ? 1 : 0.7 } : undefined}
           >
             {environmentId === null
-              ? "Pair with one of your machines to start talking"
+              ? paired
+                ? "Reconnecting to your machine…"
+                : "Pair with one of your machines to start talking"
               : handsFree
                 ? "Tap, or pick me up, to talk"
                 : listening
-                  ? sleeve
+                  ? sleeve || lockedOn
                     ? "Listening… tap to send"
-                    : "Listening… let go to send"
+                    : "Listening… let go to send, slide up to lock"
                   : sleeve
                     ? "Tap, or pick me up, to talk"
                     : `Hold to talk to ${persona?.name ?? "her"}`}
           </Text>
         </Pressable>
-      </View>
+      </Animated.View>
     </View>
+  );
+}
+
+/**
+ * The grip on his conversation: a tap or a swipe up opens all of it over her, a tap or a swipe down leaves only the
+ * latest exchange (a sheet's own handle on iOS).
+ */
+function TalkHandle(props: {
+  readonly open: boolean;
+  readonly shown: boolean;
+  /** A state setter (stable across renders: the swipe below is made once). */
+  readonly onOpen: (open: boolean) => void;
+}) {
+  const [swipe] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy < -16) props.onOpen(true);
+        else if (g.dy > 16) props.onOpen(false);
+      },
+    }),
+  );
+  if (!props.shown && !props.open) return <View className="h-2" />;
+  return (
+    <Pressable
+      {...swipe.panHandlers}
+      accessibilityRole="button"
+      accessibilityLabel={props.open ? "Show only the latest" : "Show the whole conversation"}
+      onPress={() => props.onOpen(!props.open)}
+      hitSlop={{ top: 8, bottom: 8, left: 40, right: 40 }}
+      className="items-center pb-2 pt-1"
+    >
+      <View className="h-1 w-9 rounded-full bg-foreground-muted opacity-40" />
+    </Pressable>
   );
 }
 

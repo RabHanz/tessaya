@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
+import { lastExchange, mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
 
 const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m).getTime();
 const line = (when: number, role: "them" | "her", text: string, vessel = "tumble"): TalkLine => ({
@@ -54,5 +54,18 @@ describe("Talk's history", () => {
     // the same words said again later are their own line
     const again = { ...line(at(21, 9, 10), "them", "Change back.", "phone"), local: true };
     expect(mergeLines(brain, [again])).toHaveLength(3);
+  });
+
+  it("peeks at the latest exchange only: his last words and her answer after them", () => {
+    const lines = [
+      line(at(21, 7, 0), "them", "Morning."),
+      line(at(21, 7, 1), "her", "Morning to you."),
+      line(at(21, 8, 0), "them", "Become a cat."),
+      line(at(21, 8, 1), "her", "Done."),
+    ];
+    expect(lastExchange(lines).map((l) => l.text)).toEqual(["Become a cat.", "Done."]);
+    expect(lastExchange(lines.slice(0, 3)).map((l) => l.text)).toEqual(["Become a cat."]);
+    expect(lastExchange([line(at(21, 7, 1), "her", "Hi.")]).map((l) => l.text)).toEqual(["Hi."]);
+    expect(lastExchange([])).toEqual([]);
   });
 });

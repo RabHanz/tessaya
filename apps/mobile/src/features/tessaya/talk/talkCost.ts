@@ -62,3 +62,14 @@ export const batteryDrain = (from: BatteryRead | null, to: BatteryRead | null): 
   const perHour = ((from.level - to.level) * 100) / ((to.at - from.at) / 3_600_000);
   return `battery ${perHour.toFixed(1)}%/h`;
 };
+
+/**
+ * The tier her body starts drawing at on this phone, from what the app can read of it: the page itself can't tell (WebKit
+ * reports every iPhone as a 2-4 core device, so an iPhone 13 drew her at the lowest tier, blocky; 5 Dec). The renderer
+ * still steps down from here when frames run slow. `memory` in bytes, `year` the phone's year class.
+ */
+export const startTierFor = (memory: number | null, year: number | null): 0 | 1 | 2 => {
+  if (memory === null) return 1;
+  if (memory >= 3.5e9 && (year ?? 0) >= 2019) return 2;
+  return memory >= 2.5e9 ? 1 : 0;
+};

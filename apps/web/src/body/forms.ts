@@ -96,7 +96,7 @@ const formsHere = async (character: string | null) => {
 };
 
 /**
- * Changes her from one form to another, through her body; `instant` lands a change into her cartoon at once (the first
+ * Changes her from one form straight to another in one continuous change; `instant` lands a change into her cartoon at once (the first
  * form a page stands in). Resolves with the form she stands in: `from` again when a form's files are not here.
  */
 export async function changeForm(
@@ -109,12 +109,21 @@ export async function changeForm(
 ): Promise<DrawnForm> {
   const { cartoon, animal } = await formsHere(character);
   const steps = formSteps(from, to);
-  if (steps.some((s) => (s.kind === "morph" ? cartoon === null : animal === null))) return from;
+  const needs = (s: (typeof steps)[number]) =>
+    s.kind === "morph"
+      ? cartoon === null || (s.with === "animal" && animal === null)
+      : animal === null;
+  if (steps.some(needs)) return from;
   // an animal's change wears her cartoon's skin plain, so any cartoon here serves when hers is not
   const skin = cartoon ?? CARTOONS["tessaya"]!;
   for (const s of steps) {
     if (s.kind === "morph")
-      await body.morph(s.dir, look, { base: skin.files, spec: skin.spec, instant });
+      await body.morph(s.dir, look, {
+        base: skin.files,
+        spec: skin.spec,
+        instant,
+        ...(s.with === "animal" ? { animal: animal! } : {}),
+      });
     else await body.shift(s.to, look, { base: skin.files, spec: skin.spec, animal: animal! });
   }
   return to;

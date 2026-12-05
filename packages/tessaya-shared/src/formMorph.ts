@@ -195,27 +195,31 @@ export function owlAt(u: number, span: number) {
 /** The forms a body renderer draws and changes between (Tumble is a Tessel's own, drawn by no renderer). */
 export type DrawnForm = "cartoon" | "human" | "animal";
 
-/** One change in a form-to-form route: her cartoon <-> her body (`morph`), or her body <-> her animal (`shift`). */
+/**
+ * One change in a form-to-form route: her cartoon <-> a form she stands in (`morph`; `with` "animal" is her animal, else
+ * her body), or her body <-> her animal (`shift`).
+ */
 export type FormStep =
-  | { readonly kind: "morph"; readonly dir: MorphDir }
+  | { readonly kind: "morph"; readonly dir: MorphDir; readonly with?: "animal" }
   | { readonly kind: "shift"; readonly to: "animal" | "body" };
 
-/** The changes from one form to another, always through her body (cartoon -> body -> animal and back). */
+/**
+ * The change from one form to another, always one continuous change straight to the form asked: her cartoon melts
+ * straight into her animal and back, never through her body (Director 5 Dec: "not direct to the requested shape").
+ */
 export function formSteps(from: DrawnForm, to: DrawnForm): ReadonlyArray<FormStep> {
   if (from === to) return [];
-  const toBody: ReadonlyArray<FormStep> =
-    from === "cartoon"
-      ? [{ kind: "morph", dir: "in" }]
-      : from === "animal"
-        ? [{ kind: "shift", to: "body" }]
-        : [];
-  const fromBody: ReadonlyArray<FormStep> =
-    to === "cartoon"
-      ? [{ kind: "morph", dir: "out" }]
-      : to === "animal"
-        ? [{ kind: "shift", to: "animal" }]
-        : [];
-  return [...toBody, ...fromBody];
+  if (from === "cartoon" || to === "cartoon") {
+    const other = from === "cartoon" ? to : from;
+    return [
+      {
+        kind: "morph",
+        dir: from === "cartoon" ? "in" : "out",
+        ...(other === "animal" ? { with: "animal" } : {}),
+      },
+    ];
+  }
+  return [{ kind: "shift", to: to === "animal" ? "animal" : "body" }];
 }
 
 /**

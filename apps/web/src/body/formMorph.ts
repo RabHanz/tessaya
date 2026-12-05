@@ -601,6 +601,8 @@ function placeParts(P: NonNullable<CartoonSkin["parts"]>, e: ArrayLike<number> |
 export interface FormMorph {
   /** Starts a change: "in" from the cartoon (placed by `loaf`, world) into her body, "out" back; `instant` lands it. */
   readonly start: (dir: MorphDir, look: MorphLook, loaf: THREE.Matrix4, instant?: boolean) => void;
+  /** The form the cartoon changes into and out of from the next change on (her body, or her animal); none mid-change. */
+  readonly onto: (body: BodyForm, root: THREE.Object3D) => void;
   /** Draws the change `now` (ms); false once it has finished (then the host stops asking for frames). */
   readonly frame: (now: number) => boolean;
   readonly active: () => boolean;
@@ -676,6 +678,11 @@ export function createFormMorph(
   return {
     start: (dir, look, loaf, instant = false) => {
       run = { dir, look, t: instant ? Infinity : 0, last: null, loaf: loaf.clone() };
+    },
+    onto: (next, root) => {
+      if (run !== null) return;
+      body = next;
+      bodyRoot = root;
     },
     active: () => run !== null,
     bounds: () => {
