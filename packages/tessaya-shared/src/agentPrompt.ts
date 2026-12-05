@@ -21,6 +21,7 @@ import {
   WAKE_WORD,
 } from "./assistantPrompt.ts";
 import { conversationBlock, type ConversationTurn } from "./conversation.ts";
+import { formsOf } from "./formMorph.ts";
 import { leadsProject, rosterLine, type Persona, type Trait } from "./osPack.ts";
 
 export const AGENT_PROMPT = `${SELF}. here you are on his own computer. ${FOR_THE_EAR} name a file the way a person would say it ("the security policy", "the web app manifest", "the voice settings file"), never by its path, folders or extension, unless he asks for the exact name. ${NAMES} you hold the whole conversation, your memory and every tool at once and you decide what to do, using several tools in one turn when that is what it takes.
@@ -100,6 +101,8 @@ export interface TurnPersona {
   readonly roster?: string;
   /** Its line about him (`ownerLine`), on his own turns. */
   readonly owner?: string;
+  /** Its body's character (`Persona.character`), which names its own cartoon and animal. */
+  readonly character?: string;
 }
 
 /**
@@ -122,6 +125,7 @@ export const turnPersonaOf = (
     ...(face.self === undefined ? {} : { self: face.self }),
     ...(face.pronouns === undefined ? {} : { pronouns: face.pronouns }),
     ...(face.traits === undefined ? {} : { traits: face.traits }),
+    ...(face.character === undefined ? {} : { character: face.character }),
     ...(lead === undefined || face.lead || (ref !== null && leadsProject(face, ref, [ref]))
       ? {}
       : { lead: lead.name }),
@@ -202,11 +206,23 @@ export const mannerLine = (traits: TurnPersona["traits"]): string => {
     : `your manner, in every reply including a hello: ${parts.join("; ")}. sound like yourself, not like the others.`;
 };
 
+/**
+ * Its own forms, so a change of form is said as itself: every soul once called its animal "the fox", Tessaya's (real
+ * phone, 5 Dec: Freya as a cat said "the fox again").
+ */
+export const formsLine = (character: string | undefined): string => {
+  const own = formsOf(character);
+  return own === null
+    ? ""
+    : `your own forms are your full body, your cartoon self and your animal, a ${own.animal}: when you change form, speak of them as yours, and never of another's animal.`;
+};
+
 export const personaLine = (p: TurnPersona) =>
   [
     `you answer this turn as ${p.name}${p.pronouns === undefined ? "" : ` (said of you: ${p.pronouns.split("/")[0]})`}${p.role === "" ? "." : `: ${p.role}`}`,
     p.self ?? "",
     mannerLine(p.traits),
+    formsLine(p.character),
     p.roster === undefined || p.roster === ""
       ? ""
       : `the others: ${p.roster}. when he asks who handles something, name them in one short sentence and leave it to them.`,

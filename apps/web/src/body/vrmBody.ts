@@ -2414,6 +2414,21 @@ export function mountBody(
       dist: Math.max((top - bottom) / 2 / v, 0.5 / (v * camera.aspect)) + 0.3,
     };
   };
+  /** A still shot that fills the view with what stands there (her animal, as small as a cat), above the panel. */
+  const fillAim = (thing: THREE.Object3D) => {
+    const box = new THREE.Box3().setFromObject(thing, true);
+    const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const pad = 0.12 * (box.max.y - box.min.y);
+    const top = box.max.y + pad;
+    const bottom = top - (top - (box.min.y - pad)) / (1 - insetBottom);
+    const half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + pad;
+    return {
+      x: (box.min.x + box.max.x) / 2,
+      y: (top + bottom) / 2,
+      dist:
+        Math.max((top - bottom) / 2 / v, half / (v * camera.aspect)) + (box.max.z - box.min.z) / 2,
+    };
+  };
   const placeCamera = (f: number) => {
     if (cameraHeld || (shared !== undefined && !shared.stage.leads(shared.id))) return false;
     let want: { x: number; y: number; dist: number };
@@ -4886,6 +4901,8 @@ export function mountBody(
           b.on = to === "animal";
           // arrived: the owl flies a few beats and lands, another animal plays its clip a while, then both hold still
           if (b.on) b.life = { start: performance.now(), until: b.wings ? 5 : b.mixer ? 3 : 0 };
+          // arrived: the camera eases in until the animal fills the view, however small it is (a cat was a speck)
+          if (b.on && options.formShot === true) formView = fillAim(b.root);
           // back in her body: the camera eases back to her own framing
           if (!b.on && morph?.cartoon !== true) formView = null;
           lastMove = performance.now();
