@@ -128,8 +128,11 @@ describe("form route", () => {
     expect(formSteps("animal", "animal")).toEqual([]);
   });
 
-  it("gives every persona a cartoon and an animal, the lead's for one it does not know", () => {
-    expect(formsOf("freya")).toEqual({ cartoon: "felt", animal: "cat" });
-    expect(formsOf("someone-new")).toEqual(formsOf("tessaya"));
+  it("gives each character its own cartoon and animal, and none it does not know", () => {
+    expect(formsOf("felt")).toEqual({ cartoon: "felt", animal: "cat" });
+    expect(formsOf("selvedge")?.cartoon).toBe("tessaya");
+    // a persona with no forms of its own gets none, never the lead's
+    expect(formsOf("someone-new")).toBeNull();
+    expect(formsOf(undefined)).toBeNull();
   });
 });

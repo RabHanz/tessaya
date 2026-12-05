@@ -9,7 +9,13 @@ import { changeForm } from "../../../../../web/src/body/forms";
 import { mountBody } from "../../../../../web/src/body/vrmBody";
 
 type Incoming =
-  | { readonly type: "model"; readonly persona: string; readonly base64: string }
+  // `character`: the persona's own (TessayaPersona.character), which names its cartoon and animal
+  | {
+      readonly type: "model";
+      readonly persona: string;
+      readonly character?: string;
+      readonly base64: string;
+    }
   // the form she takes here; `from` is the one she stood in before this page (her cartoon on the Sleeve's stage)
   | { readonly type: "form"; readonly form: DrawnForm; readonly from?: DrawnForm }
   | { readonly type: "cue"; readonly cue: unknown }
@@ -84,7 +90,7 @@ canvas.addEventListener("touchmove", (e) => {
 });
 let shownUrl: string | null = null;
 let shownKey = "";
-let persona: string | null = null;
+let character: string | null = null;
 
 // her form: `stands` is the one drawn now (null before her model stands), `wanted` the one asked; one change at a time,
 // each to the latest ask
@@ -106,12 +112,12 @@ const settle = async (): Promise<void> => {
       stands =
         start === "human"
           ? "human"
-          : await changeForm(body, persona, "human", start, "original", true);
+          : await changeForm(body, character, "human", start, "original", true);
     }
     for (;;) {
       if (restart || stands === wanted) break;
       const to: DrawnForm = wanted;
-      const reached = await changeForm(body, persona, stands, to);
+      const reached = await changeForm(body, character, stands, to);
       if (reached !== to) break;
       stands = reached;
       // back in her body from another form: she stays whole, as the change showed her, rather than the camera
@@ -143,7 +149,7 @@ const onMessage = (raw: unknown) => {
     const key = `${m.persona}:${m.base64.length}`;
     if (key === shownKey) return;
     shownKey = key;
-    persona = m.persona;
+    character = m.character ?? null;
     standing = false;
     const bytes = Uint8Array.from(atob(m.base64), (c) => c.charCodeAt(0));
     if (shownUrl !== null) URL.revokeObjectURL(shownUrl);
