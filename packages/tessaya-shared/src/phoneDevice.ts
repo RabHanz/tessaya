@@ -97,7 +97,7 @@ const SLEEVE_ITEMS: DeviceManifest["items"] = [
     report: "on-change",
     group: "phone",
     description:
-      "holds up a live thing beside her on his phone's screen: 'timer' (his running timer, counting down), 'today' (the rest of today from Coming up), or 'note: <text>', 'weather: <what it is like>', 'music: <what is playing>', 'call: <who>' from what your tools read; 'clear' puts it away",
+      "holds up a live thing beside her on his phone's screen, whenever he asks to see one there (\"show me my timer\"): set it, rather than only saying what it reads. 'timer' (his running timer, counting down), 'today' (the rest of today from Coming up), or 'note: <text>', 'weather: <what it is like>', 'music: <what is playing>', 'call: <who>' from what your tools read; 'clear' puts away the one she holds as soon as he says so (\"put that away\")",
   },
 ];
 
