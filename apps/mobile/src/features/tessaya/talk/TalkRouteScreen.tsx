@@ -497,7 +497,7 @@ export function TalkView(props: {
   const said = (role: "them" | "her", text: string) =>
     setLines((held) =>
       mergeLines(held, [
-        { at: Date.now(), vessel: manifestNow().deviceId, role, text, private: false },
+        { at: Date.now(), vessel: manifestNow().deviceId, role, text, private: false, local: true },
       ]),
     );
 
@@ -718,9 +718,13 @@ export function TalkView(props: {
               }
             }
             if (data.includes('"shown"')) setBodyShown(true);
-            const frames = /"frames","n":(\d+)/.exec(data)?.[1];
+            const [, frames, tier] = /"frames","n":(\d+)(?:,"tier":(\d+))?/.exec(data) ?? [];
             if (frames !== undefined && cost.current !== null)
-              cost.current = addFrames(cost.current, Number(frames));
+              cost.current = addFrames(
+                cost.current,
+                Number(frames),
+                tier === undefined ? undefined : Number(tier),
+              );
           }}
           onLoadStart={() => {
             setBodyShown(false);

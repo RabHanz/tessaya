@@ -39,4 +39,20 @@ describe("Talk's history", () => {
       "Bye.",
     ]);
   });
+
+  it("shows a line he sent here once when the brain's copy of it is read in (real phone, 5 Dec)", () => {
+    const sent = { ...line(at(21, 9, 0), "them", "Change back.", "phone"), local: true };
+    const answer = { ...line(at(21, 9, 0) + 3_000, "her", "I'm back.", "phone"), local: true };
+    const brain = [
+      line(at(21, 9, 0) + 400, "them", "Change back.", "phone"),
+      line(at(21, 9, 0) + 2_500, "her", "I'm back.", "phone"),
+    ];
+    expect(mergeLines(brain, [sent, answer]).map((l) => l.text)).toEqual([
+      "Change back.",
+      "I'm back.",
+    ]);
+    // the same words said again later are their own line
+    const again = { ...line(at(21, 9, 10), "them", "Change back.", "phone"), local: true };
+    expect(mergeLines(brain, [again])).toHaveLength(3);
+  });
 });

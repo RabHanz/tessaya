@@ -21,6 +21,9 @@ describe("the Talk tab's cost", () => {
     expect(stretchSummary(s, STRETCH_MS, "visible")).toBe(
       "visible: 60 frames/min, JS busy 0.0% over 10 min",
     );
+    expect(stretchSummary(addFrames(s, 0, 2), STRETCH_MS, "visible")).toBe(
+      "visible: 60 frames/min, JS busy 0.0% over 10 min, drawn at tier 2",
+    );
   });
 
   it("says how fast the battery fell only on battery, at both ends, over a full stretch", () => {
