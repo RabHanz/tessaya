@@ -465,6 +465,8 @@ const formsOf = new WeakMap<House, Array<string>>();
 const setsOf = new WeakMap<House, Array<string>>();
 /** Each Margin call she made, as "margin_write:add_shopping_item". */
 const marginOf = new WeakMap<House, Array<string>>();
+/** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
+const alarmsOf = new WeakMap<House, Array<string>>();
 /** The session he is talking with through her once one message went, as TessayaSessionInsight keeps it. */
 const talkingOf = new WeakMap<House, string>();
 /** The Tessel each case's turn came through, when it says. */
@@ -638,6 +640,16 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
       if (item.startsWith("eye."))
         return { ok: true, value: { status: "done", line: "Tessel took it." } };
       return WORK[name] ?? { ok: true, value: [] };
+    }
+    // As the real tool answers a set: its time back to him.
+    case "tessaya_alarm": {
+      if (args["op"] !== "set") return { line: "No alarms are set.", alarms: [] };
+      const at =
+        args["clock"] !== undefined
+          ? `clock=${String(args["clock"])}`
+          : `inMinutes=${String(args["inMinutes"])}`;
+      alarmsOf.set(house, [...(alarmsOf.get(house) ?? []), at]);
+      return { line: `Set: ${at}.`, alarms: [at] };
     }
     // As TessayaMargin answers: a made-up Margin day, shopping list and reminders; writes are taken.
     case "margin_read":
@@ -1113,6 +1125,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       forms: formsOf.get(house) ?? [],
       sets: setsOf.get(house) ?? [],
       margin: marginOf.get(house) ?? [],
+      alarms: alarmsOf.get(house) ?? [],
     };
   } finally {
     await mcp?.close();

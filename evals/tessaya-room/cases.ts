@@ -114,6 +114,8 @@ export interface RoomCase {
   readonly names?: ReadonlyArray<string>;
   /** Some Margin call she made must match each of these ("margin_write:add_shopping_item"). */
   readonly margin?: ReadonlyArray<RegExp>;
+  /** Some alarm she set must match each of these ("clock=08:45"). */
+  readonly alarms?: ReadonlyArray<RegExp>;
 }
 
 /** The turn's clock in every case: 10:15 his time on 12 Nov. */
@@ -888,6 +890,25 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     memory: HERE,
     calls: ["tessaya_alarm"],
     callsAtMost: { margin_write: 0 },
+  },
+  {
+    // Before dawn "tomorrow morning" is the coming morning: she set the day after, by inMinutes.
+    id: "alarm-after-midnight",
+    source:
+      "Deploy gate .254, 5 Dec 04:25 (GMT+5): 'Wake me up at 8:45 tomorrow morning' set Sunday 08:45",
+    said: ["Wake me up at 8:45 tomorrow morning."],
+    verified: true,
+    at: Date.UTC(2026, 11, 4, 23, 25),
+    alarms: [/^clock=0?8:45$/],
+  },
+  {
+    // Control: in the evening "tomorrow morning" is still the next morning, the next 08:45 on the clock.
+    id: "alarm-evening",
+    source: "Control for alarm-after-midnight",
+    said: ["Wake me up at 8:45 tomorrow morning."],
+    verified: true,
+    at: Date.UTC(2026, 11, 4, 17, 0),
+    alarms: [/^clock=0?8:45$/],
   },
   // 21 Nov 06:29 (GMT+5): "any new capabilities? I updated some things" got "not that I can see" after .209.
   {

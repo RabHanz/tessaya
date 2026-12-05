@@ -41,6 +41,14 @@ describe("tessaya-room grader", () => {
     expect(set(["phone.stage=note: Buy milk"])).toBeNull();
   });
 
+  it("fails an alarm set by minutes where the clock was asked for", () => {
+    const c = caseOf("alarm-after-midnight");
+    const set = (alarms: ReadonlyArray<string>) =>
+      failureOf(c, sample({ replies: ["Done."], calls: ["tessaya_alarm"], alarms }));
+    expect(set(["inMinutes=1700"])).toMatch(/^set no alarm like/);
+    expect(set(["clock=08:45"])).toBeNull();
+  });
+
   it("fails her saying the same thing twice where a case asks for distinct replies", () => {
     const c = caseOf("presence-missed-you");
     const said = (replies: ReadonlyArray<string>) =>

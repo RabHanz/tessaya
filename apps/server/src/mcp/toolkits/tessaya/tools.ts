@@ -1020,7 +1020,7 @@ const TranscriptTool = Tool.make("tessaya_transcript", {
 const AlarmTool = Tool.make("tessaya_alarm", {
   ...shared,
   description:
-    'Alarms and wake-ups at a set time ("wake me up at 8:45", "remind me out loud in 20 minutes to take the bread out"): `set` with `clock` (24-hour "08:45", the house\'s time) or `inMinutes`, and `say` only when he wants her to say something of his at that time. When it rings and he says "stop", "I\'m up" or "snooze" (or "ten more minutes"): `stop`, or `snooze` with `minutes`. `list` for what is set. Say its `line` in one short line: it carries the time and how far off it is.',
+    'Alarms and wake-ups at a set time ("wake me up at 8:45", "remind me out loud in 20 minutes to take the bread out"): `set` with `clock` (24-hour "08:45", the house\'s time; it rings the next time that clock comes round, so "8:45 tomorrow morning" is `clock` "08:45") or `inMinutes` for a span ("in 20 minutes"), and `say` only when he wants her to say something of his at that time. When it rings and he says "stop", "I\'m up" or "snooze" (or "ten more minutes"): `stop`, or `snooze` with `minutes`. `list` for what is set. Say its `line` in one short line: it carries the time and how far off it is.',
   parameters: Schema.Struct({
     op: Schema.Literals(["set", "stop", "snooze", "list"]),
     clock: Schema.optional(Schema.String.check(Schema.isMaxLength(5))),

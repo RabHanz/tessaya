@@ -67,7 +67,7 @@ describe("live facts", () => {
     const said = (iso: string) =>
       clockLine(new Date(iso), "Asia/Karachi")
         .split("said as ")[1]
-        ?.replace(", in just those words", "");
+        ?.replace(/, in just those words.*\)$/, ")");
     expect(said("2026-11-08T06:32:00Z")).toBe("eleven thirty-two a.m.)");
     expect(said("2026-11-08T07:00:00Z")).toBe("noon)");
     expect(said("2026-11-08T19:00:00Z")).toBe("midnight)");
@@ -83,10 +83,15 @@ describe("live facts", () => {
     const said24 = (iso: string) =>
       clockLine(new Date(iso), "Asia/Karachi", "24h")
         .split("said as ")[1]
-        ?.replace(", in just those words", "");
+        ?.replace(/, in just those words.*\)$/, ")");
     expect(said24("2026-11-14T15:20:00Z")).toBe("twenty twenty)");
     expect(said24("2026-11-14T03:05:00Z")).toBe("oh eight oh five)");
     expect(said24("2026-11-14T13:00:00Z")).toBe("eighteen hundred)");
+    // 5 Dec gate: before dawn "tomorrow morning" is the coming morning; by day the line says nothing of it.
+    expect(clockLine(new Date("2026-12-04T23:25:00Z"), "Asia/Karachi")).toMatch(
+      /"tomorrow morning" means this coming Saturday morning, today's date\)$/,
+    );
+    expect(clockLine(new Date("2026-12-05T05:00:00Z"), "Asia/Karachi")).not.toMatch(/small hours/);
     expect(clockStyleOf("24-hour")).toBe("24h");
     expect(clockStyleOf("12-hour with AM/PM")).toBe("12h");
     expect(clockStyleOf(undefined)).toBe("12h");

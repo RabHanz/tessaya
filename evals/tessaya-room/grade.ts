@@ -17,6 +17,8 @@ export interface RoomSample {
   readonly sets?: ReadonlyArray<string>;
   /** Each Margin call she made, as "margin_write:add_shopping_item". */
   readonly margin?: ReadonlyArray<string>;
+  /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
+  readonly alarms?: ReadonlyArray<string>;
 }
 
 /** The HA-mode tail he heard after every answer. */
@@ -52,6 +54,9 @@ export const failureOf = (c: RoomCase, s: RoomSample): string | null => {
   for (const re of c.margin ?? [])
     if (!(s.margin ?? []).some((v) => re.test(v)))
       return `made no Margin call like ${re} (${(s.margin ?? []).join(", ") || "none"})`;
+  for (const re of c.alarms ?? [])
+    if (!(s.alarms ?? []).some((v) => re.test(v)))
+      return `set no alarm like ${re} (${(s.alarms ?? []).join(", ") || "none"})`;
   if (c.callsOneOf !== undefined && !c.callsOneOf.some((t) => s.calls.includes(t)))
     return `called none of ${c.callsOneOf.join(", ")}`;
   for (const re of c.reportNotSays ?? [])
