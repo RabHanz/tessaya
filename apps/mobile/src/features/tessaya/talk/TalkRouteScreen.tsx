@@ -176,6 +176,8 @@ export function TalkView(props: {
   // the hat her body here wears (renderFor for its form), sent only when it changes
   const hat = useRef<string | null>(null);
   const inset = useRef(0);
+  // her stage's own height: the panel's share of it (not of the window) is what covers her
+  const stage = useRef(0);
   // the panel's height, so her face and its words stay above it
   const [panel, setPanel] = useState(0);
   const bottom = useBottomClearance();
@@ -683,6 +685,12 @@ export function TalkView(props: {
           scrollEnabled={false}
           bounces={false}
           style={{ flex: 1, backgroundColor: "transparent" }}
+          onLayout={(e) => {
+            stage.current = e.nativeEvent.layout.height;
+            if (dock || panel === 0) return;
+            inset.current = panel / stage.current;
+            post({ type: "inset", bottom: inset.current, right: 0 });
+          }}
           onMessage={(e) => {
             const data = e.nativeEvent.data;
             if (data.includes('"ready"') && cartoon && persona !== null)
@@ -786,7 +794,7 @@ export function TalkView(props: {
             });
           }
           setPanel(e.nativeEvent.layout.height);
-          inset.current = e.nativeEvent.layout.height / screenHeight;
+          inset.current = e.nativeEvent.layout.height / (stage.current || screenHeight);
           post({ type: "inset", bottom: inset.current, right: 0 });
         }}
       >
@@ -807,7 +815,8 @@ export function TalkView(props: {
             lines={lines}
             pending={pending}
             hearing={hearing}
-            maxHeight={screenHeight * 0.3}
+            // with the chips and box under it, a taller one left her stage too small for all of her
+            maxHeight={screenHeight * 0.25}
             earlier={earliest === null ? null : () => void readHistory(earliest)}
           />
         )}
@@ -862,8 +871,8 @@ export function TalkView(props: {
             </View>
             <Pressable accessibilityRole="link" onPress={() => void Linking.openSettings()}>
               <Text className="text-center text-xs text-foreground-muted">
-                The microphone is off for {persona?.name ?? "Tessaya"}. Turn it on in Settings to
-                talk.
+                Microphone access is off for this app. Turn it on in Settings to talk to{" "}
+                {persona?.name ?? "her"}.
               </Text>
             </Pressable>
           </View>
@@ -933,6 +942,12 @@ function TalkHistory(props: {
   const [now] = useState(() => Date.now());
   const rows = talkRows(props.lines, now);
   const lastHer = rows.findLastIndex((r) => r.kind === "line" && r.role === "her");
+  // to the end once the content's new size is laid out natively: scrolled in the same pass, Android stopped at the old
+  // end and left her newest answer after its first words (real phone, 5 Dec)
+  const toEnd = () => {
+    scroller.current?.scrollToEnd({ animated: false });
+    requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: false }));
+  };
   if (rows.length === 0 && props.pending === null && props.hearing === null) return null;
   return (
     <ScrollView
@@ -945,10 +960,12 @@ function TalkHistory(props: {
       onScrollEndDrag={(e) => void (atEnd.current = endReached(e.nativeEvent))}
       onMomentumScrollEnd={(e) => void (atEnd.current = endReached(e.nativeEvent))}
       onContentSizeChange={() => {
-        if (atEnd.current) scroller.current?.scrollToEnd({ animated: false });
+        // he just asked: her answer is what he waits for, wherever he had scrolled
+        if (props.pending !== null) atEnd.current = true;
+        if (atEnd.current) toEnd();
       }}
       onLayout={() => {
-        if (atEnd.current) scroller.current?.scrollToEnd({ animated: false });
+        if (atEnd.current) toEnd();
       }}
     >
       {props.earlier === null ? null : (

@@ -127,6 +127,23 @@ interface CastToolInput {
   readonly personas?: ReadonlyArray<string> | undefined;
 }
 
+/**
+ * The body his words name, from where he said them: "here", or the kind of the device he is on ("this phone" typed on a
+ * phone is that phone, not his other one; REQ-02-042). Anything else is a body's name or kind, as he said it.
+ */
+export const bodyAsked = (
+  asked: string | undefined,
+  from: { readonly kind: string; readonly id: string } | null,
+): { readonly body: string | undefined; readonly here: boolean } => {
+  const words = asked
+    ?.trim()
+    .toLowerCase()
+    .replace(/^(this|my|the)\s+/, "");
+  return words === undefined || words === "here" || (from !== null && words === from.kind)
+    ? { body: from?.id ?? asked, here: true }
+    : { body: asked, here: false };
+};
+
 /** The voice tool's words as one Cast call; `body` is already "here" resolved to the vessel he speaks through. */
 export const castOp = (input: CastToolInput, body: string | undefined): CastCallInput => {
   const b = body ?? "";

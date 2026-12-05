@@ -63,7 +63,7 @@ import { TessayaUpcoming } from "../../../tessaya/TessayaUpcoming.ts";
 import { TessayaSessionInsight } from "../../../tessaya/TessayaSessionInsight.ts";
 import { MemoryViewer, TessayaMemoryService } from "../../../tessaya/TessayaMemoryService.ts";
 import { emitAction } from "../../../tessaya/turnActions.ts";
-import { castLine, castOp, TessayaCast } from "../../../tessaya/TessayaCast.ts";
+import { bodyAsked, castLine, castOp, TessayaCast } from "../../../tessaya/TessayaCast.ts";
 import { bodyHolderLine } from "../../../tessaya/TessayaBody.ts";
 import { TessayaVocabulary } from "../../../tessaya/TessayaVocabulary.ts";
 import {
@@ -870,8 +870,7 @@ export const layer = McpToolAccess.toLayer(
               (origin.kind !== "device" ||
                 origin.hisVoice === true ||
                 origin.speaker?.verified === true));
-          const here = input.body === undefined || input.body.toLowerCase() === "here";
-          const at = here ? (origin?.id ?? input.body) : input.body;
+          const { body: at, here } = bodyAsked(input.body, origin);
           // her form asked from a window that is no body of the cast (his private window on the web or phone) is the
           // form his desktop wears, which that window follows ("change into your body", "back to cartoon")
           const body =
