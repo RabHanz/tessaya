@@ -63,7 +63,14 @@ export const CastBody = Schema.Struct({
 export type CastBody = typeof CastBody.Type;
 
 export const CastView = Schema.Struct({
-  personas: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
+  // `character` names its own cartoon and animal (formsOf), so a change of form is told as its own
+  personas: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      name: Schema.String,
+      character: Schema.optionalKey(Schema.String),
+    }),
+  ),
   bodies: Schema.Array(CastBody),
   /** Which of his conversations has her desk body now, or that she is free (body focus); his own view only. */
   focus: Schema.optionalKey(Schema.String),

@@ -18,6 +18,7 @@ import {
   BODY_FORM_ITEM,
   knownForm,
 } from "@t3tools/tessaya-shared/cast";
+import { formsOf } from "@t3tools/tessaya-shared/formMorph";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -195,8 +196,15 @@ export const castLine = (op: CastCallInput, v: CastView): string => {
         : `${where} stays with its own persona.`;
     case "crew":
       return `On ${where}: ${body?.on.map((p) => name(p)).join(", ") ?? "nobody"}.`;
-    case "form":
-      return `${where} now shows her ${FORM_WORDS[op.form]}.`;
+    case "form": {
+      // named as the wearer's own form (its animal is a cat or an owl, not Tessaya's fox)
+      const wearer = v.personas.find((p) => p.id === body?.wearing);
+      const own = formsOf(wearer?.character);
+      const who = wearer?.name ?? "her";
+      return op.form === "animal" && own !== null
+        ? `${where} now shows ${who} as ${who}'s own animal, a ${own.animal}.`
+        : `${where} now shows ${who}'s own ${FORM_WORDS[op.form]}.`;
+    }
     case "sendHome":
       return body === undefined
         ? "Everyone is back home."
@@ -225,7 +233,11 @@ const make = Effect.gen(function* () {
    */
   const at = new Map<string, { readonly body: string; readonly at: number }>();
   const roster = Effect.map(personasList, (l) =>
-    l.personas.map((p) => ({ id: p.id, name: p.name })),
+    l.personas.map((p) => ({
+      id: p.id,
+      name: p.name,
+      ...(p.character === undefined ? {} : { character: p.character }),
+    })),
   );
   const desktopControls = Option.isNone(desktop)
     ? Effect.succeed([])
