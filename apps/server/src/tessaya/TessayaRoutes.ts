@@ -169,7 +169,7 @@ export const routes = HttpRouter.use((router) =>
       askGet: (id) =>
         run(
           Effect.flatMap(TessayaPhoneInbox, (inbox) =>
-            Effect.all({ ask: inbox.get(id), connected: inbox.connected }),
+            Effect.all({ ask: inbox.get(id), connected: inbox.answerable }),
           ),
         ),
       answerPrompt: (id, index) =>
