@@ -19,6 +19,7 @@ const run = (
   ownMachine: boolean,
   layers: Array<PersonaLayer> = [],
   home: ReadonlyArray<WhoIsHome> = [],
+  reply: (turn: SessionToolTurn) => Stream.Stream<string> = () => Stream.make("It's Notepad. "),
 ) =>
   Effect.gen(function* () {
     const seen: Array<SessionToolTurn> = [];
@@ -51,6 +52,7 @@ const run = (
             description: "change a home device",
             input_schema: { type: "object" },
           },
+          { name: "home_find", description: "find a device", input_schema: { type: "object" } },
           {
             name: "tessaya_memory_remember",
             description: "remember",
@@ -78,7 +80,7 @@ const run = (
               warm: () => Effect.void,
               session: (turn) => {
                 seen.push(turn);
-                return Stream.make("It's Notepad. ");
+                return reply(turn);
               },
             }),
           ),
@@ -273,7 +275,7 @@ effectIt.effect(
         {
           memory: "he likes short answers",
           // The shared home tools and the desktop's own hands; never the public memory write.
-          tools: ["home_do", "screen_capture"],
+          tools: ["home_do", "home_find", "screen_capture"],
           acted: "done",
           refused: true,
           wrote: '{"text":"Mm.","mood":"happy"}',
@@ -316,5 +318,45 @@ effectIt.effect(
       expect(yield* marker([at("desktop"), at("hall", "sara")])).toEqual({
         private: { speakers: false },
       });
+    }),
+);
+
+effectIt.effect(
+  "her last line before a lookup is in the next turn's data, so she opens it anew",
+  () =>
+    Effect.gen(function* () {
+      const lookup = (turn: SessionToolTurn) =>
+        Stream.make("Hmm, a notepad again, I bet. ").pipe(
+          Stream.concat(Stream.fromEffect(turn.run("home_do", {})).pipe(Stream.drain)),
+          Stream.concat(Stream.make("It's Notepad. ")),
+        );
+      const first = yield* run(true, [], [], lookup);
+      expect(first.turn!.user).not.toContain("a notepad again");
+      expect(first.turn!.user).toContain("carries your own short line in its say");
+      const next = yield* run(true, [], [], lookup);
+      expect(next.turn!.user).toContain(
+        'Your last ones, newest last: "Hmm, a notepad again, I bet."',
+      );
+    }),
+);
+
+effectIt.effect(
+  "a slow lookup's call carries her line, heard as it runs, and the tool never sees it",
+  () =>
+    Effect.gen(function* () {
+      const { said, turn, ran } = yield* run(true, [], [], (t) =>
+        Stream.fromEffect(
+          t.run("home_find", { say: "Lamps hide in odd places.", text: "lamp" }),
+        ).pipe(Stream.drain, Stream.concat(Stream.make("It's in the study. "))),
+      );
+      expect(said).toContain("Lamps hide in odd places.");
+      expect(said.indexOf("Lamps")).toBeLessThan(said.indexOf("study"));
+      expect(ran).toContainEqual({ name: "home_find", input: { text: "lamp" } });
+      const find = turn!.tools.find((t) => t.name === "home_find")!;
+      expect((find.input_schema as { required: Array<string> }).required).toContain("say");
+      expect(
+        (turn!.tools.find((t) => t.name === "home_do")!.input_schema as { required?: unknown })
+          .required,
+      ).toBeUndefined();
     }),
 );

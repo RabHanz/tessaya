@@ -20,7 +20,7 @@ import {
   LISTEN_START,
   REST_MARK,
 } from "@t3tools/tessaya-shared/stopPhrases";
-import { plainExpression } from "@t3tools/tessaya-shared/expression";
+import { plainExpression, remember } from "@t3tools/tessaya-shared/expression";
 import { clockAsk } from "@t3tools/tessaya-shared/turnTier";
 import { toneOf } from "@t3tools/tessaya-shared/expressionMap";
 import type { AffectVariant } from "@t3tools/tessaya-contracts";
@@ -185,10 +185,55 @@ export const escalationReply = (decided: EscalationDecision): string =>
       ? `ask (${decided.why}): offer Opus to him once, briefly, in your own words, and stop.`
       : `no (${decided.why}): answer it yourself and do not mention Opus.`;
 
+/** Lookups that take seconds: he hears her own line while one runs, never silence (R-089). */
+const SLOW_LOOKUPS = new Set([
+  "home_find",
+  "tessaya_session_insight",
+  "tessaya_sessions",
+  "tessaya_work_now",
+  "tessaya_team_board",
+  "tessaya_fleet",
+  "tessaya_memory_search",
+  "tessaya_memory_about",
+  "laptop_ask",
+  "room_look",
+  "house_look",
+]);
+/**
+ * A slow lookup's call carries her line to him (`say`), spoken the moment it runs when she has said nothing yet. As
+ * words before the call, the line came on only 29 of 48 lookups (7 Dec); a required field comes every time.
+ */
+export const withLookupLine = (tool: RoomTool): RoomTool => {
+  const schema = tool.input_schema as { properties?: object; required?: ReadonlyArray<string> };
+  return !SLOW_LOOKUPS.has(tool.name)
+    ? tool
+    : {
+        ...tool,
+        input_schema: {
+          ...schema,
+          // First, so she writes it before the lookup's own arguments.
+          properties: {
+            say: {
+              type: "string",
+              description:
+                'Your line of a few words to him while this runs, said aloud at once: as who you are, about this ask, new in its opening and its shape each time (never like your last ones, never "let me…"), never a stock filler or the answer.',
+            },
+            ...schema.properties,
+          },
+          required: ["say", ...(schema.required ?? [])],
+        },
+      };
+};
+/** A call's `say` taken off before the tool sees it. */
+export const lookupLine = (args: unknown): { readonly say: string; readonly args: unknown } => {
+  if (typeof args !== "object" || args === null || !("say" in args)) return { say: "", args };
+  const { say, ...rest } = args as { say: unknown };
+  return { say: typeof say === "string" ? say.trim() : "", args: rest };
+};
+
 /** A session turn's tools. The vessel's warm sessions start with this same list, or the first turn finds none warm. */
 export const sessionTools = (shared: ReadonlyArray<RoomTool>, own: ReadonlyArray<RoomTool>) => [
-  ...shared,
-  ...own,
+  ...[...shared, ...own].map(withLookupLine),
   ESCALATE,
   CONVERSATION_END,
   LISTEN_START,
@@ -208,6 +253,26 @@ const escalations = new Map<
 >();
 /** Opus turns started without asking, per day in his time zone. */
 const deepStarted = new Map<string, number>();
+/**
+ * Per persona, on every vessel: her latest lines before a slow lookup. Shown to her each turn so the next one is new;
+ * the model copied its own last shape ("Let me…") on 18 of 30 lookups when it could not see them (7 Dec).
+ * shortcut: held in this server's memory; a restart forgets them, which only lets one shape come back once.
+ */
+const openersKept = new Map<string, ReadonlyArray<string>>();
+const OPENERS_SHOWN = 5;
+/** The turn's reminder of her line before a slow lookup, with her last ones so the next is new. */
+export const openersLine = (openers: ReadonlyArray<string>): string =>
+  [
+    "A slow lookup this turn, sessions included, carries your own short line in its say.",
+    ...(openers.length === 0
+      ? []
+      : [
+          `Your last ones, newest last: ${openers
+            .slice(-OPENERS_SHOWN)
+            .map((o) => JSON.stringify(o))
+            .join(" / ")}; this one is new, not their opening words and not their shape.`,
+        ]),
+  ].join(" ");
 const dayOf = (ms: number, timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(ms);
 
@@ -261,6 +326,8 @@ export interface TurnNotes {
   readonly brain: string;
   readonly work: string;
   readonly skills: string;
+  /** `openersLine`: her last lines before a lookup. */
+  readonly openers: string;
 }
 
 /** The shared tools a persona's own list allows: only those are offered, and a call to any other is refused. */
@@ -399,7 +466,9 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
     return line;
   }
   const toolNames = [...tools.specs, ...own.map((t) => t.spec)].map((t) => t.name);
+  const soul = turn.persona ?? "";
   const user = gathered.user({
+    openers: openersLine(openersKept.get(soul) ?? []),
     skills: yield* turnSkills(turn, toolNames),
     brain: escalationNote(
       escalationRulesLine(escalationSettings),
@@ -504,10 +573,15 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
     system: vessel.system,
     user,
     tools: sessionTools(tools.specs, ownSpecs),
-    run: (name, args) =>
-      // Her own words before a tool ("Let me find that project.") are heard now, not held until the tool answers.
-      Effect.sync(() => {
+    run: (name, called) => {
+      const line = lookupLine(called);
+      const args = line.args;
+      // Her own words before a tool, or its `say`, are heard now, not held until the tool answers.
+      return Effect.sync(() => {
+        if (said.trim() === "" && line.say !== "") sentences.push(line.say.slice(0, 200));
         sentences.flush();
+        if (saidAtFirstCall === null && said.trim() !== "")
+          openersKept.set(soul, remember(openersKept.get(soul) ?? [], said.trim().slice(0, 160)));
         saidAtFirstCall ??= said;
       }).pipe(
         Effect.andThen(() =>
@@ -567,7 +641,8 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
             if (o.isError) failed += 1;
           }),
         ),
-      ),
+      );
+    },
   };
   const words =
     via === "api"

@@ -59,7 +59,12 @@ const wordsFirstFailure = (c: RoomCase, s: RoomSample): string | null => {
   if (lines.length < c.said.length) return "a lookup sentence called no tool";
   const empty = lines.find((b) => b === "");
   if (empty !== undefined) return "said nothing before a slow lookup";
-  return templatedLine(lines);
+  // She is shown her last five (`openersLine`): an opening may come back only after them.
+  for (let i = 0; i < lines.length; i += 1) {
+    const failed = templatedLine(lines.slice(Math.max(0, i - 5), i + 1));
+    if (failed !== null) return failed;
+  }
+  return null;
 };
 
 /** The HA-mode tail he heard after every answer. */

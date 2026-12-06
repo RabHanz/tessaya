@@ -115,6 +115,7 @@ const deskData = (input: {
     input.notes.work,
     input.notes.brain,
     input.notes.skills,
+    input.notes.openers,
     input.notice,
     input.memory === "" ? "" : `What you remember (data): ${JSON.stringify(input.memory)}`,
     input.privateBlock,
