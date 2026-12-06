@@ -1483,7 +1483,9 @@ export const TessayaCast = Schema.Record(
   Schema.String.check(Schema.isMaxLength(128)),
   Schema.Struct({
     home: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(60))),
-    form: Schema.optionalKey(TessayaBodyForm),
+    // Any string, like the Cast's own `form`: an app that predates a form still reads its settings, and
+    // writing the record back keeps his choice (tessaya-shared `knownForm` treats it as not drawable there).
+    form: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32))),
     follows: Schema.optionalKey(Schema.Boolean),
     crew: Schema.optionalKey(
       Schema.Array(Schema.String.check(Schema.isMaxLength(60))).check(Schema.isMaxLength(12)),

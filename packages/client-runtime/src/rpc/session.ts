@@ -400,8 +400,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
           }
         }),
       ),
-      // An unreadable first snapshot means the versions are incompatible. A later
-      // unreadable update ends the session, and the reconnect's snapshot decides.
+      // Unreadable config ends the session as transient, never as an unsupported verdict: the value a
+      // newer server sent can change back, and the retry ladder rechecks without a manual toggle.
       Effect.catchDefect((defect) =>
         Schema.isSchemaError(defect)
           ? Effect.logWarning("Server configuration failed to decode.", {
@@ -422,8 +422,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                         hop: "server",
                         via,
                       })
-                    : new ConnectionBlockedError({
-                        reason: "unsupported",
+                    : new ConnectionTransientErrorClass({
+                        reason: "remote-unavailable",
                         ...translatableDetail(
                           msg("{host} sent an incompatible server configuration.", {
                             host: connection.label,

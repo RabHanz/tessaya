@@ -478,6 +478,23 @@ describe("ServerSettings project overrides across versions", () => {
   });
 });
 
+describe("ServerSettings Tessaya cast across versions", () => {
+  it("reads a body form a newer server added, and sends it back when an older client edits the cast", () => {
+    // 6 Dec: a .263 server stored "animal" and desktop 0.1.216, which predates it, could not read its settings.
+    const cast = decodeServerSettings({
+      tessayaCast: { "phone-a": { form: "formAddedByNewerServer" }, "phone-b": { form: "human" } },
+    }).tessayaCast;
+    expect(cast["phone-a"]?.form).toBe("formAddedByNewerServer");
+
+    const sent = encodeServerSettingsPatch({
+      tessayaCast: { ...cast, "phone-b": { form: "cartoon" } },
+    });
+    expect(decodeServerSettingsPatch(sent).tessayaCast?.["phone-a"]).toEqual({
+      form: "formAddedByNewerServer",
+    });
+  });
+});
+
 describe("resolveProjectProviderInstanceEnabled", () => {
   const projectId = "project-a" as ProjectId;
   const instanceId = ProviderInstanceId.make("codex_work");

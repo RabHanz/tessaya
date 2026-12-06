@@ -293,13 +293,16 @@ const publishConfigEvents = Effect.fn("TestRpcSessionFactory.publishConfigEvents
 
 describe("RpcSessionFactory", () => {
   it.effect.each([
-    { established: false, closedWith: { _tag: "ConnectionBlockedError", reason: "unsupported" } },
+    {
+      established: false,
+      closedWith: { _tag: "ConnectionTransientError", reason: "remote-unavailable" },
+    },
     {
       established: true,
       closedWith: { _tag: "ConnectionTransientError", reason: "remote-unavailable" },
     },
   ])(
-    "ends the session when config fails to decode, after readiness=$established",
+    "ends the session as transient when config fails to decode, after readiness=$established",
     ({ established, closedWith }) =>
       Effect.gen(function* () {
         const { factory, sockets } = yield* makeFactory();
@@ -315,7 +318,7 @@ describe("RpcSessionFactory", () => {
           yield* completeInitialConfig(socket, { ...ENCODED_SERVER_CONFIG, cwd: 42 });
           expect(yield* Fiber.join(ready)).toMatchObject({
             _tag: "Failure",
-            cause: { reasons: [{ _tag: "Fail", error: { reason: "unsupported" } }] },
+            cause: { reasons: [{ _tag: "Fail", error: { reason: "remote-unavailable" } }] },
           });
         }
 

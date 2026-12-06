@@ -75,6 +75,11 @@ describe("formOf", () => {
     expect(formOf("r1", { form: "human" })).toBe("tumble");
     expect(formOf("desktop", { form: "tumble" })).toBe("cartoon");
   });
+
+  it("draws what the body draws today for a form a newer server added", () => {
+    expect(formOf("phone", { form: "dragon" })).toBe("human");
+    expect(formOf("desktop", { form: "dragon" })).toBe("cartoon");
+  });
 });
 
 describe("knownForm", () => {

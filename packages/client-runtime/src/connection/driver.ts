@@ -55,9 +55,10 @@ export interface EnvironmentConnectionLease extends RouteConnection {
 export type RouteCheck = "answered" | "silent" | "unchecked";
 /**
  * "unprepared" means the route answered its check but could not be prepared;
- * "refused" means its host refused this device's credential.
+ * "refused" means its host refused this device's credential; "slow" means it
+ * answered after the head start, so a connect would still pass it over.
  */
-export type RoutePreflight = "ready" | "refused" | "unprepared" | "silent" | "unchecked";
+export type RoutePreflight = "ready" | "refused" | "unprepared" | "silent" | "slow" | "unchecked";
 
 const ROUTE_CHECK_TIMEOUT_MS = 2_500;
 // Preferred direct routes share one head start, so a relay connection does not
@@ -189,8 +190,12 @@ export const preflightRoute = (
   prepare: Effect.Effect<unknown, ConnectionAttemptError>,
 ): Effect.Effect<RoutePreflight> =>
   check.pipe(
+    // connectOverRoutes skips a route that misses the head start, so switching
+    // to it would only drop the live session and land back on the same route.
+    Effect.timeoutOption(ROUTE_CHECK_HEAD_START_MS),
+    Effect.map(Option.getOrElse(() => "slow" as const)),
     Effect.filterOrElse(
-      (check): check is Exclude<RouteCheck, "answered"> => check !== "answered",
+      (check): check is Exclude<RouteCheck, "answered"> | "slow" => check !== "answered",
       () =>
         prepare.pipe(
           Effect.as<RoutePreflight>("ready"),
