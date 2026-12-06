@@ -53,18 +53,23 @@ index 9be2204d5132c981804fa616a26a9c14b0b63fd6..5753b76b5218587694528fe57ed51aa8
 +  expect(modResults["com.apple.developer.nfc.readersession.formats"]).toEqual(["TAG"]);
 +});
 diff --git a/apps/mobile/babel.config.js b/apps/mobile/babel.config.js
-index 8f31fb2556c6b39f976abf4965efedb10f784740..52e891dbcf78bd866734b21e571254ba211872d3 100644
+index 8f31fb2556c6b39f976abf4965efedb10f784740..59a7d00ff5a4669241f1a1d2635fed3b3962caa7 100644
 --- a/apps/mobile/babel.config.js
 +++ b/apps/mobile/babel.config.js
-@@ -8,5 +8,10 @@ module.exports = function (api) {
+@@ -6,7 +6,14 @@ module.exports = function (api) {
+     // GT's plugins run before the preset's compiler. The first hashes each message at build time,
+     // which Hermes is slow to do on a phone. The second turns tagged templates into calls: React
      // Compiler skips a component that holds a tagged template with a value in it.
-     plugins: [precomputeMessages, lowerTaggedTemplates],
-     presets: [["babel-preset-expo", { unstable_transformImportMeta: true }]],
-+    // TESSAYA_BRAND=1 brands a development bundle too, so a dev client on Metro reads as the Tessaya app.
-+    plugins:
-+      process.env.APP_VARIANT === "tessaya" || process.env.TESSAYA_BRAND === "1"
+-    plugins: [precomputeMessages, lowerTaggedTemplates],
++    plugins: [
++      precomputeMessages,
++      lowerTaggedTemplates,
++      // TESSAYA_BRAND=1 brands a development bundle too, so a dev client on Metro reads as the Tessaya app.
++      ...(process.env.APP_VARIANT === "tessaya" || process.env.TESSAYA_BRAND === "1"
 +        ? ["./plugins/tessayaBrandBabel.cjs"]
-+        : [],
++        : []),
++    ],
+     presets: [["babel-preset-expo", { unstable_transformImportMeta: true }]],
    };
  };
 diff --git a/apps/mobile/eas.json b/apps/mobile/eas.json
@@ -351,6 +356,20 @@ index 00ae53e76539e8c5fe57de5b1e6012b0fb69fd70..1e6ca9b29fb3d305915d179e1ffb7c5a
      expect(await prebuildAndroid(once)).toEqual(once);
      const existingActivity = once.mainActivity
        .replace(
+diff --git a/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs b/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs
+index 2e15911c03ed6ff0476ce875b1b4e47fb013c23e..8cdd9c16119e6653dc62b046feb59c59d96cf580 100644
+--- a/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs
++++ b/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs
+@@ -64,7 +64,8 @@ describe("withAndroidWindowDisplayMetrics", () => {
+       /^super\.setContentView\(view\)\s+bindWindowDisplayMetrics\(\)\s+\/\/ After a rotation, ReactRootView's global layout listener resets metrics to the\s+\/\/ display's\. Pre-draw runs after every global layout listener in that traversal\.\s+window\.decorView\.viewTreeObserver\.addOnPreDrawListener \{\s+if \(DisplayMetricsHolder\.getScreenDisplayMetrics\(\)\.densityDpi != resources\.displayMetrics\.densityDpi\) \{\s+bindWindowDisplayMetrics\(\)\s+\}\s+true\s+\}$/,
+     );
+     expect(methodBody(result, "onConfigurationChanged")).toMatch(
+-      /^super\.onConfigurationChanged\(newConfig\)\s+bindWindowDisplayMetrics\(\)\s+applyTabletOrientation\(\)$/,
++      // Tessaya re-decides only on a fold or unfold, so a Sleeve's own turn to landscape stays.
++      /^super\.onConfigurationChanged\(newConfig\)\s+bindWindowDisplayMetrics\(\)\s+if \(newConfig\.smallestScreenWidthDp != orientedFor\) applyTabletOrientation\(\)$/,
+     );
+     const onCreate = methodBody(result, "onCreate");
+     expect(onCreate).toContain("applyTabletOrientation()");
 diff --git a/apps/mobile/plugins/withWidgetLogoAsset.cjs b/apps/mobile/plugins/withWidgetLogoAsset.cjs
 index d20d199119b051799bf36797e0898787d2faf02f..95cb0e9f71064a98bca794e241c5cd5690232b24 100644
 --- a/apps/mobile/plugins/withWidgetLogoAsset.cjs
