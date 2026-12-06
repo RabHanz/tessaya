@@ -2409,12 +2409,9 @@ export const make = Effect.gen(function* () {
       origin !== null && (herself ? origin.hisVoice === true : member !== null && assurance >= 2);
     if (!allowed || Option.isNone(understanding))
       return "I can change that only when I know it's your voice.";
-    if (origin.rehearsal === true)
-      return input.restore === true
-        ? "Put back."
-        : input.confirmed === true
-          ? "Forgotten."
-          : "Forget that? Ask for a clear yes, then call again with confirmed.";
+    // Unconfirmed only reads, so a rehearsal hears the real answer (whether she holds that fact at all).
+    if (origin.rehearsal === true && (input.restore === true || input.confirmed === true))
+      return input.restore === true ? "Put back." : "Forgotten.";
     const subject: UnderstandingSubject = herself
       ? { about: "self", persona: origin.persona ?? undefined }
       : { about: "person", id: member! };
