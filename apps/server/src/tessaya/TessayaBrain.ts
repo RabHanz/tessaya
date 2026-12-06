@@ -61,6 +61,8 @@ export interface RoomCall {
   readonly isError: boolean;
   readonly status?: string;
   readonly text: string;
+  /** On the turn's first tool call: what she had said before it, heard while it ran. */
+  readonly saidBefore?: string;
 }
 
 /** The most of one tool's answer her turn reads: a whole device report came back "too large to read" (18 Nov). */
@@ -438,6 +440,7 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
   let firstSentenceAt: number | null = null;
   let cueAt: number | null = null;
   let toolsRun = 0;
+  let saidAtFirstCall: string | null = null;
   const sentences = speakableSentences((raw) => {
     // A tone mark is never said or kept; only one opening her reply sets the tone.
     const { tone, text: sentence } = toneOf(raw);
@@ -503,7 +506,10 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
     tools: sessionTools(tools.specs, ownSpecs),
     run: (name, args) =>
       // Her own words before a tool ("Let me find that project.") are heard now, not held until the tool answers.
-      Effect.sync(() => sentences.flush()).pipe(
+      Effect.sync(() => {
+        sentences.flush();
+        saidAtFirstCall ??= said;
+      }).pipe(
         Effect.andThen(() =>
           name === ESCALATE.name
             ? escalate(args)
@@ -548,6 +554,7 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
         Effect.tap((o: ToolOutcome) =>
           Effect.sync(() => {
             calls?.push({
+              ...(toolsRun === 0 && saidAtFirstCall ? { saidBefore: saidAtFirstCall } : {}),
               name,
               input: args,
               isError: o.isError,

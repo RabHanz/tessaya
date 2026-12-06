@@ -4,6 +4,7 @@ import {
   hedge,
   noteTime,
   pickRecogniser,
+  race,
   recognisersFor,
   turnAcross,
   type TurnOn,
@@ -186,4 +187,41 @@ it("hears his turn on his personal model and a general one at once, and takes th
     text: "Causey said",
     won: ["general"],
   });
+});
+
+it("races two recognisers on one turn: the first words win, an empty or failed one never does (6 Dec)", async () => {
+  const one = (text: string, host: string) => {
+    let answer: (t: string) => void = () => undefined;
+    const fed: number[] = [];
+    return {
+      fed,
+      answer: () => answer(text),
+      turn: {
+        feed: (pcm: Int16Array) => void fed.push(pcm.length),
+        finish: () => new Promise<string>((r) => (answer = r)),
+        cancel: () => undefined,
+        by: () => ({ host }),
+      },
+    };
+  };
+  const run = async (order: ReadonlyArray<"a" | "b">, aText = "lamp on", bText = "lamp on") => {
+    const a = one(aText, "a:1");
+    const b = one(bText, "b:1");
+    const won: string[] = [];
+    const turn = race(a.turn, b.turn, (which) => won.push(which));
+    turn.feed(new Int16Array(160));
+    const text = turn.finish();
+    for (const who of order) (who === "a" ? a : b).answer();
+    return { text: await text, won, by: turn.by?.(), fed: [a.fed, b.fed] };
+  };
+  expect(await run(["b", "a"])).toEqual({
+    text: "lamp on",
+    won: ["second"],
+    by: { host: "b:1" },
+    fed: [[160], [160]],
+  });
+  expect((await run(["a", "b"])).won).toEqual(["first"]);
+  // The quicker one heard nothing: the other's words, once they come.
+  expect(await run(["b", "a"], "lamp on", "")).toMatchObject({ text: "lamp on", won: ["first"] });
+  expect(await run(["a", "b"], "", "")).toMatchObject({ text: "", won: [] });
 });

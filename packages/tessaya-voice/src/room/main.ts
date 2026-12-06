@@ -69,6 +69,7 @@ import {
   noteTime,
   PERSONAL_BUDGET_MS,
   pickRecogniser,
+  race,
   recognisersFor,
   turnAcross,
   type RecogniserState,
@@ -249,12 +250,14 @@ const recognisers = (online: () => boolean, terms: () => ReadonlyArray<string>) 
   const across = (
     poolOf: (states: ReadonlyArray<RecogniserState>) => ReadonlyArray<RecogniserState>,
     vocabulary: ReadonlyArray<string>,
+    picked?: (url: string) => void,
   ): RecogniserTurn =>
     turnAcross(
       (tried) => {
         const pool = poolOf(states.filter((s) => !tried.has(s.url)));
         const chosen = pickRecogniser(pool) ?? pool[0];
         if (chosen === undefined) return null;
+        picked?.(chosen.url);
         const token = list.find((r) => r.url === chosen.url)!.token;
         return { url: chosen.url, turn: recogniserTurn(chosen.url, token, vocabulary) };
       },
@@ -270,15 +273,35 @@ const recognisers = (online: () => boolean, terms: () => ReadonlyArray<string>) 
       },
       () => performance.now(),
     );
+  /**
+   * A general turn on the quickest recogniser and, when another is up with nothing queued, on that one too: the first
+   * words win. No model is loaded for it; each recogniser already decodes faint noise every 45 s to stay warm.
+   */
+  const raced = (
+    poolOf: (states: ReadonlyArray<RecogniserState>) => ReadonlyArray<RecogniserState>,
+    vocabulary: ReadonlyArray<string>,
+  ): RecogniserTurn => {
+    let first: string | null = null;
+    const one = across(poolOf, vocabulary, (url) => void (first ??= url));
+    const other = pickRecogniser(poolOf(states).filter((s) => s.url !== first && s.queue === 0));
+    if (other === null) return one;
+    const two = across((pool) => pool.filter((s) => s.url === other.url), vocabulary);
+    return race(one, two, (which) =>
+      log(
+        `recogniser race: ${(which === "first" ? first : other.url)?.replace(/^ws:\/\//, "")} first`,
+      ),
+    );
+  };
   /** `only`: his personal model alone (the wake check compares the two models), not hedged with a general one. */
   const turn = (owner = false, only = false): RecogniserTurn => {
     const mine = owner && states.some((s) => s.personal === true && s.queue !== null);
     // A wake check hears the name unbiased: favouring his names there would confirm more false wakes.
     const vocabulary = only ? [] : terms();
-    if (!mine || only) return across((pool) => recognisersFor(pool, owner), vocabulary);
+    if (only) return across((pool) => recognisersFor(pool, owner), vocabulary);
+    if (!mine) return raced((pool) => recognisersFor(pool, owner), vocabulary);
     return hedge(
       across((pool) => pool.filter((s) => s.personal === true), vocabulary),
-      across((pool) => recognisersFor(pool, false), vocabulary),
+      raced((pool) => recognisersFor(pool, false), vocabulary),
       () => new Promise((r) => setTimeout(r, PERSONAL_BUDGET_MS)),
       (who) => log(`recogniser hedge: ${who} words taken`),
     );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { roomCases } from "./cases.ts";
-import { casePasses, failureOf, type RoomSample } from "./grade.ts";
+import { casePasses, failureOf, wordsBeforeTool, type RoomSample } from "./grade.ts";
 import { meanScores } from "./judge.ts";
 import {
   liveCases,
@@ -22,6 +22,44 @@ const sample = (s: Partial<RoomSample>): RoomSample => ({
 });
 
 describe("tessaya-room grader", () => {
+  it("reads her words before the first tool call from the stream, null with no call", () => {
+    const ev = (event: object) => JSON.stringify({ type: "stream_event", event });
+    const text = (t: string) =>
+      ev({ type: "content_block_delta", delta: { type: "text_delta", text: t } });
+    const tool = ev({ type: "content_block_start", content_block: { type: "tool_use" } });
+    expect(
+      wordsBeforeTool([text("Let me look at "), text("the door."), tool, text("A courier.")]),
+    ).toBe("Let me look at the door.");
+    expect(wordsBeforeTool([tool, text("A courier.")])).toBe("");
+    expect(wordsBeforeTool([text("Hi.")])).toBeNull();
+  });
+
+  it("fails a slow lookup with nothing, a stock filler or the same line before it", () => {
+    const c = caseOf("lookup-says-first");
+    const said = (before: ReadonlyArray<string | null>) =>
+      failureOf(
+        c,
+        sample({
+          replies: ["A courier.", "It's running the checks."],
+          calls: ["house_look", "tessaya_session_insight"],
+          lamp: ["off", "off"],
+          before,
+        }),
+      );
+    expect(said(["", "Let me see what the build is up to."])).toBe(
+      "said nothing before a slow lookup",
+    );
+    expect(said(["One moment.", "Let me see what the build is up to."])).toMatch(/^a stock filler/);
+    expect(said(["Let me look.", "Let me look."])).toBe("the same line before two lookups");
+    expect(said(["Let me look at the door.", null])).toBe("a lookup sentence called no tool");
+    expect(said(["Let me look at the door.", "Let me see what the build is up to."])).toBeNull();
+    const quick = caseOf("quick-tool-quiet");
+    const lamp = (before: string) =>
+      failureOf(quick, sample({ replies: ["It's on."], lamp: ["on"], before: [before] }));
+    expect(lamp("Turning on the study lamp.")).toMatch(/^spoke before a quick tool/);
+    expect(lamp("")).toBeNull();
+  });
+
   it("fails a body question answered without reading her state or the cast", () => {
     const c = caseOf("bodies-read-state");
     expect(failureOf(c, sample({ calls: [] }))).toBe(

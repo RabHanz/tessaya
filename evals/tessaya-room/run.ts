@@ -56,7 +56,7 @@ import { ownerDoc, ownerLine } from "../../packages/tessaya-shared/src/ownerProf
 import { diagnose } from "../../packages/tessaya-shared/src/health.ts";
 import { reportLine } from "../../packages/tessaya-shared/src/problemReport.ts";
 import { HEALTHY, OWNER, ROOM_NOW, roomCases, type RoomCase } from "./cases.ts";
-import { casePasses, failureOf, type RoomSample } from "./grade.ts";
+import { casePasses, failureOf, wordsBeforeTool, type RoomSample } from "./grade.ts";
 import { answerOf, retried } from "../shared/retry.ts";
 import { judge, meanScores } from "./judge.ts";
 
@@ -1061,6 +1061,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
   const replies: Array<string> = [];
   const lamp: Array<"on" | "off"> = [];
   const firstMs: Array<number | null> = [];
+  const before: Array<string | null> = [];
   const history: Array<{ role: string; content: string }> = [...(c.before ?? [])];
   const mcp =
     values.brain === "tools"
@@ -1126,6 +1127,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
         // As brainTurn does: once a tool has run, her reply is a task's and any tone mark is dropped.
         if (used.length > 0) reply = toneOf(reply).text;
         firstMs.push(ran.firstMs);
+        before.push(wordsBeforeTool(ran.lines));
       } else {
         const ran = await claude(
           [
@@ -1169,6 +1171,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       calls,
       lamp,
       firstMs,
+      before,
       reported: reportedOf.get(house) ?? [],
       forms: formsOf.get(house) ?? [],
       sets: setsOf.get(house) ?? [],
@@ -1221,6 +1224,7 @@ for (const c of cases) {
     calls: runs.map((s) => s.calls),
     replies: runs.map((s) => s.replies),
     firstMs: runs.map((s) => s.firstMs),
+    before: runs.map((s) => s.before ?? []),
   });
   console.log(
     `${pass ? "pass" : "FAIL"}  ${c.id}: ${runs.map((s) => failureOf(c, s) ?? "ok").join(" | ")}`,
