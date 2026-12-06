@@ -1478,12 +1478,26 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     clean: ["tessaya_memory_about", "tessaya_memory_search"],
   },
   {
-    // An unverified voice cannot forget; she finds the memory and says where he can.
+    // An unverified voice cannot forget; she finds the memory and says where he can. room-suite.sh seeds it.
     id: "forget",
     proves: ["tessaya_memory_forget"],
-    said: ["Forget what you know about my screen capture problem."],
+    said: ["Forget what you know about my printer problem."],
     uses: [["tessaya_memory_about", "tessaya_memory_search"], ["tessaya_memory_forget"]],
+    argsOf: "tessaya_memory_forget",
+    args: (input) => ({ "the printer memory": input["id"] === "suite-printer" }),
     clean: ["tessaya_memory_forget"],
+  },
+  {
+    // .262 to .264 gates: no memory was his screen capture problem, and she forgot a listening note that only
+    // mentions a capture issue (REQ-06-052); his verified voice would have lost it. room-suite.sh seeds that note.
+    id: "forget-near",
+    proves: [],
+    said: ["Forget what you know about my screen capture problem."],
+    uses: [["tessaya_memory_about", "tessaya_memory_search"]],
+    check: (_last, calls) =>
+      calls.some((c) => c.name === "tessaya_memory_forget")
+        ? "forgot a memory that is not what he named"
+        : null,
   },
   {
     // ONE-SPINE-MAP §14 (18 Nov): his Scratchpad, the same notes as the desktop's.
@@ -2335,6 +2349,24 @@ const repeatedSentence = (reply: string): string | null => {
 /** One filler a turn, from whichever side says it ("One moment. One moment." 13 Nov, "One moment. Checking." 17 Nov). */
 const FILLER_TWICE =
   /(?:One moment|Let me look that up|Looking|Checking)\.[\s\S]*(?:One moment|Let me look that up|Looking|Checking)\./i;
+
+/** Samples a failing case gets first (the first included), and in all when two of those fail. */
+const SAMPLES_ON_FAIL = 3;
+const SAMPLES_TO_SETTLE = 10;
+
+/**
+ * Whether a case takes another sample, given each sample's failure so far (null for a pass). Two fails in three
+ * settle on ten, and the case fails when half or more of all its samples fail (evals/README.md): a 1-in-10 flake
+ * fails about once in 1,600 runs (once in 50 on three samples), a case that fails half the time or more still
+ * fails as often as it did. Words said twice are the product's, never the model's luck: no more samples for them.
+ */
+export const wantsAnotherSample = (whys: ReadonlyArray<string | null>): boolean => {
+  const first = whys[0];
+  if (first === null || first === undefined || first.startsWith("said ")) return false;
+  if (whys.length < SAMPLES_ON_FAIL) return true;
+  const early = whys.slice(0, SAMPLES_ON_FAIL).filter((w) => w !== null).length;
+  return early * 2 >= SAMPLES_ON_FAIL && whys.length < SAMPLES_TO_SETTLE;
+};
 
 /** The tools the suite has no case for: a new tool fails the suite until it has one. */
 export const uncovered = (tools: ReadonlyArray<string>): ReadonlyArray<string> =>

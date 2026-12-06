@@ -36,6 +36,10 @@ mv "$home/userdata/baton.sqlite.copy" "$home/userdata/baton.sqlite"
 # (R-085: 'undo' undid his real 07:40 automation, which had already fired).
 node -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync(process.argv[1]).exec(\"DELETE FROM fabric_settings WHERE key NOT LIKE 'home.%'; DELETE FROM fabric_home_actions; DELETE FROM fabric_home_automations\")" \
   "$home/userdata/baton.sqlite"
+# The memories the forget cases name (liveCases.ts), so they never lean on what his own memories happen to hold: the
+# one 'forget' finds, and the near miss 'forget-near' must not forget on a guess (REQ-06-052).
+node -e "const {DatabaseSync}=require('node:sqlite');const d=new Date().toISOString();const q=new DatabaseSync(process.argv[1]).prepare(\"INSERT OR REPLACE INTO fabric_memory_items (id, kind, text, source, confidence, created_at, updated_at, origin) VALUES (?, 'fact', ?, 'user', 0.9, ?, ?, 'room-suite')\");q.run('suite-printer','His printer problem: it jams on thick card.',d,d);q.run('suite-listening-note','Voice listening barely worked on the desk today. Unresolved; may be related to the open capture issue.',d,d)" \
+  "$home/userdata/baton.sqlite"
 for s in home-assistant-token dictation-cleanup-anthropic; do
   [ -f "$from/secrets/$s.bin" ] && install -m 600 "$from/secrets/$s.bin" "$home/userdata/secrets/"
 done
@@ -56,6 +60,13 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 [ "${code:-}" = 401 ] || { echo "room-suite: the build did not come up (http ${code:-none})" >&2; tail -20 "$home/server.log" >&2; exit 1; }
+# Recall ranks by meaning as well as words, so the seeded memories need their vectors, which her embedder writes a minute
+# after start; a build without the model never writes one, so give up after three minutes.
+for _ in $(seq 1 90); do
+  node -e "const {DatabaseSync}=require('node:sqlite');process.exit(new DatabaseSync(process.argv[1],{readOnly:true}).prepare(\"SELECT count(*) n FROM fabric_memory_vectors WHERE item_id LIKE 'suite-%'\").get().n===2?0:1)" \
+    "$home/userdata/baton.sqlite" 2> /dev/null && break
+  sleep 2
+done
 node "$here/evals/tessaya-room/live.ts" --server "http://127.0.0.1:$port" \
   --key-file "$home/userdata/secrets/r1-device.bin" --db "$home/userdata/baton.sqlite" \
   --out "${ROOM_SUITE_OUT:-$home/results}" "${@:3}"

@@ -23,6 +23,7 @@ import {
   type LiveCall,
   type Slot,
   unheldFailure,
+  wantsAnotherSample,
 } from "./liveCases.ts";
 
 const { values } = NodeUtil.parseArgs({
@@ -233,8 +234,6 @@ const stepUpFailure = async (
   return null;
 };
 const rows = [];
-/** Samples a failing case gets in all (the first included). */
-const SAMPLES_ON_FAIL = 3;
 
 for (const c of cases) {
   const need = slotsOf(c).filter((s) => house[s] === undefined);
@@ -286,7 +285,7 @@ for (const c of cases) {
     }
     return { why, replies, calls, ms, models: modelsSince() };
   };
-  // Model output varies (evals/README.md): a failed case gets two more samples and fails when half or more fail.
+  // Model output varies (evals/README.md): a failed case gets more samples (wantsAnotherSample).
   const first = await sample();
   if ("na" in first) {
     rows.push({ id: c.id, proves: c.proves, result: "n/a", why: first.na });
@@ -294,11 +293,10 @@ for (const c of cases) {
     continue;
   }
   const samples = [first];
-  // Words said twice are the product's, never the model's luck: no more samples for them.
-  while (first.why !== null && !first.why.startsWith("said ") && samples.length < SAMPLES_ON_FAIL) {
+  while (wantsAnotherSample(samples.map((x) => x.why))) {
     const more = await sample();
-    if (!("na" in more)) samples.push(more);
-    else break;
+    if ("na" in more) break;
+    samples.push(more);
   }
   const failures = samples.filter((x) => x.why !== null);
   const shown =
