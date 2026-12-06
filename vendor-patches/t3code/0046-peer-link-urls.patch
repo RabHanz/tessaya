@@ -2,8 +2,20 @@ Peer link addresses follow the peer (REQ-02-079): PeerLinks races its addresses 
 that failed while another answered starts late, and each answer may run the link's address upkeep (adopt what
 the peer advertises, retire what keeps failing). A new or removed link clears its address health.
 
+diff --git a/apps/server/src/environment/ServerEnvironment.ts b/apps/server/src/environment/ServerEnvironment.ts
+index 7a0d6530c897f9817a25b9c2f17a5ea7d59ddd9a..3a0f3341ede0c04871042ab5d4fcef43d3fbba59 100644
+--- a/apps/server/src/environment/ServerEnvironment.ts
++++ b/apps/server/src/environment/ServerEnvironment.ts
+@@ -304,6 +304,7 @@ export const make = Effect.gen(function* () {
+       linkThreadStream: true,
+       linkClientPairing: true,
+       linkPairingForLink: true,
++      linkEndpoints: true,
+       threadImport: true,
+       mcpApprovalCodes: true,
+       peerLinkPairingCodes: true,
 diff --git a/apps/server/src/peer/PeerLinks.ts b/apps/server/src/peer/PeerLinks.ts
-index 859266c469c70e78c5e7c77b6bd53825274e0b8f..fc91fc9b3d9bac308c6404835ab32ccc285219e3 100644
+index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698a2cf5012 100644
 --- a/apps/server/src/peer/PeerLinks.ts
 +++ b/apps/server/src/peer/PeerLinks.ts
 @@ -40,6 +40,7 @@ import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassifi
@@ -69,7 +81,7 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..fc91fc9b3d9bac308c6404835ab32ccc
 +      .pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
      if (Option.isNone(answered)) return { ...link, status: "unreachable" };
 -    return { ...(yield* withLabel(link, answered.value.label)), status: "reachable" };
-+    yield* linkUrls.answered(link.environmentId, answered.value.url);
++    yield* linkUrls.answered(link.environmentId, answered.value.url, answered.value.peer);
 +    return { ...(yield* withLabel(link, answered.value.peer.label)), status: "reachable" };
    });
  
@@ -102,7 +114,20 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..fc91fc9b3d9bac308c6404835ab32ccc
          });
        }
        const { url, peer } = answered.value;
-+      yield* linkUrls.answered(environmentId, url);
++      yield* linkUrls.answered(environmentId, url, peer);
        // A link made before the peer had to fence linked work, or a peer moved
        // back to such a version, would carry work past those limits.
        if (!linkLimitsHold(peer)) {
+diff --git a/packages/contracts/src/environment.ts b/packages/contracts/src/environment.ts
+index 0023f4090edffac895a0cbf55f7fb68310553444..e43a234ec2e63bb26a0b8f15c429b9d7ba31e49b 100644
+--- a/packages/contracts/src/environment.ts
++++ b/packages/contracts/src/environment.ts
+@@ -201,6 +201,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
+   linkClientPairing: Schema.optionalKey(Schema.Boolean),
+   /** The same route also mints a pairing code for a link from another environment. */
+   linkPairingForLink: Schema.optionalKey(Schema.Boolean),
++  /** Tells a link's session the addresses it advertises to its own clients (`peer/PeerLinkUrls.ts`). */
++  linkEndpoints: Schema.optionalKey(Schema.Boolean),
+   /** Accepts `t3_thread_import`, for threads handed off here from a linked environment. */
+   threadImport: Schema.optionalKey(Schema.Boolean),
+   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */

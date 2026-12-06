@@ -662,7 +662,7 @@ const make = Effect.gen(function* () {
       .race(link.environmentId, link.urls)
       .pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
     if (Option.isNone(answered)) return { ...link, status: "unreachable" };
-    yield* linkUrls.answered(link.environmentId, answered.value.url);
+    yield* linkUrls.answered(link.environmentId, answered.value.url, answered.value.peer);
     return { ...(yield* withLabel(link, answered.value.peer.label)), status: "reachable" };
   });
 
@@ -793,7 +793,7 @@ const make = Effect.gen(function* () {
         });
       }
       const { url, peer } = answered.value;
-      yield* linkUrls.answered(environmentId, url);
+      yield* linkUrls.answered(environmentId, url, peer);
       // A link made before the peer had to fence linked work, or a peer moved
       // back to such a version, would carry work past those limits.
       if (!linkLimitsHold(peer)) {

@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import {
   HttpClient,
@@ -42,14 +43,14 @@ export const PeerLinkUrlPolicy = Context.Reference<{
   /** How long an address fails while another answers before the link drops it. */
   readonly retireAfter: Duration.Duration;
   readonly failingHeadStart: Duration.Duration;
-  /** Runs one upkeep; in the background, so no call waits on it. Tests run it in line. */
-  readonly run: (upkeep: Effect.Effect<void>) => Effect.Effect<void>;
+  /** Runs each upkeep before the call that started it returns, instead of in the background. Tests only. */
+  readonly inline: boolean;
 }>("t3/peer/PeerLinkUrls/Policy", {
   defaultValue: () => ({
     upkeepEvery: Duration.minutes(30),
     retireAfter: Duration.hours(24),
     failingHeadStart: Duration.seconds(2),
-    run: (upkeep) => Effect.asVoid(Effect.forkDetach(upkeep)),
+    inline: false,
   }),
 });
 
@@ -128,6 +129,7 @@ export const make = Effect.fn("PeerLinkUrls.make")(function* (deps: PeerLinkUrlD
   const sql = yield* SqlClient.SqlClient;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const policy = yield* PeerLinkUrlPolicy;
+  const scope = yield* Scope.Scope;
   const lastUpkeep = new Map<string, number>();
 
   const kept = yield* secrets.get(HEALTH_SECRET).pipe(
@@ -141,10 +143,9 @@ export const make = Effect.fn("PeerLinkUrls.make")(function* (deps: PeerLinkUrlD
   );
   // This process is the record's only writer: changes apply here at once, then the whole record is saved.
   const health = new Map(
-    Object.entries(kept).map(([environmentId, urls]) => [
-      environmentId,
-      new Map(Object.entries(urls)),
-    ]),
+    Object.entries(kept as Record<string, Record<string, UrlHealth>>).map(
+      ([environmentId, urls]) => [environmentId, new Map(Object.entries(urls))] as const,
+    ),
   );
   const healthOf = (environmentId: EnvironmentId): ReadonlyMap<string, UrlHealth> =>
     health.get(environmentId) ?? new Map();
@@ -158,7 +159,9 @@ export const make = Effect.fn("PeerLinkUrls.make")(function* (deps: PeerLinkUrlD
       if (urls.size === 0) health.delete(environmentId);
       else health.set(environmentId, urls);
       return encodeHealth(
-        Object.fromEntries([...health].map(([id, entries]) => [id, Object.fromEntries(entries)])),
+        Object.fromEntries(
+          [...health].map(([id, entries]) => [id, Object.fromEntries(entries)] as const),
+        ) as Record<string, Record<string, UrlHealth>>,
       ).pipe(
         Effect.flatMap((text) => secrets.set(HEALTH_SECRET, new TextEncoder().encode(text))),
         Effect.ignoreCause({ log: true }),
@@ -205,13 +208,13 @@ export const make = Effect.fn("PeerLinkUrls.make")(function* (deps: PeerLinkUrlD
         Effect.flatMap(HttpClientResponse.schemaBodyJson(Advertised)),
         Effect.map((advertised) => advertised.urls),
         Effect.timeout(ADVERTISED_TIMEOUT),
-        // A peer from before the route answers 404; the link then keeps only its own addresses.
         Effect.orElseSucceed((): ReadonlyArray<string> => []),
       );
 
   const upkeep = Effect.fn("PeerLinkUrls.upkeep")(function* (
     environmentId: EnvironmentId,
     answering: string,
+    peer: ExecutionEnvironmentDescriptor,
   ) {
     const stored = yield* deps.linkOf(environmentId);
     if (Option.isNone(stored) || !stored.value.urls.includes(answering)) return;
@@ -237,9 +240,10 @@ export const make = Effect.fn("PeerLinkUrls.make")(function* (deps: PeerLinkUrlD
         : [];
     });
 
-    const advertised = yield* Effect.forEach(yield* advertisedAt(answering, token), (url) =>
-      deps.usableOrigin(url),
-    );
+    // Only a peer that serves the route is sent the token for it.
+    const advertisedUrls =
+      peer.capabilities.linkEndpoints === true ? yield* advertisedAt(answering, token) : [];
+    const advertised = yield* Effect.forEach(advertisedUrls, (url) => deps.usableOrigin(url));
     const candidates = [
       ...new Set([
         ...advertised.flatMap((origin) => (Option.isSome(origin) ? [origin.value] : [])),
@@ -315,18 +319,17 @@ export const make = Effect.fn("PeerLinkUrls.make")(function* (deps: PeerLinkUrlD
   const answered = Effect.fn("PeerLinkUrls.answered")(function* (
     environmentId: EnvironmentId,
     answering: string,
+    peer: ExecutionEnvironmentDescriptor,
   ) {
     const now = yield* Clock.currentTimeMillis;
     const last = lastUpkeep.get(environmentId);
     if (last !== undefined && now - last < Duration.toMillis(policy.upkeepEvery)) return;
     lastUpkeep.set(environmentId, now);
-    yield* policy.run(
-      upkeep(environmentId, answering).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("Peer link address upkeep failed", { cause }),
-        ),
-      ),
+    const run = upkeep(environmentId, answering, peer).pipe(
+      Effect.catchCause((cause) => Effect.logWarning("Peer link address upkeep failed", { cause })),
     );
+    // In the links' own scope, so an upkeep never outlives the service.
+    yield* policy.inline ? run : Effect.asVoid(Effect.forkIn(run, scope));
   });
 
   /** A new or removed link starts over: its addresses were just checked, or are gone. */

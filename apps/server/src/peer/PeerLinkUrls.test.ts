@@ -22,7 +22,7 @@ import { descriptorOf, layerLinkingEnvironment, servePeer } from "./PeerLinks.te
 import * as PeerLinkUrls from "./PeerLinkUrls.ts";
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
-const box = descriptorOf("environment-box", "Box");
+const box = descriptorOf("environment-box", "Box", { linkEndpoints: true });
 const impostor = descriptorOf("environment-impostor", "Impostor");
 const encodeDescriptor = Schema.encodeSync(Schema.fromJsonString(ExecutionEnvironmentDescriptor));
 
@@ -36,7 +36,7 @@ const makeA = (
         upkeepEvery: Duration.zero,
         retireAfter: Duration.zero,
         failingHeadStart: Duration.seconds(2),
-        run: (upkeep) => upkeep,
+        inline: true,
         ...policy,
       }),
     ),
