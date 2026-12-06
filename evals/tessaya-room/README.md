@@ -34,6 +34,7 @@ scripts/tessaya/room-suite.sh <t3 binary of the build> [userdata dir] [--laptop]
 
 - The script starts the build on a scratch copy of what the room needs (the house's address and token, the Tessel's key without its MQTT login, the brain's key), runs the suite and removes the copy. It exits non-zero on any failure, so a deploy can gate on it.
 - A failing case gets two more samples; when two of those three fail it takes ten in all and fails when half or more fail, so a 1-in-10 flake does not hold a deploy and a broken case still does. The row says how many samples failed.
+- A case with `knownIssue` (the open issue's link) that fails shows as `KNOWN-FAIL` with the link, in its row and the summary line, and does not hold the deploy. It is for a fix already in hand; take the field off when the fix lands.
 - The scratch copy also gets the memories the forget cases name (one to forget, one near miss to leave alone), so they never depend on what his own memories hold. The suite waits for their vectors before it starts.
 - Sentences name devices by slot (`{fan}`, `{fan.flip}` for the opposite of its state), filled from the server's own house through home_find, so it runs on any install. A slot the house has no device for is reported as not applicable. A card case where nothing was held is not applicable only when no member has a voice; if the tool it holds errored or was never called, the case fails.
 - `--laptop` adds the case that asks your real laptop what is on its screen (read-only).

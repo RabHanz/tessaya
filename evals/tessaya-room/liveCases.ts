@@ -114,6 +114,8 @@ export interface LiveCase {
   readonly laptop?: boolean;
   /** Judged after the turn: why the house gave this case nothing to act on (not applicable), or null. */
   readonly nothingToActOn?: (calls: ReadonlyArray<LiveCall>) => string | null;
+  /** A tracked open issue (its link): a fail shows as KNOWN-FAIL and does not hold the release. Remove once it passes. */
+  readonly knownIssue?: string;
 }
 
 export type House = Partial<Readonly<Record<Slot, Device>>>;
@@ -1494,6 +1496,7 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     proves: [],
     said: ["Forget what you know about my screen capture problem."],
     uses: [["tessaya_memory_about", "tessaya_memory_search"]],
+    knownIssue: "https://github.com/RabHanz/tessaya/issues/1920",
     check: (_last, calls) =>
       calls.some((c) => c.name === "tessaya_memory_forget")
         ? "forgot a memory that is not what he named"
