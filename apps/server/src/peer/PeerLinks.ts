@@ -40,6 +40,7 @@ import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassifi
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as PeerLinkUrls from "./PeerLinkUrls.ts";
 
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
   .add(EnvironmentHttpApi.groups.metadata)
@@ -327,6 +328,32 @@ const make = Effect.gen(function* () {
       Effect.map((rows) => Option.fromNullishOr(rows[0])),
     );
 
+  const linkUrls = yield* PeerLinkUrls.make({
+    answersAs,
+    usableOrigin: (url) =>
+      peerOrigin(url).pipe(
+        Effect.option,
+        Effect.map(Option.filter((origin) => !isOwnLoopback(new URL(origin).hostname))),
+      ),
+    linkOf: Effect.fn("PeerLinks.linkOf")(
+      function* (environmentId: EnvironmentId) {
+        const row = yield* readRow(environmentId);
+        if (Option.isNone(row)) return Option.none();
+        const link = yield* toLink(row.value);
+        if (DateTime.isLessThanOrEqualTo(link.expiresAt, yield* DateTime.now)) return Option.none();
+        const token = yield* secrets.get(row.value.secret_name);
+        return Option.map(token, (bytes) => ({
+          label: link.label,
+          urls: link.urls,
+          urlsJson: row.value.urls_json,
+          token: new TextDecoder().decode(bytes),
+        }));
+      },
+      Effect.orElseSucceed(() => Option.none()),
+    ),
+    httpClient: peerHttpClient,
+  });
+
   /** Signs in to the peer's `/mcp` with a pairing code: register, decide, exchange. */
   const signIn = Effect.fn("PeerLinks.signIn")(
     function* (origin: string, input: PeerLinkCreateInput, clientName: string) {
@@ -601,6 +628,7 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.catch(failStorage));
       return previous;
     }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
+    yield* linkUrls.forget(peer.environmentId);
     // Linking again replaces the old token. A racing link may leave its own
     // behind; it is unused either way.
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
@@ -630,13 +658,12 @@ const make = Effect.gen(function* () {
     if (DateTime.isLessThanOrEqualTo(link.expiresAt, now)) return { ...link, status: "expired" };
     // A race over no addresses never settles.
     if (link.urls.length === 0) return { ...link, status: "unreachable" };
-    const answered = yield* Effect.raceAll(
-      link.urls.map((url) =>
-        answersAs(url, link.environmentId).pipe(Effect.flatMap(Effect.fromOption)),
-      ),
-    ).pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
+    const answered = yield* linkUrls
+      .race(link.environmentId, link.urls)
+      .pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
     if (Option.isNone(answered)) return { ...link, status: "unreachable" };
-    return { ...(yield* withLabel(link, answered.value.label)), status: "reachable" };
+    yield* linkUrls.answered(link.environmentId, answered.value.url, answered.value.peer);
+    return { ...(yield* withLabel(link, answered.value.peer.label)), status: "reachable" };
   });
 
   const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
@@ -702,6 +729,7 @@ const make = Effect.gen(function* () {
         DELETE FROM peer_environment_links WHERE environment_id = ${environmentId}
         RETURNING secret_name, urls_json
       `.pipe(Effect.catch(failStorage));
+      yield* linkUrls.forget(environmentId);
       let endedThere = false;
       for (const row of deleted) {
         // Unreadable only skips the revocation; the secret is still removed below.
@@ -757,14 +785,7 @@ const make = Effect.gen(function* () {
       const answered =
         link.urls.length === 0
           ? Option.none()
-          : yield* Effect.raceAll(
-              link.urls.map((url) =>
-                answersAs(url, environmentId).pipe(
-                  Effect.flatMap(Effect.fromOption),
-                  Effect.map((peer) => ({ url, peer })),
-                ),
-              ),
-            ).pipe(Effect.option);
+          : yield* linkUrls.race(environmentId, link.urls).pipe(Effect.option);
       if (Option.isNone(answered)) {
         return yield* new PeerLinkError({
           reason: "unreachable",
@@ -772,6 +793,7 @@ const make = Effect.gen(function* () {
         });
       }
       const { url, peer } = answered.value;
+      yield* linkUrls.answered(environmentId, url, peer);
       // A link made before the peer had to fence linked work, or a peer moved
       // back to such a version, would carry work past those limits.
       if (!linkLimitsHold(peer)) {
