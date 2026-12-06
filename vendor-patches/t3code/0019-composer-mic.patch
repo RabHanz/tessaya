@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/speech/useEnvironmentSpeechInput.ts b/apps/web/src/speech/useEnvironmentSpeechInput.ts
-index c7915685727b62d5c4f63021f9248f87c43b919c..3cfe3c114d2cd073cbcb2e9cf8f4113c1726d7b1 100644
+index edbaee9a658858e3ae061919ae0e152bc472a472..5816b42ae96f6b5401a6a31d512b9ef9bf467dbe 100644
 --- a/apps/web/src/speech/useEnvironmentSpeechInput.ts
 +++ b/apps/web/src/speech/useEnvironmentSpeechInput.ts
 @@ -34,6 +34,7 @@ import {
@@ -10,7 +10,7 @@ index c7915685727b62d5c4f63021f9248f87c43b919c..3cfe3c114d2cd073cbcb2e9cf8f4113c
  import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
  import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
  import { useAudioChoice } from "./voiceConsent";
-@@ -388,6 +389,12 @@ export function useEnvironmentSpeechInput(input: HookInput) {
+@@ -385,6 +386,12 @@ export function useEnvironmentSpeechInput(input: HookInput) {
  
    const start = useStableCallback(async () => {
      if (latestRef.current.input.disabled || (setup.open && setup.downloading)) return;

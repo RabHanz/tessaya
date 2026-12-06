@@ -130,6 +130,11 @@ export const SERVER_SETTINGS_VOICE: {
     "the dictation clean-up key",
     "a key is a secret: never read aloud or set from a room",
   ),
+  providerDisplayNamesMigrated: never(
+    "the provider display names migration",
+    "bookkeeping the server sets once on its own: nothing to choose",
+  ),
+  githubStarPromptDismissed: free("whether the GitHub star prompt is dismissed"),
   roomBrain: never(
     "the desk device's old brain choice",
     "replaced by the brain's routing table: ask which login or model she talks on instead",

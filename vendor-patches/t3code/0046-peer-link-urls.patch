@@ -3,10 +3,10 @@ that failed while another answered starts late, and each answer may run the link
 the peer advertises, retire what keeps failing). A new or removed link clears its address health.
 
 diff --git a/apps/server/src/environment/ServerEnvironment.ts b/apps/server/src/environment/ServerEnvironment.ts
-index 7a0d6530c897f9817a25b9c2f17a5ea7d59ddd9a..3a0f3341ede0c04871042ab5d4fcef43d3fbba59 100644
+index d518748c74965e0ca26c392636aa8961005a5c88..aad6c568f37b9e31c0d0859f87ed3828af96e3d3 100644
 --- a/apps/server/src/environment/ServerEnvironment.ts
 +++ b/apps/server/src/environment/ServerEnvironment.ts
-@@ -304,6 +304,7 @@ export const make = Effect.gen(function* () {
+@@ -305,6 +305,7 @@ export const make = Effect.gen(function* () {
        linkThreadStream: true,
        linkClientPairing: true,
        linkPairingForLink: true,
@@ -119,10 +119,10 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
        // back to such a version, would carry work past those limits.
        if (!linkLimitsHold(peer)) {
 diff --git a/packages/contracts/src/environment.ts b/packages/contracts/src/environment.ts
-index 0023f4090edffac895a0cbf55f7fb68310553444..e43a234ec2e63bb26a0b8f15c429b9d7ba31e49b 100644
+index 731a674b7852f9b8c209a80db1f9718c78230c5a..1388f5418606586105cdc593b66d01189b078616 100644
 --- a/packages/contracts/src/environment.ts
 +++ b/packages/contracts/src/environment.ts
-@@ -201,6 +201,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
+@@ -202,6 +202,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
    linkClientPairing: Schema.optionalKey(Schema.Boolean),
    /** The same route also mints a pairing code for a link from another environment. */
    linkPairingForLink: Schema.optionalKey(Schema.Boolean),

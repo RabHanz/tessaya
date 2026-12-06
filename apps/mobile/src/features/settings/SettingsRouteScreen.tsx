@@ -88,7 +88,7 @@ export function SettingsListScreen(props: {
     <SettingsSidebarContext value={props.sidebar ? { selected: props.selected } : null}>
       <View className="flex-1 bg-screen">
         <SettingsScreen
-          title={gt("More")}
+          title={gt`More`}
           workspaceRoot={props.sidebar}
           menus={[environmentMenu]}
           search={
@@ -97,7 +97,7 @@ export function SettingsListScreen(props: {
                   value: settingsQuery ?? "",
                   onChangeText: (query) =>
                     workspace.dispatch({ type: "query", tab: "settings", query }),
-                  placeholder: gt("Search settings"),
+                  placeholder: gt`Search settings`,
                 }
               : undefined
           }
@@ -123,10 +123,10 @@ function ConfiguredSettingsRouteScreen() {
   const { user } = useUser();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const accountLabel = !isLoaded
-    ? gt("Checking")
+    ? gt`Checking`
     : !isSignedIn
-      ? gt("Sign in")
-      : (user?.primaryEmailAddress?.emailAddress ?? gt("Signed in"));
+      ? gt`Sign in`
+      : (user?.primaryEmailAddress?.emailAddress ?? gt`Signed in`);
 
   return (
     <SettingsList
@@ -134,16 +134,16 @@ function ConfiguredSettingsRouteScreen() {
         {
           id: "account",
           icon: "person.crop.circle",
-          label: gt("T3 Account"),
+          label: gt`T3 Account`,
           value: accountLabel,
           disabled: !isLoaded,
           onPress: () => navigation.navigate("SettingsAuth"),
         },
-        environmentsRow(gt("Environments"), Object.keys(savedConnectionsById).length),
+        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         {
           id: "SettingsNotifications",
           icon: "bell.badge",
-          label: gt("Notifications"),
+          label: gt`Notifications`,
           target: "SettingsNotifications",
         },
       ]}
@@ -156,7 +156,7 @@ function LocalSettingsRouteScreen() {
   const { savedConnectionsById } = useSavedRemoteConnections();
   return (
     <SettingsList
-      connections={[environmentsRow(gt("Environments"), Object.keys(savedConnectionsById).length)]}
+      connections={[environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length)]}
     />
   );
 }
@@ -189,7 +189,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
     [
       // her, his work and this phone; then how the phone connects, and the rest
       ...indexSections.slice(0, 3),
-      { title: gt("Connections"), rows: props.connections },
+      { title: gt`Connections`, rows: props.connections },
       ...indexSections.slice(3),
     ],
     query,
@@ -224,8 +224,8 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         ) : (
           <EmptyState
             variant="plain"
-            title={gt("No results")}
-            detail={gt("No settings match “{query}”.", { query: query.trim() })}
+            title={gt`No results`}
+            detail={gt`No settings match “${{ query: query.trim() }}”.`}
           />
         )}
       </ScrollView>
@@ -251,7 +251,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
           representative: scopedProjectMembers[0]!,
           members: scopedProjectMembers,
         })
-      : (selectedProject?.label ?? gt("Unavailable project"));
+      : (selectedProject?.label ?? gt`Unavailable project`);
   const overflowRows = useOverflowRows();
   const sleeve = useSleeve();
   const sleeveSet = useSleeveSettings();
@@ -267,11 +267,11 @@ function useSettingsIndexSections(): SettingsListSection[] {
   // More, in three groups (phone redesign v2): her, his work, this phone. Personas and the house have their own tabs.
   return [
     {
-      title: gt("Her"),
+      title: gt`Her`,
       rows: [
-        serverPage("SettingsUpcoming", "timer", gt("Coming up")),
-        serverPage("SettingsForgotten", "arrow.uturn.backward", gt("Memories")),
-        serverPage("SettingsMood", "face.smiling", gt("Her mood")),
+        serverPage("SettingsUpcoming", "timer", gt`Coming up`),
+        serverPage("SettingsForgotten", "arrow.uturn.backward", gt`Memories`),
+        serverPage("SettingsMood", "face.smiling", gt`Her mood`),
         // only where his server has a private layer; it opens over everything, after Face ID or his PIN
         ...(layerKnown === false || layerKnown === null
           ? []
@@ -279,60 +279,58 @@ function useSettingsIndexSections(): SettingsListSection[] {
               {
                 id: "private",
                 icon: "eye.slash" as const,
-                label: gt("Private"),
-                value: gt("Locked"),
+                label: gt`Private`,
+                value: gt`Locked`,
                 onPress: () => setPrivateShown(true),
               },
             ]),
-        serverPage("SettingsPulse", "bolt.circle", gt("Pulse")),
-        serverPage("SettingsTeam", "person.2", gt("Team")),
-        serverPage("SettingsCast", "person.crop.circle", gt("Cast")),
+        serverPage("SettingsPulse", "bolt.circle", gt`Pulse`),
+        serverPage("SettingsTeam", "person.2", gt`Team`),
+        serverPage("SettingsCast", "person.crop.circle", gt`Cast`),
       ],
     },
     {
-      title: gt("Your work"),
+      title: gt`Your work`,
       rows: [
         ...overflowRows,
-        serverPage("SettingsActivity", "clock", gt("Activity")),
-        serverPage("SettingsBrainUsage", "chart.bar.xaxis", gt("Brain usage")),
-        serverPage("SettingsProviderAccounts", "person.crop.circle", gt("Providers")),
-        serverPage("SettingsThreads", "text.bubble", gt("Threads")),
-        page("SettingsScheduledTasks", "clock", gt("Scheduled tasks")),
+        serverPage("SettingsActivity", "clock", gt`Activity`),
+        serverPage("SettingsBrainUsage", "chart.bar.xaxis", gt`Brain usage`),
+        serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
+        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
+        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
         page(
           "SettingsProjectOverview",
           "folder",
-          gt("Projects"),
+          gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
         serverPage(
           "SettingsEnvironmentSourceControl",
           "arrow.triangle.branch",
-          gt("Source control & issues"),
+          gt`Source control & issues`,
         ),
-        serverPage("SettingsWorktrees", "square.on.square", gt("Worktrees")),
+        serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
       ],
     },
     {
-      title: gt("This phone"),
+      title: gt`This phone`,
       rows: [
-        page("SettingsProfileLinks", "link", gt("Link my profiles")),
+        page("SettingsProfileLinks", "link", gt`Link my profiles`),
         {
           id: "sleeve",
           icon: "iphone",
-          label: gt("Mode"),
-          value: sleeve.sleeve ? gt("Sleeve: only her") : gt("Full"),
+          label: gt`Mode`,
+          value: sleeve.sleeve ? gt`Sleeve: only her` : gt`Full`,
           onPress: () =>
             Alert.alert(
-              sleeve.sleeve ? gt("Give this phone back?") : gt("Make this phone her Sleeve?"),
+              sleeve.sleeve ? gt`Give this phone back?` : gt`Make this phone her Sleeve?`,
               sleeve.sleeve
-                ? gt("It shows everything again: your work, her personas and every setting.")
-                : gt(
-                    "It shows only her, full screen. Hold the dot at the top, then Face ID or your PIN, to reach settings. You can also say “make this phone her sleeve” or “give me my phone back” on any device.",
-                  ),
+                ? gt`It shows everything again: your work, her personas and every setting.`
+                : gt`It shows only her, full screen. Hold the dot at the top, then Face ID or your PIN, to reach settings. You can also say “make this phone her sleeve” or “give me my phone back” on any device.`,
               [
-                { text: gt("Cancel"), style: "cancel" },
+                { text: gt`Cancel`, style: "cancel" },
                 {
-                  text: sleeve.sleeve ? gt("Give it back") : gt("Make it her Sleeve"),
+                  text: sleeve.sleeve ? gt`Give it back` : gt`Make it her Sleeve`,
                   onPress: () => {
                     // a new Sleeve covers the app at once, locked, as it will after every restart
                     if (!sleeve.sleeve) setSleeveUnlocked(false);
@@ -348,48 +346,46 @@ function useSettingsIndexSections(): SettingsListSection[] {
               {
                 id: "sleeve-awake",
                 icon: "bolt.circle" as const,
-                label: gt("Stay awake while charging"),
-                value: sleeveSet.awake ? gt("On") : gt("Off"),
+                label: gt`Stay awake while charging`,
+                value: sleeveSet.awake ? gt`On` : gt`Off`,
                 onPress: () => setSleeveSetting("awake", !sleeveSet.awake),
               },
               {
                 id: "sleeve-quiet",
                 icon: "bell.badge" as const,
-                label: gt("Quiet notifications"),
-                value: sleeveSet.quiet ? gt("On") : gt("Off"),
+                label: gt`Quiet notifications`,
+                value: sleeveSet.quiet ? gt`On` : gt`Off`,
                 onPress: () => setSleeveSetting("quiet", !sleeveSet.quiet),
               },
               {
                 id: "sleeve-who",
                 icon: "person.crop.circle" as const,
-                label: gt("Who she is here"),
+                label: gt`Who she is here`,
                 onPress: () =>
                   Alert.alert(
-                    gt("Who she is here"),
-                    gt(
-                      "Say “be Alfred on my phone”, or any persona, on any device. You can also pick one in Talk.",
-                    ),
+                    gt`Who she is here`,
+                    gt`Say “be Alfred on my phone”, or any persona, on any device. You can also pick one in Talk.`,
                   ),
               },
             ]
           : []),
         page("SettingsVoice", "mic", "Voice and microphone"),
-        page("SettingsAppearance", "paintbrush", gt("Appearance")),
-        page("SettingsOrganization", "gearshape", gt("General")),
-        page("SettingsThreadRows", "text.alignleft", gt("Thread rows")),
-        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt("Chat")),
+        page("SettingsAppearance", "paintbrush", gt`Appearance`),
+        page("SettingsOrganization", "gearshape", gt`General`),
+        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
+        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
         ...(navigationCustomizationAvailable()
-          ? [page("SettingsNavigation", "line.3.horizontal", gt("Navigation tabs"))]
+          ? [page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`)]
           : []),
-        page("SettingsKeyboard", "keyboard", gt("Keyboard")),
+        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
       ],
     },
     {
       rows: [
-        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt("Maintenance")),
-        page("SettingsLabs", "flask", gt("Labs")),
-        page("SettingsAbout", "info.circle", gt("About")),
-        page("SettingsArchive", "archivebox", gt("Archive")),
+        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
+        page("SettingsLabs", "flask", gt`Labs`),
+        page("SettingsAbout", "info.circle", gt`About`),
+        page("SettingsArchive", "archivebox", gt`Archive`),
       ],
     },
   ];

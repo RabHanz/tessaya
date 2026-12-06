@@ -2,10 +2,10 @@ Tessaya: a hidden window gets a streaming thread's newest state at most every 5 
 again, it catches up at once (B-041).
 
 diff --git a/packages/client-runtime/src/state/threads.ts b/packages/client-runtime/src/state/threads.ts
-index 381d94c74ba6da5d9b422201be74e84226b3f3e0..93a30ee227f42ca99ff0999ccb34af49016b6667 100644
+index cccba3011406eb45f04ba4efd5753b165c82c478..c41486d0d30df80061829a03fd7cac9576128ccb 100644
 --- a/packages/client-runtime/src/state/threads.ts
 +++ b/packages/client-runtime/src/state/threads.ts
-@@ -68,6 +68,10 @@ import {
+@@ -73,6 +73,10 @@ import {
    type EnvironmentThreadState,
    type EnvironmentThreadStatus,
  } from "./threadState.ts";
@@ -16,7 +16,7 @@ index 381d94c74ba6da5d9b422201be74e84226b3f3e0..93a30ee227f42ca99ff0999ccb34af49
  
  const THREAD_SUBSCRIPTION_RETRY_DELAY = "250 millis";
  
-@@ -1287,7 +1291,7 @@ function threadStateChanges(
+@@ -1315,7 +1319,7 @@ function threadStateChanges(
        environmentId,
        Stream.unwrap(
          makeEnvironmentThreadState(threadId, resumeCache).pipe(Effect.map(SubscriptionRef.changes)),

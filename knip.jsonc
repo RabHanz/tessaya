@@ -148,9 +148,14 @@
       // The Character Studio's scripts: loaded by public/companion/stage.html, not imported.
       "ignore": ["src/components/chat/ModelPickerAccountLine.tsx", "public/companion/**"],
     },
+    "apps/docs": {
+      // The blume CLI loads its config by file name.
+      "entry": ["blume.config.ts!"],
+    },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
-      "ignoreDependencies": ["@astrojs/check"],
+      // The build task in vite.config.ts depends on @t3tools/docs#build and copies its output.
+      "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
     },
     "apps/tessaya-site": {
       // `astro check` runs from the typecheck task; three is copied into public/ by scripts/stage-engine.mjs.

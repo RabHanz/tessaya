@@ -2,8 +2,7 @@
  * Settings > Memories on web and mobile: what she remembers, searchable, each named for whose it is, with Forget into
  * the one Recently forgotten bin. The server decides what a caller sees (the signed-in owner sees a persona's own too).
  */
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M } from "gt-i18n";
 
 /** The parts of a `MemoryItem` the list draws; structural so this package needs no Tessaya contracts. */
 export interface ListedMemory {
@@ -37,7 +36,7 @@ export interface NamedPersona {
 export const memoryRow = (
   item: ListedMemory,
   personas: ReadonlyArray<NamedPersona>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) => {
   const persona = item.persona ?? null;
   // Some older memories carry the persona's name ("freya") where its id belongs.
@@ -50,7 +49,7 @@ export const memoryRow = (
       persona === null
         ? resolve(MEMORY_LIST_COPY.everyone)
         : item.visibility === "persona"
-          ? resolve(msg("Only {name} knows this", { name: nameOf(persona) }))
-          : resolve(msg("Learned by {name}", { name: nameOf(persona) })),
+          ? resolve(msg`Only ${{ name: nameOf(persona) }} knows this`)
+          : resolve(msg`Learned by ${{ name: nameOf(persona) }}`),
   };
 };

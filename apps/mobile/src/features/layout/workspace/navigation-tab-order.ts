@@ -1,4 +1,4 @@
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 // Tessaya first (D-038): Talk, Work (T3 sessions are her agents' jobs, M-124), Personas, Devices; T3's PRs, Issues and Usage follow, under More once the bar is full.
 export const NAVIGATION_TAB_ORDER = [
@@ -36,15 +36,15 @@ export function navigationCustomizationAvailable(
   return registeredSections > 4;
 }
 
-export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string>> = {
-  talk: msg("Talk", { $context: "navigation tab, voice conversation with Tessaya" }),
-  personas: msg("Personas", { $context: "navigation tab, Tessaya's personas" }),
-  devices: msg("Devices", { $context: "navigation tab, Tessaya's devices" }),
-  threads: msg("Work", { $context: "navigation tab, list of agent work threads" }),
-  pullRequests: msg("Pulls", { $context: "navigation tab, pull requests" }),
-  issues: msg("Issues", { $context: "navigation tab, issues from an issue tracker" }),
-  workflows: msg("Workflows", { $context: "navigation tab, durable workflow runs" }),
-  usage: msg("Usage", { $context: "navigation tab, provider usage limits" }),
+export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
+  talk: msg({ context: "navigation tab, voice conversation with Tessaya" })`Talk`,
+  personas: msg({ context: "navigation tab, Tessaya's personas" })`Personas`,
+  devices: msg({ context: "navigation tab, Tessaya's devices" })`Devices`,
+  threads: msg({ context: "navigation tab, list of agent work threads" })`Work`,
+  pullRequests: msg({ context: "navigation tab, pull requests" })`Pulls`,
+  issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
+  workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
+  usage: msg({ context: "navigation tab, provider usage limits" })`Usage`,
 };
 
 function isNavigationTab(value: unknown): value is NavigationTab {

@@ -112,7 +112,7 @@ export function MemoriesSection(props: {
           autoFocus={false}
           inputRef={inputRef}
           accessibilityLabel={m(MEMORY_LIST_COPY.search)}
-          clearAccessibilityLabel={gt("Clear search")}
+          clearAccessibilityLabel={gt`Clear search`}
           placeholder={m(MEMORY_LIST_COPY.search)}
           value={query}
           onChangeText={onQuery}
