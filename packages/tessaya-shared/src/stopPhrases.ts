@@ -78,7 +78,7 @@ export const stopMatch = (
   // A stop is the whole line, give or take a filler: "stop talking about work" and "stop that and tell me the time" are
   // requests she follows, not a stop (19 Nov, 04:56: she went to rest on "Stop talking about her work").
   const stop = [...STOP, ...extra]
-    .toSorted((a, b) => b.length - a.length)
+    .sort((a, b) => b.length - a.length)
     .find(
       (phrase) =>
         has(phrase) &&

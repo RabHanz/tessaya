@@ -147,9 +147,7 @@ export const stageCard = (
   const base = { kind: ask.kind, endsAt: null, gesture: null };
   switch (ask.kind) {
     case "timer": {
-      const running = feed.timers
-        .filter((t) => t.endsAt > now)
-        .toSorted((a, b) => a.endsAt - b.endsAt);
+      const running = feed.timers.filter((t) => t.endsAt > now).sort((a, b) => a.endsAt - b.endsAt);
       const named = running.find(
         (t) => ask.text !== "" && t.title.toLowerCase().includes(ask.text.toLowerCase()),
       );

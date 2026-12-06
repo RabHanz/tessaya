@@ -186,7 +186,7 @@ const failureKey = (e: ActionEnvelope) => `${e.kind}|${e.subject}`;
 
 /** Pure: the findings in a window of events (any order). Thresholds are deliberately plain; tune from real logs. */
 export const findGaps = (events: ReadonlyArray<ActionEnvelope>): ReadonlyArray<Finding> => {
-  const sorted = [...events].toSorted((a, b) => a.at - b.at);
+  const sorted = [...events].sort((a, b) => a.at - b.at);
   const groups = new Map<string, { rule: FindingRule; title: string; events: ActionEnvelope[] }>();
   const add = (rule: FindingRule, key: string, title: string, e: ActionEnvelope) => {
     const k = `${rule}|${key}`;
@@ -298,7 +298,7 @@ export const findGaps = (events: ReadonlyArray<ActionEnvelope>): ReadonlyArray<F
       eventIds: g.events.slice(-SAMPLE_IDS).map((e) => e.id),
     });
   }
-  return out.toSorted((a, b) => b.lastAt - a.lastAt);
+  return [...out].sort((a, b) => b.lastAt - a.lastAt);
 };
 
 // ── "Why did that happen?": one line per link, newest first ──

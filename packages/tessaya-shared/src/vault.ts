@@ -103,7 +103,7 @@ export const scrubText = (
   // Longest first, so a value that contains another is not left half-visible.
   const all = secrets
     .flatMap((s) => variants(s.value).map((v) => [v, s.name] as const))
-    .toSorted((a, b) => b[0].length - a[0].length);
+    .sort((a, b) => b[0].length - a[0].length);
   for (const [v, name] of all) out = out.split(v).join(`[vault:${name}]`);
   return out;
 };

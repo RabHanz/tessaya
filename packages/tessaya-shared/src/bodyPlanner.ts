@@ -503,7 +503,7 @@ const looks = (
       });
   // eyes on him when nothing else draws them: a direct, engaged moment says so
   if (out.length === 0) out.push({ atMs: 0, x: 0, y: 0, ms: Math.round(endOf(t)) });
-  return out.toSorted((a, b) => a.atMs - b.atMs);
+  return [...out].sort((a, b) => a.atMs - b.atMs);
 };
 
 /**
@@ -709,7 +709,7 @@ export const performCues = (
       atMs: l.atMs,
       cues: [{ kind: "gaze", x: l.x, y: l.y, ms: l.ms } as const],
     })),
-  ].toSorted((a, b) => a.atMs - b.atMs);
+  ].sort((a, b) => a.atMs - b.atMs);
   const now = timed.filter((s) => s.atMs === 0).flatMap((s) => s.cues);
   const later = timed.filter((s) => s.atMs > 0);
   return {
@@ -876,7 +876,7 @@ export const decodePerform = (
           y: n11(l["y"]) ?? 0,
           atMs: Math.max(0, Math.min(15_000, typeof l["atMs"] === "number" ? l["atMs"] : 0)),
         }))
-        .toSorted((a, b) => a.atMs - b.atMs)
+        .sort((a, b) => a.atMs - b.atMs)
     : undefined;
   const ms = typeof raw["ms"] === "number" && Number.isFinite(raw["ms"]) ? raw["ms"] : undefined;
   const intensity = n11(raw["intensity"]);

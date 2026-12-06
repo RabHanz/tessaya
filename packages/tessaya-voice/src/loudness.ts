@@ -70,6 +70,12 @@ export const integratedLufs = (pcm: Int16Array, rate: number): number => {
   return lufs(mean(relative.length === 0 ? absolute : relative));
 };
 
+/** The one loudness every persona's voice is played at, on every vessel (13 Nov: −16 LUFS, spread 11.3 → 0.1 dB). */
+export const VOICE_LUFS = -16;
+/** A few seconds of ordinary speech to measure each voice's loudness by. */
+export const VOICE_CALIBRATION =
+  "Good morning. The office fan is on now, and the lamp in the study is off. Shall I set a timer for twenty minutes?";
+
 /** The gain that brings `measured` to `target` LUFS, never more than `maxGain` (18 dB; Alfred needs 15) and 1 for silence. */
 export const loudnessGain = (measured: number, target: number, maxGain = 8): number =>
   Number.isFinite(measured) ? Math.min(maxGain, 10 ** ((target - measured) / 20)) : 1;
@@ -108,4 +114,12 @@ export const gainLimiter = (gain: number, rate = 16_000, ceilingDb = -1) => {
       level = need < level ? need : level + (1 - level) * release;
       return Math.trunc(now * level);
     });
+};
+
+/** A whole clip through `gain` and the limiter, every sample kept (its 8-sample delay flushed with silence). */
+export const leveled = (pcm: Int16Array, gain: number, rate: number): Int16Array => {
+  if (gain === 1) return pcm;
+  const padded = new Int16Array(pcm.length + SIDE);
+  padded.set(pcm);
+  return gainLimiter(gain, rate)(padded).subarray(SIDE);
 };

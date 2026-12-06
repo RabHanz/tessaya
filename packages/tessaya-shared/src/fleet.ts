@@ -159,7 +159,7 @@ export function buildTessayaFleet(input: FleetInput): TessayaFleet {
         !attached.has(t.threadId) &&
         Date.parse(t.updatedAt) >= since,
     )
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, PLAIN_MAX)
     .map((t) => ({
       threadId: t.threadId as TessayaFleetPlainThread["threadId"],

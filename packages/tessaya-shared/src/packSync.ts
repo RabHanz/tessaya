@@ -43,7 +43,7 @@ export const planPackSync = (base: PackBase, here: PackFiles, home: PackFiles): 
   const pull: Array<{ path: string; text: string | null }> = [];
   const next: Record<string, string> = {};
   const paths = new Set([...Object.keys(base), ...Object.keys(here), ...Object.keys(home)]);
-  for (const path of [...paths].toSorted()) {
+  for (const path of [...paths].sort()) {
     if (!packPathSyncs(path)) continue;
     const b = base[path];
     const h = here[path] === undefined ? undefined : packHash(here[path]!);

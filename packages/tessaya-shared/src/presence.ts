@@ -191,7 +191,7 @@ export const fusePresence = (
         minutesAgo: Math.floor(Math.max(0, now - s.at) / 60_000),
         strength: strengthOf(s, now, sources),
       }))
-      .toSorted((a, b) => b.strength - a.strength);
+      .sort((a, b) => b.strength - a.strength);
     const lowered = (e: PresenceEvidence) => sources[e.source]?.lowers === true;
     // A meeting or a trip on their calendar scales the rest down; it never places them.
     const damp = evidence.filter(lowered).reduce((left, e) => left * (1 - e.strength), 1);
@@ -207,7 +207,7 @@ export const fusePresence = (
     }
     const newest = mine
       .filter((s) => (sources[s.source]?.weight ?? 0) > 0 && sources[s.source]?.lowers !== true)
-      .toSorted((a, b) => b.at - a.at)[0];
+      .sort((a, b) => b.at - a.at)[0];
     members.push({
       member,
       guest: mine.some((s) => s.guest === true),
@@ -221,7 +221,7 @@ export const fusePresence = (
     });
   }
   return {
-    members: members.toSorted((a, b) => b.confidence - a.confidence),
+    members: [...members].sort((a, b) => b.confidence - a.confidence),
     occupied: new Map([...atVessel].map(([v, ps]) => [v, anyOf(ps)])),
   };
 };
@@ -238,8 +238,8 @@ export const peopleAt = (
   estimate.members
     .filter((m) => m.nearest?.vessel === vessel && m.nearest.confidence >= bar)
     // Reversed first so a full tie (two voices in the same millisecond) goes to the one noted last.
-    .toReversed()
-    .toSorted(
+    .reverse()
+    .sort(
       (a, b) =>
         b.nearest!.confidence - a.nearest!.confidence ||
         (b.lastSeen?.at ?? 0) - (a.lastSeen?.at ?? 0),

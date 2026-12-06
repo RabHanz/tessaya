@@ -134,7 +134,7 @@ export const computeDeepInsights = (
   }
   let best = 0;
   let run = 0;
-  for (const d of [...perDay.keys()].toSorted()) {
+  for (const d of [...perDay.keys()].sort()) {
     const prev = new Date(Date.parse(`${d}T12:00:00`) - DAY);
     run = perDay.has(localDay(prev.getTime())) ? run + 1 : 1;
     best = Math.max(best, run);
@@ -153,7 +153,7 @@ export const computeDeepInsights = (
     byCategory: [...byCat.entries()]
       .map(([c, w]) => ({ label: CATEGORY_LABELS[c], words: w }))
       .filter((x) => x.words > 0)
-      .toSorted((a, b) => b.words - a.words),
+      .sort((a, b) => b.words - a.words),
     calendar,
     streak,
     bestStreak: best,

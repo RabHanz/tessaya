@@ -132,8 +132,8 @@ export const searchTurns = (
       return { turn: d.turn, score: score / Math.sqrt(1 + d.words.size / 40) };
     })
     .filter((x) => x.score > 0.9);
-  return scored
-    .toSorted((a, b) => b.score - a.score || b.turn.id - a.turn.id)
+  return [...scored]
+    .sort((a, b) => b.score - a.score || b.turn.id - a.turn.id)
     .slice(0, options.limit ?? EARLIER_TURNS)
     .map((x) => x.turn);
 };

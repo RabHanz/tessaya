@@ -444,7 +444,7 @@ export const memoryBlock = (
 ): { readonly block: string; readonly ids: ReadonlyArray<string> } => {
   const lessons = ranked
     .filter(isLesson)
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, LESSONS_CAP);
   const rest = ranked.filter((i) => !isLesson(i));
   const ordered = [...rest.filter((i) => i.pinned), ...rest.filter((i) => !i.pinned)];
@@ -468,7 +468,7 @@ export const memoryBlock = (
     if (lines.length > 0) used += cost;
     // Chosen by rank, written by id: the same items read the same, so the prompt cache holds across turns (G5).
     // Corrections keep newest first, as a later one wins.
-    return (byId ? lines.toSorted((a, b) => a.id.localeCompare(b.id)) : lines).map((l) => l.line);
+    return (byId ? [...lines].sort((a, b) => a.id.localeCompare(b.id)) : lines).map((l) => l.line);
   };
   const lessonLines = take(lessons, lessonHead, false);
   const otherLines = take(ordered, head, true);

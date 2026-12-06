@@ -142,7 +142,7 @@ export const listCloudModels = async (
   }
   const recommended = RECOMMENDED[provider].model;
   return [...new Set(ids.filter((id) => id !== ""))]
-    .toSorted((a, b) => Number(b === recommended) - Number(a === recommended) || a.localeCompare(b))
+    .sort((a, b) => Number(b === recommended) - Number(a === recommended) || a.localeCompare(b))
     .map((id) => ({
       id,
       label: id === recommended ? `${id} (recommended)` : id,

@@ -262,7 +262,7 @@ export function accountReturnsAt(
     account.windows
       .filter((window) => window.usedPercent >= 100 && window.resetsAt !== null)
       .map((window) => window.resetsAt as string)
-      .toSorted()
+      .sort()
       .at(-1) ?? null
   );
 }

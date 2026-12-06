@@ -24,6 +24,8 @@ const { values } = NodeUtil.parseArgs({
     out: { type: "string" },
     model: { type: "string" },
     before: { type: "boolean", default: false },
+    // who the Cast has on the phone: the answering soul, as phone Talk asks; another id replays the mismatch
+    "worn-by": { type: "string" },
     claude: { type: "string", default: "claude" },
   },
 });
@@ -45,7 +47,16 @@ const reply = async (id: string, said: string, form: "animal" | "human") => {
       name: p.name,
       ...(values.before || p.character === undefined ? {} : { character: p.character }),
     })),
-    bodies: [{ id: "phone-1", name: "SOG09", kind: "phone", on: [id], wearing: id, home: null }],
+    bodies: [
+      {
+        id: "phone-1",
+        name: "SOG09",
+        kind: "phone",
+        on: [id],
+        wearing: values["worn-by"] ?? id,
+        home: null,
+      },
+    ],
   };
   const header = values.before
     ? personaLine(persona).replace(/your own forms are[^.]*\.[^.]*\./u, "")
@@ -79,7 +90,7 @@ const rows = await Promise.all(
       const said = await reply(p.id, a.said, a.form);
       const g = gradeForm(said, own);
       // turning into it must name it; going back must not name another's
-      const pass = g.others.length === 0 && (a.form === "human" || g.own);
+      const pass = g.others.length === 0 && !g.another && (a.form === "human" || g.own);
       return { persona: p.id, name: p.name, asked: a.said, own, reply: said, pass };
     }),
   ),

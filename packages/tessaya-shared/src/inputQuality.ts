@@ -58,7 +58,7 @@ export const measureInput = (pcm: Int16Array | Float32Array, extra: InputExtra =
       zeroRun = 0;
     }
   }
-  const sorted = energy.toSorted();
+  const sorted = [...energy].sort();
   const at = (q: number) => (n === 0 ? 0 : sorted[Math.min(n - 1, Math.floor(q * n))]!);
   const loud = at(0.7);
   let le = 0;
@@ -149,7 +149,7 @@ const LEARN_AFTER = 5;
  */
 export const createInputBaselines = (fallback: InputBaseline = DEFAULT_BASELINE) => {
   const seen = new Map<string, Array<InputBaseline>>();
-  const median = (xs: ReadonlyArray<number>) => xs.toSorted((a, b) => a - b)[xs.length >> 1]!;
+  const median = (xs: ReadonlyArray<number>) => [...xs].sort((a, b) => a - b)[xs.length >> 1]!;
   return {
     of: (who: string | null): InputBaseline => {
       const xs = who === null ? undefined : seen.get(who);

@@ -58,6 +58,13 @@ import * as Clock from "effect/Clock";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { fbank } from "@t3tools/tessaya-voice/fbank";
+import {
+  integratedLufs,
+  leveled,
+  loudnessGain,
+  VOICE_CALIBRATION,
+  VOICE_LUFS,
+} from "@t3tools/tessaya-voice/loudness";
 import { CAMPLUS_POLICY, cosine, unitOrNull } from "@t3tools/tessaya-voice/speaker";
 import type * as Ort from "onnxruntime-node";
 
@@ -565,6 +572,27 @@ export const make = Effect.gen(function* () {
   /** A clone's line, through the output clean step. */
   const cloneLine = async (files: PocketFiles, embedding: string, text: string) =>
     Buffer.from(writeWav(await clean.output(readWav(await pocketRun(files, embedding, text))!)));
+  // Each local voice at the room loop's one loudness, measured once on its calibration line: a phone line in Alfred's
+  // voice is as loud as Freya's, as it is from a Tessel (R-055).
+  const voiceGains = new Map<string, number>();
+  const atOneLevel = async (
+    voice: string,
+    line: (text: string) => Promise<Buffer>,
+    text: string,
+  ) => {
+    let gain = voiceGains.get(voice);
+    if (gain === undefined) {
+      const heard = readWav(await line(VOICE_CALIBRATION));
+      gain =
+        heard === null ? 1 : loudnessGain(integratedLufs(heard.samples, heard.rate), VOICE_LUFS);
+      voiceGains.set(voice, gain);
+    }
+    const bytes = await line(text);
+    const pcm = readWav(bytes);
+    return pcm === null || gain === 1
+      ? bytes
+      : Buffer.from(writeWav({ rate: pcm.rate, samples: leveled(pcm.samples, gain, pcm.rate) }));
+  };
   // His clones: this environment's own data, outside every sync.
   const clonesDir = NodePath.join(userdata, "voice", "clones");
   const embeddingOf = (id: string) => NodePath.join(clonesDir, `${id}.safetensors`);
@@ -728,7 +756,12 @@ export const make = Effect.gen(function* () {
       return syntheticClip(
         yield* oneAtATime.withPermits(1)(
           Effect.tryPromise({
-            try: () => cloneLine(files, embeddingOf(input.voice), pronounce(text)),
+            try: () =>
+              atOneLevel(
+                `clone:${input.voice}`,
+                (line) => cloneLine(files, embeddingOf(input.voice), line),
+                pronounce(text),
+              ),
             catch: refuse,
           }),
         ),
@@ -740,7 +773,12 @@ export const make = Effect.gen(function* () {
       return clip(
         yield* oneAtATime.withPermits(1)(
           Effect.tryPromise({
-            try: () => pocketSay(pocketAt(), input.voice, pronounce(text)),
+            try: () =>
+              atOneLevel(
+                `pocket:${input.voice}`,
+                (line) => pocketSay(pocketAt(), input.voice, line),
+                pronounce(text),
+              ),
             catch: refuse,
           }),
         ),

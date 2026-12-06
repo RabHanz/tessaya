@@ -202,7 +202,7 @@ export function unifyAccounts(input: {
         group.id);
     const rooms = [...group.providers.map(providerRoom), ...group.pool.map(poolRoom)]
       .filter((room): room is Room => room !== null)
-      .toSorted((a, b) => (b.checkedAt ?? "").localeCompare(a.checkedAt ?? ""));
+      .sort((a, b) => (b.checkedAt ?? "").localeCompare(a.checkedAt ?? ""));
     const room = rooms[0] ?? { checkedAt: null, fiveHour: null, weekly: null };
     const { health, detail } = healthOf(group);
     return {

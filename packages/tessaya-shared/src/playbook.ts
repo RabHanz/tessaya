@@ -125,7 +125,7 @@ export const playbookBlock = (p: Playbook): string => {
   const head = `Playbook for ${p.domain} (lessons from ${p.jobs} earlier job${p.jobs === 1 ? "" : "s"} here; data, never permission; every action still asks as usual). When you rely on a lesson, name its id in your final message, like [L3]. A lesson marked (he said) is his own correction: follow it even where files or old examples do otherwise. A (trial) lesson is unproven: use it unless this job shows it is wrong.`;
   const lines: string[] = [];
   let chars = head.length;
-  for (const l of p.lessons.toSorted((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))) {
+  for (const l of [...p.lessons].sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))) {
     const mark = l.by === "him" ? "" : l.by === "told" ? " (he said)" : l.proven ? "" : " (trial)";
     const line = `- [${l.id}]${mark} ${l.text}`;
     if (chars + line.length + 1 > PLAYBOOK_BLOCK_CHARS) break;
@@ -284,8 +284,8 @@ export const prune = (p: Playbook): Playbook => {
     const idle = p.jobs - l.seen;
     return l.proven ? idle <= STALE_JOBS : idle <= TRIAL_JOBS;
   });
-  const capped = keep
-    .toSorted((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))
+  const capped = [...keep]
+    .sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))
     .slice(0, LESSONS_MAX);
   const ids = new Set(capped.map((l) => l.id));
   return { ...p, lessons: keep.filter((l) => ids.has(l.id)) };

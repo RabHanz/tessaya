@@ -1131,7 +1131,7 @@ export const lineCues = (line: {
     {
       kind: "speak",
       track,
-      effects: [...effects, ...beats].toSorted((a, b) => a.atMs - b.atMs),
+      effects: [...effects, ...beats].sort((a, b) => a.atMs - b.atMs),
     },
   ];
 };

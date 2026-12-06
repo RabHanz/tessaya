@@ -112,7 +112,7 @@ export const describeCommitments = (
 ): string => {
   const shown = list
     .filter((c) => includeClosed || c.status === "open")
-    .toSorted(
+    .sort(
       (a, b) =>
         Number(b.status === "open") - Number(a.status === "open") ||
         (a.due ?? Infinity) - (b.due ?? Infinity),
@@ -187,7 +187,7 @@ export const mergeCommitments = (
   }
   const seen = new Map<string, Commitment>();
   const out: Commitment[] = [];
-  for (const c of [...byId.values()].toSorted(
+  for (const c of [...byId.values()].sort(
     (x, y) => x.createdAt - y.createdAt || x.id.localeCompare(y.id),
   )) {
     const key = c.text.toLowerCase();

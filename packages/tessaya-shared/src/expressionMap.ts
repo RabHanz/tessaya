@@ -505,7 +505,7 @@ export const clipFor = (
       .filter(
         (c) => c === base || (c.startsWith(`${base}_`) && /^\d+$/.test(c.slice(base.length + 1))),
       )
-      .toSorted();
+      .sort();
     if (variants.length > 0) return variants[(options.turn ?? 0) % variants.length]!;
   }
   return null;

@@ -265,7 +265,7 @@ export const fitProxies = (
     if (a && b) dist[part].push(segPoint(a, b, p));
   }
   const pick = (part: keyof Proxies, pct: number, most = 2) => {
-    const d = dist[part].toSorted((x, y) => x - y);
+    const d = [...dist[part]].sort((x, y) => x - y);
     if (d.length < 20) return fallback[part];
     // never thinner than half her height's share, never fatter than `most` times it: a stray vertex can't break it
     const r = d[Math.floor(d.length * pct)]!;
@@ -971,7 +971,7 @@ export const softContacts = (
     const depth = depthOf(gap) / 2;
     out.push({ at, normal: n, radius, depth }, { at, normal: scale(n, -1), radius, depth });
   }
-  return out.toSorted((x, y) => y.depth - x.depth).slice(0, max);
+  return [...out].sort((x, y) => y.depth - x.depth).slice(0, max);
 };
 
 /**

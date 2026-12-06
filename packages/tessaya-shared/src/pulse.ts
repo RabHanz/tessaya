@@ -159,9 +159,9 @@ export const addToDigest = (
   const byId = new Map(digest.map((e) => [e.id, e]));
   for (const e of events) byId.set(e.id, e);
   return [...byId.values()]
-    .toSorted((a, b) => b.weight - a.weight || b.at - a.at)
+    .sort((a, b) => b.weight - a.weight || b.at - a.at)
     .slice(0, max)
-    .toSorted((a, b) => a.at - b.at);
+    .sort((a, b) => a.at - b.at);
 };
 
 /** The one chatter dial (`companionMotion`): lively, calm, or important only. */
@@ -286,7 +286,7 @@ export const pulsePrompt = (input: {
   ].join("\n");
   const lines: Array<string> = [];
   let room = PULSE_PROMPT_CHARS - head.length - 20;
-  for (const e of input.digest.toSorted((a, b) => b.weight - a.weight).slice(0, PROMPT_EVENTS)) {
+  for (const e of [...input.digest].sort((a, b) => b.weight - a.weight).slice(0, PROMPT_EVENTS)) {
     const line = `- id=${e.id.slice(0, 80)} ${e.category} w=${e.weight}${e.told ? " told" : ""}${e.member === null ? "" : ` for=${e.member}`}: ${e.text.slice(0, EVENT_CHARS)}`;
     if (line.length > room) break;
     room -= line.length + 1;
@@ -299,7 +299,7 @@ export const pulsePrompt = (input: {
 export const rulesDecision = (digest: ReadonlyArray<PulseEvent>, why: string): PulseDecision => {
   const top = digest
     .filter((e) => !e.told && e.urgent && (e.category === "reminders" || e.weight >= 80))
-    .toSorted((a, b) => b.weight - a.weight)[0];
+    .sort((a, b) => b.weight - a.weight)[0];
   return top === undefined
     ? NOTHING(why)
     : {

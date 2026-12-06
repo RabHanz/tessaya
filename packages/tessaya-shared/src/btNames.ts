@@ -177,7 +177,7 @@ export const resolveBluetooth = (query: string, known: ReadonlyArray<BtKnown>): 
   if (top.some((k) => k.name !== "")) top = top.filter((k) => k.name !== "");
   if (top.length === 1) return { kind: "one", device: top[0]! };
   if (nameWords.length === 0) {
-    const used = top.filter((k) => k.lastAt !== null).toSorted((a, b) => b.lastAt! - a.lastAt!);
+    const used = top.filter((k) => k.lastAt !== null).sort((a, b) => b.lastAt! - a.lastAt!);
     if (used.length > 0 && (used.length === 1 || used[0]!.lastAt !== used[1]!.lastAt))
       return { kind: "one", device: used[0]! };
   }

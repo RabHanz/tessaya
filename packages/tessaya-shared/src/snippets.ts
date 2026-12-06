@@ -56,7 +56,7 @@ export const putSnippet = (
   const rest = list.filter((x) => x.cue !== s.cue);
   return rest.length >= SNIPPETS_MAX
     ? null
-    : [...rest, s].toSorted((a, b) => a.cue.localeCompare(b.cue));
+    : [...rest, s].sort((a, b) => a.cue.localeCompare(b.cue));
 };
 
 /** From a file: JSON (a list, or `{snippets}`), CSV (`cue,text`), or one `cue = text` per line. */
@@ -134,7 +134,7 @@ export const expandSnippets = (
   const app = appName(exe);
   const usable = snippets
     .filter((s) => s.apps.length === 0 || s.apps.includes(app))
-    .toSorted((a, b) => b.cue.length - a.cue.length);
+    .sort((a, b) => b.cue.length - a.cue.length);
   if (usable.length === 0) return text;
   const whole = clean(text)
     .replace(/[.!?,;:]+$/, "")

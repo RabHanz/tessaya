@@ -128,7 +128,7 @@ export const decide = (
     else if (quiet) held.push({ t, why: "quiet hours" });
     else candidates.push(t);
   }
-  const ranked = candidates.toSorted((a, b) => triggerScore(b, policy) - triggerScore(a, policy));
+  const ranked = [...candidates].sort((a, b) => triggerScore(b, policy) - triggerScore(a, policy));
   const room = Math.max(0, policy.maxPerHour - recent.length);
   const offers = ranked.slice(0, room);
   for (const t of ranked.slice(room)) held.push({ t, why: "hourly budget" });
@@ -253,7 +253,7 @@ export interface CiRun {
 /** The newest run on each workflow and branch; one that failed in the last day is a trigger. */
 export const triggersFromCi = (runs: ReadonlyArray<CiRun>, now: number): ReadonlyArray<Trigger> => {
   const newest = new Map<string, CiRun>();
-  for (const r of runs.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
+  for (const r of [...runs].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
     const key = `${r.repo}/${r.branch}/${r.name}`;
     if (!newest.has(key)) newest.set(key, r);
   }

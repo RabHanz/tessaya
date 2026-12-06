@@ -35,7 +35,8 @@ import {
   TessayaMemoryService,
 } from "./TessayaMemoryService.ts";
 import * as TessayaVoiceLibrary from "./TessayaVoiceLibrary.ts";
-import { writeWav } from "./voiceClip.ts";
+import { integratedLufs, VOICE_LUFS } from "@t3tools/tessaya-voice/loudness";
+import { readWav, writeWav } from "./voiceClip.ts";
 
 const memorySecrets = () => {
   const kept = new Map<string, Uint8Array>();
@@ -523,6 +524,59 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
             ok: false,
             error: "That persona has no voice here.",
           });
+        }),
+      ),
+  );
+
+  it.effect(
+    "says every soul's line at the room loop's one loudness, however loud its Pocket voice is",
+    () =>
+      withLibrary((userdata) =>
+        Effect.gen(function* () {
+          yield* call("act", "setPersona", {
+            persona: "companion",
+            engine: "pocket",
+            voice: "jane",
+          });
+          yield* call("act", "setPersona", {
+            persona: "butler",
+            engine: "pocket",
+            voice: "marius",
+          });
+          const pocket = NodePath.join(userdata, "r1-voice", "models", "pocket");
+          const english = NodePath.join(pocket, "english");
+          NodeFS.mkdirSync(english, { recursive: true });
+          for (const f of [
+            "config.yaml",
+            "model.safetensors",
+            "jane.safetensors",
+            "marius.safetensors",
+          ])
+            NodeFS.writeFileSync(NodePath.join(english, f), "x");
+          // a second of speech-like tone per voice, marius 12 dB quieter than jane (as Alfred's was, 13 Nov)
+          const tone = (amplitude: number) =>
+            writeWav({
+              rate: 24_000,
+              samples: Int16Array.from({ length: 24_000 }, (_, i) =>
+                Math.round(amplitude * Math.sin((2 * Math.PI * 440 * i) / 24_000)),
+              ),
+            });
+          NodeFS.writeFileSync(NodePath.join(english, "jane.wav"), tone(8_000));
+          NodeFS.writeFileSync(NodePath.join(english, "marius.wav"), tone(2_000));
+          const bin = NodePath.join(pocket, "pocket-tts");
+          NodeFS.writeFileSync(
+            bin,
+            `#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in --voice) v=$(basename "$2" .safetensors);; --output-path) cp "$v.wav" "$2";; esac; shift; done\n`,
+          );
+          NodeFS.chmodSync(bin, 0o755);
+          const lufsOf = (r: { ok: boolean; value?: unknown }) => {
+            const pcm = readWav(Buffer.from((r.value as VoiceClip).base64, "base64"))!;
+            return integratedLufs(pcm.samples, pcm.rate);
+          };
+          const freya = lufsOf(yield* call("act", "say", { persona: "companion", text: "Hello." }));
+          const alfred = lufsOf(yield* call("act", "say", { persona: "butler", text: "Hello." }));
+          expect(Math.abs(freya - VOICE_LUFS)).toBeLessThan(0.5);
+          expect(Math.abs(alfred - VOICE_LUFS)).toBeLessThan(0.5);
         }),
       ),
   );

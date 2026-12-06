@@ -881,7 +881,7 @@ export const applyOwnNames = (text: string): string => {
     const bare = word.replace(/'?s$/i, "");
     return bare !== word && name(bare) ? "Tessaya's" : word;
   });
-  for (const rule of OWN_HEARD.toSorted((a, b) => b.form.length - a.form.length)) {
+  for (const rule of [...OWN_HEARD].sort((a, b) => b.form.length - a.form.length)) {
     const pattern = new RegExp(`${WORD_START}${escapeRegExp(rule.form)}${WORD_END}`, "giu");
     out = out.replace(pattern, (found: string, at: number, whole: string) => {
       // A shouted "BATON" is not the name as heard.
@@ -916,7 +916,7 @@ export const applyKnownNames = (text: string, entries: ReadonlyArray<VocabularyE
   const own = withOwnWords(entries);
   const phrases = [...new Set(own.map((e) => (e.replacement ?? e.phrase).trim()))]
     .filter((t) => /\s/.test(t))
-    .toSorted((a, b) => b.length - a.length);
+    .sort((a, b) => b.length - a.length);
   if (phrases.length === 0) return text;
   const heardOf = (word: string) =>
     own.find((e) => sameWord(e.replacement ?? e.phrase, word))?.heard ?? [];

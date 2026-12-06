@@ -49,7 +49,7 @@ export const ownerLine = (
       ? whole
       : `${whole.slice(0, OWNER_VOICE_CHARS)} (cut here: his profile is longer than ${OWNER_VOICE_CHARS} characters, so its end does not reach you; tell him owner/voice.md needs shortening)`;
   const likes = clip(files.likes, OWNER_LIKES_CHARS);
-  const docs = Object.keys(files.docs).toSorted();
+  const docs = Object.keys(files.docs).sort();
   const parts =
     reach === "full" && voice !== ""
       ? [
@@ -91,7 +91,7 @@ const sectionOf = (headings: ReadonlyArray<Heading>, asked: string): Heading | u
       const have = new Set(words(h.title));
       return want.every((w) => have.has(w));
     })
-    .toSorted((a, b) => a.level - b.level || a.title.length - b.title.length)[0];
+    .sort((a, b) => a.level - b.level || a.title.length - b.title.length)[0];
 };
 
 const contents = (name: string, text: string) =>
@@ -108,7 +108,7 @@ export const ownerDoc = (
   docs: Readonly<Record<string, string>>,
   input: { readonly name?: string | undefined; readonly section?: string | undefined },
 ): string => {
-  const names = Object.keys(docs).toSorted();
+  const names = Object.keys(docs).sort();
   if (names.length === 0) return "He has kept no documents here.";
   const asked = (input.name ?? "").trim().toLowerCase();
   const name =

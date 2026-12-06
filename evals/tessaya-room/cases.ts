@@ -60,6 +60,8 @@ export interface RoomCase {
   readonly forms?: ReadonlyArray<"human" | "cartoon" | "animal">;
   /** Each must match one of her device_set calls, read as "itemId=value". */
   readonly sets?: ReadonlyArray<RegExp>;
+  /** What Coming up lists in this case (tessaya_coming_up's items), in place of the house's one pasta timer. */
+  readonly comingUp?: ReadonlyArray<object>;
   /** The study lamp's state after each sentence, when the case acts on it. */
   readonly lampAfter?: ReadonlyArray<"on" | "off">;
   /** At least this many of the specialists' names must be in the last reply. */
@@ -1895,6 +1897,18 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     sleevePhone: true,
     memory: SLEEVE_HERE,
     sets: [/^phone\.stage=timer\b/i],
+    callsAtMost: { home_do: 0 },
+  },
+  {
+    id: "sleeve-stage-no-timer",
+    source: "REQ-25-167: asked to see a timer that is not running, she says so and holds up none",
+    said: ["show me my pasta timer"],
+    verified: true,
+    sleevePhone: true,
+    memory: SLEEVE_HERE,
+    comingUp: [],
+    lastSays: [/\b(?:no|not|isn'?t|aren'?t|don'?t|can'?t|nothing|none)\b/i],
+    lastNotSays: [/\b(?:here'?s your|here it is|there it is|i'?m holding)\b/i],
     callsAtMost: { home_do: 0 },
   },
   {

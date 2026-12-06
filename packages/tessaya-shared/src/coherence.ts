@@ -32,7 +32,7 @@ const fnv = (text: string) => {
 
 /** A store's digest from one line per entry, in any order. */
 export const storeOf = (entries: ReadonlyArray<string>, summary?: string): FleetStore => ({
-  digest: fnv(entries.toSorted().join("\n")),
+  digest: fnv([...entries].sort().join("\n")),
   count: entries.length,
   ...(summary === undefined ? {} : { summary }),
 });
@@ -192,5 +192,5 @@ export const fleetFindings = (
     );
   }
   const rank = { ok: 0, minor: 1, degraded: 2, down: 3 } as const;
-  return out.toSorted((a, b) => rank[b.severity] - rank[a.severity]);
+  return [...out].sort((a, b) => rank[b.severity] - rank[a.severity]);
 };

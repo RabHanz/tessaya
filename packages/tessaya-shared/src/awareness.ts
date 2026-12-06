@@ -98,7 +98,7 @@ export const describeNow = (input: NowInput): string => {
       ...new Set(
         input.samples
           .slice(0, -1)
-          .toReversed()
+          .reverse()
           .map((s) => s.app)
           .filter((a) => a !== "" && a !== PRIVATE_WINDOW && a !== current.app),
       ),

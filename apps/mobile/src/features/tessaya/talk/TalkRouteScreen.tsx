@@ -69,6 +69,7 @@ import {
   wavMs,
 } from "./talk.logic";
 import { lastExchange, mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
+import { dropOf, filesKey, partsOf } from "./largeMessage";
 import { setHerPhase, useHerPhase } from "../island/herPhase";
 import { phoneSoulIs, usePrivateShown } from "../private/privateLayer";
 import { useBottomClearance } from "../layout/screenInsets";
@@ -395,6 +396,24 @@ export function TalkView(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one read per environment; the command is stable
   }, [environmentId]);
 
+  // what this page load has (or is getting) by kind, so a model sent on "ready" and again on load crosses once
+  const large = useRef(new Map<string, string>());
+  const sends = useRef(0);
+  /** Megabytes to her page in parts (largeMessage.ts); a newer send of the same kind stops one still going. */
+  const postLarge = async (kind: "model" | "forms" | "outfits", key: string, data: object) => {
+    if (large.current.get(kind) === key) return;
+    large.current.set(kind, key);
+    const id = ++sends.current;
+    for (const part of partsOf(id, JSON.stringify(data))) {
+      if (large.current.get(kind) !== key) return void webView.current?.postMessage(dropOf(id));
+      webView.current?.postMessage(part);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  };
+  const postModel = (m: NonNullable<typeof model>) =>
+    void postLarge("model", `${m.persona}:${m.base64.length}`, { type: "model", ...m });
+  const postForms = (files: Readonly<Record<string, string>>) =>
+    void postLarge("forms", filesKey(files), { type: "forms", files });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the model's bytes once per environment and persona
   useEffect(() => {
     if (environmentId === null || !connected || persona === null) return;
@@ -430,7 +449,7 @@ export function TalkView(props: {
         publicBody.current = m.id?.startsWith("body:") === true;
         setModel(next);
         // her page may already have said "ready" while the model was still on its way: send it now too
-        webView.current?.postMessage(JSON.stringify({ type: "model", ...next }));
+        postModel(next);
         // then its own cartoon's and animal's files, for the ones the page does not carry
         const files: Record<string, string> = {};
         for (const f of (hello.forms ?? []).filter((f) =>
@@ -441,7 +460,7 @@ export function TalkView(props: {
         }
         if (cancelled || Object.keys(files).length === 0) return;
         setForms(files);
-        webView.current?.postMessage(JSON.stringify({ type: "forms", files }));
+        postForms(files);
         return;
       }
       if (!cancelled) setBodyless(true);
@@ -449,13 +468,15 @@ export function TalkView(props: {
     return () => {
       cancelled = true;
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- postModel and postForms read only refs
   }, [environmentId, connected, persona]);
 
   const post = (data: object) => webView.current?.postMessage(JSON.stringify(data));
   const postOutfit = (o: NonNullable<typeof outfit>) => {
     // only a character's public body is dressed; his layer's own look of her stays as he made it
     if (!publicBody.current) return;
-    if (Object.keys(o.files).length > 0) post({ type: "outfits", files: o.files });
+    if (Object.keys(o.files).length > 0)
+      void postLarge("outfits", filesKey(o.files), { type: "outfits", files: o.files });
     post({ type: "cue", cue: { kind: "outfit", wear: o.id } });
   };
   // the outfit she wears is her persona's, read from the server's roster (her voice may change it: re-read after turns)
@@ -613,80 +634,84 @@ export function TalkView(props: {
     const mine = { stop };
     speech.current = mine;
     const session = acquireAudioSession("playback", stop);
-    // her body speaks in the brain's one mood for this persona (as every other body does), neutral if unread
-    const felt = await readMood();
-    const mood = typeof felt?.label === "string" ? felt.label : "neutral";
-    const intensity = typeof felt?.intensity === "number" ? felt.intensity : 0.4;
-    const prop = renderFor(VESSELS.body, mood, intensity, felt?.props).prop ?? null;
-    if (prop !== hat.current)
-      post({
-        type: "cue",
-        cue:
-          prop === null
-            ? { kind: "prop", id: "state" }
-            : { kind: "prop", id: "state", url: `builtin:${prop}` },
-      });
-    hat.current = prop;
-    if (felt !== null)
-      post({
-        type: "cue",
-        cue: { kind: "brows", dark: typeof felt.brows === "boolean" ? felt.brows : null },
-      });
-    const clip = (line: string) =>
-      voiceCall({
-        environmentId,
-        input: { kind: "act", op: "say", args: { persona: persona.id, text: line } },
-      }).then((r) => {
-        const v = r._tag === "Success" ? (r.value as TessayaVoiceCallResult) : null;
-        const b64 = (v?.value as { base64?: unknown } | null | undefined)?.base64;
-        return typeof b64 === "string"
-          ? { base64: b64 }
-          : { error: v?.error ?? `${persona.name}'s voice couldn't be reached.` };
-      });
-    const parts = sentencesOf(text)
-      .map((l) => l.trim())
-      .filter((l) => l !== "");
-    let next = parts.length === 0 ? null : clip(parts[0]!);
-    for (let i = 0; i < parts.length && next !== null && !stopped; i++) {
-      const got = await next;
-      next = i + 1 < parts.length ? clip(parts[i + 1]!) : null;
-      if (stopped) break;
-      if (got.base64 === undefined) {
-        setVoiceNote(got.error);
-        break;
-      }
-      if (!(await activateAudioSession(session, { followSilentSwitch: !spoken }))) break;
-      if (stopped) break;
-      setVoiceNote(null);
-      const file = new File(Paths.cache, `tessaya-talk-${i % 2}.wav`);
-      file.write(got.base64, { encoding: "base64" });
-      const durationMs = wavMs(got.base64) ?? undefined;
-      for (const cue of lineCues({
-        persona: persona.id,
-        text: parts[i]!,
-        mood,
-        intensity,
-        ...(durationMs === undefined ? {} : { durationMs }),
-      }))
-        post({ type: "cue", cue });
-      setHerPhase("speaking");
-      post({ type: "speak", on: true, line: parts[i] });
-      const now = createAudioPlayer(file.uri);
-      player = now;
-      await new Promise<void>((done) => {
-        ended = done;
-        const sub = now.addListener("playbackStatusUpdate", (status) => {
-          if (!status.didJustFinish) return;
-          sub.remove();
-          done();
+    // a throw anywhere still lets the line go, so her phase and the audio session never stick
+    try {
+      // her body speaks in the brain's one mood for this persona (as every other body does), neutral if unread
+      const felt = await readMood();
+      const mood = typeof felt?.label === "string" ? felt.label : "neutral";
+      const intensity = typeof felt?.intensity === "number" ? felt.intensity : 0.4;
+      const prop = renderFor(VESSELS.body, mood, intensity, felt?.props).prop ?? null;
+      if (prop !== hat.current)
+        post({
+          type: "cue",
+          cue:
+            prop === null
+              ? { kind: "prop", id: "state" }
+              : { kind: "prop", id: "state", url: `builtin:${prop}` },
         });
-        now.play();
-      });
-      ended = null;
-      if (!stopped) disposeAudioPlayer(now);
-      player = null;
+      hat.current = prop;
+      if (felt !== null)
+        post({
+          type: "cue",
+          cue: { kind: "brows", dark: typeof felt.brows === "boolean" ? felt.brows : null },
+        });
+      const clip = (line: string) =>
+        voiceCall({
+          environmentId,
+          input: { kind: "act", op: "say", args: { persona: persona.id, text: line } },
+        }).then((r) => {
+          const v = r._tag === "Success" ? (r.value as TessayaVoiceCallResult) : null;
+          const b64 = (v?.value as { base64?: unknown } | null | undefined)?.base64;
+          return typeof b64 === "string"
+            ? { base64: b64 }
+            : { error: v?.error ?? `${persona.name}'s voice couldn't be reached.` };
+        });
+      const parts = sentencesOf(text)
+        .map((l) => l.trim())
+        .filter((l) => l !== "");
+      let next = parts.length === 0 ? null : clip(parts[0]!);
+      for (let i = 0; i < parts.length && next !== null && !stopped; i++) {
+        const got = await next;
+        next = i + 1 < parts.length ? clip(parts[i + 1]!) : null;
+        if (stopped) break;
+        if (got.base64 === undefined) {
+          setVoiceNote(got.error);
+          break;
+        }
+        if (!(await activateAudioSession(session, { followSilentSwitch: !spoken }))) break;
+        if (stopped) break;
+        setVoiceNote(null);
+        const file = new File(Paths.cache, `tessaya-talk-${i % 2}.wav`);
+        file.write(got.base64, { encoding: "base64" });
+        const durationMs = wavMs(got.base64) ?? undefined;
+        for (const cue of lineCues({
+          persona: persona.id,
+          text: parts[i]!,
+          mood,
+          intensity,
+          ...(durationMs === undefined ? {} : { durationMs }),
+        }))
+          post({ type: "cue", cue });
+        setHerPhase("speaking");
+        post({ type: "speak", on: true, line: parts[i] });
+        const now = createAudioPlayer(file.uri);
+        player = now;
+        await new Promise<void>((done) => {
+          ended = done;
+          const sub = now.addListener("playbackStatusUpdate", (status) => {
+            if (!status.didJustFinish) return;
+            sub.remove();
+            done();
+          });
+          now.play();
+        });
+        ended = null;
+        if (!stopped) disposeAudioPlayer(now);
+        player = null;
+      }
+    } finally {
+      stop();
     }
-    stop();
   };
 
   /** His pick puts that soul on this phone in the Cast (REQ-04-053): her body, voice and words all follow the one Cast. */
@@ -861,8 +886,8 @@ export function TalkView(props: {
             if (data.includes('"ready"') && cartoon && persona !== null)
               post({ type: "persona", id: persona.id });
             else if (data.includes('"ready"')) {
-              if (model !== null) post({ type: "model", ...model });
-              if (forms !== null) post({ type: "forms", files: forms });
+              if (model !== null) postModel(model);
+              if (forms !== null) postForms(forms);
               if (outfit !== null) postOutfit(outfit);
               if (drawnForm !== null)
                 post({
@@ -894,6 +919,7 @@ export function TalkView(props: {
               );
           }}
           onLoadStart={() => {
+            large.current.clear();
             setBodyShown(false);
             setChangingForm(false);
             setPageForm(null);
@@ -901,8 +927,8 @@ export function TalkView(props: {
           }}
           onLoadEnd={() => {
             post({ type: "inset", bottom: inset.current });
-            if (model !== null && !cartoon) post({ type: "model", ...model });
-            if (forms !== null && !cartoon) post({ type: "forms", files: forms });
+            if (model !== null && !cartoon) postModel(model);
+            if (forms !== null && !cartoon) postForms(forms);
             if (outfit !== null && !cartoon) postOutfit(outfit);
           }}
         />

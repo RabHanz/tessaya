@@ -204,7 +204,7 @@ export function buildTessayaProjects(input: {
     .map(([key, group]) => ({
       key,
       label: group.label,
-      rows: group.rows.toSorted(
+      rows: [...group.rows].sort(
         (a, b) => Number(b.urgent) - Number(a.urgent) || a.key.localeCompare(b.key),
       ),
       boxes: [...new Set(group.rows.map((row) => row.box))],
@@ -217,7 +217,7 @@ export function buildTessayaProjects(input: {
       ],
       urgent: group.rows.some((row) => row.urgent),
     }))
-    .toSorted((a, b) => Number(b.urgent) - Number(a.urgent) || a.label.localeCompare(b.label));
+    .sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.label.localeCompare(b.label));
 }
 
 /** Whether the session in this pane is waiting on a question or an approval now: keys typed there would answer it. */

@@ -165,7 +165,7 @@ export const comingUp = (
         kind: found.kind,
       });
   }
-  return out.toSorted((a, b) => a.on - b.on);
+  return [...out].sort((a, b) => a.on - b.on);
 };
 
 /** "today", "tomorrow", "in 3 days". */

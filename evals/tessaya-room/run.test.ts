@@ -41,6 +41,18 @@ describe("tessaya-room grader", () => {
     expect(set(["phone.stage=note: Buy milk"])).toBeNull();
   });
 
+  it("fails her saying a timer is up when Coming up has none", () => {
+    const c = caseOf("sleeve-stage-no-timer");
+    const answer = (reply: string) =>
+      failureOf(
+        c,
+        sample({ replies: [reply], calls: ["device_set"], sets: ["phone.stage=timer"] }),
+      );
+    expect(answer("There it is, nine minutes left.")).toMatch(/^last reply/);
+    expect(answer("Here's your pasta timer, not long now.")).toMatch(/^last reply/);
+    expect(answer("There's no pasta timer running. Want me to start one?")).toBeNull();
+  });
+
   it("fails an alarm set by minutes where the clock was asked for", () => {
     const c = caseOf("alarm-after-midnight");
     const set = (alarms: ReadonlyArray<string>) =>
