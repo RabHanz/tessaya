@@ -3,7 +3,7 @@ Connection verdict (incident 6 Dec): an unreadable first server config retries a
 route never tears down a working socket only to land back on the same route.
 
 diff --git a/packages/client-runtime/src/connection/driver.ts b/packages/client-runtime/src/connection/driver.ts
-index 3ce7ed6e9d003b3206c516fe37945bb9acbeda79..7ea75358cba63ced605d1bbbf9ec6557684d87f1 100644
+index f47e6fd6b0d94e6f4e1214ae2be35bb5d5916690..d675632588f14ad4cbf52ea5512f6aaa3ec0e5b5 100644
 --- a/packages/client-runtime/src/connection/driver.ts
 +++ b/packages/client-runtime/src/connection/driver.ts
 @@ -55,9 +55,10 @@ export interface EnvironmentConnectionLease extends RouteConnection {
@@ -17,9 +17,9 @@ index 3ce7ed6e9d003b3206c516fe37945bb9acbeda79..7ea75358cba63ced605d1bbbf9ec6557
 -export type RoutePreflight = "ready" | "refused" | "unprepared" | "silent" | "unchecked";
 +export type RoutePreflight = "ready" | "refused" | "unprepared" | "silent" | "slow" | "unchecked";
  
- const ROUTE_CHECK_TIMEOUT_MS = 2_500;
- // Preferred direct routes share one head start, so a relay connection does not
-@@ -189,8 +190,12 @@ export const preflightRoute = (
+ export type RouteOrder = "responsive" | "saved";
+ 
+@@ -204,8 +205,12 @@ export const preflightRoute = (
    prepare: Effect.Effect<unknown, ConnectionAttemptError>,
  ): Effect.Effect<RoutePreflight> =>
    check.pipe(
@@ -34,10 +34,10 @@ index 3ce7ed6e9d003b3206c516fe37945bb9acbeda79..7ea75358cba63ced605d1bbbf9ec6557
          prepare.pipe(
            Effect.as<RoutePreflight>("ready"),
 diff --git a/packages/client-runtime/src/connection/supervisor.test.ts b/packages/client-runtime/src/connection/supervisor.test.ts
-index 2551bdd10bf480a2ff515f1d86c160c3564028e8..37a71bb9d4c53ac0917de8a937a54b1d6d115306 100644
+index 01b55a4dd3746f059d2e5dbcef732544566a6c6f..02a2806d7dc780ce91583bde1adc56e9ae92903e 100644
 --- a/packages/client-runtime/src/connection/supervisor.test.ts
 +++ b/packages/client-runtime/src/connection/supervisor.test.ts
-@@ -2610,6 +2610,42 @@ describe("EnvironmentSupervisor routes", () => {
+@@ -2774,6 +2774,42 @@ describe("EnvironmentSupervisor routes", () => {
      }),
    );
  
@@ -113,10 +113,10 @@ index 09b7353ed77038def2e5876a7d3dc3315ade84a0..5e3b1c1ee5eeb239cac3d421dc99371d
          }
  
 diff --git a/packages/client-runtime/src/rpc/session.ts b/packages/client-runtime/src/rpc/session.ts
-index 60f24d36179a9a95c6fa8e0aeb7b53fe89d2a8cc..d15700ee5f76dd4075245fd7e76b54ce97767982 100644
+index 12ba0087d171133645763fab3caa862a5c402ef4..c5e937748c04db93a79d0f03ceffd56d423bc0bb 100644
 --- a/packages/client-runtime/src/rpc/session.ts
 +++ b/packages/client-runtime/src/rpc/session.ts
-@@ -400,8 +400,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
+@@ -395,8 +395,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
            }
          }),
        ),
@@ -127,7 +127,7 @@ index 60f24d36179a9a95c6fa8e0aeb7b53fe89d2a8cc..d15700ee5f76dd4075245fd7e76b54ce
        Effect.catchDefect((defect) =>
          Schema.isSchemaError(defect)
            ? Effect.logWarning("Server configuration failed to decode.", {
-@@ -422,8 +422,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
+@@ -414,8 +414,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                          hop: "server",
                          via,
                        })
@@ -136,5 +136,5 @@ index 60f24d36179a9a95c6fa8e0aeb7b53fe89d2a8cc..d15700ee5f76dd4075245fd7e76b54ce
 +                    : new ConnectionTransientErrorClass({
 +                        reason: "remote-unavailable",
                          ...translatableDetail(
-                           msg("{host} sent an incompatible server configuration.", {
-                             host: connection.label,
+                           msg`${{ host: connection.label }} sent an incompatible server configuration.`,
+                           msg("Update the client and server to compatible versions."),

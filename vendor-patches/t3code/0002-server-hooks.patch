@@ -2355,8 +2355,36 @@ index 93e0e36e4fbd44accb21563995304a7490bcd59b..7b712c02989de891fb22e6081bea5bc4
  });
  export type AgentSessionImportInput = typeof AgentSessionImportInput.Type;
  
+diff --git a/packages/contracts/src/settings.test.ts b/packages/contracts/src/settings.test.ts
+index 61e1358acfdc38f507cdb22964babf06920c3930..7bc92a49eaef9c8c5e77c72c267a7cf18b8c7d31 100644
+--- a/packages/contracts/src/settings.test.ts
++++ b/packages/contracts/src/settings.test.ts
+@@ -492,6 +492,23 @@ describe("ServerSettings project overrides across versions", () => {
+   });
+ });
+ 
++describe("ServerSettings Tessaya cast across versions", () => {
++  it("reads a body form a newer server added, and sends it back when an older client edits the cast", () => {
++    // 6 Dec: a .263 server stored "animal" and desktop 0.1.216, which predates it, could not read its settings.
++    const cast = decodeServerSettings({
++      tessayaCast: { "phone-a": { form: "formAddedByNewerServer" }, "phone-b": { form: "human" } },
++    }).tessayaCast;
++    expect(cast["phone-a"]?.form).toBe("formAddedByNewerServer");
++
++    const sent = encodeServerSettingsPatch({
++      tessayaCast: { ...cast, "phone-b": { form: "cartoon" } },
++    });
++    expect(decodeServerSettingsPatch(sent).tessayaCast?.["phone-a"]).toEqual({
++      form: "formAddedByNewerServer",
++    });
++  });
++});
++
+ describe("resolveProjectProviderInstanceEnabled", () => {
+   const projectId = "project-a" as ProjectId;
+   const instanceId = ProviderInstanceId.make("codex_work");
 diff --git a/packages/contracts/src/settings.ts b/packages/contracts/src/settings.ts
-index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6c87123ac 100644
+index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac2d086b91 100644
 --- a/packages/contracts/src/settings.ts
 +++ b/packages/contracts/src/settings.ts
 @@ -36,6 +36,14 @@ import {
@@ -2394,7 +2422,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
    // Retired Labs toggle. Still read as the default for the Usage item in threadDetailsItems.
    threadDetailsUsageEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    // Sparse show/hide overrides for thread details card items. Missing ids use the client's
-@@ -1432,6 +1446,153 @@ export const CloudSpeechCredentials = Schema.Struct({
+@@ -1432,6 +1446,155 @@ export const CloudSpeechCredentials = Schema.Struct({
    xai: CloudSpeechCredential,
    openrouter: CloudSpeechCredential,
  });
@@ -2438,7 +2466,9 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
 +  Schema.String.check(Schema.isMaxLength(128)),
 +  Schema.Struct({
 +    home: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(60))),
-+    form: Schema.optionalKey(TessayaBodyForm),
++    // Any string, like the Cast's own `form`: an app that predates a form still reads its settings, and
++    // writing the record back keeps his choice (tessaya-shared `knownForm` treats it as not drawable there).
++    form: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32))),
 +    follows: Schema.optionalKey(Schema.Boolean),
 +    crew: Schema.optionalKey(
 +      Schema.Array(Schema.String.check(Schema.isMaxLength(60))).check(Schema.isMaxLength(12)),
@@ -2548,7 +2578,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
  
  export const ServerSettings = Schema.Struct({
    // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
-@@ -1458,6 +1619,11 @@ export const ServerSettings = Schema.Struct({
+@@ -1458,6 +1621,11 @@ export const ServerSettings = Schema.Struct({
      mode: AgentFeedbackMode.pipe(Schema.withDecodingDefaultKey(Effect.succeed("off" as const))),
    }).pipe(Schema.withDecodingDefault(Effect.succeed({ mode: "off" as const }))),
    enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -2560,7 +2590,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
    continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
      Schema.withDecodingDefault(Effect.succeed(true)),
    ),
-@@ -1474,6 +1640,107 @@ export const ServerSettings = Schema.Struct({
+@@ -1474,6 +1642,107 @@ export const ServerSettings = Schema.Struct({
    cloudSpeechCredentials: CloudSpeechCredentials.pipe(
      Schema.withDecodingDefault(Effect.succeed({ openai: "", xai: "", openrouter: "" })),
    ),
@@ -2668,7 +2698,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
    speechModelId: Schema.String.pipe(
      Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
    ),
-@@ -1483,10 +1750,12 @@ export const ServerSettings = Schema.Struct({
+@@ -1483,10 +1752,12 @@ export const ServerSettings = Schema.Struct({
    ),
    // Vocabulary shared by everyone who dictates in a project; it lives with the project's environment.
    speechProjectCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
@@ -2682,7 +2712,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
    projectAgentBrowserAccessOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
      Schema.withDecodingDefault(Effect.succeed({})),
    ),
-@@ -1947,9 +2216,81 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -1947,9 +2218,81 @@ export const ServerSettingsPatch = Schema.Struct({
    responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
    agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
    enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
@@ -2764,7 +2794,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
    enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
    enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
    cloudSpeechCredentials: Schema.optionalKey(
-@@ -1959,11 +2300,26 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -1959,11 +2302,26 @@ export const ServerSettingsPatch = Schema.Struct({
        openrouter: Schema.optionalKey(SettingsSecretValue),
      }),
    ),
@@ -2791,7 +2821,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
    projectAgentBrowserAccessOverrides: Schema.optionalKey(
      Schema.Record(ProjectId, Schema.NullOr(Schema.Boolean)),
    ),
-@@ -2236,6 +2592,7 @@ export const ClientSettingsPatch = Schema.Struct({
+@@ -2236,6 +2594,7 @@ export const ClientSettingsPatch = Schema.Struct({
    toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
    screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
    screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),
@@ -2799,7 +2829,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..716d0e82def3f1e62a5421409d8545e6
    threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
    threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
    threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
-@@ -2271,3 +2628,6 @@ export const ClientSettingsPatch = Schema.Struct({
+@@ -2271,3 +2630,6 @@ export const ClientSettingsPatch = Schema.Struct({
    mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
  });
  export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;
