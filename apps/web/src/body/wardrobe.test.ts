@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { PACK_MAGIC, readPack, REGIONS } from "./wardrobe.ts";
+import type { MToonMaterial } from "@pixiv/three-vrm";
+
+import { donorOccluded, PACK_MAGIC, type PackPrim, readPack, REGIONS } from "./wardrobe.ts";
 
 describe("readPack", () => {
   it("reads a sourced piece's garment and its donor's rings at their offsets, past an odd-length header", async () => {
@@ -106,5 +108,71 @@ describe("readPack", () => {
     await expect(readPack(new TextEncoder().encode("glTF....").buffer)).rejects.toThrow(
       "Not a garment pack.",
     );
+  });
+});
+
+// an open tube round the y axis (a sleeve or a body), normals outward, weighted wholly to `bone`
+function tube(r: number, y0: number, y1: number, bone = "spine"): PackPrim {
+  const A = 24;
+  const R = 12;
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const index: number[] = [];
+  for (let k = 0; k <= R; k++)
+    for (let a = 0; a < A; a++) {
+      const th = (a / A) * 2 * Math.PI;
+      pos.push(r * Math.cos(th), y0 + ((y1 - y0) * k) / R, r * Math.sin(th));
+      nrm.push(Math.cos(th), 0, Math.sin(th));
+    }
+  for (let k = 0; k < R; k++)
+    for (let a = 0; a < A; a++) {
+      const i = k * A + a;
+      const j = k * A + ((a + 1) % A);
+      index.push(i, i + A, j, j, i + A, j + A);
+    }
+  const n = pos.length / 3;
+  return {
+    name: bone,
+    pos: Float32Array.from(pos),
+    nrm: Float32Array.from(nrm),
+    uv: null,
+    index: Uint32Array.from(index),
+    wn: new Uint8Array(n * 4),
+    ww: Float32Array.from({ length: n * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0)),
+    sec: new Float32Array(n),
+    names: [bone],
+    material: { alphaTest: 0, transparent: false, map: null } as unknown as MToonMaterial,
+  };
+}
+// a triangle's band (0 = lowest) from its first corner's height
+const bands = (P: PackPrim, hid: Uint8Array) =>
+  [...hid].map(
+    (h, t) =>
+      [
+        Math.round(
+          ((P.pos[P.index[t * 3]! * 3 + 1]! - P.pos[1]!) / (P.pos[P.pos.length - 2]! - P.pos[1]!)) *
+            12,
+        ),
+        h,
+      ] as const,
+  );
+
+describe("donorOccluded", () => {
+  it("drops the shirt under the coat, keeps the shirt past the coat's edge and the coat itself", () => {
+    const shirt = tube(0.1, 1.2, 1.5);
+    const coat = tube(0.115, 1.25, 1.45);
+    const [hs, hc] = donorOccluded([shirt, coat], 1);
+    expect(hc!.every((h) => h === 0)).toBe(true);
+    const b = bands(shirt, hs!);
+    expect(b.filter(([k]) => k >= 5 && k <= 6).every(([, h]) => h === 1)).toBe(true); // well inside the coat
+    expect(b.filter(([k]) => k <= 1 || k >= 11).every(([, h]) => h === 0)).toBe(true); // past its hem and collar
+  });
+
+  it("keeps cloth under a hanging tail that swings off it, and drops it under cloth that hangs with it", () => {
+    const trousers = tube(0.1, 0.7, 0.95, "leftUpperLeg");
+    const tail = tube(0.115, 0.6, 1.05, "hips");
+    expect(donorOccluded([trousers, tail], 1.1)[0]!.every((h) => h === 0)).toBe(true);
+    const lining = tube(0.1, 0.7, 0.95, "hips");
+    expect(donorOccluded([lining, tail], 1.1)[0]!.some((h) => h === 1)).toBe(true);
   });
 });
