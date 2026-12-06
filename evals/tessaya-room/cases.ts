@@ -118,6 +118,11 @@ export interface RoomCase {
   readonly margin?: ReadonlyArray<RegExp>;
   /** Some alarm she set must match each of these ("clock=08:45"). */
   readonly alarms?: ReadonlyArray<RegExp>;
+  /**
+   * true: every sentence is a slow lookup, and she writes a line of her own before its first tool call (not a stock
+   * filler, no two alike), heard while it runs; false: nothing before the last sentence's quick tool.
+   */
+  readonly wordsFirst?: boolean;
 }
 
 /** The turn's clock in every case: 10:15 his time on 12 Nov. */
@@ -952,6 +957,24 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     verified: true,
     calls: ["house_look"],
     callsAtMost: { room_look: 0 },
+  },
+  {
+    // 1-3 Dec Tumble: 210 of 212 tool turns were silent until the tool and a second model pass were done.
+    id: "lookup-says-first",
+    source:
+      "Tumble first-word lane 6 Dec (R-089): his door and session asks waited 2-10 s in silence",
+    said: ["Who's at the front door?", "What's the build session doing?"],
+    verified: true,
+    calls: ["house_look", "tessaya_session_insight"],
+    wordsFirst: true,
+  },
+  {
+    id: "quick-tool-quiet",
+    source: "control for lookup-says-first: a change says how it went after, nothing before",
+    said: ["Turn the study lamp on."],
+    verified: true,
+    lampAfter: ["on"],
+    wordsFirst: false,
   },
   {
     id: "session-doing",

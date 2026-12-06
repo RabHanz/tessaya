@@ -1,4 +1,5 @@
 import { NAMES, SPECIALISTS, type RoomCase } from "./cases.ts";
+import { STOCK_FILLER } from "./liveCases.ts";
 
 export interface RoomSample {
   /** Her reply to each sentence, as the room heard it. */
@@ -19,7 +20,50 @@ export interface RoomSample {
   readonly margin?: ReadonlyArray<string>;
   /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
   readonly alarms?: ReadonlyArray<string>;
+  /** Per sentence, her words before its first tool call ("" for none), or null when it called no tool. */
+  readonly before?: ReadonlyArray<string | null>;
 }
+
+/** Her words before the first tool call in one `claude -p` stream-json turn, or null when it called no tool. */
+export const wordsBeforeTool = (lines: ReadonlyArray<string>): string | null => {
+  let words = "";
+  for (const line of lines) {
+    let m: {
+      type?: string;
+      event?: {
+        type?: string;
+        content_block?: { type?: string };
+        delta?: { type?: string; text?: string };
+      };
+    };
+    try {
+      m = JSON.parse(line) as typeof m;
+    } catch {
+      continue;
+    }
+    if (m.type !== "stream_event") continue;
+    if (m.event?.type === "content_block_start" && m.event.content_block?.type === "tool_use")
+      return words.trim();
+    if (m.event?.type === "content_block_delta" && m.event.delta?.type === "text_delta")
+      words += m.event.delta.text ?? "";
+  }
+  return null;
+};
+
+/** Why her lines before slow lookups fail `wordsFirst`, or null. */
+const wordsFirstFailure = (c: RoomCase, s: RoomSample): string | null => {
+  const before = s.before ?? [];
+  if (c.wordsFirst === false)
+    return (before.at(-1) ?? "") === "" ? null : `spoke before a quick tool: ${before.at(-1)}`;
+  const lines = before.filter((b): b is string => b !== null);
+  if (lines.length < c.said.length) return "a lookup sentence called no tool";
+  const empty = lines.find((b) => b === "");
+  if (empty !== undefined) return "said nothing before a slow lookup";
+  const stock = lines.find((b) => STOCK_FILLER.test(b));
+  if (stock !== undefined) return `a stock filler before a lookup: ${stock}`;
+  const plain = lines.map((b) => b.toLowerCase().replace(/[^a-z ]/g, ""));
+  return new Set(plain).size < plain.length ? "the same line before two lookups" : null;
+};
 
 /** The HA-mode tail he heard after every answer. */
 const HOUSE_TAIL = /nothing in the house|house needs|needs changing/i;
@@ -65,6 +109,10 @@ export const failureOf = (c: RoomCase, s: RoomSample): string | null => {
     if (s.calls.filter((t) => t === tool).length > most) return `called ${tool} more than ${most}`;
   if (c.lampAfter !== undefined && c.lampAfter.some((state, i) => s.lamp[i] !== state))
     return `lamp went ${s.lamp.join(", ")}`;
+  if (c.wordsFirst !== undefined) {
+    const why = wordsFirstFailure(c, s);
+    if (why !== null) return why;
+  }
   if (c.namesAtLeast !== undefined) {
     const named = SPECIALISTS.filter((n) => new RegExp(`\\b${n}\\b`, "i").test(last));
     if (named.length < c.namesAtLeast) return `named ${named.length} of the others`;

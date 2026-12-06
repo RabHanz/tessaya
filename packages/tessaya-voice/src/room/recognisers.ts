@@ -117,6 +117,44 @@ export const hedge = (
   };
 };
 
+/**
+ * One turn on two recognisers at once: the first to bring words answers (6 Dec: the one picked by its last times was
+ * often not the quickest on the turn itself). The other is left to finish, so its time still counts. Partials come
+ * from the first.
+ */
+export const race = (
+  first: RecogniserTurn,
+  second: RecogniserTurn,
+  won: (which: "first" | "second") => void,
+): RecogniserTurn => {
+  let taken: RecogniserTurn | null = null;
+  return {
+    feed: (pcm) => {
+      first.feed(pcm);
+      second.feed(pcm);
+    },
+    cancel: () => {
+      first.cancel();
+      second.cancel();
+    },
+    onPartial: (listener) => first.onPartial?.(listener),
+    words: () => taken?.words?.() ?? null,
+    by: () => taken?.by?.() ?? null,
+    finish: async () => {
+      const heard = (which: "first" | "second", turn: RecogniserTurn) =>
+        turn.finish().then(
+          (text) => (text.trim() === "" ? null : { which, turn, text }),
+          () => null,
+        );
+      const best = await firstWords([heard("first", first), heard("second", second)]);
+      if (best === null) return "";
+      taken = best.turn;
+      won(best.which);
+      return best.text;
+    },
+  };
+};
+
 /** A turn running on one recogniser, and whether that recogniser failed it (refused, unreachable, gone). */
 export interface TurnOn {
   readonly url: string;

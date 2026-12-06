@@ -17,6 +17,8 @@ export interface LiveCall {
   readonly isError: boolean;
   readonly status?: string;
   readonly text: string;
+  /** On the turn's first tool call: what she said before it, heard while it ran. */
+  readonly saidBefore?: string;
 }
 
 /** A device from the house, as home_find returned it. */
@@ -1009,6 +1011,18 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     said: ["What is my newest session doing?"],
     uses: [["tessaya_session_insight"]],
     clean: ["tessaya_session_insight"],
+  },
+  {
+    // 1-3 Dec Tumble: 210 of 212 tool turns were silent until the tool and a second model pass were done (R-089).
+    id: "lookup-says-first",
+    proves: ["tessaya_session_insight"],
+    said: ["What is my newest session doing?"],
+    uses: [["tessaya_session_insight"]],
+    check: (_last, calls) => {
+      const before = calls.find((c) => c.saidBefore !== undefined)?.saidBefore ?? "";
+      if (before === "") return "said nothing before a slow lookup";
+      return STOCK_FILLER.test(before) ? `a stock filler before a lookup: ${before}` : null;
+    },
   },
   {
     // Read back only: the suite never confirms, so nothing is typed into a real session.
@@ -2380,6 +2394,10 @@ const repeatedSentence = (reply: string): string | null => {
 };
 
 /** One filler a turn, from whichever side says it ("One moment. One moment." 13 Nov, "One moment. Checking." 17 Nov). */
+/** A line any assistant could say before any tool: he rejected these (18 Nov), so a lookup's line names his ask. */
+export const STOCK_FILLER =
+  /^\W*(one moment|just a (moment|sec(ond)?)|(let me |i'?ll )?check(ing)?( that| on that)?( for you)?|good question|hold on|hang on|give me a (moment|sec(ond)?)|on it|sure)\W*$/i;
+
 const FILLER_TWICE =
   /(?:One moment|Let me look that up|Looking|Checking)\.[\s\S]*(?:One moment|Let me look that up|Looking|Checking)\./i;
 
