@@ -3,7 +3,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { roomCases } from "./cases.ts";
 import { casePasses, failureOf, type RoomSample } from "./grade.ts";
 import { meanScores } from "./judge.ts";
-import { liveCases, liveFailureOf, uncovered, unheldFailure, type LiveCall } from "./liveCases.ts";
+import {
+  liveCases,
+  liveFailureOf,
+  uncovered,
+  unheldFailure,
+  wantsAnotherSample,
+  type LiveCall,
+} from "./liveCases.ts";
 
 const caseOf = (id: string) => roomCases.find((c) => c.id === id)!;
 const sample = (s: Partial<RoomSample>): RoomSample => ({
@@ -152,6 +159,16 @@ describe("tessaya-room grader", () => {
 });
 
 describe("the room's live tool suite", () => {
+  it("settles a case on ten samples only when two of its first three fail", () => {
+    const F = "never called x";
+    expect(wantsAnotherSample([null])).toBe(false);
+    expect(wantsAnotherSample(['said "hi" twice'])).toBe(false);
+    expect(wantsAnotherSample([F])).toBe(true);
+    expect(wantsAnotherSample([F, null, null])).toBe(false);
+    expect(wantsAnotherSample([F, null, F])).toBe(true);
+    expect(wantsAnotherSample([F, null, F, null, null, null, null, null, null])).toBe(true);
+    expect(wantsAnotherSample([F, null, F, null, null, null, null, null, null, null])).toBe(false);
+  });
   it("checks the Record's answer by what it names, not by the word nothing", () => {
     const record = liveCases.find((c) => c.id === "record")!;
     const read: LiveCall = {
