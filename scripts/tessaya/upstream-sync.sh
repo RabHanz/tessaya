@@ -115,6 +115,8 @@ nice -n 10 pnpm install --lockfile-only --silent
 echo "==> Regenerating the i18n catalogs"
 nice -n 10 pnpm install --frozen-lockfile --silent > /dev/null
 for app in apps/web apps/mobile; do (cd "$app" && nice -n 10 pnpm exec vp run i18n:generate > /dev/null); done
+# gt writes every array expanded; upstream commits them formatted, and so must we or check:changed fails the next edit.
+nice -n 10 pnpm exec vp format apps/web/src/i18n/translations apps/mobile/src/i18n/translations > /dev/null
 git add -A
 
 tree="$(git write-tree)"
