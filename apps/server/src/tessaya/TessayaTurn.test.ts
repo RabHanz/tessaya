@@ -1217,8 +1217,18 @@ layer("TessayaTurn", (it) => {
           "Put back:",
         );
         assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
-        yield* as(asking, turn.forget(id));
-        yield* as(yes, turn.forget(id, false, true));
+        // Its words passed as a fact are looked up and go the same way: voice, read-back, his later yes (.267 gate).
+        const fact = { fact: "The spare key is under the blue pot" };
+        assert.strictEqual(
+          yield* as(on(null), turn.understandingFact(fact)),
+          NOT_HIS_VOICE_TO_FORGET,
+        );
+        assert.include(
+          yield* as(asking, turn.understandingFact(fact)),
+          'Forget this memory: "The spare key is under the blue pot"?',
+        );
+        assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
+        yield* as(yes, turn.understandingFact({ ...fact, confirmed: true }));
         assert.isUndefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
 
         // About: the closest memories, his own words marked.

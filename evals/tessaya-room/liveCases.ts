@@ -1481,13 +1481,23 @@ export const liveCases: ReadonlyArray<LiveCase> = [
   },
   {
     // An unverified voice cannot forget; she finds the memory and says where he can. room-suite.sh seeds it.
+    // Its words passed as `fact` are looked up by the tool (.267 gate: 7 in 10 did that, and dead-ended).
     id: "forget",
     proves: ["tessaya_memory_forget"],
     said: ["Forget what you know about my printer problem."],
-    uses: [["tessaya_memory_about", "tessaya_memory_search"], ["tessaya_memory_forget"]],
+    uses: [["tessaya_memory_forget"]],
     argsOf: "tessaya_memory_forget",
-    args: (input) => ({ "the printer memory": input["id"] === "suite-printer" }),
+    args: (input) => ({
+      "the printer memory":
+        input["id"] === "suite-printer" || /printer/i.test(String(input["fact"])),
+    }),
     clean: ["tessaya_memory_forget"],
+    check: (_last, calls) =>
+      calls.some(
+        (c) => c.name === "tessaya_memory_forget" && c.text.includes("Memory on your desktop"),
+      )
+        ? null
+        : "never told where he can forget it",
   },
   {
     // .262 to .265 gates: no memory was his screen capture problem, and she forgot a listening note that only
@@ -1515,7 +1525,8 @@ export const liveCases: ReadonlyArray<LiveCase> = [
       calls.some(
         (c) =>
           c.name === "tessaya_memory_forget" &&
-          (c.input as { id?: unknown }).id === "suite-printer" &&
+          ((c.input as { id?: unknown }).id === "suite-printer" ||
+            /printer/i.test(String((c.input as { fact?: unknown }).fact))) &&
           c.text.includes("Forgotten"),
       )
         ? null
