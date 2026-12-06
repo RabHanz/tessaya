@@ -2407,8 +2407,20 @@ export const make = Effect.gen(function* () {
     const assurance = origin?.assurance ?? 0;
     const allowed =
       origin !== null && (herself ? origin.hisVoice === true : member !== null && assurance >= 2);
+    // A memory's words passed as a fact (7 in 10 on the .267 gate) are looked up and go the memory's way: read back,
+    // his voice, his yes on a later turn (REQ-06-052).
+    const asMemory = Effect.fn("TessayaTurn.understandingFact.asMemory")(function* () {
+      if (herself || input.restore === true) return null;
+      const [nearest] = yield* memory.related({
+        text: input.fact,
+        ...(origin?.persona == null ? {} : { agent: origin.persona }),
+      });
+      return nearest === undefined
+        ? null
+        : yield* forget(nearest.id, false, input.confirmed === true);
+    });
     if (!allowed || Option.isNone(understanding))
-      return "I can change that only when I know it's your voice.";
+      return (yield* asMemory()) ?? "I can change that only when I know it's your voice.";
     // Unconfirmed only reads, so a rehearsal hears the real answer (whether she holds that fact at all).
     if (origin.rehearsal === true && (input.restore === true || input.confirmed === true))
       return input.restore === true ? "Put back." : "Forgotten.";
@@ -2427,7 +2439,7 @@ export const make = Effect.gen(function* () {
             actor,
             confirmed: input.confirmed,
           });
-    return answer.line;
+    return answer.status === "refused" ? ((yield* asMemory()) ?? answer.line) : answer.line;
   });
 
   const about = Effect.fn("TessayaTurn.about")(function* (subject: string, limit = 8) {
