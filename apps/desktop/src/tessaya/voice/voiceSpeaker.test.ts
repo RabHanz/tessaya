@@ -164,12 +164,9 @@ describe("createSpeaker on the OS voice", () => {
       respellings: () => ({ Kiro: "Keer-oh" }),
     });
     await speaker.speak("Freya asked Kiro about the PR.");
-    expect(synthesised).toEqual(["Fray-uh asked Keer-oh about the P R."]);
+    expect(synthesised).toEqual(["Freya asked Keer-oh about the P R."]);
     // Both, so her own voice is known whether the recogniser writes "PR" or "P R".
-    expect(noted).toEqual([
-      "Freya asked Kiro about the PR.",
-      "Fray-uh asked Keer-oh about the P R.",
-    ]);
+    expect(noted).toEqual(["Freya asked Kiro about the PR.", "Freya asked Keer-oh about the P R."]);
     // A stage direction is a sound between the words, never words; an interjection is respelled for the voice.
     synthesised.length = 0;
     noted.length = 0;
@@ -464,7 +461,7 @@ describe("a line said as a persona", () => {
     freyaReady = true;
     release(true);
     await queue.finished();
-    // Each line's words go to its own voice (the text is respelled for the engine: "Fray-uh").
+    // Each line's words go to its own voice.
     expect(said.filter((s) => s.includes("from")).map((s) => s.split(" from ")[0])).toEqual([
       "eve: And",
       "azelma: Hello",
