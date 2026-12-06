@@ -61,12 +61,15 @@ for _ in $(seq 1 60); do
 done
 [ "${code:-}" = 401 ] || { echo "room-suite: the build did not come up (http ${code:-none})" >&2; tail -20 "$home/server.log" >&2; exit 1; }
 # Recall ranks by meaning as well as words, so the seeded memories need their vectors, which her embedder writes a minute
-# after start; a build without the model never writes one, so give up after three minutes.
+# after start. A server without the model (a source checkout that never ran scripts/tessaya/fetch-memory-model.mjs)
+# recalls by keywords only and ranks unlike the shipped build, so its memory cases would prove nothing: stop.
+vectors=""
 for _ in $(seq 1 90); do
   node -e "const {DatabaseSync}=require('node:sqlite');process.exit(new DatabaseSync(process.argv[1],{readOnly:true}).prepare(\"SELECT count(*) n FROM fabric_memory_vectors WHERE item_id LIKE 'suite-%'\").get().n===2?0:1)" \
-    "$home/userdata/baton.sqlite" 2> /dev/null && break
+    "$home/userdata/baton.sqlite" 2> /dev/null && { vectors=1; break; }
   sleep 2
 done
+[ -n "$vectors" ] || { echo "room-suite: no memory vectors after 3 minutes: this server recalls by keywords only, unlike the shipped build (fetch the model with scripts/tessaya/fetch-memory-model.mjs)" >&2; exit 1; }
 node "$here/evals/tessaya-room/live.ts" --server "http://127.0.0.1:$port" \
   --key-file "$home/userdata/secrets/r1-device.bin" --db "$home/userdata/baton.sqlite" \
   --out "${ROOM_SUITE_OUT:-$home/results}" "${@:3}"

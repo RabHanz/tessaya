@@ -657,7 +657,7 @@ export const layer = McpToolAccess.toLayer(
                     ? fact
                     : Effect.provideService(fact, TurnOrigin, desk)
                   : input.id !== undefined
-                    ? turn.forget(input.id, input.restore === true)
+                    ? turn.forget(input.id, input.restore === true, input.confirmed === true)
                     : Effect.succeed("Say which memory, by its id, or which fact."),
                 (line) => ({ line }),
               );

@@ -51,7 +51,7 @@ import { JobTools } from "../mcp/toolkits/jobs/tools.ts";
 import { TessayaToolkit } from "../mcp/toolkits/tessaya/tools.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { RoomTools, type RoomTool, type RoomToolSet, type ToolOutcome } from "./R1Brain.ts";
-import { NOT_HIS_VOICE_TO_FORGET, TurnOrigin } from "../tessaya/TessayaTurn.ts";
+import { TurnOrigin } from "../tessaya/TessayaTurn.ts";
 import { traced } from "../provenance/ActionLog.ts";
 import { Consent, hisOwnTurn } from "../tessaya/consent.ts";
 import { trustAgentOf } from "../tessaya/OperatingSystemPack.ts";
@@ -424,6 +424,8 @@ const SELF_DRY: ReadonlySet<string> = new Set([
   "home_undo",
   "home_automation_save",
   "home_automation_set",
+  // Forgetting reads back for real and forgets nothing in a rehearsal (TessayaTurn.forget, understandingFact).
+  "tessaya_memory_forget",
 ]);
 
 const SWITCHES: ReadonlySet<string> = new Set(["intercom_switch", "memory_sync_switch"]);
@@ -537,29 +539,20 @@ export const replayDryRun = (name: string, input: unknown, device?: string): Too
                             name === "tessaya_job_lead" ||
                             name.startsWith("people_")
                           ? JSON.stringify({ ok: true, line: "Done (a replay: nothing changed)." })
-                          : name === "tessaya_memory_forget"
-                            ? JSON.stringify({
-                                line:
-                                  typeof (input as { fact?: unknown }).fact === "string" &&
-                                  (input as { confirmed?: unknown }).confirmed !== true &&
-                                  (input as { restore?: unknown }).restore !== true
-                                    ? "Forget that? Ask for a clear yes, then call again with confirmed."
-                                    : NOT_HIS_VOICE_TO_FORGET,
+                          : name === "device_watch" || name === "device_button"
+                            ? // A rule is saved at once, not asked: "it waits for his answer" made her say so (13 Nov suite).
+                              JSON.stringify({
+                                ok: true,
+                                value: {
+                                  status: "done",
+                                  line: name === "device_watch" ? "Saved the rule." : "Saved.",
+                                },
                               })
-                            : name === "device_watch" || name === "device_button"
-                              ? // A rule is saved at once, not asked: "it waits for his answer" made her say so (13 Nov suite).
-                                JSON.stringify({
-                                  ok: true,
-                                  value: {
-                                    status: "done",
-                                    line: name === "device_watch" ? "Saved the rule." : "Saved.",
-                                  },
-                                })
-                              : JSON.stringify({
-                                  id: null,
-                                  status: "queued",
-                                  line: "Sent; it waits for his answer.",
-                                }),
+                            : JSON.stringify({
+                                id: null,
+                                status: "queued",
+                                line: "Sent; it waits for his answer.",
+                              }),
         isError: false,
         status: "done",
       }

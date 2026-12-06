@@ -333,6 +333,11 @@ export class TessayaMemoryService extends Context.Service<
       text: string,
       by?: "rewrite" | "consolidate",
     ) => Effect.Effect<MemoryItem, BatonMemoryRefusedError>;
+    /** One item as this reader may see it (a persona's walls apply), or null. */
+    readonly item: (
+      id: string,
+      view?: { readonly agent?: string | undefined },
+    ) => Effect.Effect<MemoryItem | null>;
     /** The item's earlier wordings, newest first; behind a wall it cannot see, "no such memory". */
     readonly history: (
       id: string,
@@ -1115,6 +1120,14 @@ export const make = Effect.gen(function* () {
     }
   });
 
+  const item = Effect.fn("BatonMemoryService.item")(function* (
+    id: string,
+    view: { readonly agent?: string | undefined } = {},
+  ) {
+    const found = yield* read(id);
+    return found !== null && (yield* viewFor(view.agent, false))(found) ? found : null;
+  });
+
   const history = Effect.fn("BatonMemoryService.history")(function* (
     id: string,
     view: { readonly agent?: string | undefined; readonly admin?: boolean | undefined } = {},
@@ -1710,6 +1723,7 @@ export const make = Effect.gen(function* () {
       yield* poke;
       return item;
     }),
+    item,
     history,
     restore: Effect.fn("BatonMemoryService.restoreThenEmbed")(function* (
       id: string,
@@ -1798,6 +1812,7 @@ export const layer = Layer.effect(TessayaMemoryService, make);
 /** What a server that isn't her brain asks the brain for, instead of its own copy (her memory lives once). */
 export const ON_BRAIN = [
   "list",
+  "item",
   "search",
   "add",
   "edit",
@@ -1819,6 +1834,7 @@ export const ON_BRAIN = [
 export type OnBrain = (typeof ON_BRAIN)[number];
 const READS: ReadonlySet<OnBrain> = new Set([
   "list",
+  "item",
   "search",
   "history",
   "related",

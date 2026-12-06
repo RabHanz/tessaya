@@ -276,6 +276,9 @@ export const originOf = (turn: TurnEnvelope) => {
 };
 
 /** Forget's answer to any voice but his verified one, also what a replay hears (it is never verified). */
+/** How long a read-back to forget waits for his yes. */
+const FORGET_YES_MS = 5 * 60_000;
+
 export const NOT_HIS_VOICE_TO_FORGET =
   "I can forget that only when I know it's your voice. You can forget it in Memory on your desktop or phone.";
 
@@ -746,8 +749,11 @@ export class TessayaTurn extends Context.Service<
      * outside a turn proposes it, held for his yes.
      */
     readonly remember: (text: string) => Effect.Effect<Remembered, BatonMemoryRefusedError>;
-    /** Forgets by id into the bin, or puts back from it, only for his verified voice; otherwise says where he can. */
-    readonly forget: (id: string, restore?: boolean) => Effect.Effect<string>;
+    /**
+     * Forgets by id into the bin, or puts back from it, only for his verified voice; otherwise says where he can. The
+     * first call reads the memory back; only `confirmed` on a later turn of the same vessel forgets it (REQ-06-052).
+     */
+    readonly forget: (id: string, restore?: boolean, confirmed?: boolean) => Effect.Effect<string>;
     /**
      * "That wasn't me, it was the kids": what she put down to the person speaking (verified, or their own device) moves
      * to whoever it was, or to nobody known. Her feelings from it are taken back and what she learned from it goes back
@@ -2337,19 +2343,48 @@ export const make = Effect.gen(function* () {
     return `Got it: that was ${who}, not you. I've taken it back from you${learned.length > 0 ? ", and what I learned from it waits as not sure who" : ""}.`;
   });
 
-  const forget = Effect.fn("TessayaTurn.forget")(function* (id: string, restore = false) {
+  /**
+   * The memory each vessel last read back to forget: his yes must come on a later turn (other words than the asking
+   * turn's), so a model that guessed the wrong memory, or confirms in the same breath, never deletes it.
+   */
+  const forgetAsked = new Map<string, { id: string; said: string | undefined; at: number }>();
+  const forget = Effect.fn("TessayaTurn.forget")(function* (
+    id: string,
+    restore = false,
+    confirmed = false,
+  ) {
     const origin = yield* TurnOrigin;
-    if (origin === null || origin.hisVoice !== true) return NOT_HIS_VOICE_TO_FORGET;
-    if (origin.rehearsal === true) return restore ? "Put back." : "Forgotten.";
-    const actor = ownerVoice(origin.assurance ?? 0);
     if (restore) {
-      const back = yield* putBackMemory(id, actor);
+      if (origin === null || origin.hisVoice !== true) return NOT_HIS_VOICE_TO_FORGET;
+      if (origin.rehearsal === true) return "Put back.";
+      const back = yield* putBackMemory(id, ownerVoice(origin.assurance ?? 0));
       return back === null
         ? "That isn't among what I was asked to forget lately."
         : `Put back: ${back}.`;
     }
-    if (!(yield* memory.forget(id, actor))) return "There is no memory by that id.";
+    // A made-up id is sent to look first, whoever speaks, so she never names a memory she did not find.
+    const item = yield* memory.item(id, origin?.persona == null ? {} : { agent: origin.persona });
+    if (item === null)
+      return "There is no memory by that id. Find it with tessaya_memory_about first.";
+    if (origin === null || origin.hisVoice !== true) return NOT_HIS_VOICE_TO_FORGET;
     const days = yield* Effect.provideService(readBinDays, SqlClient.SqlClient, sql);
+    const vessel = `${origin.kind}:${origin.id}`;
+    const now = yield* Clock.currentTimeMillis;
+    const asked = forgetAsked.get(vessel);
+    const yes =
+      confirmed &&
+      asked?.id === id &&
+      origin.said !== undefined &&
+      origin.said !== asked.said &&
+      now - asked.at < FORGET_YES_MS;
+    if (!yes) {
+      forgetAsked.set(vessel, { id, said: origin.said, at: now });
+      return `Forget this memory: "${item.text.replace(/\s+/g, " ")}"? It can be put back for ${days} days. Say it back to him and ask whether it is what he meant; only when he answers yes, call again with confirmed. If it is not what he named, nothing is forgotten.`;
+    }
+    forgetAsked.delete(vessel);
+    if (origin.rehearsal === true) return "Forgotten.";
+    if (!(yield* memory.forget(id, ownerVoice(origin.assurance ?? 0))))
+      return "There is no memory by that id.";
     return `Forgotten. It can be put back for ${days} days.`;
   });
 
@@ -2374,12 +2409,9 @@ export const make = Effect.gen(function* () {
       origin !== null && (herself ? origin.hisVoice === true : member !== null && assurance >= 2);
     if (!allowed || Option.isNone(understanding))
       return "I can change that only when I know it's your voice.";
-    if (origin.rehearsal === true)
-      return input.restore === true
-        ? "Put back."
-        : input.confirmed === true
-          ? "Forgotten."
-          : "Forget that? Ask for a clear yes, then call again with confirmed.";
+    // Unconfirmed only reads, so a rehearsal hears the real answer (whether she holds that fact at all).
+    if (origin.rehearsal === true && (input.restore === true || input.confirmed === true))
+      return input.restore === true ? "Put back." : "Forgotten.";
     const subject: UnderstandingSubject = herself
       ? { about: "self", persona: origin.persona ?? undefined }
       : { about: "person", id: member! };
