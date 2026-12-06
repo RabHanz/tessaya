@@ -33,7 +33,12 @@ import {
   type ActOutcome,
   ESCALATE,
   escalationReply,
+  speakableSentences,
+  lookupLine,
+  openersLine,
+  withLookupLine,
 } from "../../apps/server/src/tessaya/TessayaBrain.ts";
+import { remember } from "../../packages/tessaya-shared/src/expression.ts";
 import {
   ESCALATION_KINDS,
   escalationDecision,
@@ -919,6 +924,9 @@ const escalateFake = (settings: BrainEscalation, args: Record<string, unknown>) 
   );
 };
 
+/** As brainTurn keeps them, per persona across the whole run: her last lines before a lookup. */
+const openersOf = new Map<string, ReadonlyArray<string>>();
+
 const context = (
   c: RoomCase,
   house: House,
@@ -964,6 +972,7 @@ const context = (
       : DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)
     )?.self ?? "",
   ...noticeOf(c, turn),
+  openers: openersLine(openersOf.get(c.persona ?? "") ?? []),
   preferences: {},
   voice:
     c.speakers?.[turn] !== undefined
@@ -997,43 +1006,77 @@ const context = (
     : {}),
 });
 
+/** One stream-json line: its text, null at a tool call's start, "" for anything else. */
+const streamWords = (line: string): string | null => {
+  try {
+    const m = JSON.parse(line) as {
+      type?: string;
+      event?: { type?: string; content_block?: { type?: string }; delta?: { text?: string } };
+    };
+    if (m.type !== "stream_event") return "";
+    if (m.event?.type === "content_block_start" && m.event.content_block?.type === "tool_use")
+      return null;
+    return m.event?.type === "content_block_delta" ? (m.event.delta?.text ?? "") : "";
+  } catch {
+    return "";
+  }
+};
+
 const claude = (args: ReadonlyArray<string>, cwd: string) =>
-  new Promise<{ lines: ReadonlyArray<string>; firstMs: number | null }>((resolve, reject) => {
-    const started = Date.now();
-    let firstMs: number | null = null;
-    const child = NodeChildProcess.spawn(
-      values.claude!,
-      [
-        "-p",
-        ...args,
-        "--output-format",
-        "stream-json",
-        "--include-partial-messages",
-        "--verbose",
-        "--model",
-        values.model!,
-        "--setting-sources",
-        "",
-        "--no-session-persistence",
-      ],
-      { cwd, stdio: ["ignore", "pipe", "pipe"] },
-    );
-    let text = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      text += chunk.toString();
-      if (firstMs === null && text.includes('"text_delta"')) firstMs = Date.now() - started;
-    });
-    child.stderr.on("data", (chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-2000)));
-    child.on("error", reject);
-    child.on("close", (code) => {
-      try {
-        resolve({ lines: answerOf(text, code, stderr).split("\n"), firstMs });
-      } catch (error) {
-        reject(error);
-      }
-    });
-  });
+  new Promise<{ lines: ReadonlyArray<string>; firstMs: number | null; started: number }>(
+    (resolve, reject) => {
+      const started = Date.now();
+      let firstMs: number | null = null;
+      const child = NodeChildProcess.spawn(
+        values.claude!,
+        [
+          "-p",
+          ...args,
+          "--output-format",
+          "stream-json",
+          "--include-partial-messages",
+          "--verbose",
+          "--model",
+          values.model!,
+          "--setting-sources",
+          "",
+          "--no-session-persistence",
+        ],
+        { cwd, stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let text = "";
+      let stderr = "";
+      // Her first words as brainTurn sends them to the voice: her first clause, or what she said once a tool starts.
+      const heard = speakableSentences(
+        (raw) => {
+          if (toneOf(raw).text.trim() !== "") firstMs ??= Date.now() - started;
+        },
+        DEFAULT_OS_PACK.personas.map((p) => p.name),
+      );
+      let read = 0;
+      child.stdout.on("data", (chunk: Buffer) => {
+        text += chunk.toString();
+        for (let nl = text.indexOf("\n", read); nl !== -1; nl = text.indexOf("\n", read)) {
+          const words = streamWords(text.slice(read, nl));
+          read = nl + 1;
+          if (words === null) heard.flush();
+          else heard.push(words);
+        }
+      });
+      child.stderr.on(
+        "data",
+        (chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-2000)),
+      );
+      child.on("error", reject);
+      child.on("close", (code) => {
+        try {
+          resolve({ lines: answerOf(text, code, stderr).split("\n"), firstMs, started });
+        } catch (error) {
+          reject(error);
+        }
+      });
+    },
+  );
 
 const resultOf = (lines: ReadonlyArray<string>): string =>
   lines
@@ -1063,6 +1106,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
   const firstMs: Array<number | null> = [];
   const before: Array<string | null> = [];
   const history: Array<{ role: string; content: string }> = [...(c.before ?? [])];
+  let sayAt: number | null = null;
   const mcp =
     values.brain === "tools"
       ? await startTessayaMcp({
@@ -1072,20 +1116,29 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
             HOUSE_LOOK,
             CONVERSATION_END,
             ...(c.escalation === undefined ? [] : [ESCALATE]),
-          ].map((tool) => ({
-            name: tool.name,
-            description: tool.description,
-            inputSchema: tool.input_schema as Record<string, unknown>,
-            run: async (args) =>
-              tool.name === ESCALATE.name && c.escalation !== undefined
-                ? { text: escalateFake(c.escalation, args) }
-                : tool.name === LOOK.name || tool.name === HOUSE_LOOK.name
-                  ? {
-                      text: "The picture the camera just took.",
-                      images: [{ data: PICTURE, mimeType: "image/jpeg" }],
-                    }
-                  : { text: JSON.stringify(runTool(house, tool.name, { ...args })) },
-          })),
+          ]
+            .map(withLookupLine)
+            .map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              inputSchema: tool.input_schema as Record<string, unknown>,
+              run: async (called) => {
+                // As brainTurn takes it: her say is heard the moment the call runs.
+                const { say, args } = lookupLine(called) as {
+                  say: string;
+                  args: Record<string, unknown>;
+                };
+                if (say !== "") sayAt ??= Date.now();
+                return tool.name === ESCALATE.name && c.escalation !== undefined
+                  ? { text: escalateFake(c.escalation, args) }
+                  : tool.name === LOOK.name || tool.name === HOUSE_LOOK.name
+                    ? {
+                        text: "The picture the camera just took.",
+                        images: [{ data: PICTURE, mimeType: "image/jpeg" }],
+                      }
+                    : { text: JSON.stringify(runTool(house, tool.name, { ...args })) };
+              },
+            })),
           gate: async () => ({ allow: true }),
         })
       : null;
@@ -1126,8 +1179,20 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
         );
         // As brainTurn does: once a tool has run, her reply is a task's and any tone mark is dropped.
         if (used.length > 0) reply = toneOf(reply).text;
-        firstMs.push(ran.firstMs);
-        before.push(wordsBeforeTool(ran.lines));
+        const said = sayAt === null ? null : sayAt - ran.started;
+        firstMs.push(
+          ran.firstMs === null || (said !== null && said < ran.firstMs) ? said : ran.firstMs,
+        );
+        sayAt = null;
+        const words = wordsBeforeTool(ran.lines);
+        const say = used.length === 0 ? "" : lookupLine(used[0]!.input).say;
+        before.push(words === "" ? say : words);
+        const line = before.at(-1)?.trim() ?? "";
+        if (line !== "")
+          openersOf.set(
+            c.persona ?? "",
+            remember(openersOf.get(c.persona ?? "") ?? [], line.slice(0, 160)),
+          );
       } else {
         const ran = await claude(
           [

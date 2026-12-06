@@ -63,6 +63,23 @@ describe("tessaya-room grader", () => {
     expect(lamp("")).toBeNull();
   });
 
+  it("lets an opening come back in a long conversation only once her last five lines are past", () => {
+    const c = caseOf("lookup-conversation");
+    const run = (before: ReadonlyArray<string>) =>
+      failureOf(
+        c,
+        sample({
+          replies: c.said.map(() => "Done."),
+          lamp: c.said.map(() => "off" as const),
+          before,
+        }),
+      );
+    const fresh = c.said.map((_, i) => `${"abcdefghijklmnopqrst"[i]!.repeat(2)} thing.`);
+    expect(run(fresh)).toBeNull();
+    expect(run(fresh.with(6, fresh[0]!))).toBeNull();
+    expect(run(fresh.with(5, fresh[0]!))).toBe("two lookups opened alike: aa thing");
+  });
+
   it("fails a body question answered without reading her state or the cast", () => {
     const c = caseOf("bodies-read-state");
     expect(failureOf(c, sample({ calls: [] }))).toBe(
