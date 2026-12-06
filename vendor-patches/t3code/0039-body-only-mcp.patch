@@ -164,6 +164,17 @@ index 2c2fcca79b3b7301a5d1694d17461cc177ae610c..caa780d797eb76403f2e75935fc5aee1
          runtimeModeRank(mode) <= runtimeModeRank(link.access)
            ? mode
            : link.access,
+diff --git a/apps/server/src/provider/agentContextBudget.json b/apps/server/src/provider/agentContextBudget.json
+index 911390ec3b13039814ae204624e0b02ed90a3da5..a63054597e0005b92211edfd8da3f4d302e7e3ba 100644
+--- a/apps/server/src/provider/agentContextBudget.json
++++ b/apps/server/src/provider/agentContextBudget.json
+@@ -1,5 +1,5 @@
+ {
+   "claudeSystemAppendBytes": 6348,
+   "codexAdditionalContextBytes": 7936,
+-  "mcpToolListJsonBytes": 63544
++  "mcpToolListJsonBytes": 63556
+ }
 diff --git a/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts b/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts
 index a7a0a05602d4cd70b8c9fada0b7d440eb7c4fee2..eb3a1258b246a10a6618889d0a68329299a8e7b2 100644
 --- a/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts
