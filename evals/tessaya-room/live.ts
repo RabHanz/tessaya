@@ -306,11 +306,17 @@ for (const c of cases) {
   const why = shown.why;
   const flaky =
     samples.length > 1 ? ` (${failures.length} of ${samples.length} samples failed)` : "";
+  const result = why === null ? "pass" : c.knownIssue === undefined ? "FAIL" : "KNOWN-FAIL";
   rows.push({
     id: c.id,
     proves: c.proves,
-    result: why === null ? "pass" : "FAIL",
-    why: why === null ? (flaky === "" ? null : `passed${flaky}`) : `${why}${flaky}`,
+    result,
+    why:
+      why === null
+        ? flaky === ""
+          ? null
+          : `passed${flaky}`
+        : `${why}${flaky}${c.knownIssue === undefined ? "" : ` (known issue: ${c.knownIssue})`}`,
     said: c.said.map((s) => fill(s, house)),
     replies,
     calls,
@@ -318,7 +324,7 @@ for (const c of cases) {
     ...(usage === null ? {} : { models }),
   });
   console.log(
-    `${why === null ? "pass" : "FAIL"}  ${c.id}${flaky}: ${why ?? replies.at(-1)?.slice(0, 100)}`,
+    `${result}  ${c.id}${flaky}: ${why ?? replies.at(-1)?.slice(0, 100)}${why !== null && c.knownIssue !== undefined ? ` (known issue: ${c.knownIssue})` : ""}`,
   );
 }
 NodeFS.mkdirSync(values.out, { recursive: true });
@@ -327,7 +333,8 @@ NodeFS.writeFileSync(
   JSON.stringify({ house, rows }, null, 2),
 );
 const failed = rows.filter((r) => r.result === "FAIL");
+const known = rows.filter((r) => r.result === "KNOWN-FAIL");
 console.log(
-  `${rows.filter((r) => r.result === "pass").length} pass, ${failed.length} fail, ${rows.filter((r) => r.result === "n/a").length} not applicable`,
+  `${rows.filter((r) => r.result === "pass").length} pass, ${failed.length} fail, ${known.length} known fail${known.length > 0 ? ` (${known.map((r) => r.id).join(", ")})` : ""}, ${rows.filter((r) => r.result === "n/a").length} not applicable`,
 );
 process.exit(failed.length > 0 ? 1 : 0);
