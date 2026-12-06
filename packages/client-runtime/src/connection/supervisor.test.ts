@@ -2610,6 +2610,42 @@ describe("EnvironmentSupervisor routes", () => {
     }),
   );
 
+  it.effect(
+    "keeps a live session when the preferred route answers too slowly to win a connect",
+    () =>
+      Effect.gen(function* () {
+        const checkRoute = (route: ConnectionRoute) =>
+          route.target._tag === "BearerConnectionTarget"
+            ? Effect.sleep("1 second").pipe(Effect.as<ConnectionDriver.RouteCheck>("answered"))
+            : Effect.succeed<ConnectionDriver.RouteCheck>("unchecked");
+        const harness = yield* makeHarness({
+          checkRoute,
+          preflight: (route) =>
+            ConnectionDriver.preflightRoute(
+              checkRoute(route),
+              Effect.succeed(preparedFor(route.target)),
+            ),
+          prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* TestClock.adjust("500 millis");
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
+          "RelayConnectionTarget",
+        );
+
+        yield* TestClock.adjust("5 minutes");
+        expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+          phase: "connected",
+          generation: 1,
+        });
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("tries every route when none answers the reachability check", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({
