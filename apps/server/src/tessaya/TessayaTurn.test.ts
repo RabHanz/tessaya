@@ -1186,6 +1186,11 @@ layer("TessayaTurn", (it) => {
         const id = his.id!;
         const refused = yield* as(on(null), turn.forget(id));
         assert.strictEqual(refused, NOT_HIS_VOICE_TO_FORGET);
+        // A made-up id finds nothing to read back, for any voice: she looks it up first.
+        assert.include(
+          yield* as(on(null), turn.forget("printer")),
+          "Find it with tessaya_memory_about",
+        );
         assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
         // His voice: the memory is read back first, and only his yes on a later turn forgets it (REQ-06-052).
         const asking = on(owner(), false, "forget where the spare key is");

@@ -2354,17 +2354,19 @@ export const make = Effect.gen(function* () {
     confirmed = false,
   ) {
     const origin = yield* TurnOrigin;
-    if (origin === null || origin.hisVoice !== true) return NOT_HIS_VOICE_TO_FORGET;
-    const actor = ownerVoice(origin.assurance ?? 0);
     if (restore) {
+      if (origin === null || origin.hisVoice !== true) return NOT_HIS_VOICE_TO_FORGET;
       if (origin.rehearsal === true) return "Put back.";
-      const back = yield* putBackMemory(id, actor);
+      const back = yield* putBackMemory(id, ownerVoice(origin.assurance ?? 0));
       return back === null
         ? "That isn't among what I was asked to forget lately."
         : `Put back: ${back}.`;
     }
-    const item = yield* memory.item(id, origin.persona == null ? {} : { agent: origin.persona });
-    if (item === null) return "There is no memory by that id.";
+    // A made-up id is sent to look first, whoever speaks, so she never names a memory she did not find.
+    const item = yield* memory.item(id, origin?.persona == null ? {} : { agent: origin.persona });
+    if (item === null)
+      return "There is no memory by that id. Find it with tessaya_memory_about first.";
+    if (origin === null || origin.hisVoice !== true) return NOT_HIS_VOICE_TO_FORGET;
     const days = yield* Effect.provideService(readBinDays, SqlClient.SqlClient, sql);
     const vessel = `${origin.kind}:${origin.id}`;
     const now = yield* Clock.currentTimeMillis;
@@ -2381,7 +2383,8 @@ export const make = Effect.gen(function* () {
     }
     forgetAsked.delete(vessel);
     if (origin.rehearsal === true) return "Forgotten.";
-    if (!(yield* memory.forget(id, actor))) return "There is no memory by that id.";
+    if (!(yield* memory.forget(id, ownerVoice(origin.assurance ?? 0))))
+      return "There is no memory by that id.";
     return `Forgotten. It can be put back for ${days} days.`;
   });
 
