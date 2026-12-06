@@ -1164,7 +1164,9 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       }
       replies.push(reply);
       lamp.push(house.lamp());
-      history.push({ role: "user", content: heard }, { role: "assistant", content: reply });
+      // As brainTurn keeps it: everything she said, her line before a lookup included.
+      const spoken = [before[turn] ?? "", reply].filter((w) => w !== "").join(" ");
+      history.push({ role: "user", content: heard }, { role: "assistant", content: spoken });
     }
     return {
       replies,

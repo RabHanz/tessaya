@@ -127,7 +127,7 @@ effectIt.effect("stops calling tools at the round cap: the last round may only s
 );
 
 effectIt.effect(
-  "hands a tool's failure back as an error in its own words, and speaks only the outcome, never the words before a tool call",
+  "hands a tool's failure back as an error in its own words, and her words before a tool call reach the reader before it runs",
   () =>
     Effect.gen(function* () {
       const thought = { type: "thinking", thinking: "", signature: "sig" };
@@ -135,16 +135,21 @@ effectIt.effect(
         [{ type: "thinking", block: thought }, { type: "text", text: "Let me check." }, call("a")],
         [{ type: "text", text: "The house isn't answering." }],
       ]);
-      const said = yield* toolLoop(
+      // As brainTurn hears them: the words the reader has taken when the tool starts are what its flush sends.
+      const heard: Array<string> = [];
+      yield* toolLoop(
         model.converse,
         turn(() =>
-          Effect.succeed({
-            text: "Home is offline: Home Assistant is not reachable.",
-            isError: true,
+          Effect.sync(() => {
+            heard.push("<tool>");
+            return {
+              text: "Home is offline: Home Assistant is not reachable.",
+              isError: true,
+            };
           }),
         ),
-      ).pipe(Stream.mkString);
-      expect(said).toBe("The house isn't answering.");
+      ).pipe(Stream.runForEach((words) => Effect.sync(() => heard.push(words))));
+      expect(heard).toEqual(["Let me check.", "<tool>", "The house isn't answering."]);
       // Its thinking goes back unchanged, where it was: the API may refuse a tool round without it.
       expect(model.requests[1]!.messages.at(-2)).toEqual({
         role: "assistant",

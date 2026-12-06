@@ -1016,12 +1016,12 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     // 1-3 Dec Tumble: 210 of 212 tool turns were silent until the tool and a second model pass were done (R-089).
     id: "lookup-says-first",
     proves: ["tessaya_session_insight"],
-    said: ["What is my newest session doing?"],
-    uses: [["tessaya_session_insight"]],
+    said: ["What is my newest session doing?", "And the one before it, what's it waiting on?"],
+    uses: [["tessaya_session_insight"], ["tessaya_session_insight"]],
     check: (_last, calls) => {
-      const before = calls.find((c) => c.saidBefore !== undefined)?.saidBefore ?? "";
-      if (before === "") return "said nothing before a slow lookup";
-      return STOCK_FILLER.test(before) ? `a stock filler before a lookup: ${before}` : null;
+      const before = calls.flatMap((c) => (c.saidBefore === undefined ? [] : [c.saidBefore]));
+      if (before.length < 2 || before.includes("")) return "said nothing before a slow lookup";
+      return templatedLine(before);
     },
   },
   {
@@ -2397,6 +2397,25 @@ const repeatedSentence = (reply: string): string | null => {
 /** A line any assistant could say before any tool: he rejected these (18 Nov), so a lookup's line names his ask. */
 export const STOCK_FILLER =
   /^\W*(one moment|just a (moment|sec(ond)?)|(let me |i'?ll )?check(ing)?( that| on that)?( for you)?|good question|hold on|hang on|give me a (moment|sec(ond)?)|on it|sure)\W*$/i;
+
+/**
+ * Why her lines before lookups sound templated, or null: a stock filler, or two opened with the same two words
+ * ("Let me look at the door." then "Let me look at the build session.", 6 Dec). Each is written for its moment.
+ */
+export const templatedLine = (lines: ReadonlyArray<string>): string | null => {
+  const stock = lines.find((b) => STOCK_FILLER.test(b));
+  if (stock !== undefined) return `a stock filler before a lookup: ${stock}`;
+  const openings = lines.map(
+    (b) =>
+      b
+        .toLowerCase()
+        .match(/[a-z']+/g)
+        ?.slice(0, 2)
+        .join(" ") ?? "",
+  );
+  const twice = openings.find((o, i) => openings.indexOf(o) !== i);
+  return twice === undefined ? null : `two lookups opened alike: ${twice}`;
+};
 
 const FILLER_TWICE =
   /(?:One moment|Let me look that up|Looking|Checking)\.[\s\S]*(?:One moment|Let me look that up|Looking|Checking)\./i;

@@ -50,9 +50,12 @@ describe("tessaya-room grader", () => {
       "said nothing before a slow lookup",
     );
     expect(said(["One moment.", "Let me see what the build is up to."])).toMatch(/^a stock filler/);
-    expect(said(["Let me look.", "Let me look."])).toBe("the same line before two lookups");
+    expect(said(["Let me look.", "Let me look."])).toBe("two lookups opened alike: let me");
+    expect(said(["Let me look at the door.", "Let me see what the build is up to."])).toBe(
+      "two lookups opened alike: let me",
+    );
     expect(said(["Let me look at the door.", null])).toBe("a lookup sentence called no tool");
-    expect(said(["Let me look at the door.", "Let me see what the build is up to."])).toBeNull();
+    expect(said(["Someone at the door? Pulling up the camera.", "The build, right."])).toBeNull();
     const quick = caseOf("quick-tool-quiet");
     const lamp = (before: string) =>
       failureOf(quick, sample({ replies: ["It's on."], lamp: ["on"], before: [before] }));

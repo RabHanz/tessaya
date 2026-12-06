@@ -1,5 +1,5 @@
 import { NAMES, SPECIALISTS, type RoomCase } from "./cases.ts";
-import { STOCK_FILLER } from "./liveCases.ts";
+import { templatedLine } from "./liveCases.ts";
 
 export interface RoomSample {
   /** Her reply to each sentence, as the room heard it. */
@@ -59,10 +59,7 @@ const wordsFirstFailure = (c: RoomCase, s: RoomSample): string | null => {
   if (lines.length < c.said.length) return "a lookup sentence called no tool";
   const empty = lines.find((b) => b === "");
   if (empty !== undefined) return "said nothing before a slow lookup";
-  const stock = lines.find((b) => STOCK_FILLER.test(b));
-  if (stock !== undefined) return `a stock filler before a lookup: ${stock}`;
-  const plain = lines.map((b) => b.toLowerCase().replace(/[^a-z ]/g, ""));
-  return new Set(plain).size < plain.length ? "the same line before two lookups" : null;
+  return templatedLine(lines);
 };
 
 /** The HA-mode tail he heard after every answer. */
