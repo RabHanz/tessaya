@@ -29,7 +29,7 @@ export const pickSession = (
       return { row, hits: asked.filter((w) => own.has(w)).length };
     })
     .filter((s) => s.hits > 0)
-    .toSorted(
+    .sort(
       (a, b) =>
         b.hits - a.hits ||
         (RANK[a.row.state] ?? 3) - (RANK[b.row.state] ?? 3) ||
@@ -42,7 +42,7 @@ const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
 
 /** The pull requests a session's words name, newest mention first, at most three. */
 export const prUrlsIn = (text: string): ReadonlyArray<string> =>
-  [...new Set((text.match(PR_URL) ?? []).toReversed())].slice(0, 3);
+  [...new Set([...(text.match(PR_URL) ?? [])].reverse())].slice(0, 3);
 
 /** What a model may read of a session: secrets marked, private pack text left out, the newest part kept. */
 export const readableExcerpt = (

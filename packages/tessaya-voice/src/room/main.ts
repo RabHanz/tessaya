@@ -25,7 +25,13 @@ import {
   withWakeChoices,
 } from "@t3tools/tessaya-shared/wakeWords";
 
-import { gainLimiter, integratedLufs, loudnessGain } from "../loudness.ts";
+import {
+  gainLimiter,
+  integratedLufs,
+  loudnessGain,
+  VOICE_CALIBRATION,
+  VOICE_LUFS,
+} from "../loudness.ts";
 import { createOpenWakeWordScorer, createSileroScorer } from "../providers/onnx.ts";
 import { loadReplayCheck, replayStatusLine } from "../providers/replayOnnx.ts";
 import { createSpeakerEmbedder } from "../providers/speakerOnnx.ts";
@@ -281,10 +287,6 @@ const recognisers = (online: () => boolean, terms: () => ReadonlyArray<string>) 
 };
 
 /** Pocket TTS's own server, kept running beside the loop (her voice, as on the desktop). */
-/** A few seconds of ordinary speech to measure each voice's loudness by. */
-const CALIBRATION =
-  "Good morning. The office fan is on now, and the lamp in the study is off. Shall I set a timer for twenty minutes?";
-
 const startPocket = async (voices: ReadonlyArray<string>) => {
   const dir = NodePath.join(models, "pocket", "english");
   const port = Number(env("R1_POCKET_PORT", "58232"));
@@ -330,7 +332,7 @@ const startPocket = async (voices: ReadonlyArray<string>) => {
   // Pocket fetches a voice on its first use (about 8 s on the voice host): each persona's is fetched now, in the
   // background, so a slow or failed fetch never holds the loop from starting.
   // The same fetch measures each voice, so every persona is played at one loudness (R1_VOICE_LUFS, default -16).
-  const target = Number(process.env["R1_VOICE_LUFS"] ?? "-16");
+  const target = Number(process.env["R1_VOICE_LUFS"] ?? VOICE_LUFS);
   const gains = new Map<string, number>();
   const warmed = new Set<string>();
   const warm = async (list: ReadonlyArray<string>) => {
@@ -338,7 +340,7 @@ const startPocket = async (voices: ReadonlyArray<string>) => {
       if (warmed.has(voice)) continue;
       warmed.add(voice);
       const at = Date.now();
-      await tts(CALIBRATION, AbortSignal.timeout(60_000), voice).then(
+      await tts(VOICE_CALIBRATION, AbortSignal.timeout(60_000), voice).then(
         async (r) => {
           const pcm = createResampler24to16()(
             createWavReader()(new Uint8Array(await r.arrayBuffer())),

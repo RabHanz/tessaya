@@ -85,7 +85,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A phrase's words with anything that is not a letter between them, as the recogniser punctuates them. */
 const alts = (phrases: ReadonlyArray<string>) =>
   [...new Set(phrases.map(plain).filter((p) => p !== ""))]
-    .toSorted((a, b) => b.length - a.length)
+    .sort((a, b) => b.length - a.length)
     .map((p) => p.split(" ").map(escape).join("[^a-z0-9']+"))
     .join("|");
 

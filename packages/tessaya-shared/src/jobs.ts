@@ -154,7 +154,7 @@ export const pickWorkerAccount = (candidates: ReadonlyArray<WorkerCandidate>): s
     c.windows.length === 0 ? 50 : Math.min(...c.windows.map((w) => 100 - w.usedPercent));
   const usable = candidates.filter((c) => c.usable && headroom(c) > 0);
   return (
-    usable.toSorted((a, b) => headroom(b) - headroom(a) || a.key.localeCompare(b.key))[0]?.key ??
+    [...usable].sort((a, b) => headroom(b) - headroom(a) || a.key.localeCompare(b.key))[0]?.key ??
     null
   );
 };

@@ -30,8 +30,8 @@ export const orderUpcoming = (
   );
   const waiting = items.filter((i) => i.at === null);
   return [
-    ...timed.toSorted((a, b) => a.at! - b.at! || a.title.localeCompare(b.title)),
-    ...waiting.toSorted(
+    ...[...timed].sort((a, b) => a.at! - b.at! || a.title.localeCompare(b.title)),
+    ...[...waiting].sort(
       (a, b) => a.source.localeCompare(b.source) || a.title.localeCompare(b.title),
     ),
   ];

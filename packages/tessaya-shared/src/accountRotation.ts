@@ -237,7 +237,7 @@ export function deferNearLimit(
   const headroom = from?.headroomPercent ?? null;
   if (from === null || headroom === null || headroom > thresholds.warnHeadroomPercent) return null;
   if (rankRotationTargets(pool, thresholds.minimumTargetHeadroomPercent).length > 0) return null;
-  const tightest = from.windows.toSorted((a, b) => b.usedPercent - a.usedPercent)[0];
+  const tightest = [...from.windows].sort((a, b) => b.usedPercent - a.usedPercent)[0];
   return { until: tightest?.resetsAt ?? null, headroomPercent: headroom };
 }
 

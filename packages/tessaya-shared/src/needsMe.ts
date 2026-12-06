@@ -59,7 +59,7 @@ export const rankNeeds = (
   }
   return [...byId.values()]
     .filter((i) => !hidden.has(i.id))
-    .toSorted((a, b) => needScore(b, now) - needScore(a, now) || a.id.localeCompare(b.id));
+    .sort((a, b) => needScore(b, now) - needScore(a, now) || a.id.localeCompare(b.id));
 };
 
 const WATCH_WEIGHT: Record<WatchFinding["kind"], number> = {
@@ -152,7 +152,7 @@ export const dueInTitle = (title: string): number | undefined => {
 
 export const needsFromLedger = (issues: ReadonlyArray<LedgerIssue>): ReadonlyArray<NeedItem> =>
   issues.flatMap((i): ReadonlyArray<NeedItem> => {
-    const hit = LEDGER_WEIGHT.filter(([label]) => i.labels.includes(label)).toSorted(
+    const hit = LEDGER_WEIGHT.filter(([label]) => i.labels.includes(label)).sort(
       (a, b) => b[1] - a[1],
     )[0];
     if (hit === undefined) return [];

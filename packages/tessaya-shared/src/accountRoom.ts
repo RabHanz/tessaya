@@ -82,7 +82,7 @@ export function roomText(room: Room, now: number): string | null {
     const back = [room.fiveHour, room.weekly]
       .filter((limit) => limit !== null && limit.usedPercent >= 100 && limit.resetsAt !== null)
       .map((limit) => limit!.resetsAt!)
-      .toSorted()
+      .sort()
       .at(-1);
     return back === undefined ? "at limit" : `at limit · back ${resetLabel(back, now)}`;
   }

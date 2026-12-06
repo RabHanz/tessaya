@@ -357,3 +357,21 @@ describe("line timing", () => {
     ]);
   });
 });
+
+describe("lineCues on the phone", () => {
+  it("runs without Array#toSorted, which Hermes lacks (a throw here kept the phone from ever asking for her voice)", () => {
+    const own = Object.getOwnPropertyDescriptor(Array.prototype, "toSorted");
+    Reflect.deleteProperty(Array.prototype, "toSorted");
+    try {
+      const cues = lineCues({
+        persona: "executive",
+        text: "Good, settled. The house is quiet and nothing's stuck. You?",
+        mood: "neutral",
+        intensity: 0.52,
+      });
+      expect(cues.some((c) => c.kind === "speak")).toBe(true);
+    } finally {
+      if (own) Object.defineProperty(Array.prototype, "toSorted", own);
+    }
+  });
+});

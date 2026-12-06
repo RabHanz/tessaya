@@ -661,6 +661,8 @@ export default defineConfig({
           "packages/client-runtime/src/**",
           "packages/contracts/src/**",
           "packages/shared/src/**",
+          "packages/tessaya-contracts/src/**",
+          "packages/tessaya-shared/src/**",
         ],
         excludeFiles: ["**/*.test.ts", "**/*.test.tsx"],
         rules: { "t3code/no-hermes-unsupported-apis": "error" },

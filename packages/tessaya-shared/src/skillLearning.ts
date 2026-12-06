@@ -151,7 +151,7 @@ export const matchSkills = (
     )
     .map((s) => ({ s, score: [...words(s.when)].filter((w) => said.has(w)).length }))
     .filter((x) => x.score > 0)
-    .toSorted((a, b) => b.score - a.score || a.s.slug.localeCompare(b.s.slug));
+    .sort((a, b) => b.score - a.score || a.s.slug.localeCompare(b.s.slug));
   const out: LearnedSkill[] = [];
   let chars = 0;
   for (const { s } of scored) {
@@ -263,7 +263,7 @@ export interface Replay {
 }
 
 const median = (xs: ReadonlyArray<number>) =>
-  xs.toSorted((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] ?? Number.POSITIVE_INFINITY;
+  [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] ?? Number.POSITIVE_INFINITY;
 const cost = (r: Replay) => (r.reached ? r.calls : Number.POSITIVE_INFINITY);
 const shown = (n: number) => (Number.isFinite(n) ? String(n) : "not done");
 
@@ -332,7 +332,7 @@ const same = (a: string, b: string) =>
 export const correctedTurns = (
   turns: ReadonlyArray<{ readonly turn: number; readonly said: string }>,
 ): ReadonlySet<number> => {
-  const sorted = turns.toSorted((a, b) => a.turn - b.turn);
+  const sorted = [...turns].sort((a, b) => a.turn - b.turn);
   const out = new Set<number>();
   sorted.forEach((t, i) => {
     const next = sorted[i + 1];
@@ -381,7 +381,7 @@ export const nightlyGroups = (
   }
   const calls = (g: ReadonlyArray<KeptTurn>) => g.reduce((n, k) => n + k.trace.calls.length, 0);
   return groups
-    .map((g) => g.toSorted((a, b) => b.trace.calls.length - a.trace.calls.length))
-    .toSorted((a, b) => calls(b) - calls(a))
+    .map((g) => [...g].sort((a, b) => b.trace.calls.length - a.trace.calls.length))
+    .sort((a, b) => calls(b) - calls(a))
     .slice(0, NIGHTLY_GROUPS);
 };

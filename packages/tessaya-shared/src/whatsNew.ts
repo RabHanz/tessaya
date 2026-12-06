@@ -31,7 +31,7 @@ export const keptNews = (
   const seen = new Set<string>();
   return [...entries]
     .filter((e) => now - e.at < WHATS_NEW_KEEP_MS)
-    .toSorted((a, b) => b.at - a.at)
+    .sort((a, b) => b.at - a.at)
     .filter((e) => {
       const key = `${e.surface}@${e.version}`;
       if (seen.has(key)) return false;

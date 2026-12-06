@@ -40,7 +40,7 @@ export const usageLines = (
     if (t.dollars !== null) line.dollars = (line.dollars ?? 0) + t.dollars;
     lines.set(key, line);
   }
-  return [...lines.values()].toSorted((a, b) =>
+  return [...lines.values()].sort((a, b) =>
     view === "day"
       ? b.key.localeCompare(a.key)
       : (b.dollars ?? 0) - (a.dollars ?? 0) || b.calls - a.calls,

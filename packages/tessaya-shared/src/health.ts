@@ -72,7 +72,7 @@ export const voiceIdTurnOf = (
 
 /** Median and 90th percentile of the last `last` samples. */
 export const stageStatOf = (samples: ReadonlyArray<number>, last = 10): StageStat => {
-  const s = samples.slice(-last).toSorted((a, b) => a - b);
+  const s = samples.slice(-last).sort((a, b) => a - b);
   const at = (q: number) =>
     s.length === 0 ? null : s[Math.min(s.length - 1, Math.floor(q * s.length))]!;
   return { p50: at(0.5), p90: at(0.9), n: s.length };
@@ -280,7 +280,7 @@ const vesselFindings = (v: VesselHealth, now: number): Array<HealthFinding> => {
   const slow = HEALTH_STAGES.filter(([k]) => k !== "firstSoundMs")
     .map(([k, words]) => ({ k, words, p50: v.stages[k]?.p50 ?? null }))
     .filter((s) => s.p50 !== null && s.p50 > STAGE_BUDGET_MS[s.k])
-    .toSorted((a, b) => b.p50! / STAGE_BUDGET_MS[b.k] - a.p50! / STAGE_BUDGET_MS[a.k]);
+    .sort((a, b) => b.p50! / STAGE_BUDGET_MS[b.k] - a.p50! / STAGE_BUDGET_MS[a.k]);
   if (slow.length > 0) {
     const top = slow[0]!;
     out.push({
@@ -345,7 +345,7 @@ const soundGood = (s: HealthSnapshot) => {
     ...s.vessels.flatMap((v) => turnInputs(v).map((x) => ({ ...x, where: v.name }))),
     ...(s.dictation === undefined ? [] : [{ ...s.dictation, where: "dictation" }]),
   ].filter((x) => s.at - x.at < NOTE_RECENT_MS);
-  const latest = heard.toSorted((a, b) => a.at - b.at).at(-1);
+  const latest = [...heard].sort((a, b) => a.at - b.at).at(-1);
   return latest === undefined
     ? "I haven't heard you in the last half hour, so I have nothing to measure your sound by."
     : `You sound good: on ${latest.where}, your last turn measured clear (speech ${latest.input.speechDb} dBFS, noise ${latest.input.floorDb} dBFS, no dropouts).`;
@@ -393,7 +393,7 @@ export const diagnose = (s: HealthSnapshot, symptom: HealthSymptom = "any"): Hea
   ];
   const relevant = all
     .filter((f) => symptom === "any" || f.symptoms.includes(symptom))
-    .toSorted((a, b) => RANK[b.severity] - RANK[a.severity]);
+    .sort((a, b) => RANK[b.severity] - RANK[a.severity]);
   const stageOf = relevant.find((f) => f.key.startsWith("stage:"));
   const cause = relevant.find((f) => stageOf !== undefined && explainsStage(f, stageOf));
   const findings =

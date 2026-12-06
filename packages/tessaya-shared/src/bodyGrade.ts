@@ -172,7 +172,7 @@ export const clipCheck = (clip: {
       ? Math.max(0, ...(Object.keys(first) as PoseBone[]).map((b) => angle(first[b], last[b])))
       : 0;
   return {
-    joints: [...faults.values()].toSorted((a, b) => b.by - a.by),
+    joints: [...faults.values()].sort((a, b) => b.by - a.by),
     overSpeed: [...overSpeed],
     seam,
   };

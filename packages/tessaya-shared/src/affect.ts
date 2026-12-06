@@ -997,9 +997,7 @@ export const affectView = (s: AffectState, persona: string, ctx: AffectContext):
                 ? imp.misjudged.text
                 : null,
           },
-    shared: (s.shared ?? [])
-      .filter((m) => m.kind !== "plan" || ctx.now - m.at < PLAN_MS)
-      .toReversed(),
+    shared: (s.shared ?? []).filter((m) => m.kind !== "plan" || ctx.now - m.at < PLAN_MS).reverse(),
     theirs: s.flow != null && ctx.now - s.flow.at < FLOW_MS ? s.flow.theirs : null,
     leanings: {
       playfulness: ctx.dials?.playfulness ?? 0.5,
@@ -1364,7 +1362,7 @@ const blend = (p: PersonaAffect, member: string | null, now: number): AffectStat
     reaction: add(g.reaction, r.reaction),
     hold: heldAt(r, now) ?? heldAt(g, now),
     failures: g.failures ?? [],
-    log: [...(g.log ?? []), ...(r.log ?? [])].toSorted((a, b) => a.at - b.at),
+    log: [...(g.log ?? []), ...(r.log ?? [])].sort((a, b) => a.at - b.at),
     at: now,
   };
 };

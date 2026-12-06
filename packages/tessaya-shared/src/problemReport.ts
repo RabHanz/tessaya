@@ -182,7 +182,7 @@ export const bundleOf = (
   ...input,
   symptom: input.symptom.slice(0, 300),
   guess: input.guess.slice(0, 600),
-  events: input.events.toSorted((a, b) => a.at - b.at).slice(-EVENTS_MAX),
+  events: [...input.events].sort((a, b) => a.at - b.at).slice(-EVENTS_MAX),
 });
 
 /** A GitHub issue for a report: the title, then the bundle as plain sections. */

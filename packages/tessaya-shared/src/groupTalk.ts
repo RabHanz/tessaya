@@ -67,7 +67,7 @@ export const addressedIn = (
     const hit = re.exec(text.trim());
     if (hit !== null) found.push({ id: m.id, at: hit.index });
   }
-  return found.toSorted((a, b) => a.at - b.at).map((f) => f.id);
+  return [...found].sort((a, b) => a.at - b.at).map((f) => f.id);
 };
 
 export type Step =

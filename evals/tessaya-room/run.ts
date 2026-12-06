@@ -45,6 +45,7 @@ import { TurnOrigin } from "../../apps/server/src/tessaya/TurnOrigin.ts";
 import { offlineWhy } from "../../apps/server/src/home/DeviceRegistry.ts";
 import { volumeAfter, volumeLine } from "../../packages/tessaya-shared/src/speakingVolume.ts";
 import { phoneManifest } from "../../packages/tessaya-shared/src/phoneDevice.ts";
+import { readStageAsk, stageCard } from "../../packages/tessaya-shared/src/sleeveEstate.ts";
 import { CONVERSATION_END } from "../../packages/tessaya-shared/src/stopPhrases.ts";
 import { ROOM_TOOL_SPECS } from "../../apps/server/src/home/R1Tools.ts";
 import { clockLine } from "../../packages/tessaya-shared/src/brain.ts";
@@ -490,6 +491,9 @@ const talkingOf = new WeakMap<House, string>();
 /** The Tessel each case's turn came through, when it says. */
 const hereOf = new WeakMap<House, NonNullable<RoomCase["here"]>>();
 
+/** Coming up's items in a case that lists its own. */
+const comingUpOf = new WeakMap<House, ReadonlyArray<object>>();
+
 /** What every device_set answers in a case where the change never reached the Tessel. */
 const setFailsOf = new WeakMap<House, string>();
 /** The persona answering the case: a hand-off to it is answered as TessayaTurn.handOff answers its own. */
@@ -596,8 +600,29 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
       const fails = setFailsOf.get(house);
       if (fails !== undefined) return { ok: false, error: fails };
       const item = String(args["itemId"] ?? "");
-      if ((item.startsWith("phone.") || item.startsWith("sleeve.")) && sleevePhones.has(house))
+      if ((item.startsWith("phone.") || item.startsWith("sleeve.")) && sleevePhones.has(house)) {
+        // As her Sleeve answers a timer ask (useSleeveActs → stageCard): one only while Coming up has one running
+        const ask = item === "phone.stage" ? readStageAsk(String(value ?? "")) : null;
+        if (ask?.kind === "timer") {
+          const now = Date.now();
+          const listed = WORK["tessaya_coming_up"] as { readonly items: ReadonlyArray<object> };
+          const items = (comingUpOf.get(house) ?? listed.items) as ReadonlyArray<{
+            readonly source: string;
+            readonly title: string;
+            readonly paused: boolean;
+          }>;
+          const timers = items
+            .filter((i) => i.source === "house" && !i.paused && /\btimer\b/i.test(i.title))
+            .map((i) => ({ title: i.title, endsAt: now + 9 * 60_000 }));
+          const card = stageCard(
+            { kind: "timer", text: ask.text },
+            { timers, upcoming: [] },
+            { now, dayEnd: now + 12 * 3_600_000, day: "Thursday", clock: () => "10:24" },
+          );
+          if (typeof card === "string") return { ok: false, error: card };
+        }
         return { ok: true, value: { status: "done", line: "Done on his phone." } };
+      }
       if (item === "net.add")
         return {
           ok: false,
@@ -861,6 +886,10 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
               : `Forget that ${a.fact}? It can be put back for 30 days. Ask for a clear yes, then call again with confirmed.`,
       };
     }
+    case "tessaya_coming_up": {
+      const items = comingUpOf.get(house);
+      return items === undefined ? WORK[name] : { items, unreadable: [] };
+    }
     default:
       return WORK[name] ?? { ok: true, value: [] };
   }
@@ -1024,6 +1053,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
   if (c.health !== undefined) healthOf.set(house, c.health);
   if (c.here !== undefined) hereOf.set(house, c.here);
   if (c.deviceSetFails !== undefined) setFailsOf.set(house, c.deviceSetFails);
+  if (c.comingUp !== undefined) comingUpOf.set(house, c.comingUp);
   if (c.sleevePhone === true) sleevePhones.add(house);
   const speaking = DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)?.name;
   if (speaking !== undefined) speakingOf.set(house, speaking);

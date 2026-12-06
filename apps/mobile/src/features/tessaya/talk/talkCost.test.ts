@@ -44,6 +44,9 @@ describe("the Talk tab's cost", () => {
     // iPhone 13: 4 GB, 2021
     expect(startTierFor(3.9e9, 2021)).toBe(2);
     expect(startTierFor(3e9, 2017)).toBe(1);
+    // an 8 GB Android phone, whose year class says 2016 at most
+    expect(startTierFor(7.6e9, 2016)).toBe(2);
+    expect(startTierFor(4e9, 2013)).toBe(1);
     expect(startTierFor(2e9, 2016)).toBe(0);
     expect(startTierFor(null, null)).toBe(1);
   });

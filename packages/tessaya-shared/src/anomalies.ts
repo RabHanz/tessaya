@@ -59,7 +59,7 @@ export const trackJobs = (track: JobTrack, jobs: ReadonlyArray<JobSeen>, now: nu
 };
 
 const median = (xs: ReadonlyArray<number>): number => {
-  const s = xs.toSorted((a, b) => a - b);
+  const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 === 1 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
@@ -123,7 +123,7 @@ export const anomalyFromCi = (runs: ReadonlyArray<CiRun>, now: number): Readonly
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.values()].flatMap((group): ReadonlyArray<Trigger> => {
-    const sorted = group.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const sorted = [...group].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     let n = 0;
     while (n < sorted.length && sorted[n]!.conclusion === "failure") n += 1;
     const newest = sorted[0]!;

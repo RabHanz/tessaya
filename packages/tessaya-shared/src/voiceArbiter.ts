@@ -32,9 +32,9 @@ export const pickResponder = (
   const recent = claims
     .map((c) => ({ c, at: context.lastAnswered.get(c.deviceId) ?? -Infinity }))
     .filter((x) => context.now - x.at <= RECENT_MS)
-    .toSorted((a, b) => b.at - a.at)[0];
+    .sort((a, b) => b.at - a.at)[0];
   if (recent !== undefined) return recent.c;
-  return claims.toSorted(
+  return [...claims].sort(
     (a, b) =>
       (b.loudnessDb ?? -Infinity) - (a.loudnessDb ?? -Infinity) ||
       b.wakeScore - a.wakeScore ||

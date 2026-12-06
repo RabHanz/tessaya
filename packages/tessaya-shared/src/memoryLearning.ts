@@ -204,7 +204,7 @@ const MERGE_WINDOW = 2_000;
 export const planMerges = (items: ReadonlyArray<MemoryItem>): ReadonlyArray<MergePlan> => {
   const live = items
     .filter((i) => i.supersededBy === null && !i.proposed)
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, MERGE_WINDOW)
     .map((item) => ({ item, words: new Set(tokens(item.text)) }));
   const gone = new Set<string>();
@@ -245,7 +245,7 @@ export interface RewritePlan {
 export const planRewrites = (items: ReadonlyArray<MemoryItem>): ReadonlyArray<RewritePlan> => {
   const live = items
     .filter((i) => i.supersededBy === null && !i.proposed)
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, MERGE_WINDOW)
     .map((item) => ({ item, words: new Set(tokens(item.text)) }));
   const gone = new Set<string>();

@@ -177,7 +177,7 @@ export const startTessayaMcp = async (input: {
         return reply({
           // Core first, then by name: a stable list keeps the prompt's tool block cached.
           tools: [...tools.values()]
-            .toSorted(
+            .sort(
               (a, b) =>
                 Number(b.core ?? false) - Number(a.core ?? false) || a.name.localeCompare(b.name),
             )

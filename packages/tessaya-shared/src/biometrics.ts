@@ -142,7 +142,7 @@ export const faceReading = (
   const over = members
     .map((m, i) => ({ m, s: result.perTemplate[i] ?? -1 }))
     .filter((x) => x.s >= MATCH_BAR[modality])
-    .toSorted((a, b) => b.s - a.s);
+    .sort((a, b) => b.s - a.s);
   return {
     modality,
     member: over.length === 1 ? over[0]!.m : null,

@@ -57,7 +57,7 @@ export const ranked = (
       return { entry: library[i]!, score: s > 0 ? s + 0.01 * library[i]!.score : 0 };
     })
     .filter((x) => x.score > 0)
-    .toSorted((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score);
 };
 
 /** The best entry for an intent by its words (BM25), or null when nothing shares enough of its meaning. */
@@ -91,7 +91,7 @@ export const recallByMeaning = (
       return v === undefined ? [] : [{ entry: e, score: dot(query, v) }];
     })
     .filter((x) => x.score >= MEANING_FLOOR)
-    .toSorted((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score);
   const words = ranked(intent, library).filter((x) => x.score >= 1);
   const fused = new Map<string, { entry: MotionEntry; score: number }>();
   for (const list of [near, words])
@@ -99,5 +99,5 @@ export const recallByMeaning = (
       const was = fused.get(entry.id);
       fused.set(entry.id, { entry, score: (was?.score ?? 0) + 1 / (60 + rank + 1) });
     });
-  return [...fused.values()].toSorted((a, b) => b.score - a.score)[0]?.entry ?? null;
+  return [...fused.values()].sort((a, b) => b.score - a.score)[0]?.entry ?? null;
 };

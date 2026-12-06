@@ -70,6 +70,8 @@ export const batteryDrain = (from: BatteryRead | null, to: BatteryRead | null): 
  */
 export const startTierFor = (memory: number | null, year: number | null): 0 | 1 | 2 => {
   if (memory === null) return 1;
-  if (memory >= 3.5e9 && (year ?? 0) >= 2019) return 2;
+  // Android's year class (Facebook YearClass) tops out at 2016, so a year only marks a phone old, never new enough:
+  // requiring 2019 kept every Android phone (an 8 GB 2022 Sony) at tier 1, grainy and unsmoothed (6 Dec)
+  if (memory >= 3.5e9 && (year === null || year >= 2016)) return 2;
   return memory >= 2.5e9 ? 1 : 0;
 };

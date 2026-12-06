@@ -90,7 +90,7 @@ export const computeVoiceProfile = (all: ReadonlyArray<ProfileTurn>): VoiceProfi
     fillers: {
       per100: spoken === 0 ? 0 : Math.round((fillerCount / spoken) * 1000) / 10,
       top: [...fillerWords.entries()]
-        .toSorted((x, y) => y[1] - x[1])
+        .sort((x, y) => y[1] - x[1])
         .slice(0, 3)
         .map(([w]) => w),
     },
@@ -99,7 +99,7 @@ export const computeVoiceProfile = (all: ReadonlyArray<ProfileTurn>): VoiceProfi
     busiestHour: dictations.length >= 5 ? hours.indexOf(peak) : null,
     recurringFixes: [...fixes.entries()]
       .filter(([, n]) => n >= 2)
-      .toSorted((x, y) => y[1] - x[1])
+      .sort((x, y) => y[1] - x[1])
       .slice(0, 5)
       .map(([key, times]) => {
         const [wrote, meant] = key.split("\u0000");

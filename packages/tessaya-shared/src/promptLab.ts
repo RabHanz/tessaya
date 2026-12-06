@@ -102,7 +102,7 @@ export const labSummary = (cells: ReadonlyArray<LabCell>) =>
       passed: c.replies.filter((r) => r.score.passed).length,
       of: c.replies.length,
     }))
-    .toSorted((a, b) => b.passed / Math.max(1, b.of) - a.passed / Math.max(1, a.of));
+    .sort((a, b) => b.passed / Math.max(1, b.of) - a.passed / Math.max(1, a.of));
 
 /**
  * The system prompt a run uses: the persona as its turns meet it, its name and line, then the brief under test. A lab

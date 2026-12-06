@@ -8,6 +8,7 @@ import type { DrawnForm } from "@t3tools/tessaya-shared/formMorph";
 import { changeForm, serveForms } from "../../../../../web/src/body/forms";
 import { mountBody } from "../../../../../web/src/body/vrmBody";
 import { serveOutfits } from "../../../../../web/src/body/wardrobe";
+import { partsJoiner } from "./largeMessage";
 
 type Incoming =
   // `character`: the persona's own (TessayaPersona.character), which names its cartoon and animal
@@ -193,7 +194,8 @@ const onMessage = (raw: unknown) => {
   else if (m.type === "inset")
     canvas.style.height = `${(1 - Math.max(0, Math.min(0.85, m.bottom))) * 100}%`;
 };
+const receive = partsJoiner(onMessage);
 // iOS posts to window, Android to document
-window.addEventListener("message", (e) => onMessage(e.data));
-document.addEventListener("message", (e) => onMessage((e as MessageEvent).data));
+window.addEventListener("message", (e) => receive(e.data));
+document.addEventListener("message", (e) => receive((e as MessageEvent).data));
 tell({ type: "ready" });

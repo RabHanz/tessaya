@@ -112,7 +112,7 @@ export const screenPlaces = (
   const side = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
   const order = displays
     .map((b, i) => ({ i, c: centre(b) }))
-    .toSorted((a, b) => (side ? a.c.x - b.c.x || a.c.y - b.c.y : a.c.y - b.c.y || a.c.x - b.c.x));
+    .sort((a, b) => (side ? a.c.x - b.c.x || a.c.y - b.c.y : a.c.y - b.c.y || a.c.x - b.c.x));
   const words =
     displays.length === 2
       ? side

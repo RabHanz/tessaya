@@ -77,7 +77,7 @@ export const watchFleet = (
           return [];
       }
     })
-    .toSorted((a, b) => SEVERITY[a.kind] - SEVERITY[b.kind] || b.minutes - a.minutes);
+    .sort((a, b) => SEVERITY[a.kind] - SEVERITY[b.kind] || b.minutes - a.minutes);
 
 /** What the auto-resume watchdog did about a session that died mid-turn. */
 export interface WatchdogOutcome {
@@ -250,7 +250,7 @@ export const watchLiveSessions = (
           },
         ],
   );
-  return [...waiting, ...died].toSorted(
+  return [...waiting, ...died].sort(
     (a, b) => SEVERITY[a.kind] - SEVERITY[b.kind] || b.minutes - a.minutes,
   );
 };
