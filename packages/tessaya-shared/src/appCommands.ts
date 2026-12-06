@@ -148,6 +148,11 @@ export const APP_COMMAND_VOICE: {
     "Sent, and a new session is open.",
     "It sends a message to the agent.",
   ),
+  "composer.sendAndNextThread": asks(
+    "send the draft and go to the next session",
+    "Sent, and the next session is open.",
+    "It sends a message to the agent.",
+  ),
   "composer.dictation": never("dictation_start already starts dictation by voice"),
   "composer.host": view("choose which machine the session runs on", "The machine list is open."),
   "composer.cycleHost": view("switch to the next machine", "Switched machine."),

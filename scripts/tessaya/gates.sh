@@ -27,6 +27,8 @@ done
 
 export TMPDIR="${TMPDIR:-$HOME/tmp}"
 mkdir -p "$TMPDIR"
+# Tests compare realpaths against tmpdir(); a symlinked TMPDIR makes them disagree.
+TMPDIR="$(realpath "$TMPDIR")"
 # shellcheck source=toolchain.sh
 source scripts/tessaya/toolchain.sh
 

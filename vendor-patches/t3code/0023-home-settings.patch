@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/Stack.tsx b/apps/mobile/src/Stack.tsx
-index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e561eb7c89e 100644
+index a01df3f78f4ac1bc9bfe5f34e002ad3375bedcd1..17e383934ef0906fa0abe3d9662b51ce72d7620c 100644
 --- a/apps/mobile/src/Stack.tsx
 +++ b/apps/mobile/src/Stack.tsx
 @@ -109,6 +109,21 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
@@ -45,7 +45,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
 +  Approvals: msg("Approvals"),
  };
  
- // Thread settings keep the Duo's vertical bar so cancel, search, filter and confirm sit in the
+ // Thread settings keep the Duo's vertical bar so close, search and filter sit in the
 @@ -298,6 +328,76 @@ const SETTINGS_SCREENS = {
      linking: "settings/provider-accounts",
      options: settingsPage(),
@@ -147,7 +147,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
      NotFound: createNativeStackScreen({
        screen: NotFoundScreen,
 diff --git a/apps/mobile/src/components/ui/AppSymbol.android.tsx b/apps/mobile/src/components/ui/AppSymbol.android.tsx
-index 9aa12ba987e5f7eae98ec7770f810119f84ad55d..d2b9ed0c97814510948b17fdf5bcbb3972eb87e1 100644
+index 6513dd3471a49f6c3a8be09c0c4732c7148a0563..c42b7608b405527829a7bb8ee915b5c7ecfe808f 100644
 --- a/apps/mobile/src/components/ui/AppSymbol.android.tsx
 +++ b/apps/mobile/src/components/ui/AppSymbol.android.tsx
 @@ -30,6 +30,7 @@ import IconBrain from "@tabler/icons-react-native/IconBrain";
@@ -158,7 +158,7 @@ index 9aa12ba987e5f7eae98ec7770f810119f84ad55d..d2b9ed0c97814510948b17fdf5bcbb39
  import IconCheck from "@tabler/icons-react-native/IconCheck";
  import IconCloud from "@tabler/icons-react-native/IconCloud";
  import IconChevronDown from "@tabler/icons-react-native/IconChevronDown";
-@@ -183,6 +184,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
+@@ -186,6 +187,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
    camera: IconCamera,
    car: IconCar,
    "chart.bar.xaxis": IconChartBar,
@@ -167,10 +167,10 @@ index 9aa12ba987e5f7eae98ec7770f810119f84ad55d..d2b9ed0c97814510948b17fdf5bcbb39
    "checkmark.circle": IconCircleCheck,
    "checkmark.circle.fill": IconCircleCheck,
 diff --git a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
-index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad78b4b28c6 100644
+index 6850a408f25ebb6b7657f6d38835839cd3f4ec05..8a8bfd36f9daefe60ab011250440f7436e6f83b7 100644
 --- a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
-@@ -20,7 +20,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
+@@ -17,7 +17,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
  import { useAuth, useUser } from "@clerk/expo";
  import { useNavigation, useNavigationState } from "@react-navigation/native";
  import { use, type ComponentProps } from "react";
@@ -179,7 +179,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
  import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
  import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
  import { useSafeAreaInsets } from "react-native-safe-area-context";
-@@ -30,6 +30,9 @@ import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context
+@@ -27,6 +27,9 @@ import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context
  import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
  import { SettingsRow } from "./components/SettingsRow";
  import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -189,7 +189,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
  import { SettingsScreen } from "./components/SettingsScreen";
  import type { SettingsPageTarget } from "./components/settings-page-targets";
  import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
-@@ -85,7 +88,7 @@ export function SettingsListScreen(props: {
+@@ -82,7 +85,7 @@ export function SettingsListScreen(props: {
      <SettingsSidebarContext value={props.sidebar ? { selected: props.selected } : null}>
        <View className="flex-1 bg-screen">
          <SettingsScreen
@@ -198,7 +198,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
            workspaceRoot={props.sidebar}
            menus={[environmentMenu]}
            search={
-@@ -181,10 +184,14 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[]
+@@ -178,10 +181,14 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[]
    const bottomSafeArea = useNativeColumnLayoutMetrics()?.safeArea.bottom ?? insets.bottom;
    const workspace = useWorkspaceTabControls();
    const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
@@ -215,7 +215,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
      query,
      m,
    );
-@@ -245,6 +252,10 @@ function useSettingsIndexSections(): SettingsListSection[] {
+@@ -242,6 +249,10 @@ function useSettingsIndexSections(): SettingsListSection[] {
            members: scopedProjectMembers,
          })
        : (selectedProject?.label ?? gt`Unavailable project`);
@@ -226,7 +226,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
    const page = (
      target: SettingsPageTarget,
      icon: SettingsListRow["icon"],
-@@ -253,32 +264,40 @@ function useSettingsIndexSections(): SettingsListSection[] {
+@@ -250,30 +261,40 @@ function useSettingsIndexSections(): SettingsListSection[] {
    ): SettingsListRow => ({ id: target, icon, label, target, ...extra });
    const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
      page(target, icon, label, { disabled: noServerTargets });
@@ -240,9 +240,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
 -        page("SettingsAppearance", "paintbrush", gt`Appearance`),
 -        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
 -        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
--        ...(navigationCustomizationAvailable()
--          ? [page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`)]
--          : []),
+-        page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
 -        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
 -        page("SettingsVoice", "mic", gt`Voice`),
 +        serverPage("SettingsUpcoming", "timer", gt`Coming up`),
@@ -283,7 +281,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
          page(
            "SettingsProjectOverview",
            "folder",
-@@ -293,6 +312,74 @@ function useSettingsIndexSections(): SettingsListSection[] {
+@@ -288,6 +309,72 @@ function useSettingsIndexSections(): SettingsListSection[] {
          serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
        ],
      },
@@ -349,9 +347,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
 +        page("SettingsOrganization", "gearshape", gt`General`),
 +        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
 +        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
-+        ...(navigationCustomizationAvailable()
-+          ? [page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`)]
-+          : []),
++        page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
 +        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
 +      ],
 +    },

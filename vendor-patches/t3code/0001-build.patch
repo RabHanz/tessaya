@@ -17,7 +17,7 @@ index 1637f475fbbd0718954fe0f6981e71bb616b6bbd..67ffeca1059fde23fc660f3b851ed5ac
 +# An internal build stages an owner-only persona layer here; it is never committed.
 +apps/desktop/persona-layers/
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index 97f4931a9355b9a34a8af43763a5722f417c62bd..3fe4b9567716bad1da1bae2d505324b552cdb763 100644
+index 90dc65d43a30ef218c0d905316c8ce3fe0b79197..31a60041b5bfb592fe78432963b295d05d4a3ceb 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -21,6 +21,9 @@
@@ -61,10 +61,10 @@ index 5cd65ec710ad5bd8937f2202d3d53336cfbcd569..a6eb4c678d429237f4fba0e5775b24ee
      ${IfNot} ${FileExists} "$newStartMenuLink"
        !insertmacro createMenuDirectory
 diff --git a/apps/desktop/vite.config.ts b/apps/desktop/vite.config.ts
-index 4866dd32d08f9c244ec848d6d4751162a89ff78c..83712aa67979c53efc914c864ba5593e8fb46cbb 100644
+index 76d30e8f1b9b74397302d90862566291ccfb317f..ea496205f96385fc4abeea0666ef7e79da7ebc82 100644
 --- a/apps/desktop/vite.config.ts
 +++ b/apps/desktop/vite.config.ts
-@@ -181,6 +181,36 @@ export default defineConfig({
+@@ -193,6 +193,36 @@ export default defineConfig({
        outExtensions: () => ({ js: ".cjs" }),
        entry: ["src/mac-permission-preload.ts"],
      },
@@ -102,7 +102,7 @@ index 4866dd32d08f9c244ec848d6d4751162a89ff78c..83712aa67979c53efc914c864ba5593e
    test: {
      // The Windows lane runs workspace suites concurrently; filesystem-heavy
 diff --git a/apps/mobile/package.json b/apps/mobile/package.json
-index 2689d5a3e4562a35f30da0b43c5a6682073ff6cf..1e9a38116bdc4c69939765f94566d9dfe19095cc 100644
+index 5c3371002bce76de2cb118016a297d84761cc784..d38c816f14db3fecae6c23f09dad4f0169c75f47 100644
 --- a/apps/mobile/package.json
 +++ b/apps/mobile/package.json
 @@ -79,6 +79,8 @@
@@ -136,7 +136,7 @@ index 2689d5a3e4562a35f30da0b43c5a6682073ff6cf..1e9a38116bdc4c69939765f94566d9df
      "expo-secure-store": "~58.0.3",
      "expo-sensors": "~58.0.5",
      "expo-sharing": "58.0.23",
-@@ -122,14 +127,17 @@
+@@ -123,14 +128,17 @@
      "expo-web-browser": "~58.1.0",
      "expo-widgets": "58.0.29",
      "gt-react-native": "12.0.0-samsara.15",
@@ -146,7 +146,7 @@ index 2689d5a3e4562a35f30da0b43c5a6682073ff6cf..1e9a38116bdc4c69939765f94566d9df
      "react-dom": "catalog:",
      "react-native": "0.88.1",
 +    "react-native-ble-plx": "3.5.1",
-     "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-t3.20-f770272a.tgz",
+     "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz",
      "react-native-gesture-handler": "~3.5.0",
      "react-native-image-viewing": "^0.2.2",
      "react-native-keyboard-controller": "1.23.0",
@@ -155,10 +155,10 @@ index 2689d5a3e4562a35f30da0b43c5a6682073ff6cf..1e9a38116bdc4c69939765f94566d9df
      "react-native-pdf-jsi": "6.1.0",
      "react-native-reanimated": "4.8.0",
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 38586b335e42636a84282ab807d66c524ca510b4..d5a8f86d12361779f705919f5bc54564f78c6e62 100644
+index 7f2e0d7390cbd7a90a98b2c972dc228d1a7551be..01b9ede6a806617911409d6db6dac0510515389d 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
-@@ -61,18 +61,22 @@
+@@ -62,6 +62,9 @@
      "@t3tools/source-control-github": "workspace:*",
      "@t3tools/source-control-gitlab": "workspace:*",
      "@t3tools/source-control-tanstack-source": "workspace:*",
@@ -168,22 +168,25 @@ index 38586b335e42636a84282ab807d66c524ca510b4..d5a8f86d12361779f705919f5bc54564
      "character-entities": "2.0.2",
      "character-entities-legacy": "3.0.0",
      "diff": "8.0.3",
-     "effect": "catalog:",
-     "ffi-rs": "1.3.2",
+@@ -71,6 +74,7 @@
+     "katex": "^0.18.2",
+     "koffi": "3.3.6",
      "node-pty": "^1.2.0-beta.15",
 +    "onnxruntime-node": "1.30.0",
      "playwright-core": "1.64.1",
      "proper-lockfile": "4.1.2",
      "saxes": "6.0.0",
+@@ -79,7 +83,7 @@
      "stream-chain": "^4.2.5",
      "stream-json": "3.7.0",
+     "tldts": "catalog:",
 -    "transcribe-cpp": "0.4.1",
 +    "transcribe-cpp": "0.5.0",
      "undici": "catalog:",
      "yaml": "catalog:",
      "yauzl": "^3.4.0",
 diff --git a/apps/server/vite.config.ts b/apps/server/vite.config.ts
-index 9686d19ee63ffc6b2296040821170210b5c63a19..1b20ccf30fcd7c4a0a333f586fe81618423b0dcb 100644
+index 3bbbd2dfe6d9ed482ee6585c6faccd98f9f80d49..230f24beff5a47ef52597279ac55074a79ad1cc0 100644
 --- a/apps/server/vite.config.ts
 +++ b/apps/server/vite.config.ts
 @@ -1,4 +1,6 @@
@@ -208,7 +211,7 @@ index 9686d19ee63ffc6b2296040821170210b5c63a19..1b20ccf30fcd7c4a0a333f586fe81618
  // Official release workflows set the telemetry channel; local builds and forks use "dev".
  const TELEMETRY_CHANNELS = ["stable", "nightly", "preview", "dev"];
  const telemetryChannel = process.env.T3CODE_TELEMETRY_CHANNEL?.trim() || "dev";
-@@ -151,6 +161,10 @@ export default mergeConfig(
+@@ -158,6 +168,10 @@ export default mergeConfig(
          js: "#!/usr/bin/env node\n",
        },
        define: {
@@ -220,7 +223,7 @@ index 9686d19ee63ffc6b2296040821170210b5c63a19..1b20ccf30fcd7c4a0a333f586fe81618
          __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
          __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 591988f593d3406cf603df0d000809a2179b61ea..69a751a95c60e113469d572d372b38fb40908230 100644
+index 8c5c874f6a8e9b50395c46c5c4a085ad45c2fd86..9b4443e02c28c47fb09af41936d98273a14b3198 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -36,12 +36,16 @@
@@ -240,8 +243,8 @@ index 591988f593d3406cf603df0d000809a2179b61ea..69a751a95c60e113469d572d372b38fb
      "@tanstack/react-pacer": "^0.19.4",
      "@tanstack/react-router": "^1.160.2",
      "@tiptap/core": "^3.31.3",
-@@ -86,6 +90,8 @@
-     "saxes": "6.0.0",
+@@ -87,6 +91,8 @@
+     "speech-rule-engine": "4.1.5",
      "sql.js": "1.15.0",
      "tailwind-merge": "^3.4.0",
 +    "three": "0.180.0",
@@ -249,7 +252,7 @@ index 591988f593d3406cf603df0d000809a2179b61ea..69a751a95c60e113469d572d372b38fb
      "tiff": "7.1.3",
      "use-sync-external-store": "^1.6.0",
      "zustand": "^5.0.11"
-@@ -103,6 +109,7 @@
+@@ -104,6 +110,7 @@
      "@types/react": "catalog:",
      "@types/react-dom": "catalog:",
      "@types/sql.js": "1.4.11",
@@ -340,10 +343,10 @@ index 21f022a680466bb95e149436f070cafd284207e8..bcc1c5952db27e945211a1fe6b54e20c
    "dependencies": {
      "@effect/platform-node": "catalog:",
 diff --git a/knip.jsonc b/knip.jsonc
-index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4e306696f 100644
+index 3dec2bc7f475f3da193e90ca4a2abaef1078bcc7..7b02414b02b2cd2d6c9deb1c1801e99370d383f5 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
-@@ -45,6 +45,9 @@
+@@ -47,6 +47,9 @@
          "prepare-server-compile-cache.cjs",
          "smoke-desktop-app.ts",
          "verify-windows-desktop-artifact.ts",
@@ -353,7 +356,7 @@ index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4
        ],
        "ignoreDependencies": ["esbuild"],
        // The `t3` npm package's files: copied into the package, never imported.
-@@ -58,36 +61,57 @@
+@@ -58,22 +61,34 @@
          "src/bin.ts!",
          "src/claude-history-worker.ts!",
          "scripts/cli.ts",
@@ -388,7 +391,8 @@ index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4
 +        "onnxruntime-node",
          "@t3tools/web",
          "ffi-rs",
-         "transcribe-cpp",
+         "koffi",
+@@ -82,14 +97,23 @@
        ],
      },
      "apps/desktop": {
@@ -412,7 +416,7 @@ index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4
          "src/boot.ts!",
          "src/compileCache.ts!",
          "src/serverCompileCache.ts!",
-@@ -100,16 +124,29 @@
+@@ -102,16 +126,29 @@
        ],
        // The injected runtime resolves Playwright by string; release tooling runs
        // electron-builder from this workspace, outside its package scripts.
@@ -445,9 +449,9 @@ index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4
      },
      "apps/docs": {
        // The blume CLI loads its config by file name.
-@@ -120,7 +157,15 @@
-       // The build task in vite.config.ts depends on @t3tools/docs#build and copies its output.
-       "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
+@@ -126,7 +163,15 @@
+       // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
+       "ignore": ["src/ui/EnvironmentConnectionNotice.tsx"],
      },
 +    "apps/tessaya-site": {
 +      // `astro check` runs from the typecheck task; three is copied into public/ by scripts/stage-engine.mjs.
@@ -461,7 +465,7 @@ index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4
        // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
        "entry": [
          "index.ts!",
-@@ -129,6 +174,8 @@
+@@ -135,6 +180,8 @@
          "scripts/generate-device-stream.mts",
          "src/features/devices/device-stream.browser.ts!",
          "src/features/browser/preview-stream.browser.ts!",
@@ -470,7 +474,7 @@ index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4
        ],
        // Fonts are configured as asset paths; Expo autolinks the native packages.
        "ignoreDependencies": [
-@@ -166,6 +213,19 @@
+@@ -172,6 +219,19 @@
        // These workspace packages are private to this monorepo.
        "includeEntryExports": true,
      },
@@ -491,13 +495,13 @@ index fbedb30d6d3c0efc0c9b210692c3faca8598a576..5a4916513b0f2199ec29471f6781bbb4
        "includeEntryExports": true,
        "entry": ["test/fixtures/*.ts"],
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index 906eaede42b3fccebe42b1178a99164f7f1a87e0..19b2d4383c7769da7788970cecbb4746f597d301 100644
+index 014b827ddc61990e3affa44ac0b404a577f83531..2f7a21f6b21543824e8141e31f11cdb9ec0d2685 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
-@@ -3,6 +3,10 @@
-   "private": true,
-   "type": "module",
-   "exports": {
+@@ -12,6 +12,10 @@
+       "types": "./src/searchQueryHistory.ts",
+       "default": "./src/searchQueryHistory.ts"
+     },
 +    "./tessaya-memory-list": {
 +      "types": "./src/tessayaMemoryList.ts",
 +      "default": "./src/tessayaMemoryList.ts"
@@ -505,14 +509,14 @@ index 906eaede42b3fccebe42b1178a99164f7f1a87e0..19b2d4383c7769da7788970cecbb4746
      "./pull-request-diff-fold": {
        "types": "./src/pullRequestDiffFold.ts",
        "default": "./src/pullRequestDiffFold.ts"
-@@ -720,6 +724,7 @@
+@@ -801,6 +805,7 @@
      "@t3tools/shared": "workspace:*",
      "@t3tools/source-control-core": "workspace:*",
      "@t3tools/source-control-definitions": "workspace:*",
 +    "@t3tools/tessaya-contracts": "workspace:*",
      "@zip.js/zip.js": "2.25.0",
      "effect": "catalog:",
-     "gt-i18n": "2.0.0-samsara.15",
+     "emojibase-data": "18.0.0",
 diff --git a/packages/shared/src/t3ProjectFile.ts b/packages/shared/src/t3ProjectFile.ts
 index 910e78420f46d1656291fd35d726c14381c46582..65144e632ca6ef44c4a15b2e3194b62c8eab6cf3 100644
 --- a/packages/shared/src/t3ProjectFile.ts
@@ -526,10 +530,10 @@ index 910e78420f46d1656291fd35d726c14381c46582..65144e632ca6ef44c4a15b2e3194b62c
    const document = Schema.toJsonSchemaDocument(T3ProjectFile, { onExcessProperty: "error" });
    const jsonSchema: Record<string, unknown> = {
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index f42a10024743d9dca7baca10e6f65d0367a240ac..37f64378c16afad4bc1a04ba0a9a5f20b339108d 100644
+index 11838e5978ecab7d2e4d25f4b7fc90e2ea4cf218..a779d900e42e99590062463890f9ce5588308e00 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -21,6 +21,8 @@ allowBuilds:
+@@ -22,6 +22,8 @@ allowBuilds:
    # Ships prebuilds; its host-architecture probe triggers source builds during cross-packaging.
    koffi: false
    node-pty: true
@@ -537,15 +541,15 @@ index f42a10024743d9dca7baca10e6f65d0367a240ac..37f64378c16afad4bc1a04ba0a9a5f20
 +  onnxruntime-node: false
    # Ships N-API prebuilds; its install script only rebuilds from source.
    objc-js: false
-   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.20-f770272a.tgz": true
-@@ -114,6 +116,7 @@ overrides:
+   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz": true
+@@ -120,6 +122,7 @@ overrides:
    mdast-util-to-hast: 13.2.1
    alchemy: "catalog:"
    expo-audio: 58.0.12
 +  onnxruntime-react-native: 1.24.3
    expo-network: 58.0.5
-   "@clerk/expo-native-components": 0.4.8
-   "@cursor/sdk": 1.5.4
+   "@clerk/expo-native-components": 1.0.0
+   "@cursor/sdk": 1.5.5
 @@ -250,9 +253,12 @@ patchedDependencies:
    micromark@4.0.2: patches/micromark@4.0.2.patch
    mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
@@ -554,8 +558,8 @@ index f42a10024743d9dca7baca10e6f65d0367a240ac..37f64378c16afad4bc1a04ba0a9a5f20
 +  onnxruntime-react-native@1.24.3: patches/onnxruntime-react-native-bridgeless.patch
    expo-video@58.0.14: patches/expo-video@58.0.14.patch
    expo-network@58.0.5: patches/expo-network@58.0.5.patch
-   "@clerk/expo-native-components@0.4.8": patches/@clerk__expo-native-components@0.4.8.patch
-+  "@clerk/electron@0.1.20": patches/clerk-electron-webview-guest.patch
+   "@clerk/expo-native-components@1.0.0": patches/@clerk__expo-native-components@1.0.0.patch
++  "@clerk/electron@0.1.25": patches/clerk-electron-webview-guest.patch
    "@alchemy.run/test@2.0.0-beta.85": patches/@alchemy.run__test@2.0.0-beta.85.patch
    "@effect/vitest@4.2.0": patches/@effect__vitest@4.2.0.patch
    expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
@@ -615,7 +619,7 @@ index d55d8799f6c95a615324b914646b27d78ee755c3..75a20fc13d24c8d041cfa506e012d4aa
      repoRoot,
      stageDir: contentDir,
 diff --git a/scripts/build-desktop-artifact.test.ts b/scripts/build-desktop-artifact.test.ts
-index a5fd8054a5b34087275089ce55e37f99545bd820..60cf9085817c03042dba66399fc9854e04e54acf 100644
+index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..84b80f500fd95dcc2ea564b848d098461680fcc8 100644
 --- a/scripts/build-desktop-artifact.test.ts
 +++ b/scripts/build-desktop-artifact.test.ts
 @@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
@@ -626,9 +630,9 @@ index a5fd8054a5b34087275089ce55e37f99545bd820..60cf9085817c03042dba66399fc9854e
 +import { createPackageWithOptions, extractFile, uncache } from "@electron/asar";
  import { assert, it } from "@effect/vitest";
  import * as ConfigProvider from "effect/ConfigProvider";
- import * as Deferred from "effect/Deferred";
-@@ -59,6 +59,12 @@ import {
-   WindowsDesktopBuildPrerequisitesMissingError,
+ import * as FileSystem from "effect/FileSystem";
+@@ -35,6 +35,12 @@ import {
+   verifyPackagedBundleIsSelfContained,
    WindowsPackagedPayloadValidationError,
    stageCursorSdkPlatformPackages,
 +  BATON_VOICE_PAYLOAD_FILES,
@@ -640,7 +644,7 @@ index a5fd8054a5b34087275089ce55e37f99545bd820..60cf9085817c03042dba66399fc9854e
    WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT,
    WINDOWS_SERVER_ASAR_IGNORE_GLOBS,
    WINDOWS_SERVER_ASAR_RESOURCE,
-@@ -164,6 +170,35 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
+@@ -117,6 +123,35 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
    const stageDistDir = path.join(tempDir, "dist");
    const packagedAppDir = path.join(stageDistDir, "win-unpacked");
    const resourcesDir = path.join(packagedAppDir, "resources");
@@ -676,13 +680,49 @@ index a5fd8054a5b34087275089ce55e37f99545bd820..60cf9085817c03042dba66399fc9854e
    yield* fs.makeDirectory(path.join(resourcesDir, "resource-monitor"), { recursive: true });
    yield* fs.copyFile(generatedAsarPath, path.join(resourcesDir, WINDOWS_SERVER_ASAR_RESOURCE));
    if (input.copyUnpackedNatives) {
-@@ -1426,6 +1461,105 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
-         assert.deepStrictEqual(resourceMonitorError.missingFiles, [
-           "resource-monitor/t3-resource-monitor.exe",
-         ]);
+@@ -233,6 +268,32 @@ const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture"
+   },
+ );
+ 
++it("batonSidecarBuild builds the sidecar for each platform and arch, joining a universal mac build", () => {
++  const targets = (platform: "win" | "linux" | "mac", arch: "arm64" | "x64" | "universal") =>
++    tessayaSidecarBuild(platform, arch).map((b) => b.rustTarget);
++  assert.deepEqual(targets("win", "x64"), [null]);
++  assert.strictEqual(
++    tessayaSidecarBuild("win", "x64")[0]!.rustflags,
++    "-C target-feature=+crt-static",
++  );
++  assert.deepEqual(targets("linux", "x64"), [null]);
++  assert.deepEqual(targets("mac", "arm64"), ["aarch64-apple-darwin"]);
++  assert.deepEqual(targets("mac", "x64"), ["x86_64-apple-darwin"]);
++  assert.deepEqual(targets("mac", "universal"), ["aarch64-apple-darwin", "x86_64-apple-darwin"]);
++  assert.include(tessayaSidecarBuild("mac", "x64")[0]!.cmake, "CMAKE_OSX_ARCHITECTURES=x86_64");
++  // With the Vulkan SDK, Windows adds the graphics card and keeps the static CRT; elsewhere the SDK changes nothing.
++  const gpu = tessayaSidecarBuild("win", "x64", "C:\\VulkanSDK\\1.4")[0]!;
++  assert.strictEqual(gpu.features, "gpu");
++  assert.include(gpu.cmake, "-DCMAKE_PREFIX_PATH=C:/VulkanSDK/1.4");
++  assert.include(gpu.cmake, "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded");
++  assert.strictEqual(gpu.rustflags, "-C target-feature=+crt-static -L native=C:/VulkanSDK/1.4/Lib");
++  assert.strictEqual(tessayaSidecarBuild("win", "x64")[0]!.features, undefined);
++  assert.deepEqual(
++    tessayaSidecarBuild("linux", "x64", "/sdk"),
++    tessayaSidecarBuild("linux", "x64"),
++  );
++});
 +
-+        yield* fs.remove(resourceMonitorPath, { recursive: true });
-+        yield* fs.writeFileString(resourceMonitorPath, "monitor");
+ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+   it.effect(
+     "builds web, server and desktop with the resolved version, restores changed manifests and preserves edits to matching ones",
+@@ -764,6 +825,112 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+     ),
+   );
+ 
++  it.effect("rejects a packaged payload missing Tessaya's voice, art or companion files", () =>
++    Effect.scoped(
++      Effect.gen(function* () {
++        const fs = yield* FileSystem.FileSystem;
++        const path = yield* Path.Path;
++        const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
 +        yield* fs.remove(
 +          path.join(fixture.packagedAppDir, "resources/baton-voice/tessaya-voice.exe"),
 +        );
@@ -779,41 +819,15 @@ index a5fd8054a5b34087275089ce55e37f99545bd820..60cf9085817c03042dba66399fc9854e
 +        assert.instanceOf(modelError, WindowsPackagedPayloadValidationError);
 +        assert.equal(modelError.reason, "memory-model-missing");
 +        assert.deepStrictEqual(modelError.missingFiles, ["memory-model/model_quantized.onnx"]);
-       }),
-     ),
-   );
-@@ -2040,3 +2174,29 @@ it.effect.skipIf(!symlinksSupported)("preserves relative links when replacing di
-     assert.equal(yield* fs.readFileString(path.join(output, app, "Current")), "rebuilt-app");
-   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
- );
++      }),
++    ),
++  );
 +
-+it("batonSidecarBuild builds the sidecar for each platform and arch, joining a universal mac build", () => {
-+  const targets = (platform: "win" | "linux" | "mac", arch: "arm64" | "x64" | "universal") =>
-+    tessayaSidecarBuild(platform, arch).map((b) => b.rustTarget);
-+  assert.deepEqual(targets("win", "x64"), [null]);
-+  assert.strictEqual(
-+    tessayaSidecarBuild("win", "x64")[0]!.rustflags,
-+    "-C target-feature=+crt-static",
-+  );
-+  assert.deepEqual(targets("linux", "x64"), [null]);
-+  assert.deepEqual(targets("mac", "arm64"), ["aarch64-apple-darwin"]);
-+  assert.deepEqual(targets("mac", "x64"), ["x86_64-apple-darwin"]);
-+  assert.deepEqual(targets("mac", "universal"), ["aarch64-apple-darwin", "x86_64-apple-darwin"]);
-+  assert.include(tessayaSidecarBuild("mac", "x64")[0]!.cmake, "CMAKE_OSX_ARCHITECTURES=x86_64");
-+  // With the Vulkan SDK, Windows adds the graphics card and keeps the static CRT; elsewhere the SDK changes nothing.
-+  const gpu = tessayaSidecarBuild("win", "x64", "C:\\VulkanSDK\\1.4")[0]!;
-+  assert.strictEqual(gpu.features, "gpu");
-+  assert.include(gpu.cmake, "-DCMAKE_PREFIX_PATH=C:/VulkanSDK/1.4");
-+  assert.include(gpu.cmake, "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded");
-+  assert.strictEqual(gpu.rustflags, "-C target-feature=+crt-static -L native=C:/VulkanSDK/1.4/Lib");
-+  assert.strictEqual(tessayaSidecarBuild("win", "x64")[0]!.features, undefined);
-+  assert.deepEqual(
-+    tessayaSidecarBuild("linux", "x64", "/sdk"),
-+    tessayaSidecarBuild("linux", "x64"),
-+  );
-+});
+   it.effect("rejects a Windows payload that regresses above the file-count budget", () =>
+     Effect.scoped(
+       Effect.gen(function* () {
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7eef7d1a56 100644
+index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec41c1f2a2 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -15,6 +15,7 @@ import {
@@ -962,7 +976,7 @@ index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7e
  ] as const;
  export const LINUX_CAPTURE_EXTRA_RESOURCES = [
    {
-@@ -2361,6 +2442,200 @@ export const stageLinuxCaptureHelper = Effect.fn("stageLinuxCaptureHelper")(func
+@@ -2371,6 +2452,200 @@ export const stageLinuxCaptureHelper = Effect.fn("stageLinuxCaptureHelper")(func
    }
  });
  
@@ -1163,7 +1177,7 @@ index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7e
  export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* (input: {
    readonly repoRoot: string;
    readonly stageResourcesDir: string;
-@@ -2838,6 +3113,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -2848,6 +3123,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
          : platform === "linux"
            ? LINUX_FILE_EXCLUSIONS
            : []),
@@ -1171,7 +1185,7 @@ index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7e
      ],
      directories: {
        buildResources: "apps/desktop/resources",
-@@ -3221,6 +3497,19 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
+@@ -3231,6 +3507,19 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
      }),
      { label: "vp install --prod (server sidecar)", verbose: input.verbose },
    );
@@ -1191,7 +1205,7 @@ index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7e
  
    yield* Effect.log("[desktop-artifact] Packing server.asar...");
    yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
-@@ -3484,6 +3773,78 @@ export const validateWindowsPackagedPayload = Effect.fn(
+@@ -3494,6 +3783,78 @@ export const validateWindowsPackagedPayload = Effect.fn(
      });
    }
  
@@ -1270,7 +1284,7 @@ index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7e
    const wslArchivePath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_NAME);
    const wslArchiveHashPath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_HASH_NAME);
    const [hasWslArchive, hasWslArchiveHash] = yield* Effect.all([
-@@ -3874,6 +4235,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -3997,6 +4358,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
      arch: options.arch,
      verbose: options.verbose,
    });
@@ -1284,7 +1298,7 @@ index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7e
    if (options.platform === "linux") {
      for (const backend of ["kde", "hyprland"] as const)
        yield* stageLinuxCaptureHelper({
-@@ -3913,6 +4281,25 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -4036,6 +4404,25 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
    // electron-builder is filtering out stageResourcesDir directory in the AppImage for production
    const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
    yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
@@ -1311,21 +1325,20 @@ index 862a30ee0af42846e5fc7fc80cf54aad54da8a0f..789daf2db108614b6d2ee1709f7aeb7e
    const configuredMacPasskeySigning =
      options.platform === "mac" && options.signed
 diff --git a/scripts/check-changed.test.ts b/scripts/check-changed.test.ts
-index 2c9905e2f1305adde063e78410425b32c0e562ff..270379175bccd4d2715b61bcb7d445e8f363800a 100644
+index 1573559daade270fa31ad2b87bf0e8475507e320..7b5e3017982835cead49fe90c7698fe95b52719e 100644
 --- a/scripts/check-changed.test.ts
 +++ b/scripts/check-changed.test.ts
-@@ -19,6 +19,7 @@ import {
-   comparisonBase,
-   defaultConcurrency,
-   docReaderTests,
-+  sourceScanTests,
-   gitLines,
-   ignoredCheckInputs,
+@@ -14,12 +14,31 @@ import {
+   changedInputCategories,
+   compactStepOutput,
    runSteps,
-@@ -49,6 +50,24 @@ describe("check:changed", () => {
-     assert.deepStrictEqual(decide(["docs/user/install.md"], packages, false).affected, []);
-   });
++  sourceScanTests,
+   type InputCategoryDigests,
+   type Step,
+ } from "./check-changed.ts";
+ import { decide, readWorkspace } from "../.github/scripts/ci-changes.cjs";
  
+ describe("check:changed", () => {
 +  it("runs the source scans whenever a file they read changes, however far from them", () => {
 +    assert.deepStrictEqual(sourceScanTests(["apps/server/src/tessaya/TessayaTurn.ts"]), [
 +      "apps/server/src/tessaya/BrainRoutes.test.ts",
@@ -1347,33 +1360,33 @@ index 2c9905e2f1305adde063e78410425b32c0e562ff..270379175bccd4d2715b61bcb7d445e8
    it.effect(
      "keeps weighted steps within the budget, in order, and serial steps one at a time",
      () =>
-@@ -404,6 +423,7 @@ function launcherFixture() {
+@@ -154,6 +173,7 @@ function launcherFixture() {
    }
    write(".gitignore", "node_modules/\nrecords/\n");
    write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
 +  write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
    write("package.json", JSON.stringify({ type: "module" }));
    write("packages/example/package.json", JSON.stringify({ name: "example" }));
-   const source = "packages/example/space & (draft) %PATH% ! 研究.ts";
-@@ -418,7 +438,7 @@ function launcherFixture() {
+   write("packages/web/package.json", JSON.stringify({ name: "@t3tools/web" }));
+@@ -169,7 +189,7 @@ function launcherFixture() {
      import fs from 'node:fs';
      import path from 'node:path';
      const args = process.argv.slice(2);
 -    fs.writeFileSync(path.join(process.env.RECORDS, process.pid + '.json'), JSON.stringify({ args, cwd: process.cwd() }));
 +    fs.writeFileSync(path.join(process.env.RECORDS, process.pid + '.json'), JSON.stringify({ args, cwd: process.cwd(), lock: fs.existsSync('pnpm-lock.yaml') }));
-     console.log('fixture stdout: ' + args[0]);
-     console.error('fixture stderr: ' + args[0]);
-     process.exit(args[0] === process.env.FAIL_STEP ? 23 : 0);
-@@ -471,7 +491,7 @@ function launcherFixture() {
-         env: { ...env, TEMP: NodeOS.tmpdir(), RECORDS: records, FAIL_STEP: failStep },
-       });
+     if (process.env.FORMAT_ADD_FILE && args[0] === 'fmt' && !args.includes('--check')) {
+       const dest = path.join(process.cwd(), process.env.FORMAT_ADD_FILE);
+       fs.mkdirSync(path.dirname(dest), { recursive: true });
+@@ -256,7 +276,7 @@ function launcherFixture() {
+         },
+       );
      },
 -    calls: (): Array<{ args: Array<string>; cwd: string }> =>
 +    calls: (): Array<{ args: Array<string>; cwd: string; lock: boolean }> =>
        NodeFS.readdirSync(records).map((file) =>
          JSON.parse(NodeFS.readFileSync(NodePath.join(records, file), "utf8")),
        ),
-@@ -487,7 +507,7 @@ it("checks changed source paths through the Windows launcher", () => {
+@@ -272,7 +292,7 @@ it("checks changed source paths through the Windows launcher", () => {
    const result = project.run();
    expect(result.status, result.stdout + result.stderr).toBe(0);
    const calls = project.calls();
@@ -1382,7 +1395,7 @@ index 2c9905e2f1305adde063e78410425b32c0e562ff..270379175bccd4d2715b61bcb7d445e8
      args: ["lint", "--no-error-on-unmatched-pattern", project.source],
      cwd: project.root,
    });
-@@ -529,6 +549,8 @@ it.each(["install", "lint"])("reports a failing %s step with its output", (step)
+@@ -299,6 +319,8 @@ it.each(["lint"])("reports a failing %s step with its output", (step) => {
      "--ignore-scripts",
    ]);
    expect(install?.cwd).not.toBe(project.root);
@@ -1392,10 +1405,10 @@ index 2c9905e2f1305adde063e78410425b32c0e562ff..270379175bccd4d2715b61bcb7d445e8
    expect(result.stdout + result.stderr).toContain(`fixture stderr: ${step}`);
    expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  lint");
 diff --git a/scripts/check-changed.ts b/scripts/check-changed.ts
-index 4dbe1b3c68d8a58d345b673cc5e2c6178772177a..ce77c2f4b54cc25702e3ace5261a95536d76a035 100644
+index 7ff958ef170ccf8d3d9fa84fb325711a32a3607d..cd8e06518510cfcaa750548b5b04d2b1c4fb1f2b 100644
 --- a/scripts/check-changed.ts
 +++ b/scripts/check-changed.ts
-@@ -245,6 +245,23 @@ export const docReaderTests = (files: ReadonlyArray<string>) =>
+@@ -326,6 +326,23 @@ export const docReaderTests = (files: ReadonlyArray<string>) =>
      ? ["apps/server/src/cloud/ConnectReachability.test.ts"]
      : [];
  
@@ -1419,7 +1432,7 @@ index 4dbe1b3c68d8a58d345b673cc5e2c6178772177a..ce77c2f4b54cc25702e3ace5261a9553
  const checkChanged = Effect.fn("checkChanged")(function* (input: {
    readonly ref: Option.Option<string>;
    readonly concurrency: Option.Option<number>;
-@@ -356,6 +373,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
+@@ -513,6 +530,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
      }
    }
    for (const test of docReaderTests(files)) tests.add(test);
@@ -1427,7 +1440,7 @@ index 4dbe1b3c68d8a58d345b673cc5e2c6178772177a..ce77c2f4b54cc25702e3ace5261a9553
    // It reads files other than the ones beside it, so no changed file selects it.
    if (affected.includes("t3")) tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
    const { vitestTests, nodeTests } = splitTests(tests);
-@@ -457,7 +475,14 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
+@@ -592,7 +610,14 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
            if (yield* fs.exists(inRoot(manifest))) yield* copy(manifest);
          }
        }
@@ -1444,7 +1457,7 @@ index 4dbe1b3c68d8a58d345b673cc5e2c6178772177a..ce77c2f4b54cc25702e3ace5261a9553
        }
        const result = yield* vp(["install", "--lockfile-only", "--ignore-scripts"], temp);
 diff --git a/scripts/lib/cli-external-packages.test.ts b/scripts/lib/cli-external-packages.test.ts
-index 7ea1c3968452e310254ecf4088e873289e79406d..afc16423104662783bb841ffa4358539c7aa90cd 100644
+index ca64493a115ea5dcd82d05ac65b7fe41461dac6d..0f9c03b8735ab43102c1594b3980fe0738a1b235 100644
 --- a/scripts/lib/cli-external-packages.test.ts
 +++ b/scripts/lib/cli-external-packages.test.ts
 @@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
@@ -1455,7 +1468,7 @@ index 7ea1c3968452e310254ecf4088e873289e79406d..afc16423104662783bb841ffa4358539
    isRuntimeExternalCliDependency,
    findInlinedExternalPackages,
    selectCliRuntimeExternalDependencies,
-@@ -113,6 +114,7 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
+@@ -109,6 +110,7 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
            ...manifest.peerDependencies,
          };
          for (const dependency of Object.keys(declared)) {
@@ -1464,19 +1477,19 @@ index 7ea1c3968452e310254ecf4088e873289e79406d..afc16423104662783bb841ffa4358539
              violations.push(`${name} -> ${dependency}`);
            }
 diff --git a/scripts/lib/cli-external-packages.ts b/scripts/lib/cli-external-packages.ts
-index b3df99797cfadf863356a2869af83965b77b9447..c577aa78a41e94eaeded7f1a8a463ba98d33b2a5 100644
+index 3a68afb529e105b0c583b17e97a2c109d40a23e7..5b738d2aed0dd1604fd41fbbb1f8990fe6db3e61 100644
 --- a/scripts/lib/cli-external-packages.ts
 +++ b/scripts/lib/cli-external-packages.ts
-@@ -14,6 +14,8 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
-   "koffi",
-   "@koromix/",
+@@ -21,6 +21,8 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
+   "commander",
+   "wicked-good-xpath",
    "@napi-rs/keyring",
 +  // Memory recall by meaning (MEM-13): the native runtime and its JS side load from disk beside the server.
 +  "onnxruntime-",
    "@clerk/electron-passkeys",
    "node-gyp-build",
    "node-addon-api",
-@@ -34,6 +36,12 @@ const CURSOR_RUNTIME_DEPENDENCIES = [
+@@ -41,6 +43,12 @@ const CURSOR_RUNTIME_DEPENDENCIES = [
    "@fastify/busboy",
  ] as const;
  
@@ -1552,7 +1565,7 @@ index 61307d2992e025a13693a423d81907bc2d645487..3552cff95908c0faefda81e458c9fb80
 +  "exclude": ["tessaya/**"]
  }
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 753ddfc3ed669ee9530d6f2f662a5f773dc3a800..8800d4a77477b15bd1e9162b52e48e6f74ddbd2f 100644
+index 4d5b8f6138f5f69b40b42a2186fb2c1682978145..690a294f8c13c486938f61e218c47158038d934b 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
 @@ -241,6 +241,30 @@

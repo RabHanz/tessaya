@@ -8,6 +8,7 @@ import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -110,39 +111,40 @@ const SYSFS_NET = "/sys/class/net";
  * under any name. A host bridge like `br0` enslaves the NIC, directly or
  * through a bond or VLAN, and stays listed.
  */
-export const readIsolatedLinuxBridges = Effect.fn("DirectEndpoints.readIsolatedLinuxBridges")(
-  function* (names: ReadonlyArray<string>, root = SYSFS_NET) {
-    const fs = yield* FileSystem.FileSystem;
-    const exists = (path: string) => fs.exists(path).pipe(Effect.orElseSucceed(() => false));
-    const list = (path: string) =>
-      fs.readDirectory(path).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    const reachesHardware: (name: string, depth: number) => Effect.Effect<boolean> =
-      Effect.fnUntraced(function* (name: string, depth: number) {
-        if (yield* exists(`${root}/${name}/device`)) return true;
-        if (depth === 0) return false;
-        const lowers = (yield* list(`${root}/${name}`)).flatMap((entry) =>
-          entry.startsWith("lower_") ? [entry.slice("lower_".length)] : [],
-        );
-        for (const lower of lowers) {
-          if (yield* reachesHardware(lower, depth - 1)) return true;
-        }
-        return false;
-      });
-    const isolated = new Set<string>();
-    for (const name of names) {
-      if (!(yield* exists(`${root}/${name}/bridge`))) continue;
-      let uplinked = false;
-      for (const port of yield* list(`${root}/${name}/brif`)) {
-        if (yield* reachesHardware(port, 3)) {
-          uplinked = true;
-          break;
-        }
+const readIsolatedLinuxBridges = Effect.fn("DirectEndpoints.readIsolatedLinuxBridges")(function* (
+  names: ReadonlyArray<string>,
+  root = SYSFS_NET,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const exists = (path: string) => fs.exists(path).pipe(Effect.orElseSucceed(() => false));
+  const list = (path: string) =>
+    fs.readDirectory(path).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  const reachesHardware: (name: string, depth: number) => Effect.Effect<boolean> =
+    Effect.fnUntraced(function* (name: string, depth: number) {
+      if (yield* exists(`${root}/${name}/device`)) return true;
+      if (depth === 0) return false;
+      const lowers = (yield* list(`${root}/${name}`)).flatMap((entry) =>
+        entry.startsWith("lower_") ? [entry.slice("lower_".length)] : [],
+      );
+      for (const lower of lowers) {
+        if (yield* reachesHardware(lower, depth - 1)) return true;
       }
-      if (!uplinked) isolated.add(name);
+      return false;
+    });
+  const isolated = new Set<string>();
+  for (const name of names) {
+    if (!(yield* exists(`${root}/${name}/bridge`))) continue;
+    let uplinked = false;
+    for (const port of yield* list(`${root}/${name}/brif`)) {
+      if (yield* reachesHardware(port, 3)) {
+        uplinked = true;
+        break;
+      }
     }
-    return isolated;
-  },
-);
+    if (!uplinked) isolated.add(name);
+  }
+  return isolated;
+});
 
 /** Tessaya: this server's own name (a Tailscale Service now, a real domain later), advertised before the machine's. */
 export const publicBaseUrl = (host: string): string | null => {
@@ -240,10 +242,17 @@ export const make = Effect.gen(function* () {
     : Effect.succeed(false);
   yield* Effect.forkDetach(onCloudVm);
 
+  let boundCaptureSeq = 0;
+  let latestBoundCapture: {
+    readonly seq: number;
+    readonly endpoints: ReadonlyArray<ServerDirectEndpoint>;
+  } | null = null;
   const publicUrl = yield* PublicBaseUrl;
   const doorHost = yield* Ref.make<string | null>(null);
   const servedEndpoints = yield* Ref.make<ReadonlyArray<ServerDirectEndpoint>>([]);
   const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
+    const isCloudVm = yield* onCloudVm;
+    const captureSeq = ++boundCaptureSeq;
     const interfaces = NodeOS.networkInterfaces();
     const isolatedBridges =
       platform === "linux" && isWildcardHost(config.host)
@@ -251,18 +260,20 @@ export const make = Effect.gen(function* () {
             Effect.provideService(FileSystem.FileSystem, fileSystem),
           )
         : undefined;
-    const endpoints = [
-      ...resolveBoundEndpoints({
-        platform,
-        host: config.host,
-        port: config.port,
-        interfaces,
-        onCloudVm: yield* onCloudVm,
-        ...(isolatedBridges === undefined ? {} : { isolatedBridges }),
-      }),
-    ];
-    endpoints.push(...(yield* Ref.get(servedEndpoints)));
-    return endpoints;
+    const bound = resolveBoundEndpoints({
+      platform,
+      host: config.host,
+      port: config.port,
+      interfaces,
+      onCloudVm: isCloudVm,
+      ...(isolatedBridges === undefined ? {} : { isolatedBridges }),
+    });
+    // Order by interface capture time so a slower bridge check cannot regress a newer sample.
+    const endpoints =
+      latestBoundCapture !== null && captureSeq < latestBoundCapture.seq
+        ? latestBoundCapture.endpoints
+        : (latestBoundCapture = { seq: captureSeq, endpoints: bound }).endpoints;
+    return [...endpoints, ...(yield* Ref.get(servedEndpoints))];
   });
 
   const resolve = Effect.gen(function* () {
@@ -333,3 +344,25 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(DirectEndpoints, make);
+
+/**
+ * Starts one full discovery in the caller's scope for a config subscription.
+ * `initial` feeds the first snapshot: the settled result, else whichever of it
+ * and a fresh bound scan ends first. `settled` delivers the full result later.
+ */
+export const startDiscovery = Effect.fn("DirectEndpoints.startDiscovery")(function* (
+  service: DirectEndpoints["Service"],
+) {
+  const discovery = yield* Effect.forkScoped(
+    service.resolve().pipe(Effect.catchCause(() => service.resolveAvailable())),
+    { startImmediately: true },
+  );
+  return {
+    initial: Effect.suspend(() => {
+      const settled = discovery.pollUnsafe();
+      if (settled?._tag === "Success") return Effect.succeed(settled.value);
+      return Effect.race(Fiber.join(discovery), service.resolveAvailable());
+    }),
+    settled: Fiber.join(discovery),
+  };
+});

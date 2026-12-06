@@ -2,7 +2,7 @@ Tessaya: one spine. A fork-owned section at the end of AGENTS.md, after the upst
 service rather than building a second one, and name what was reused in the PR body.
 
 diff --git a/AGENTS.md b/AGENTS.md
-index a257e1a84a4f0b6ff6f63307b5be35669eb0f800..6e77b6f3767dc2ad39b0bf01464c5dc67ed52c6c 100644
+index 276b41cf4b6decad5ad3b9fd018f36035ee71fbd..cc63fbdd933d43874ef088a9b63b35d6e80be392 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -155,3 +155,12 @@ Read the matching doc before changing code in that area; code review enforces th

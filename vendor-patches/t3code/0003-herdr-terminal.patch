@@ -4,10 +4,10 @@ Two hooks: the spawn candidates gain `herdr --session <name>`, and closing a ter
 Herdr session. Not a PtyAdapter, because the adapter is not told which thread and terminal.
 
 diff --git a/apps/server/src/terminal/Manager.ts b/apps/server/src/terminal/Manager.ts
-index e96887bf66a31bae97fda09981193985f5a7f651..16f695cf6661c93ab68e8026201a9cb497d5f510 100644
+index 5bb77488164720f787f138872a57668b88dc85e1..7eafafee44231a367efea81ccd35068894238496 100644
 --- a/apps/server/src/terminal/Manager.ts
 +++ b/apps/server/src/terminal/Manager.ts
-@@ -86,6 +86,7 @@ import * as ServerSettings from "../serverSettings.ts";
+@@ -90,6 +90,7 @@ import * as ServerSettings from "../serverSettings.ts";
  import { increment, terminalSessionsTotal } from "../observability/Metrics.ts";
  import { expandHomeVariable } from "@t3tools/provider-core/server/pathExpansion";
  import * as ProcessRunner from "../processRunner.ts";
@@ -15,7 +15,7 @@ index e96887bf66a31bae97fda09981193985f5a7f651..16f695cf6661c93ab68e8026201a9cb4
  import * as PortScanner from "../preview/PortScanner.ts";
  import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
  import { terminalOutputStream } from "./OutputProtocol.ts";
-@@ -3151,15 +3152,20 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
+@@ -3405,15 +3406,20 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
        increment(terminalSessionsTotal, { lifecycle: eventType }).pipe(
          Effect.andThen(
            Effect.gen(function* () {
@@ -45,7 +45,7 @@ index e96887bf66a31bae97fda09981193985f5a7f651..16f695cf6661c93ab68e8026201a9cb4
              const terminalEnv = createTerminalSpawnEnv(
                baseEnv,
                session.runtimeEnv,
-@@ -3309,6 +3315,14 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
+@@ -3567,6 +3573,14 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
      if (Option.isSome(session)) {
        yield* stopProcess(session.value);
        yield* unregisterTerminal({ threadId, terminalId });

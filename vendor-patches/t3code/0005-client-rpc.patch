@@ -3,7 +3,7 @@ Subject: client-runtime: Baton's RPC group on the client protocol
 The fabric.* group rides the same socket, and its work-session stream is a subscription tag.
 
 diff --git a/packages/client-runtime/src/rpc/client.ts b/packages/client-runtime/src/rpc/client.ts
-index ea8fda3a183bd296273fc7b5ff98ae730e79a633..ffced0034bf59bc989e8a3c055db66ea1074b4f3 100644
+index 05006a83c5b75c5c080e301f4d7a482ea5d32ba5..beabb27796d1b42cb5d048fa812a3d00e1cd8301 100644
 --- a/packages/client-runtime/src/rpc/client.ts
 +++ b/packages/client-runtime/src/rpc/client.ts
 @@ -6,6 +6,7 @@ import {
@@ -24,41 +24,42 @@ index ea8fda3a183bd296273fc7b5ff98ae730e79a633..ffced0034bf59bc989e8a3c055db66ea
    | typeof WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes
    | typeof WS_METHODS.subscribeVcsStatus
 diff --git a/packages/client-runtime/src/rpc/protocol.ts b/packages/client-runtime/src/rpc/protocol.ts
-index 32c93d048319958ca9c860b75c6fd15935bfdf49..4a824b77a0bd43cba060cd55440c4f1bda469cc4 100644
+index b270e18057c5633af9f52321a9c58e2f963ba508..66f8b821b0af5e2ccb302fb39c2b1cec00bf45db 100644
 --- a/packages/client-runtime/src/rpc/protocol.ts
 +++ b/packages/client-runtime/src/rpc/protocol.ts
-@@ -1,8 +1,10 @@
+@@ -1,9 +1,11 @@
 +import { TessayaRpcGroup } from "@t3tools/tessaya-contracts";
- import { WsRpcGroup } from "@t3tools/contracts";
  import * as Effect from "effect/Effect";
  import { RpcClient } from "effect/rpc";
  
--export const makeWsRpcProtocolClient = RpcClient.make(WsRpcGroup);
+ import { WsRpcClientGroup } from "./clientGroup.ts";
+ 
+-export const makeWsRpcProtocolClient = RpcClient.make(WsRpcClientGroup);
 +// Baton (0005-client-rpc.patch): its `fabric.*` group rides the same socket.
-+export const makeWsRpcProtocolClient = RpcClient.make(WsRpcGroup.merge(TessayaRpcGroup));
++export const makeWsRpcProtocolClient = RpcClient.make(WsRpcClientGroup.merge(TessayaRpcGroup));
  type RpcClientFactory = typeof makeWsRpcProtocolClient;
  export type WsRpcProtocolClient =
    RpcClientFactory extends Effect.Effect<infer Client, any, any> ? Client : never;
 diff --git a/packages/client-runtime/src/state/threadRequests.test.ts b/packages/client-runtime/src/state/threadRequests.test.ts
-index de2ab473596b1bf683165e56f3804271b4f081be..49f7608746a8cac6df9e4613978036225fbaafd2 100644
+index afce97a6c84fef66a733109897cede3e3621d91e..4ea061ec2b9c8c9ec54c6a8a55b42d225d4691c6 100644
 --- a/packages/client-runtime/src/state/threadRequests.test.ts
 +++ b/packages/client-runtime/src/state/threadRequests.test.ts
-@@ -388,6 +388,13 @@ describe("pending v2 questions", () => {
+@@ -269,6 +269,13 @@ describe("pending v2 questions", () => {
+       },
      ]);
    });
- 
++
 +  it("still shows a card for a pending message-mode request whose item is not loaded", () => {
 +    const windowed = { ...projection, turnItems: [] };
 +    const [card] = derivePendingThreadRequests(windowed).userInputs;
 +    expect(card?.requestId).toBe(requestId);
 +    expect(card?.questions[0]?.question).toBe("A question is waiting in the terminal.");
 +  });
-+
-   it("only marks asynchronous questions as dismissible", () => {
-     const live = {
-       ...projection,
+ });
+ 
+ type QuestionItem = Extract<
 diff --git a/packages/client-runtime/src/state/threadRequests.ts b/packages/client-runtime/src/state/threadRequests.ts
-index 813f130b542873a5700363e9dc9c9de02a91be8b..e1a61b4b0570bae0ad11641e3572acfa7aa973de 100644
+index 87b95745690d0b60706b497f19e23c3ff4e52fa4..a760de4fefa865d5b8499a37ac21bcbe0211c1ea 100644
 --- a/packages/client-runtime/src/state/threadRequests.ts
 +++ b/packages/client-runtime/src/state/threadRequests.ts
 @@ -491,6 +491,21 @@ export function makeThreadRequestsResolvedAnnouncer(
