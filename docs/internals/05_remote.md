@@ -41,6 +41,11 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
+- **A link's addresses follow its peer** ([`PeerLinkUrls`](../../apps/server/src/peer/PeerLinkUrls.ts)).
+  The peer tells its links' sessions what it advertises to its own clients; the link adopts only an
+  address that answers as the same environment. An address that fails while another answers starts
+  late in races and retires after a day of failing; it is never the last one, and comes back if it
+  answers again.
 - **Clients read linked threads as standard thread streams.**
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.

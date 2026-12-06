@@ -80,6 +80,7 @@ import * as VesselBodies from "../home/VesselBodies.ts";
 import * as VoiceArbiter from "../home/VoiceArbiter.ts";
 import * as DeviceTriggers from "../home/DeviceTriggers.ts";
 import * as HomeDeviceRoutes from "../home/HomeDeviceRoutes.ts";
+import * as PeerLinkUrls from "../peer/PeerLinkUrls.ts";
 import * as TessayaSessionCatalogService from "./TessayaSessionCatalogService.ts";
 import * as TessayaSessionsAcross from "./TessayaSessionsAcross.ts";
 import * as TessayaSessionInsight from "./TessayaSessionInsight.ts";
@@ -512,4 +513,5 @@ export const routes = Layer.mergeAll(
   TessayaPackRoutes.routes,
   R1Device.routes,
   HomeDeviceRoutes.routes,
+  PeerLinkUrls.routes,
 );
