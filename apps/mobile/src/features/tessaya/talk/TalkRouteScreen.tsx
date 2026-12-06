@@ -42,6 +42,7 @@ import {
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
@@ -296,9 +297,12 @@ export function TalkView(props: {
     if (typeof r?.gesture === "string")
       post({ type: "cue", cue: { kind: "gesture", gesture: r.gesture } });
   };
-  const reportCost = (line: string) => {
+  // a cost line not yet taken: one sent while the link was down is sent again with the next beat
+  const costOwed = useRef<string | null>(null);
+  const publish = () => {
     if (environmentId === null) return;
     const manifest = manifestNow();
+    const owed = costOwed.current;
     void devicesCall({
       environmentId,
       input: {
@@ -307,10 +311,16 @@ export function TalkView(props: {
         args: {
           deviceId: manifest.deviceId,
           manifest,
-          values: [{ itemId: "talk.cost", value: line }],
+          ...(owed === null ? {} : { values: [{ itemId: "talk.cost", value: owed }] }),
         },
       },
+    }).then((r) => {
+      if (r._tag === "Success" && costOwed.current === owed) costOwed.current = null;
     });
+  };
+  const reportCost = (line: string) => {
+    costOwed.current = line;
+    publish();
   };
 
   // while she is on screen here this phone is one of her bodies: it keeps calling, so her registry holds it online (a
@@ -318,15 +328,8 @@ export function TalkView(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer tells her brain this body is live while it is drawn
   useEffect(() => {
     if (!drawing || environmentId === null) return;
-    const beat = () => {
-      const manifest = manifestNow();
-      void devicesCall({
-        environmentId,
-        input: { kind: "vessel", op: "publish", args: { deviceId: manifest.deviceId, manifest } },
-      });
-    };
-    beat();
-    const timer = setInterval(beat, VESSEL_BEAT_MS);
+    publish();
+    const timer = setInterval(publish, VESSEL_BEAT_MS);
     return () => clearInterval(timer);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one beat loop per stretch on screen and environment
   }, [drawing, environmentId]);
@@ -970,181 +973,188 @@ export function TalkView(props: {
           </Text>
         </View>
       )}
-      <Animated.View
-        layout={LinearTransition.duration(220)}
-        className={`absolute bottom-0 gap-3 ${sleeve ? "pt-4" : "pt-2"} ${dock ? "justify-center" : "inset-x-0"} ${sleeve ? "" : "rounded-t-3xl bg-screen"}`}
-        style={
-          dock
-            ? { top: insets.top + 32, right: 0, width: "42%", paddingRight: insets.right + 24 }
-            : {
-                paddingBottom: bottom + 12,
-                paddingLeft: insets.left + 20,
-                paddingRight: insets.right + 20,
-              }
-        }
-        // the panel grows with her reply or the keyboard; her framing keeps her face above it
-        onLayout={(e) => {
-          if (screenHeight === 0) return;
-          if (dock) {
-            setPanel(0);
-            inset.current = 0;
-            return post({
-              type: "inset",
-              bottom: 0,
-              right: e.nativeEvent.layout.width / screenWidth,
-            });
-          }
-          setPanel(e.nativeEvent.layout.height);
-          inset.current = e.nativeEvent.layout.height / (stage.current || screenHeight);
-          post({ type: "inset", bottom: inset.current, right: 0 });
-        }}
+      {/* the composer rides up with the keyboard (Android drew the keyboard over it, 6 Dec); the tab bar it clears is under the keyboard then */}
+      <KeyboardStickyView
+        pointerEvents="box-none"
+        style={{ position: "absolute", bottom: 0, left: 0, right: 0, top: dock ? 0 : undefined }}
+        offset={{ closed: 0, opened: dock ? 0 : bottom }}
       >
-        {sleeve ? (
-          <SleeveName
-            name={persona?.name ?? "Tessaya"}
-            mood={mood}
-            line={
-              listening
-                ? (hearing ?? "Listening")
-                : pending === "…"
-                  ? "Thinking"
-                  : (pending ?? lines.findLast((l) => l.role === "her")?.text ?? null)
+        <Animated.View
+          layout={LinearTransition.duration(220)}
+          className={`absolute bottom-0 gap-3 ${sleeve ? "pt-4" : "pt-2"} ${dock ? "justify-center" : "inset-x-0"} ${sleeve ? "" : "rounded-t-3xl bg-screen"}`}
+          style={
+            dock
+              ? { top: insets.top + 32, right: 0, width: "42%", paddingRight: insets.right + 24 }
+              : {
+                  paddingBottom: bottom + 12,
+                  paddingLeft: insets.left + 20,
+                  paddingRight: insets.right + 20,
+                }
+          }
+          // the panel grows with her reply or the keyboard; her framing keeps her face above it
+          onLayout={(e) => {
+            if (screenHeight === 0) return;
+            if (dock) {
+              setPanel(0);
+              inset.current = 0;
+              return post({
+                type: "inset",
+                bottom: 0,
+                right: e.nativeEvent.layout.width / screenWidth,
+              });
             }
-          />
-        ) : changingForm ? null : (
-          // the latest exchange under her by default, so she has the screen; his whole conversation when he opens it.
-          // While she changes form it steps away and comes back once she has landed
-          <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)}>
-            <TalkHandle open={historyOpen} shown={lines.length > 1} onOpen={setHistoryOpen} />
-            <TalkHistory
-              lines={historyOpen ? lines : lastExchange(lines)}
-              pending={pending}
-              hearing={hearing}
-              maxHeight={screenHeight * (historyOpen ? 0.5 : 0.2)}
-              earlier={historyOpen && earliest !== null ? () => void readHistory(earliest) : null}
-            />
-          </Animated.View>
-        )}
-        {voiceNote === null ? null : (
-          <Text accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
-            {voiceNote}
-          </Text>
-        )}
-        <ScrollView
-          style={sleeve ? { display: "none" } : { flexGrow: 0 }}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2"
+            setPanel(e.nativeEvent.layout.height);
+            inset.current = e.nativeEvent.layout.height / (stage.current || screenHeight);
+            post({ type: "inset", bottom: inset.current, right: 0 });
+          }}
         >
-          {personas.map((p) => (
-            <Pressable
-              key={p.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: p.id === persona?.id }}
-              onPress={() => void wear(p.id)}
-              className={`rounded-full px-3 py-1.5 ${p.id === persona?.id ? "bg-primary" : "bg-secondary"}`}
-            >
-              <Text
-                className={p.id === persona?.id ? "text-primary-foreground" : "text-foreground"}
+          {sleeve ? (
+            <SleeveName
+              name={persona?.name ?? "Tessaya"}
+              mood={mood}
+              line={
+                listening
+                  ? (hearing ?? "Listening")
+                  : pending === "…"
+                    ? "Thinking"
+                    : (pending ?? lines.findLast((l) => l.role === "her")?.text ?? null)
+              }
+            />
+          ) : changingForm ? null : (
+            // the latest exchange under her by default, so she has the screen; his whole conversation when he opens it.
+            // While she changes form it steps away and comes back once she has landed
+            <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)}>
+              <TalkHandle open={historyOpen} shown={lines.length > 1} onOpen={setHistoryOpen} />
+              <TalkHistory
+                lines={historyOpen ? lines : lastExchange(lines)}
+                pending={pending}
+                hearing={hearing}
+                maxHeight={screenHeight * (historyOpen ? 0.5 : 0.2)}
+                earlier={historyOpen && earliest !== null ? () => void readHistory(earliest) : null}
+              />
+            </Animated.View>
+          )}
+          {voiceNote === null ? null : (
+            <Text accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
+              {voiceNote}
+            </Text>
+          )}
+          <ScrollView
+            style={sleeve ? { display: "none" } : { flexGrow: 0 }}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerClassName="gap-2"
+          >
+            {personas.map((p) => (
+              <Pressable
+                key={p.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: p.id === persona?.id }}
+                onPress={() => void wear(p.id)}
+                className={`rounded-full px-3 py-1.5 ${p.id === persona?.id ? "bg-primary" : "bg-secondary"}`}
               >
-                {p.name}
+                <Text
+                  className={p.id === persona?.id ? "text-primary-foreground" : "text-foreground"}
+                >
+                  {p.name}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          {mic === "ask" && paired ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void allowMic()}
+              className="items-center gap-1 rounded-full bg-secondary py-4"
+            >
+              <Text className="text-foreground">Let {persona?.name ?? "her"} hear you</Text>
+              <Text className="text-xs text-foreground-muted">
+                She listens only while you hold the button.
               </Text>
             </Pressable>
-          ))}
-        </ScrollView>
-        {mic === "ask" && paired ? (
+          ) : null}
+          {mic === "denied" && paired ? (
+            <View className="gap-2">
+              <View className="flex-row items-center gap-2 rounded-full bg-secondary px-4">
+                <TextInput
+                  value={typed}
+                  onChangeText={setTyped}
+                  placeholder={`Type to ${persona?.name ?? "her"}`}
+                  returnKeyType="send"
+                  onSubmitEditing={() => {
+                    // kept while no machine is reached, so a dropped link never loses what he typed
+                    if (environmentId === null) return;
+                    void ask(typed, false);
+                    setTyped("");
+                  }}
+                  className="flex-1 py-3 text-base text-foreground"
+                />
+              </View>
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openSettings()}>
+                <Text className="text-center text-xs text-foreground-muted">
+                  Microphone access is off for this app. Turn it on in Settings to talk to{" "}
+                  {persona?.name ?? "her"}.
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => void allowMic()}
-            className="items-center gap-1 rounded-full bg-secondary py-4"
+            accessibilityLabel={
+              handsFree
+                ? `Talk to ${persona?.name ?? "her"}`
+                : lockedOn
+                  ? "Tap to send"
+                  : listening
+                    ? "Let go to send, or slide up to keep listening"
+                    : `Hold to talk to ${persona?.name ?? "her"}`
+            }
+            style={
+              mic === "granted" || mic === "unknown" || environmentId === null
+                ? sleeve
+                  ? { backgroundColor: "rgba(238,237,228,0.10)" }
+                  : undefined
+                : { display: "none" }
+            }
+            disabled={!voice.isAvailable || environmentId === null}
+            onPress={handsFree ? () => void phoneTalk() : sleeve ? toggleTalk : undefined}
+            onPressIn={sleeve ? undefined : holdIn}
+            onPressOut={sleeve ? undefined : holdOut}
+            pressRetentionOffset={sleeve ? undefined : HOLD_ANYWHERE}
+            onTouchStart={(e) => {
+              if (!sleeve) holdFrom.current = { y: e.nativeEvent.pageY, locked: lockedOn };
+            }}
+            onTouchMove={(e) => {
+              const from = holdFrom.current;
+              if (sleeve || from === null || lockedOn || !listening) return;
+              if (from.y - e.nativeEvent.pageY > LOCK_SLIDE) {
+                setTalkLocked(true);
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+              }
+            }}
+            className={`items-center rounded-full py-4 ${sleeve ? "" : listening ? "bg-primary" : "bg-secondary"}`}
           >
-            <Text className="text-foreground">Let {persona?.name ?? "her"} hear you</Text>
-            <Text className="text-xs text-foreground-muted">
-              She listens only while you hold the button.
+            <Text
+              className={listening ? "text-primary-foreground" : "text-foreground"}
+              style={sleeve ? { color: PAPER, opacity: listening ? 1 : 0.7 } : undefined}
+            >
+              {environmentId === null
+                ? paired
+                  ? "Reconnecting to your machine…"
+                  : "Pair with one of your machines to start talking"
+                : handsFree
+                  ? "Tap, or pick me up, to talk"
+                  : listening
+                    ? sleeve || lockedOn
+                      ? "Listening… tap to send"
+                      : "Listening… let go to send, slide up to lock"
+                    : sleeve
+                      ? "Tap, or pick me up, to talk"
+                      : `Hold to talk to ${persona?.name ?? "her"}`}
             </Text>
           </Pressable>
-        ) : null}
-        {mic === "denied" && paired ? (
-          <View className="gap-2">
-            <View className="flex-row items-center gap-2 rounded-full bg-secondary px-4">
-              <TextInput
-                value={typed}
-                onChangeText={setTyped}
-                placeholder={`Type to ${persona?.name ?? "her"}`}
-                returnKeyType="send"
-                onSubmitEditing={() => {
-                  // kept while no machine is reached, so a dropped link never loses what he typed
-                  if (environmentId === null) return;
-                  void ask(typed, false);
-                  setTyped("");
-                }}
-                className="flex-1 py-3 text-base text-foreground"
-              />
-            </View>
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openSettings()}>
-              <Text className="text-center text-xs text-foreground-muted">
-                Microphone access is off for this app. Turn it on in Settings to talk to{" "}
-                {persona?.name ?? "her"}.
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            handsFree
-              ? `Talk to ${persona?.name ?? "her"}`
-              : lockedOn
-                ? "Tap to send"
-                : listening
-                  ? "Let go to send, or slide up to keep listening"
-                  : `Hold to talk to ${persona?.name ?? "her"}`
-          }
-          style={
-            mic === "granted" || mic === "unknown" || environmentId === null
-              ? sleeve
-                ? { backgroundColor: "rgba(238,237,228,0.10)" }
-                : undefined
-              : { display: "none" }
-          }
-          disabled={!voice.isAvailable || environmentId === null}
-          onPress={handsFree ? () => void phoneTalk() : sleeve ? toggleTalk : undefined}
-          onPressIn={sleeve ? undefined : holdIn}
-          onPressOut={sleeve ? undefined : holdOut}
-          pressRetentionOffset={sleeve ? undefined : HOLD_ANYWHERE}
-          onTouchStart={(e) => {
-            if (!sleeve) holdFrom.current = { y: e.nativeEvent.pageY, locked: lockedOn };
-          }}
-          onTouchMove={(e) => {
-            const from = holdFrom.current;
-            if (sleeve || from === null || lockedOn || !listening) return;
-            if (from.y - e.nativeEvent.pageY > LOCK_SLIDE) {
-              setTalkLocked(true);
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-            }
-          }}
-          className={`items-center rounded-full py-4 ${sleeve ? "" : listening ? "bg-primary" : "bg-secondary"}`}
-        >
-          <Text
-            className={listening ? "text-primary-foreground" : "text-foreground"}
-            style={sleeve ? { color: PAPER, opacity: listening ? 1 : 0.7 } : undefined}
-          >
-            {environmentId === null
-              ? paired
-                ? "Reconnecting to your machine…"
-                : "Pair with one of your machines to start talking"
-              : handsFree
-                ? "Tap, or pick me up, to talk"
-                : listening
-                  ? sleeve || lockedOn
-                    ? "Listening… tap to send"
-                    : "Listening… let go to send, slide up to lock"
-                  : sleeve
-                    ? "Tap, or pick me up, to talk"
-                    : `Hold to talk to ${persona?.name ?? "her"}`}
-          </Text>
-        </Pressable>
-      </Animated.View>
+        </Animated.View>
+      </KeyboardStickyView>
     </View>
   );
 }
