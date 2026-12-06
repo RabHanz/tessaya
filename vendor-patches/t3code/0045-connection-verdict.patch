@@ -1,0 +1,140 @@
+Connection verdict (incident 6 Dec): an unreadable first server config retries as transient instead of a sticky
+"unsupported" verdict, and a better-route preflight is bounded by the connect head start, so a slower preferred
+route never tears down a working socket only to land back on the same route.
+
+diff --git a/packages/client-runtime/src/connection/driver.ts b/packages/client-runtime/src/connection/driver.ts
+index 3ce7ed6e9d003b3206c516fe37945bb9acbeda79..7ea75358cba63ced605d1bbbf9ec6557684d87f1 100644
+--- a/packages/client-runtime/src/connection/driver.ts
++++ b/packages/client-runtime/src/connection/driver.ts
+@@ -55,9 +55,10 @@ export interface EnvironmentConnectionLease extends RouteConnection {
+ export type RouteCheck = "answered" | "silent" | "unchecked";
+ /**
+  * "unprepared" means the route answered its check but could not be prepared;
+- * "refused" means its host refused this device's credential.
++ * "refused" means its host refused this device's credential; "slow" means it
++ * answered after the head start, so a connect would still pass it over.
+  */
+-export type RoutePreflight = "ready" | "refused" | "unprepared" | "silent" | "unchecked";
++export type RoutePreflight = "ready" | "refused" | "unprepared" | "silent" | "slow" | "unchecked";
+ 
+ const ROUTE_CHECK_TIMEOUT_MS = 2_500;
+ // Preferred direct routes share one head start, so a relay connection does not
+@@ -189,8 +190,12 @@ export const preflightRoute = (
+   prepare: Effect.Effect<unknown, ConnectionAttemptError>,
+ ): Effect.Effect<RoutePreflight> =>
+   check.pipe(
++    // connectOverRoutes skips a route that misses the head start, so switching
++    // to it would only drop the live session and land back on the same route.
++    Effect.timeoutOption(ROUTE_CHECK_HEAD_START_MS),
++    Effect.map(Option.getOrElse(() => "slow" as const)),
+     Effect.filterOrElse(
+-      (check): check is Exclude<RouteCheck, "answered"> => check !== "answered",
++      (check): check is Exclude<RouteCheck, "answered"> | "slow" => check !== "answered",
+       () =>
+         prepare.pipe(
+           Effect.as<RoutePreflight>("ready"),
+diff --git a/packages/client-runtime/src/connection/supervisor.test.ts b/packages/client-runtime/src/connection/supervisor.test.ts
+index 2551bdd10bf480a2ff515f1d86c160c3564028e8..37a71bb9d4c53ac0917de8a937a54b1d6d115306 100644
+--- a/packages/client-runtime/src/connection/supervisor.test.ts
++++ b/packages/client-runtime/src/connection/supervisor.test.ts
+@@ -2610,6 +2610,42 @@ describe("EnvironmentSupervisor routes", () => {
+     }),
+   );
+ 
++  it.effect(
++    "keeps a live session when the preferred route answers too slowly to win a connect",
++    () =>
++      Effect.gen(function* () {
++        const checkRoute = (route: ConnectionRoute) =>
++          route.target._tag === "BearerConnectionTarget"
++            ? Effect.sleep("1 second").pipe(Effect.as<ConnectionDriver.RouteCheck>("answered"))
++            : Effect.succeed<ConnectionDriver.RouteCheck>("unchecked");
++        const harness = yield* makeHarness({
++          checkRoute,
++          preflight: (route) =>
++            ConnectionDriver.preflightRoute(
++              checkRoute(route),
++              Effect.succeed(preparedFor(route.target)),
++            ),
++          prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
++        });
++        const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_RELAY_ENTRY, {
++          initiallyDesired: true,
++        }).pipe(Effect.provide(harness.dependencies));
++
++        yield* TestClock.adjust("500 millis");
++        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
++        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
++          "RelayConnectionTarget",
++        );
++
++        yield* TestClock.adjust("5 minutes");
++        expect(yield* Ref.get(harness.sessionCount)).toBe(1);
++        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
++          phase: "connected",
++          generation: 1,
++        });
++      }).pipe(Effect.provide(TestClock.layer())),
++  );
++
+   it.effect("tries every route when none answers the reachability check", () =>
+     Effect.gen(function* () {
+       const harness = yield* makeHarness({
+diff --git a/packages/client-runtime/src/rpc/session.test.ts b/packages/client-runtime/src/rpc/session.test.ts
+index 09b7353ed77038def2e5876a7d3dc3315ade84a0..5e3b1c1ee5eeb239cac3d421dc99371dd3af2dca 100644
+--- a/packages/client-runtime/src/rpc/session.test.ts
++++ b/packages/client-runtime/src/rpc/session.test.ts
+@@ -293,13 +293,16 @@ const publishConfigEvents = Effect.fn("TestRpcSessionFactory.publishConfigEvents
+ 
+ describe("RpcSessionFactory", () => {
+   it.effect.each([
+-    { established: false, closedWith: { _tag: "ConnectionBlockedError", reason: "unsupported" } },
++    {
++      established: false,
++      closedWith: { _tag: "ConnectionTransientError", reason: "remote-unavailable" },
++    },
+     {
+       established: true,
+       closedWith: { _tag: "ConnectionTransientError", reason: "remote-unavailable" },
+     },
+   ])(
+-    "ends the session when config fails to decode, after readiness=$established",
++    "ends the session as transient when config fails to decode, after readiness=$established",
+     ({ established, closedWith }) =>
+       Effect.gen(function* () {
+         const { factory, sockets } = yield* makeFactory();
+@@ -315,7 +318,7 @@ describe("RpcSessionFactory", () => {
+           yield* completeInitialConfig(socket, { ...ENCODED_SERVER_CONFIG, cwd: 42 });
+           expect(yield* Fiber.join(ready)).toMatchObject({
+             _tag: "Failure",
+-            cause: { reasons: [{ _tag: "Fail", error: { reason: "unsupported" } }] },
++            cause: { reasons: [{ _tag: "Fail", error: { reason: "remote-unavailable" } }] },
+           });
+         }
+ 
+diff --git a/packages/client-runtime/src/rpc/session.ts b/packages/client-runtime/src/rpc/session.ts
+index 60f24d36179a9a95c6fa8e0aeb7b53fe89d2a8cc..d15700ee5f76dd4075245fd7e76b54ce97767982 100644
+--- a/packages/client-runtime/src/rpc/session.ts
++++ b/packages/client-runtime/src/rpc/session.ts
+@@ -400,8 +400,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
+           }
+         }),
+       ),
+-      // An unreadable first snapshot means the versions are incompatible. A later
+-      // unreadable update ends the session, and the reconnect's snapshot decides.
++      // Unreadable config ends the session as transient, never as an unsupported verdict: the value a
++      // newer server sent can change back, and the retry ladder rechecks without a manual toggle.
+       Effect.catchDefect((defect) =>
+         Schema.isSchemaError(defect)
+           ? Effect.logWarning("Server configuration failed to decode.", {
+@@ -422,8 +422,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
+                         hop: "server",
+                         via,
+                       })
+-                    : new ConnectionBlockedError({
+-                        reason: "unsupported",
++                    : new ConnectionTransientErrorClass({
++                        reason: "remote-unavailable",
+                         ...translatableDetail(
+                           msg("{host} sent an incompatible server configuration.", {
+                             host: connection.label,
