@@ -58,7 +58,7 @@ export const measureInput = (pcm: Int16Array | Float32Array, extra: InputExtra =
       zeroRun = 0;
     }
   }
-  const sorted = [...energy].sort();
+  const sorted = energy.slice().sort();
   const at = (q: number) => (n === 0 ? 0 : sorted[Math.min(n - 1, Math.floor(q * n))]!);
   const loud = at(0.7);
   let le = 0;

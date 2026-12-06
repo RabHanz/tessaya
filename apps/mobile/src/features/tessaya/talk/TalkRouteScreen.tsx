@@ -638,7 +638,7 @@ export function TalkView(props: {
     speech.current = mine;
     const session = acquireAudioSession("playback", stop);
     // a throw anywhere still lets the line go, so her phase and the audio session never stick
-    try {
+    const say = async () => {
       // her body speaks in the brain's one mood for this persona (as every other body does), neutral if unread
       const felt = await readMood();
       const mood = typeof felt?.label === "string" ? felt.label : "neutral";
@@ -712,9 +712,8 @@ export function TalkView(props: {
         if (!stopped) disposeAudioPlayer(now);
         player = null;
       }
-    } finally {
-      stop();
-    }
+    };
+    await say().finally(stop);
   };
 
   /** His pick puts that soul on this phone in the Cast (REQ-04-053): her body, voice and words all follow the one Cast. */
