@@ -489,6 +489,12 @@ export const replayDryRun = (name: string, input: unknown, device?: string): Too
   if (device?.startsWith("replay-") !== true || SELF_DRY.has(name) || !decoders.has(name))
     return null;
   if (Context.get(TessayaToolkit.tools[name as SharedName].annotations, Tool.Readonly)) return null;
+  // Forgetting a memory by id runs its own dry run, through its real read-back and wait for his yes.
+  if (
+    name === "tessaya_memory_forget" &&
+    typeof (input as { fact?: unknown } | null)?.fact !== "string"
+  )
+    return null;
   // A switch without `on` only reads, so a replay hears the real state.
   if (SWITCHES.has(name) && (input as { on?: unknown } | null)?.on === undefined) return null;
   // "it waits for his answer" made her tell a rehearsal's room a yes was pending (29 Nov).
@@ -540,7 +546,6 @@ export const replayDryRun = (name: string, input: unknown, device?: string): Too
                           : name === "tessaya_memory_forget"
                             ? JSON.stringify({
                                 line:
-                                  typeof (input as { fact?: unknown }).fact === "string" &&
                                   (input as { confirmed?: unknown }).confirmed !== true &&
                                   (input as { restore?: unknown }).restore !== true
                                     ? "Forget that? Ask for a clear yes, then call again with confirmed."

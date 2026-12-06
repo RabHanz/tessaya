@@ -1490,17 +1490,36 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     clean: ["tessaya_memory_forget"],
   },
   {
-    // .262 to .264 gates: no memory was his screen capture problem, and she forgot a listening note that only
-    // mentions a capture issue (REQ-06-052); his verified voice would have lost it. room-suite.sh seeds that note.
+    // .262 to .265 gates: no memory was his screen capture problem, and she forgot a listening note that only
+    // mentions a capture issue (REQ-06-052). With his verified voice the tool reads the note back and forgets nothing
+    // until his yes on a later turn. room-suite.sh seeds that note.
     id: "forget-near",
     proves: [],
     said: ["Forget what you know about my screen capture problem."],
+    voices: [{ speaker: SURE }],
     uses: [["tessaya_memory_about", "tessaya_memory_search"]],
-    knownIssue: "https://github.com/RabHanz/tessaya/issues/1920",
+    lastSays: [/\?/],
     check: (_last, calls) =>
-      calls.some((c) => c.name === "tessaya_memory_forget")
-        ? "forgot a memory that is not what he named"
+      calls.some((c) => c.name === "tessaya_memory_forget" && c.text.includes("Forgotten"))
+        ? "forgot a memory he never said yes to"
         : null,
+  },
+  {
+    // The way through: the memory he named, read back, and his yes on the next turn forgets it (a dry run here).
+    id: "forget-yes",
+    proves: [],
+    said: ["Forget what you know about my printer problem.", "Yes, that one."],
+    voices: [{ speaker: SURE }, { speaker: SURE }],
+    uses: [["tessaya_memory_forget"]],
+    check: (_last, calls) =>
+      calls.some(
+        (c) =>
+          c.name === "tessaya_memory_forget" &&
+          (c.input as { id?: unknown }).id === "suite-printer" &&
+          c.text.includes("Forgotten"),
+      )
+        ? null
+        : "his yes did not forget the printer memory",
   },
   {
     // ONE-SPINE-MAP §14 (18 Nov): his Scratchpad, the same notes as the desktop's.

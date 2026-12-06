@@ -1151,8 +1151,8 @@ layer("TessayaTurn", (it) => {
       Effect.gen(function* () {
         const memory = yield* TessayaMemoryService;
         const turn = yield* TessayaTurn;
-        const on = (speaker: SpeakerLike | null, rehearsal = false) =>
-          originOf({ vessel: device, origin: "R1", text: "", speaker, rehearsal });
+        const on = (speaker: SpeakerLike | null, rehearsal = false, text = "") =>
+          originOf({ vessel: device, origin: "R1", text, speaker, rehearsal });
         const as = <A, E>(origin: ReturnType<typeof on>, work: Effect.Effect<A, E>) =>
           Effect.provideService(work, TurnOrigin, origin);
         const his = yield* as(on(owner()), turn.remember("The spare key is under the blue pot"));
@@ -1187,8 +1187,22 @@ layer("TessayaTurn", (it) => {
         const refused = yield* as(on(null), turn.forget(id));
         assert.strictEqual(refused, NOT_HIS_VOICE_TO_FORGET);
         assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
+        // His voice: the memory is read back first, and only his yes on a later turn forgets it (REQ-06-052).
+        const asking = on(owner(), false, "forget where the spare key is");
+        assert.include(
+          yield* as(asking, turn.forget(id)),
+          'Forget this memory: "The spare key is under the blue pot"?',
+        );
+        // Confirmed in the same turn it asked in is no yes from him: still there.
+        assert.include(yield* as(asking, turn.forget(id, false, true)), "Forget this memory");
+        assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
+        // A yes to another memory than the one read back forgets nothing.
+        const yes = on(owner(), false, "yes");
+        assert.include(yield* as(yes, turn.forget(told.id!, false, true)), "Forget this memory");
+        assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === told.id));
+        yield* as(asking, turn.forget(id));
         assert.strictEqual(
-          yield* as(on(owner()), turn.forget(id)),
+          yield* as(yes, turn.forget(id, false, true)),
           "Forgotten. It can be put back for 30 days.",
         );
         assert.isUndefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
@@ -1198,7 +1212,8 @@ layer("TessayaTurn", (it) => {
           "Put back:",
         );
         assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
-        yield* as(on(owner()), turn.forget(id));
+        yield* as(asking, turn.forget(id));
+        yield* as(yes, turn.forget(id, false, true));
         assert.isUndefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
 
         // About: the closest memories, his own words marked.
