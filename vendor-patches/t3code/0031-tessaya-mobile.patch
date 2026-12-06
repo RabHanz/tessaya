@@ -1674,10 +1674,10 @@ index 4752f41c96391f5bdc21fbc724ab215c969c60ab..ab41bcbb5ba833e1cd505e8a49ab61cd
      banner: (
        <VStack
 diff --git a/packages/client-runtime/src/state/environmentHttpAuth.test.ts b/packages/client-runtime/src/state/environmentHttpAuth.test.ts
-index 8b307a2b27441faa7fd4a8531a251859aa0afed5..601d205963f0d16084504658d094d2efe36ef34c 100644
+index 414837d75a0672dee261bad98f8cb2f356506411..f0f292b55e533849a7b48e94043bc51dc23938be 100644
 --- a/packages/client-runtime/src/state/environmentHttpAuth.test.ts
 +++ b/packages/client-runtime/src/state/environmentHttpAuth.test.ts
-@@ -34,6 +34,7 @@ import {
+@@ -46,6 +46,7 @@ import {
  import * as ManagedRelay from "../relay/managedRelay.ts";
  import { type RemoteEnvironmentRequestError } from "../rpc/http.ts";
  import * as RpcHttp from "../rpc/http.ts";
@@ -1685,8 +1685,8 @@ index 8b307a2b27441faa7fd4a8531a251859aa0afed5..601d205963f0d16084504658d094d2ef
  import { resolveDeviceHubAccess } from "./deviceHubAccess.ts";
  import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
  import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";
-@@ -720,3 +721,69 @@ describe("authenticated environment HTTP requests", () => {
-     }),
+@@ -918,3 +919,69 @@ describe("authenticated environment HTTP requests", () => {
+       }).pipe(Effect.provide(TestClock.layer())),
    );
  });
 +
@@ -1756,18 +1756,18 @@ index 8b307a2b27441faa7fd4a8531a251859aa0afed5..601d205963f0d16084504658d094d2ef
 +  );
 +});
 diff --git a/packages/client-runtime/src/state/environmentHttpAuth.ts b/packages/client-runtime/src/state/environmentHttpAuth.ts
-index f203cefedd5292ac3a858753694d7256342fa683..22e23b82073e84140797a0a70dc5827393b8958c 100644
+index 7227e67bbc24ab4c859dfc64d58082bf054bcf8c..dffb72fd0b7ed8e33644f8a59f0a12f0a5afd127 100644
 --- a/packages/client-runtime/src/state/environmentHttpAuth.ts
 +++ b/packages/client-runtime/src/state/environmentHttpAuth.ts
-@@ -14,6 +14,7 @@ import { FetchHttpClient, type HttpMethod } from "effect/http";
- import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
+@@ -15,6 +15,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
  import type { PreparedConnection, PreparedHttpAuthorization } from "../connection/model.ts";
+ import * as EnvironmentRegistry from "../connection/registry.ts";
  import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 +import { environmentEndpointUrl } from "../environment/endpoint.ts";
  import * as ManagedRelay from "../relay/managedRelay.ts";
  import {
    executeEnvironmentHttpRequest,
-@@ -143,6 +144,100 @@ export const executeConnectedEnvironmentHttpRequest = Effect.fn(
+@@ -155,6 +156,100 @@ export const executeConnectedEnvironmentHttpRequest = Effect.fn(
    });
  });
  
@@ -1868,7 +1868,7 @@ index f203cefedd5292ac3a858753694d7256342fa683..22e23b82073e84140797a0a70dc58273
  const ENVIRONMENT_REQUEST_SPAN = "clientRuntime.state.executeAuthenticatedEnvironmentHttpRequest";
  
  const executeEnvironmentRequest = Effect.fnUntraced(function* <
-@@ -187,41 +282,13 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
+@@ -236,41 +331,13 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
    return yield* Effect.gen(function* () {
      let rejectedAccessToken: string | undefined;
      for (;;) {
