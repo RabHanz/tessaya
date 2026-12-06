@@ -1652,6 +1652,187 @@ interface SrcPart {
   readonly piece: SourcedPiece;
   mesh?: THREE.SkinnedMesh;
 }
+// a garment's own layers: a triangle another layer covers on the donor is never seen, so it goes before the refit can
+// push it out through that layer. Covered: 8 rays (normal, 45 degrees off it, near each corner) all meet the back of
+// opaque cloth within 5 cm; the back, since VRoid welds coat, waistcoat and shirt into one mesh. Hanging cloth covers
+// only cloth that hangs with it (a coat tail swings open off the trousers).
+const OCC_CELL = 0.01;
+// a garment texture's alpha at 512 px at most: enough for where cloth is cut, a sixteenth of a 2048 readback
+const ALPHAS = new WeakMap<object, Pixels>();
+function alphaOf(t: THREE.Texture): Pixels | null {
+  const img = imageOf(t);
+  if (img === null) return null;
+  let px = ALPHAS.get(img);
+  if (!px) {
+    const k = Math.min(1, 512 / Math.max(img.width, img.height));
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(img.width * k));
+    cv.height = Math.max(1, Math.round(img.height * k));
+    const g = cv.getContext("2d", { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    ALPHAS.set(
+      img,
+      (px = { W: cv.width, H: cv.height, px: g.getImageData(0, 0, cv.width, cv.height).data }),
+    );
+  }
+  return px;
+}
+const OCC_REACH = 0.05;
+const TILTS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+export function donorOccluded(prims: ReadonlyArray<PackPrim>, hip: number): Uint8Array[] {
+  let nT = 0;
+  for (const P of prims) nT += P.index.length / 3;
+  const tri = new Float32Array(nT * 9);
+  const mid = new Float32Array(nT * 3);
+  const nrm = new Float32Array(nT * 3); // outward, from the vertex normals (none: covers nothing)
+  const swing = new Uint8Array(nT);
+  const triPrim = new Int32Array(nT);
+  const triAt = new Int32Array(nT);
+  const swingOf = (P: PackPrim, j: number) => {
+    if (P.pos[j * 3 + 1]! >= hip) return false;
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (P.ww[j * 4 + k]! > P.ww[j * 4 + best]!) best = k;
+    return !/Arm|Hand|Leg|Foot|Toes/.test(P.names[P.wn[j * 4 + best]!] ?? ""); // sleeves and trouser legs follow their limb
+  };
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const pv = new THREE.Vector3();
+  const tv = new THREE.Vector3();
+  const qv = new THREE.Vector3();
+  let t = 0;
+  prims.forEach((P, pi) => {
+    for (let i = 0; i < P.index.length; i += 3, t++) {
+      triPrim[t] = pi;
+      triAt[t] = i;
+      for (let c = 0; c < 3; c++) {
+        const j = P.index[i + c]!;
+        tri.set(P.pos.subarray(j * 3, j * 3 + 3), t * 9 + c * 3);
+        for (let k = 0; k < 3; k++) mid[t * 3 + k]! += P.pos[j * 3 + k]! / 3;
+        if (swingOf(P, j)) swing[t] = 1;
+      }
+      if (!P.nrm) continue;
+      const b = t * 9;
+      e1.set(tri[b + 3]! - tri[b]!, tri[b + 4]! - tri[b + 1]!, tri[b + 5]! - tri[b + 2]!);
+      e2.set(tri[b + 6]! - tri[b]!, tri[b + 7]! - tri[b + 1]!, tri[b + 8]! - tri[b + 2]!);
+      e1.cross(e2);
+      pv.set(0, 0, 0);
+      for (let c = 0; c < 3; c++) pv.add(tv.fromArray(P.nrm, P.index[i + c]! * 3));
+      if (e1.dot(pv) < 0) e1.negate();
+      e1.normalize().toArray(nrm, t * 3);
+    }
+  });
+  // cloth cut out by its texture's alpha (lace, frayed edges, a lapel's outline) covers nothing there
+  const cut = prims.map((P) => {
+    const m = P.material;
+    const at = m.alphaTest > 0 ? m.alphaTest : m.transparent ? 0.5 : 0;
+    const px = at > 0 && P.uv && m.map ? alphaOf(m.map) : null;
+    return px ? { at: at * 255, px } : null;
+  });
+  const cellKey = (x: number, y: number, z: number) =>
+    (Math.floor(x / OCC_CELL) + 512) * 1048576 +
+    (Math.floor(y / OCC_CELL) + 512) * 1024 +
+    (Math.floor(z / OCC_CELL) + 512);
+  const cells = new Map<number, number[]>();
+  for (let i = 0; i < nT; i++) {
+    const o = i * 9;
+    const lo = [0, 1, 2].map((d) => Math.min(tri[o + d]!, tri[o + 3 + d]!, tri[o + 6 + d]!));
+    const hi = [0, 1, 2].map((d) => Math.max(tri[o + d]!, tri[o + 3 + d]!, tri[o + 6 + d]!));
+    for (let x = Math.floor(lo[0]! / OCC_CELL); x <= Math.floor(hi[0]! / OCC_CELL); x++)
+      for (let y = Math.floor(lo[1]! / OCC_CELL); y <= Math.floor(hi[1]! / OCC_CELL); y++)
+        for (let z = Math.floor(lo[2]! / OCC_CELL); z <= Math.floor(hi[2]! / OCC_CELL); z++) {
+          const k = cellKey((x + 0.5) * OCC_CELL, (y + 0.5) * OCC_CELL, (z + 0.5) * OCC_CELL);
+          const l = cells.get(k);
+          if (l) l.push(i);
+          else cells.set(k, [i]);
+        }
+  }
+  const stamp = new Int32Array(nT).fill(-1);
+  let ray = 0;
+  // Möller-Trumbore from behind the cloth, then the texel's alpha
+  const hits = (o: THREE.Vector3, d: THREE.Vector3, i: number) => {
+    if (d.x * nrm[i * 3]! + d.y * nrm[i * 3 + 1]! + d.z * nrm[i * 3 + 2]! <= 0) return false; // its front: beside it, not under
+    const b = i * 9;
+    e1.set(tri[b + 3]! - tri[b]!, tri[b + 4]! - tri[b + 1]!, tri[b + 5]! - tri[b + 2]!);
+    e2.set(tri[b + 6]! - tri[b]!, tri[b + 7]! - tri[b + 1]!, tri[b + 8]! - tri[b + 2]!);
+    pv.crossVectors(d, e2);
+    const det = e1.dot(pv);
+    if (Math.abs(det) < 1e-12) return false;
+    tv.set(o.x - tri[b]!, o.y - tri[b + 1]!, o.z - tri[b + 2]!);
+    const u = tv.dot(pv) / det;
+    if (u < 0 || u > 1) return false;
+    qv.crossVectors(tv, e1);
+    const v = d.dot(qv) / det;
+    if (v < 0 || u + v > 1) return false;
+    const h = e2.dot(qv) / det;
+    if (!(h > 1e-4 && h < OCC_REACH)) return false;
+    const c = cut[triPrim[i]!];
+    if (!c) return true;
+    const P = prims[triPrim[i]!]!;
+    const uv = P.uv!;
+    const j0 = P.index[triAt[i]!]! * 2;
+    const j1 = P.index[triAt[i]! + 1]! * 2;
+    const j2 = P.index[triAt[i]! + 2]! * 2;
+    const w0 = 1 - u - v;
+    const x = w0 * uv[j0]! + u * uv[j1]! + v * uv[j2]!;
+    const y = w0 * uv[j0 + 1]! + u * uv[j1 + 1]! + v * uv[j2 + 1]!;
+    const { W, H, px } = c.px;
+    const X = Math.min(W - 1, Math.floor((x - Math.floor(x)) * W));
+    const Y = Math.min(H - 1, Math.floor((y - Math.floor(y)) * H));
+    return px[(Y * W + X) * 4 + 3]! >= c.at;
+  };
+  const covered = (o: THREE.Vector3, d: THREE.Vector3, swings: number) => {
+    ray++;
+    for (let s = 0; s <= OCC_REACH + 1e-9; s += OCC_CELL / 2) {
+      const l = cells.get(cellKey(o.x + d.x * s, o.y + d.y * s, o.z + d.z * s));
+      if (!l) continue;
+      for (const i of l) {
+        if (stamp[i] === ray) continue;
+        stamp[i] = ray;
+        if (swing[i]! <= swings && hits(o, d, i)) return true;
+      }
+    }
+    return false;
+  };
+  const out: Uint8Array[] = [];
+  const A = new THREE.Vector3();
+  const B = new THREE.Vector3();
+  const C = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const m = new THREE.Vector3();
+  const o = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  const t1 = new THREE.Vector3();
+  const t2 = new THREE.Vector3();
+  t = 0;
+  for (const P of prims) {
+    const hid = new Uint8Array(P.index.length / 3);
+    out.push(hid);
+    for (let i = 0; i < P.index.length; i += 3, t++) {
+      n.fromArray(nrm, t * 3);
+      if (n.lengthSq() < 0.5) continue; // without normals a face's outside is unknown
+      A.fromArray(tri, t * 9);
+      B.fromArray(tri, t * 9 + 3);
+      C.fromArray(tri, t * 9 + 6);
+      m.fromArray(mid, t * 3);
+      t1.subVectors(B, A).normalize();
+      t2.crossVectors(n, t1);
+      const sw = swing[t]!;
+      let all = covered(m, n, sw);
+      for (const [a, b] of TILTS)
+        if (all)
+          all = covered(m, d.copy(n).addScaledVector(t1, a).addScaledVector(t2, b).normalize(), sw);
+      for (const V of [A, B, C]) if (all) all = covered(o.copy(V).lerp(m, 0.2), n, sw);
+      if (all) hid[i / 3] = 1;
+    }
+  }
+  return out;
+}
+const occludedOf = new WeakMap<SourcedPiece, Uint8Array[]>();
 function transfer(
   Bt: Body,
   piece: SourcedPiece,
@@ -1664,13 +1845,16 @@ function transfer(
   const lift = (piece.lift ?? 0) + layer * 0.002;
   const faceOpen = faceOpening(Bt, Bt.mes("hood"), 0.06);
   const [lx, rx] = Bd.legX;
+  let hidden = occludedOf.get(piece);
+  if (!hidden) occludedOf.set(piece, (hidden = donorOccluded(piece.prims, Bd.L.hip)));
   // cloth hugging a donor leg (within 3 cm of it, inside its length)
   const hugging = (lk: "legL" | "legR", p: THREE.Vector3) => {
     const M = Bd.mes(lk);
     const pq = polar(M, p);
     return pq.s >= M.s0 && pq.s <= M.s1 && pq.r - radiusAt(M, pq.fr, pq.th) < 0.03;
   };
-  for (const P of piece.prims) {
+  piece.prims.forEach((P, pi) => {
+    const hid = hidden[pi]!;
     const n = P.pos.length / 3;
     const pos = new Float32Array(n * 3);
     const wl: WeightList[] = [];
@@ -1812,7 +1996,7 @@ function transfer(
     const keep: number[] = [];
     const ix = P.index;
     for (let t = 0; t < ix.length; t += 3)
-      if (!(onFace[ix[t]!] || onFace[ix[t + 1]!] || onFace[ix[t + 2]!]))
+      if (!hid[t / 3] && !(onFace[ix[t]!] || onFace[ix[t + 1]!] || onFace[ix[t + 2]!]))
         keep.push(ix[t]!, ix[t + 1]!, ix[t + 2]!);
     geo.setIndex(keep);
     let mat = P.material;
@@ -1829,7 +2013,7 @@ function transfer(
     }
     mat.update(0); // MToon copies its properties (alpha cut-out among them) to uniforms in update()
     out.push({ geo, wl, hang: hangs, material: mat, own, piece });
-  }
+  });
   return out;
 }
 
