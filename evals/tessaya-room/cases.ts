@@ -120,7 +120,7 @@ export interface RoomCase {
   readonly alarms?: ReadonlyArray<RegExp>;
   /**
    * true: every sentence is a slow lookup, and she writes a line of her own before its first tool call (not a stock
-   * filler, no two alike), heard while it runs; false: nothing before the last sentence's quick tool.
+   * filler, no two opened alike), heard while it runs; false: nothing before the last sentence's quick tool.
    */
   readonly wordsFirst?: boolean;
 }
@@ -968,6 +968,17 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     calls: ["house_look", "tessaya_session_insight"],
     wordsFirst: true,
   },
+  ...(["butler", "engineering", "companion"] as const).map((persona) => ({
+    // Each soul's own line: 6 Dec, the lead's lines before lookups all ran "Let me look at the …".
+    id: `lookup-says-first-${persona}`,
+    source:
+      "Director: no dumb moments, every line in context and never a template (R-089 follow-up)",
+    said: ["Who's at the front door?", "What's the build session doing?"],
+    verified: true,
+    persona,
+    calls: ["house_look", "tessaya_session_insight"],
+    wordsFirst: true,
+  })),
   {
     id: "quick-tool-quiet",
     source: "control for lookup-says-first: a change says how it went after, nothing before",

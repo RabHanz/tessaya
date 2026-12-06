@@ -118,8 +118,8 @@ export const MAX_ROUNDS = 4;
 
 /**
  * A spoken turn with tools: a round's tool calls run together and their results go back, until a round calls none or
- * the cap is reached. Only that last round is spoken: words before a tool call ("I'll ask your laptop…") are a promise
- * its outcome may break, so the room hears the outcome (and the route's "One moment." if it is slow).
+ * the cap is reached. Her words stream as they come, as the session route's do, so a line she writes before a slow
+ * lookup ("Let me look at the door.") is heard while it runs.
  */
 export const toolLoop = <E>(
   converse: (request: ConverseRequest) => Stream.Stream<ConversePart, E>,
@@ -164,15 +164,15 @@ export const toolLoop = <E>(
               else content.push({ type: "text", text: part.text });
               text += part.text;
               firstAt ??= now;
+              Queue.offerUnsafe(queue, part.text);
             }),
           ),
           Effect.exit,
         );
         if (ran._tag === "Failure") return yield* Queue.failCause(queue, ran.cause);
-        if (calls.length === 0) {
-          if (text !== "") Queue.offerUnsafe(queue, text);
-          break;
-        }
+        if (calls.length === 0) break;
+        // The reader takes her words before the tools run, so the turn's flush at the call sends them to the voice.
+        if (text !== "") yield* Effect.yieldNow;
         used.push(...calls.map((c) => c.name));
         const outcomes = yield* Effect.forEach(calls, (c) => turn.run(c.name, c.input), {
           concurrency: "unbounded",
