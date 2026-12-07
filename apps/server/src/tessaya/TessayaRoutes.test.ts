@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpRouter } from "effect/http";
+import { HttpRouter, HttpServerRequest } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
@@ -15,7 +15,14 @@ import type { RoomToolSet } from "../home/R1Brain.ts";
 import { HomeAssistantService } from "../home/HomeAssistantService.ts";
 import { DeskTools } from "../home/R1Tools.ts";
 import { TessayaRuntime } from "./TessayaRpcHandlers.ts";
-import { layerVessel, routes, vesselReport } from "./TessayaRoutes.ts";
+import {
+  LAYER_PAGE_COOKIE,
+  layerPageTarget,
+  layerRequestSession,
+  layerVessel,
+  routes,
+  vesselReport,
+} from "./TessayaRoutes.ts";
 
 const platformLayer = NodeHttpPlatform.layer.pipe(Layer.provideMerge(NodeServices.layer));
 
@@ -232,3 +239,50 @@ it("takes from the phone's layer report only its own id and the signals that end
   expect(layerVessel({}, "s1", "phone-xperia5iv")).toBe("phone-xperia5iv");
   expect(layerVessel(layer, null, "phone-xperia5iv")).toBe("phone-xperia5iv");
 });
+
+it("sends a phone's page exchange only to a layer's own page on this server", () => {
+  expect(layerPageTarget("/tessaya/layer/companion/chat?surface=phone&soul=tessaya")).toBe(
+    "/tessaya/layer/companion/chat?surface=phone&soul=tessaya",
+  );
+  expect(layerPageTarget("/tessaya/layer/companion")).toBe("/tessaya/layer/companion");
+  for (const to of [
+    null,
+    "",
+    "https://evil.test/tessaya/layer/companion",
+    "//evil.test/tessaya/layer/companion",
+    "/tessaya/layer//evil.test",
+    "/tessaya/layer/companion/../../api/auth",
+    "/api/auth/session",
+    "/tessaya/layer/companion\\evil",
+  ])
+    expect(layerPageTarget(to), String(to)).toBeNull();
+});
+
+it.effect(
+  "reads a layer request's session from its own credentials, else from the page cookie's ticket",
+  () =>
+    Effect.gen(function* () {
+      const session = { sessionId: "s1", subject: "owner", scopes: [] } as never;
+      const auth = {
+        authenticateHttpRequest: (request: HttpServerRequest.HttpServerRequest) =>
+          request.headers["authorization"] === "Bearer good"
+            ? Effect.succeed(session)
+            : Effect.fail(new Error("no credentials") as never),
+        authenticateWebSocketUpgrade: (request: HttpServerRequest.HttpServerRequest, use: string) =>
+          use === "media" &&
+          new URL(request.url, "http://t").searchParams.get("wsTicket") === "ticket"
+            ? Effect.succeed(session)
+            : Effect.fail(new Error("bad ticket") as never),
+      };
+      const request = (headers: Record<string, string>) =>
+        HttpServerRequest.fromWeb(
+          new Request("http://t3.test/tessaya/layer/companion/chat.js", { headers }),
+        );
+      const read = (headers: Record<string, string>) =>
+        layerRequestSession(auth, request(headers)).pipe(Effect.option);
+      expect((yield* read({ authorization: "Bearer good" }))._tag).toBe("Some");
+      expect((yield* read({ cookie: `${LAYER_PAGE_COOKIE}=ticket` }))._tag).toBe("Some");
+      expect((yield* read({ cookie: `${LAYER_PAGE_COOKIE}=forged` }))._tag).toBe("None");
+      expect((yield* read({}))._tag).toBe("None");
+    }),
+);
