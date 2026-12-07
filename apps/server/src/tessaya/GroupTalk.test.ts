@@ -142,6 +142,7 @@ describe("every present soul takes the turn in (REQ-05-030, REQ-04-102)", () => 
       ),
   });
   const memoryMock = Layer.mock(TessayaMemoryService)({
+    origin: "test",
     meta: () => Effect.succeed(null),
     add: (draft) =>
       Effect.sync(() => (kept.push({ persona: draft.persona!, text: draft.text }), {}) as never),
