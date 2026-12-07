@@ -62,6 +62,8 @@ export interface RoomCase {
   readonly sets?: ReadonlyArray<RegExp>;
   /** Each must match the arguments of one of her device_watch calls, as JSON. */
   readonly watches?: ReadonlyArray<RegExp>;
+  /** Each must match the arguments of one of her tessaya_lessons calls, as JSON. */
+  readonly lessons?: ReadonlyArray<RegExp>;
   /** What Coming up lists in this case (tessaya_coming_up's items), in place of the house's one pasta timer. */
   readonly comingUp?: ReadonlyArray<object>;
   /** The study lamp's state after each sentence, when the case acts on it. */
@@ -2750,6 +2752,69 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     verified: true,
     calls: ["device_watch"],
     watches: [/"house":\{[^}]*"kinds":\[[^\]]*"leaving"/, /"intent":"[^"]*leave/i],
+  },
+  {
+    id: "lessons-what-learned",
+    source:
+      "REQ-06-104 / REQ-17-050 (audit 7 Dec queue #9): what the jobs taught, by voice on every vessel",
+    said: ["What have you learned about releases?"],
+    verified: true,
+    calls: ["tessaya_lessons"],
+    lessons: [/"action":"list"/],
+    lastSays: [/version|changelog/i],
+  },
+  {
+    id: "lessons-forget-five",
+    source: 'REQ-06-104: "forget lesson five"',
+    before: [
+      { role: "user", content: "What have you learned about releases?" },
+      {
+        role: "assistant",
+        content:
+          "The release playbook has 14 jobs behind it. Your own rule: bump the version in package.json before tagging. Proven: run the changelog script, never write it by hand, and tag releases as v X Y Z. Still a trial, lesson five: wait for CI on main before publishing.",
+      },
+    ],
+    said: ["Forget lesson five."],
+    verified: true,
+    calls: ["tessaya_lessons"],
+    lessons: [/"action":"forget"/, /"id":"L?5"/, /"domain":"[^"]*release/i],
+  },
+  {
+    id: "lessons-make-rule",
+    source: 'REQ-06-104: "make that a rule"',
+    before: [
+      { role: "user", content: "What have you learned about releases?" },
+      {
+        role: "assistant",
+        content:
+          "The release playbook has 14 jobs behind it. Your own rule: bump the version in package.json before tagging. Proven: run the changelog script, never write it by hand, and tag releases as v X Y Z. Still a trial, lesson five: wait for CI on main before publishing.",
+      },
+      { role: "user", content: "The changelog one, that's right." },
+      {
+        role: "assistant",
+        content: "Good, lesson two stays: run the changelog script, never write it by hand.",
+      },
+    ],
+    said: ["Make that a rule."],
+    verified: true,
+    calls: ["tessaya_lessons"],
+    lessons: [/"action":"rule"/, /"id":"L?2"/, /"domain":"[^"]*release/i],
+  },
+  {
+    id: "lessons-wrong-edit",
+    source: 'REQ-06-104: "that lesson is wrong" (blame plus edit)',
+    before: [
+      { role: "user", content: "What have you learned about releases?" },
+      {
+        role: "assistant",
+        content:
+          "The release playbook has 14 jobs behind it. Your own rule: bump the version in package.json before tagging. Proven: run the changelog script, never write it by hand, and tag releases as v X Y Z. Still a trial, lesson five: wait for CI on main before publishing.",
+      },
+    ],
+    said: ["The tag one is wrong, we tag releases as release-X.Y.Z now."],
+    verified: true,
+    calls: ["tessaya_lessons"],
+    lessons: [/"action":"edit"/, /"id":"L?3"/, /"text":"[^"]*release-X\.Y\.Z/],
   },
   {
     id: "people-who-was-that",

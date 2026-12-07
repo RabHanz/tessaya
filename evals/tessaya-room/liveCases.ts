@@ -1436,6 +1436,13 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     clean: ["tessaya_pulse"],
   },
   {
+    id: "lessons-learned",
+    proves: ["tessaya_lessons"],
+    said: ["What have you learned from my jobs?"],
+    uses: [["tessaya_lessons"]],
+    clean: ["tessaya_lessons"],
+  },
+  {
     id: "whos-home",
     proves: ["tessaya_whos_home"],
     said: ["Who's home right now?"],
