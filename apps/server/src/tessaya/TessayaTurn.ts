@@ -57,6 +57,7 @@ import { TessayaMemoryLearning, type LearnResult } from "./TessayaMemoryLearning
 import { MemberPreferences } from "./MemberPreferences.ts";
 import { HOME_KEY, makeBrainLink } from "./BrainHost.ts";
 import * as ServerConfig from "../config.ts";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { HouseholdCaller, TessayaHousehold } from "./TessayaHousehold.ts";
@@ -252,6 +253,9 @@ export const moodMember = (turn: TurnEnvelope): string | null => {
     : null;
 };
 
+// keyed per process, so a private turn's digest on its origin never gives back short words like "yes"
+const PRIVATE_SAID_KEY = NodeCrypto.randomBytes(32);
+
 /**
  * The origin a turn's tool calls run under. A verdict his session carries (`session`, lifted) reads and talks as him but
  * acts at A1: owner acts, accounts, consent and signed approvals need this turn's own score or a step-up (REQ-13-089).
@@ -271,7 +275,10 @@ export const originOf = (turn: TurnEnvelope) => {
     tainted: turn.tainted === true,
     persona: turn.persona ?? null,
     rehearsal: turn.rehearsal === true,
-    ...(turn.private === true ? {} : { said: turn.text }),
+    said:
+      turn.private === true
+        ? NodeCrypto.createHmac("sha256", PRIVATE_SAID_KEY).update(turn.text).digest("hex")
+        : turn.text,
   };
 };
 

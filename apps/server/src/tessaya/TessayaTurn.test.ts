@@ -1217,6 +1217,15 @@ layer("TessayaTurn", (it) => {
           "Put back:",
         );
         assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
+        // In his private layer the words stay off the origin, and his yes on a later turn still forgets.
+        const hushed = (text: string) =>
+          originOf({ vessel: device, origin: "R1", text, speaker: owner(), private: true });
+        yield* as(hushed("forget where the spare key is"), turn.forget(id));
+        assert.strictEqual(
+          yield* as(hushed("yes"), turn.forget(id, false, true)),
+          "Forgotten. It can be put back for 30 days.",
+        );
+        yield* as(on(owner()), turn.understandingFact({ fact: "spare key", restore: true }));
         // Its words passed as a fact are looked up and go the same way: voice, read-back, his later yes (.267 gate).
         const fact = { fact: "The spare key is under the blue pot" };
         assert.strictEqual(
