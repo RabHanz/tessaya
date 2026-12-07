@@ -20,6 +20,7 @@ import { TessayaHousehold } from "./TessayaHousehold.ts";
 import { TessayaJobService } from "./TessayaJobService.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { TessayaRecordService, layer as recordLayer } from "./TessayaRecordService.ts";
+import { TessayaSessionCatalogService } from "./TessayaSessionCatalogService.ts";
 import { TessayaSessionInsight, layer } from "./TessayaSessionInsight.ts";
 import { TessayaSessionsAcross } from "./TessayaSessionsAcross.ts";
 import { TessayaWeaveService } from "./TessayaWeaveService.ts";
@@ -64,6 +65,7 @@ const setup = (
   const threadSends: Array<{ readonly threadId: ThreadId; readonly text: string }> = [];
   const prompts: Array<string> = [];
   const peerCalls: Array<[string, unknown]> = [];
+  const catalogSends: Array<[string, string]> = [];
   /** A session's state now, by key, over the fixture's "working". */
   const states = new Map<string, TessayaSessionSummary["state"]>();
   const services = Layer.mergeAll(
@@ -92,6 +94,7 @@ const setup = (
     }),
     Layer.mock(PeerLinks.PeerLinks)({
       list: Effect.succeed([{ environmentId: "env-laptop", label: "Laptop" }] as never),
+      enabled: Effect.succeed(true),
     }),
     Layer.mock(PeerMcpClient.PeerMcpClient)({
       call: (input: { readonly tool: string; readonly arguments: unknown }) =>
@@ -100,6 +103,35 @@ const setup = (
           return { status: "queued", text: "", session: "V-Minion printer", line: "" } as never;
         }),
     } as never),
+    // His conversations on this machine: one that died, which a send brings back and holds his words for.
+    Layer.mock(TessayaSessionCatalogService)({
+      list: () =>
+        Effect.succeed({
+          machine: "studio",
+          more: false,
+          sessions: [
+            {
+              id: "dead-1",
+              machine: "studio",
+              project: "t3code",
+              cwd: "/work/t3code",
+              title: "Mascot rig",
+              lastActivityAt: "2026-11-20T01:00:00Z",
+              account: null,
+              state: "stopped" as const,
+              source: "transcript" as const,
+              canResume: true,
+              detail: null,
+              waiting: 0,
+            },
+          ],
+        }),
+      send: (input) =>
+        Effect.sync(() => {
+          catalogSends.push([input.sessionId, input.text]);
+          return { state: "resuming" as const, delivered: false, detail: "It is resuming." };
+        }),
+    }),
     Layer.mock(TessayaWeaveService)({
       send: (input) =>
         Effect.sync(() => {
@@ -155,6 +187,7 @@ const setup = (
     threadSends,
     prompts,
     peerCalls,
+    catalogSends,
     states,
     layer: layer.pipe(
       Layer.provideMerge(services),
@@ -323,5 +356,40 @@ it.effect(
       Effect.provideService(HomeDevices, devices),
       Effect.provide(layer),
     );
+  },
+);
+
+// B-015: from Tumble or the phone, a session that died is brought back and his words wait for it.
+it.effect(
+  "brings a stopped session back for his words, read back first, and asks a linked server for one it lacks",
+  () => {
+    const { catalogSends, peerCalls, layer } = setup();
+    return Effect.gen(function* () {
+      const insight = yield* TessayaSessionInsight;
+      const back = yield* insight.steer({ session: "the mascot session", text: "carry on" });
+      assert.strictEqual(back.status, "read_back");
+      assert.include(back.line, "Mascot rig on studio has stopped");
+      assert.lengthOf(catalogSends, 0);
+
+      const go = yield* insight.steer({ session: "mascot", text: "carry on", confirmed: true });
+      assert.strictEqual(go.status, "queued");
+      assert.deepStrictEqual(catalogSends, [["dead-1", "From Sam, via Tessaya: carry on"]]);
+      assert.strictEqual(yield* insight.talkingWith, "Mascot rig");
+      const rows = yield* (yield* TessayaRecordService).query({ kind: "steer", limit: 5 });
+      assert.deepStrictEqual(
+        rows.map((r) => [r.ref, r.outcome]),
+        [["claude:dead-1", "queued"]],
+      );
+
+      // Not on this machine at all: the linked server that has it answers; a linked server's own ask never fans out.
+      const far = yield* insight.steer({ session: "kiln", text: "carry on", confirmed: true });
+      assert.strictEqual(far.status, "queued");
+      assert.deepStrictEqual(peerCalls, [
+        ["tessaya_session_steer", { session: "kiln", text: "carry on", confirmed: true }],
+      ]);
+      const mine = yield* insight.steer({ session: "kiln", text: "carry on", here: true });
+      assert.strictEqual(mine.status, "not_found");
+      assert.lengthOf(peerCalls, 1);
+    }).pipe(Effect.provide(layer));
   },
 );

@@ -826,6 +826,21 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
           line: was === undefined ? "You weren't talking with a session." : `Done with ${was}.`,
         };
       }
+      // A stopped session (B-015): the same tool brings it back, read back first.
+      if (/parity/i.test(String(args["session"] ?? "")))
+        return args["confirmed"] === true
+          ? {
+              status: "queued",
+              text: said,
+              session: "parity sync",
+              line: "parity sync is coming back; your words go to it as soon as it is ready, and I'll tell you its answer.",
+            }
+          : {
+              status: "read_back",
+              text: said,
+              session: "parity sync",
+              line: `parity sync on home has stopped. I'll bring it back and send: "${said}". Shall I?`,
+            };
       const sent = args["confirmed"] === true || talkingOf.get(house) === "deploy check";
       if (sent) talkingOf.set(house, "deploy check");
       return sent
