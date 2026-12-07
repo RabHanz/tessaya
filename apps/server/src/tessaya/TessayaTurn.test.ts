@@ -17,7 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { onAction } from "../provenance/ActionLog.ts";
 import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
-import { TessayaMemoryLearning } from "./TessayaMemoryLearning.ts";
+import { TessayaMemoryLearning, type EpisodeInput } from "./TessayaMemoryLearning.ts";
 import {
   MemoryViewer,
   TessayaMemoryService,
@@ -64,11 +64,17 @@ const setup = () => {
   recalledFor.length = 0;
 };
 
+const episodes: Array<EpisodeInput> = [];
 const learning = Layer.mock(TessayaMemoryLearning)({
   learn: (input) =>
     Effect.sync(() => {
       learned.push(input);
       return { stored: 1, held: 0 };
+    }),
+  episode: (input) =>
+    Effect.sync(() => {
+      episodes.push(input);
+      return { outcome: "kept" as const, item: null };
     }),
 });
 /** What went into a member's own store, by person; "nostore" has none. */
@@ -1038,6 +1044,43 @@ layer("TessayaTurn", (it) => {
         // The lead (a turn naming no persona) is a soul too: Alfred's line is his there as well.
         const lead = yield* turn.begin({ vessel: desktop, speaker: him, text: "and?" });
         assert.strictEqual(lead.conversation.turns[1]?.content, "Alfred: Booked the 9:40.");
+      }),
+  );
+
+  it.effect(
+    "a talk on a Tessel gone quiet leaves the soul its own line of it, with the others' lines under their names",
+    () =>
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        const env = (persona: string, text: string) => ({
+          vessel: { kind: "device" as const, id: "tumble-ep" },
+          persona,
+          speaker: owner(),
+          text,
+        });
+        episodes.length = 0;
+        yield* turn.begin(env("butler", "book the train"));
+        yield* turn.end(env("butler", "book the train"), { reply: "Booked the 9:40." });
+        yield* turn.begin(env("companion", "I'm nervous about the trip"));
+        yield* turn.end(env("companion", "I'm nervous about the trip"), {
+          reply: "That's natural. I'll be here.",
+        });
+        yield* turn.threads();
+        assert.lengthOf(episodes, 0);
+        yield* TestClock.adjust("11 minutes");
+        yield* turn.threads();
+        const freya = episodes.find((e) => e.soul?.persona === "companion");
+        assert.isDefined(freya);
+        assert.strictEqual(freya!.soul!.speaker, "owner");
+        assert.include(freya!.transcript, "Alfred: Booked the 9:40.");
+        assert.include(freya!.transcript, "Freya: That's natural.");
+        assert.match(freya!.sourceRef, /^conversation:companion:\d+-\d+$/);
+        // written once
+        yield* turn.threads();
+        assert.lengthOf(
+          episodes.filter((e) => e.soul?.persona === "companion"),
+          1,
+        );
       }),
   );
 
