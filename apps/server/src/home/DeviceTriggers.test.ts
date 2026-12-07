@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import { TessayaAlarms } from "../tessaya/TessayaAlarms.ts";
@@ -12,6 +13,7 @@ import { layerMemory as TessayaDatabaseMemory } from "../tessaya/TessayaDatabase
 import { TessayaOneShot } from "../tessaya/TessayaOneShot.ts";
 import { appearances } from "../tessaya/TessayaPeople.ts";
 import { TessayaPhoneInbox, layer as inboxLayer } from "../tessaya/TessayaPhoneInbox.ts";
+import { TessayaPresence } from "../tessaya/TessayaPresence.ts";
 import { layer as recordLayer } from "../tessaya/TessayaRecordService.ts";
 import { TurnLiveContext, layer as liveLayer } from "../tessaya/TurnLiveContext.ts";
 import { DeviceRegistry, layer as registryLayer } from "./DeviceRegistry.ts";
@@ -22,6 +24,37 @@ import * as HomeDevices from "./HomeDevices.ts";
 const PHONE = "phone-pixel";
 const R1 = "r1-3d57b3";
 const me = { who: "Tessaya via R1", surface: "assistant" } as const;
+
+/** Who is home, as the one presence estimate has it; a test changes it and publishes on `changed`. */
+const presenceNow = { home: true, changed: null as PubSub.PubSub<void> | null };
+const presenceLayer = Layer.effect(
+  TessayaPresence,
+  Effect.map(PubSub.unbounded<void>(), (changed) => {
+    presenceNow.changed = changed;
+    return TessayaPresence.of({
+      note: () => Effect.void,
+      forget: () => Effect.void,
+      estimate: () =>
+        Effect.sync(() => ({
+          now: 0,
+          occupied: new Map(),
+          members: [
+            {
+              member: "owner",
+              guest: false,
+              confidence: presenceNow.home ? 0.5 : 0,
+              nearest: null,
+              lastSeen: null,
+              evidence: presenceNow.home
+                ? [{ source: "lan", vessel: null, minutesAgo: 0, strength: 0.5 }]
+                : [],
+            },
+          ],
+        })),
+      changes: Stream.fromPubSub(changed),
+    });
+  }),
+);
 
 /** The house's change stream the fake house publishes, for a test to feed. */
 class HouseFeed extends Context.Service<HouseFeed, PubSub.PubSub<HouseEvent>>()(
@@ -86,6 +119,7 @@ const setup = (
         liveLayer,
         home,
         alarms,
+        presenceLayer,
       ),
     ),
     Layer.provideMerge(TessayaDatabaseMemory),
@@ -498,3 +532,47 @@ it.effect("never keeps a stranger he said no to, nor asks about them again", () 
     assert.lengthOf(yield* sql`SELECT id FROM fabric_memory_entities`, 0);
   }).pipe(Effect.provide(layer));
 });
+
+// "When I leave home, turn off the lamp": his leaving, read from the one presence estimate, is a change a rule waits on.
+it.effect(
+  "a rule on his leaving fires when the presence estimate has him gone, judged as his leaving",
+  () => {
+    const prompts: Array<string> = [];
+    presenceNow.home = true;
+    const { commands, layer } = setup((prompt) => {
+      prompts.push(prompt);
+      return prompt.includes("a leaving")
+        ? { fire: true, action: { kind: "say", deviceId: R1, text: "Lamps off." }, stranger: null }
+        : { fire: false, action: null, stranger: null };
+    });
+    return Effect.gen(function* () {
+      yield* manifests;
+      const triggers = yield* DeviceTriggers;
+      const fired = yield* triggers.fired;
+      yield* triggers.watch(
+        {
+          rule: {
+            name: "Leaving",
+            deviceId: null,
+            itemId: null,
+            when: null,
+            intent: "when I leave home, turn off the study lamp",
+            then: null,
+            house: { kinds: ["leaving"], entityId: null },
+          },
+          request: "when I leave home, turn off the study lamp",
+        },
+        me,
+      );
+      // The first reading is where he is, not a change.
+      yield* TestClock.adjust("1 minute");
+      assert.deepStrictEqual(prompts, []);
+      presenceNow.home = false;
+      yield* PubSub.publish(presenceNow.changed!, undefined);
+      const firing = yield* PubSub.take(fired);
+      assert.include(firing.line, "Leaving");
+      assert.include(prompts[0], "(member.owner, a leaving) went from home to away");
+      assert.lengthOf(commands, 1);
+    }).pipe(Effect.provide(layer));
+  },
+);

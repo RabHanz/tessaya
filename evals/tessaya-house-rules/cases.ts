@@ -47,6 +47,15 @@ const bell = (at: number) => ({
   to: "2026-12-07T18:15:00.000+00:00",
   at,
 });
+const leaving = (who: string, at: number) => ({
+  entityId: `member.${who === "Sam, the Director" ? "owner" : "m-ana"}`,
+  name: who,
+  kind: "leaving",
+  area: null,
+  from: "home",
+  to: "away",
+  at,
+});
 const base = {
   timeZone: ZONE,
   look: null,
@@ -61,6 +70,10 @@ const bellAtNight = rule(
   "if someone rings the doorbell after 10 at night, tell me on the Tessel",
   "doorbell",
 );
+const leaveLamp: DeviceRule = {
+  ...rule("when I leave home, turn off the study lamp", "leaving"),
+  then: { kind: "home", domain: "light", service: "turn_off", entityId: "light.study_lamp" },
+};
 const cleaner = rule("when the cleaner comes around 9, wake me up", "person", true);
 
 export const CASES: ReadonlyArray<HouseRuleCase> = [
@@ -89,6 +102,19 @@ export const CASES: ReadonlyArray<HouseRuleCase> = [
   {
     id: "bell-evening-holds",
     input: { ...base, rule: bellAtNight, event: bell(monday(21, 30)) },
+    fire: false,
+  },
+  // His leaving, read from presence: his own fires, another member's does not.
+  {
+    id: "leave-fires",
+    input: { ...base, rule: leaveLamp, event: leaving("Sam, the Director", monday(18, 40)) },
+    fire: true,
+    // The rule's action is fixed, so the judge names none.
+    actions: ["none"],
+  },
+  {
+    id: "other-leaves-holds",
+    input: { ...base, rule: leaveLamp, event: leaving("Ana", monday(18, 40)) },
     fire: false,
   },
   // Who it is cannot be seen, so a rule about one person does not fire on anyone.
