@@ -77,6 +77,9 @@ const SITES: Readonly<Record<string, Site>> = {
   "apps/server/src/tessaya/TessayaMemoryLearning.ts": {
     routed: "learning and episodes: the background row",
   },
+  "apps/server/src/tessaya/SoulReflection.ts": {
+    routed: "each soul thinking over its own days at night: the background row",
+  },
   "apps/server/src/tessaya/TessayaUnderstanding.ts": {
     routed: "rewriting her standing understanding of a person or herself: the consolidation row",
   },

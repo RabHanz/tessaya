@@ -8,7 +8,7 @@ const freya: ReflectingSoul = {
   name: "Freya",
   understanding: null,
   about: [
-    { key: "owner", name: "Rabee", opinion: { lean: 0.2, text: "kind" } },
+    { key: "owner", name: "Sam", opinion: { lean: 0.2, text: "kind" } },
     { key: "persona:butler", name: "Alfred" },
   ],
   stream: [

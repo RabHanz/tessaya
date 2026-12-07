@@ -34,7 +34,7 @@ interface ReflectCase {
 
 const owner = (lean: number, text: string) => ({
   key: "owner",
-  name: "Rabee",
+  name: "Sam",
   opinion: { lean, text },
 });
 const line = (id: string, text: string, importance: number) => ({ id, text, importance });
