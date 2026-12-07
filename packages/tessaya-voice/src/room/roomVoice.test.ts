@@ -109,6 +109,9 @@ describe("the room voice loop", () => {
     // Stamped, so an old line is never read as a new turn.
     expect(m.at).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
     expect(m.firstSoundMs).not.toBeNull();
+    // The loop's own wait before asking her brain is apart from the brain's answer time.
+    expect(m.askedMs).toBeGreaterThanOrEqual(0);
+    expect(m.askedMs!).toBeLessThanOrEqual(m.brainFirstMs!);
     expect(t.brainCalls[0]!.messages).toEqual([
       { role: "user", content: "turn on the study light" },
     ]);
