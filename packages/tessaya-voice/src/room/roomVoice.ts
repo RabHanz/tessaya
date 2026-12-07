@@ -750,6 +750,8 @@ export interface TurnMetrics {
   readonly asrMs: number;
   /** From the text to the server's first words. */
   readonly brainFirstMs: number | null;
+  /** From the text to asking her brain (this loop's own waits: his sentence, Voice ID, several voices); absent for a guess. */
+  readonly askedMs?: number;
   /** From the first sentence to its first audio. */
   readonly ttsFirstMs: number | null;
   /** From his last voiced window to the first frame sent to the R1. */
@@ -2670,6 +2672,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       const control = kept?.control ?? new AbortController();
       reply = control;
       let brainFirst: number | null = null;
+      let askedAt: number | null = null;
       let reasked = false;
       let ttsFirst: number | null = null;
       let firstSound: number | null = null;
@@ -2750,11 +2753,13 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
             (ok) => ok && deps.confirmed?.(callId),
           );
         }
-        const brainOn = (t: Tessaya, signal: AbortSignal) =>
-          deps.brain(
+        const brainOn = (t: Tessaya, signal: AbortSignal) => {
+          askedAt ??= deps.now();
+          return deps.brain(
             { deviceId: id, messages: history.slice(-config.historyTurns * 2), tessaya: t },
             signal,
           );
+        };
         const pending =
           known === null && sessionVoice === null && speakerP !== undefined ? speakerP : undefined;
         const reopened = async function* (verdict: NonNullable<typeof pending>) {
@@ -2902,6 +2907,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         endpointMs: Math.round(decidedAt - lastVoice),
         asrMs: Math.round(textAt - decidedAt),
         brainFirstMs: brainFirst === null ? null : Math.round(brainFirst),
+        ...(askedAt === null ? {} : { askedMs: Math.round(askedAt - textAt) }),
         ttsFirstMs: ttsFirst === null ? null : Math.round(ttsFirst),
         firstSoundMs: firstSound === null ? null : Math.round(firstSound),
         text,
