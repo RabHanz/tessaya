@@ -101,7 +101,10 @@ describe("waking her by name with no session open", () => {
       confirm: async () => [],
       onWake: () => undefined,
       ambient: (id) => heard.push(`ambient ${id}`),
-      capture: { segment: (id) => heard.push(`capture ${id}`), kws: () => undefined } as never,
+      capture: {
+        segment: (id: string) => heard.push(`capture ${id}`),
+        kws: () => undefined,
+      } as never,
       log: () => undefined,
     });
     for (let i = 0; i < 3; i += 1) t.frame("r1", frame(1));
