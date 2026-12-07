@@ -568,7 +568,8 @@ export type DeviceRuleAction = typeof DeviceRuleAction.Type;
 
 /**
  * The changes in the house a rule waits on (M-114): the kinds the house reports that could mean it (person, presence,
- * motion, door, doorbell, lock, window, ...), one entity, or both; null is any. `look`: judge it with a still from the
+ * motion, door, doorbell, lock, window, ..., and leaving or arriving, a member's home presence), one entity, or both;
+ * null is any. `look`: judge it with a still from the
  * camera beside it.
  */
 export const DeviceRuleHouse = Schema.Struct({

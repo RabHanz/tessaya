@@ -2744,6 +2744,14 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     watches: [/"house":\{[^}]*"kinds":\[[^\]]*"doorbell"/, /"intent":"[^"]*(10|22)/],
   },
   {
+    id: "house-rule-leave",
+    source: 'B/M lane, presence as a rule source (handoff brain-memory 7 Dec): "when I leave home"',
+    said: ["When I leave home, turn off the study lamp."],
+    verified: true,
+    calls: ["device_watch"],
+    watches: [/"house":\{[^}]*"kinds":\[[^\]]*"leaving"/, /"intent":"[^"]*leave/i],
+  },
+  {
     id: "people-who-was-that",
     source: "Director 16 Nov: 'who was that?', Google Photos style",
     said: ["Who was that you were just talking to?"],

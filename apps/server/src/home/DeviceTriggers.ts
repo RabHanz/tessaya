@@ -10,6 +10,8 @@ import {
   type DeviceWatchInput,
 } from "@t3tools/tessaya-contracts";
 import { recordText } from "@t3tools/tessaya-shared/audit";
+import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
+import { homeEdges, homeStates } from "@t3tools/tessaya-shared/presence";
 import { valueText } from "@t3tools/tessaya-shared/deviceItems";
 import {
   DEVICE_RULE_PREFIX,
@@ -31,6 +33,7 @@ import * as PubSub from "effect/PubSub";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { emitAction, withCause } from "../provenance/ActionLog.ts";
@@ -40,6 +43,8 @@ import { TessayaOneShot } from "../tessaya/TessayaOneShot.ts";
 import { expressOr } from "../tessaya/TessayaExpression.ts";
 import { appearances, keepByLooks } from "../tessaya/TessayaPeople.ts";
 import { TessayaPhoneInbox } from "../tessaya/TessayaPhoneInbox.ts";
+import { presenceMembers } from "../tessaya/PresenceFeeds.ts";
+import { TessayaPresence } from "../tessaya/TessayaPresence.ts";
 import { TessayaRecordService } from "../tessaya/TessayaRecordService.ts";
 import { TurnLiveContext } from "../tessaya/TurnLiveContext.ts";
 import { DeviceRefusedError, DeviceRegistry, type DeviceChange } from "./DeviceRegistry.ts";
@@ -93,6 +98,7 @@ const make = Effect.gen(function* () {
   const oneShot = yield* Effect.serviceOption(TessayaOneShot);
   const live = yield* Effect.serviceOption(TurnLiveContext);
   const alarms = yield* Effect.serviceOption(TessayaAlarms);
+  const presence = yield* TessayaPresence;
   const scope = yield* Effect.scope;
   const fired = yield* PubSub.unbounded<RuleFired>();
   const judgedAt = new Map<string, number>();
@@ -446,6 +452,42 @@ const make = Effect.gen(function* () {
       Effect.forkIn(scope),
     );
   }
+
+  /**
+   * A member leaving home or coming back is a change in the house a rule waits on ("when I leave, turn off the lamps"):
+   * read from the one presence estimate when a signal lands and each minute, since leaving is often a fade.
+   */
+  let wasHome: ReadonlyMap<string, boolean> = new Map();
+  const comings = Effect.fn("DeviceTriggers.comings")(function* () {
+    const now = homeStates(yield* presence.estimate());
+    const edges = homeEdges(wasHome, now);
+    wasHome = now;
+    if (edges.length === 0) return;
+    const at = yield* Clock.currentTimeMillis;
+    const names = new Map(
+      (yield* presenceMembers().pipe(Effect.provideService(SqlClient.SqlClient, sql))).map(
+        (m) => [m.id, m.name] as const,
+      ),
+    );
+    for (const edge of edges) {
+      const name = names.get(edge.member) ?? "someone in the household";
+      yield* handleHouse({
+        entityId: `member.${edge.member}`,
+        name: edge.member === OWNER_MEMBER_ID ? `${name}, the Director` : name,
+        kind: edge.home ? "arriving" : "leaving",
+        area: null,
+        from: edge.home ? "away" : "home",
+        to: edge.home ? "home" : "away",
+        at,
+        camera: null,
+      });
+    }
+  });
+  yield* presence.changes.pipe(
+    Stream.merge(Stream.tick("1 minute")),
+    Stream.runForEach(() => comings().pipe(Effect.ignoreCause({ log: true }))),
+    Effect.forkIn(scope),
+  );
 
   const watch = Effect.fn("DeviceTriggers.watch")(function* (
     input: DeviceWatchInput,
