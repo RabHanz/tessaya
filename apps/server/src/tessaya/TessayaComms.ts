@@ -1542,8 +1542,9 @@ export const make = Effect.gen(function* () {
         Effect.andThen(
           Effect.gen(function* () {
             if (calls.get(c.id) !== c) return;
+            // Only the legs this drop-in opened: a call it joined goes on without them.
             if (mode === "dropin") {
-              if (legs.some((l) => l.state !== "left")) yield* endCall(c, "30 minutes");
+              for (const l of legs) if (l.state !== "left") yield* leave(c, l, "30 minutes");
               return;
             }
             for (const l of legs) if (l.state === "ringing") yield* leave(c, l, "no answer");

@@ -737,6 +737,48 @@ layer("TessayaComms", (it) => {
     }),
   );
 
+  it.effect("a drop-in joined to a knock call ends at its cap alone; the knock call goes on", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      const rang = yield* comms("owner", {
+        op: "call",
+        to: ["room:kitchen"],
+        from: "office",
+      }).pipe(h.inHouse);
+      const id = rang.call!.id;
+      yield* h.event("kitchen", id, "answer");
+      yield* h.event("office", id, "live");
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "room:nursery",
+        caller: "owner",
+        state: "allow",
+      });
+      yield* comms("owner", {
+        op: "call",
+        to: ["room:nursery"],
+        mode: "dropin",
+        from: "office",
+      }).pipe(h.inHouse);
+      yield* TestClock.adjust("30 minutes");
+      assert.include(h.bridged, "end nursery");
+      assert.notInclude(h.bridged, "end kitchen");
+      assert.notInclude(h.bridged, "end office");
+      const legs = ((yield* comms("owner", { op: "calls" })).calls ?? [])
+        .find((c) => c.id === id)
+        ?.legs.map((l) => `${l.vessel} ${l.state}`);
+      assert.deepStrictEqual(legs, ["office live", "kitchen live", "nursery left"]);
+      yield* comms("owner", { op: "hangup", call: id }).pipe(h.inHouse);
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "room:nursery",
+        caller: "owner",
+        state: "knock",
+      });
+    }),
+  );
+
   it.effect("ends a drop-in at its 30-minute cap", () =>
     Effect.gen(function* () {
       yield* on;
