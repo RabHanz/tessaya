@@ -5549,11 +5549,14 @@ describe("orchestration v2 provider switching", () => {
       }),
   );
 
-  it.live(
-    "starts a scheduled fresh run while the previous run's session still has background work",
-    () =>
+  it.live.each([
+    { who: "scheduled", key: "scheduled-fresh-background", scheduled: true },
+    { who: "user's", key: "user-fresh-background", scheduled: false },
+  ])(
+    "starts a $who fresh run while the previous run's session still has background work",
+    ({ key, scheduled }) =>
       Effect.gen(function* () {
-        const cwd = yield* checkpointWorkspace("scheduled-fresh-background");
+        const cwd = yield* checkpointWorkspace(key);
         const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
         const closedSessions = yield* Ref.make<ReadonlyArray<string>>([]);
         const backgroundWork = yield* Ref.make(false);
@@ -5570,33 +5573,36 @@ describe("orchestration v2 provider switching", () => {
             nativeThreadGeneration: yield* Ref.make(0),
           }),
         ]);
-        const threadId = ThreadId.make("thread:scheduled-fresh-background");
+        const threadId = ThreadId.make(`thread:${key}`);
         yield* Effect.gen(function* () {
           const orchestrator = yield* Orchestrator.OrchestratorV2;
           const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-          // The command ScheduledTaskService sends for a fresh-session schedule.
+          // A schedule's command is the one ScheduledTaskService sends for a fresh-session schedule.
           const fire = (name: string) =>
             orchestrator.dispatch({
               type: "message.dispatch",
               createdBy: "user",
               creationSource: "web",
-              commandId: CommandId.make(`scheduled-task:scheduled-fresh-background:${name}`),
+              commandId: CommandId.make(
+                `${scheduled ? "scheduled-task" : "command"}:${key}:${name}`,
+              ),
               threadId,
-              messageId: MessageId.make(`message:scheduled-fresh-background:${name}`),
-              scheduledTaskId: ScheduledTaskId.make("scheduled-fresh-background"),
+              messageId: MessageId.make(`message:${key}:${name}`),
+              ...(scheduled ? { scheduledTaskId: ScheduledTaskId.make(key) } : {}),
               text: `Scheduled ${name}`,
               attachments: [],
               modelSelection: CLAUDE_MODEL_SELECTION,
               freshContext: true,
-              dispatchMode: { type: "queue_after_active" },
+              // A schedule queues; a person's send starts at once.
+              dispatchMode: { type: scheduled ? "queue_after_active" : "start_immediately" },
             });
           yield* orchestrator.dispatch({
             type: "thread.create",
             createdBy: "user",
             creationSource: "web",
-            commandId: CommandId.make("command:scheduled-fresh-background:create"),
+            commandId: CommandId.make(`command:${key}:create`),
             threadId,
-            projectId: ProjectId.make("project:scheduled-fresh-background"),
+            projectId: ProjectId.make(`project:${key}`),
             title: "Scheduled fresh session",
             modelSelection: CLAUDE_MODEL_SELECTION,
             runtimeMode: "full-access",
@@ -5623,7 +5629,7 @@ describe("orchestration v2 provider switching", () => {
           Effect.provide(
             ProviderReplayHarness.layerWithRegistry(
               {
-                name: "scheduled-fresh-background",
+                name: key,
                 runtimePolicyOverride: {
                   cwd,
                   approvalPolicy: "never",
