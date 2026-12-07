@@ -1,9 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off
 /**
- * Insight into his coding sessions and his words to them (M-104), one service for MCP and every voice. A session is
- * found in the same listing as tessaya_work_now; one on a linked server is asked of that server, which reads its own.
- * A model reads only a bounded, redacted excerpt and returns a few fields, never the log; a private persona's work says
- * only its state. Steering goes through weave and is read back first unless he said send.
+ * His coding sessions and his words to them (M-104), for MCP and every voice; a linked server's are asked of it. A model
+ * reads only a bounded, redacted excerpt; a private persona's work says only its state. Steering is read back first
+ * unless he said send; a stopped session is brought back by the catalog (B-015) and his words wait for it.
  */
 import * as NodePath from "node:path";
 
@@ -50,6 +49,7 @@ import { TessayaJobService } from "./TessayaJobService.ts";
 import { MemoryPrivateTexts } from "./TessayaMemoryService.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { TessayaRecordService } from "./TessayaRecordService.ts";
+import { TessayaSessionCatalogService } from "./TessayaSessionCatalogService.ts";
 import { TessayaSessionsAcross } from "./TessayaSessionsAcross.ts";
 import { TessayaWeaveService } from "./TessayaWeaveService.ts";
 import { whereToSay } from "./TessayaPresence.ts";
@@ -152,12 +152,65 @@ export const make = Effect.gen(function* () {
   const record = yield* Effect.serviceOption(TessayaRecordService);
   const household = yield* Effect.serviceOption(TessayaHousehold);
   const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
+  const catalog = yield* Effect.serviceOption(TessayaSessionCatalogService);
 
   const find = (said: string, here: boolean | undefined) =>
     across.list({ hereOnly: here === true }).pipe(
       Effect.map((listed) => pickSession(listed.sessions, said)),
       Effect.orElseSucceed(() => null),
     );
+  /** A session of this machine's that is not running now but can be resumed: the one he means, or null. */
+  const findStopped = (said: string) =>
+    Option.isNone(catalog)
+      ? Effect.succeed(null)
+      : // shortcut: his newest 30 conversations; an older one is found by tessaya_sessions and steered by its key.
+        catalog.value.list({ limit: 30, history: false }).pipe(
+          Effect.map((listed) =>
+            pickSession(
+              listed.sessions
+                .filter((s) => s.state !== "running" && s.state !== "resuming" && s.canResume)
+                .map((s) => ({
+                  key: `claude:${s.id}`,
+                  session: s.title,
+                  project: s.project,
+                  state: s.state,
+                  updatedAt: s.lastActivityAt,
+                  row: s,
+                })),
+              said,
+            ),
+          ),
+          Effect.orElseSucceed(() => null),
+        );
+  /** Not running on any machine: the first linked server that has it stopped answers for it (read back or sent). */
+  const steerOnPeer = Effect.fn("TessayaSessionInsight.steerOnPeer")(function* (input: {
+    session: string;
+    text: string;
+    confirmed?: boolean | undefined;
+  }) {
+    if (!(yield* peerLinks.enabled)) return null;
+    const links = yield* peerLinks.list.pipe(Effect.orElseSucceed(() => []));
+    for (const link of links.filter((l) => l.status !== "expired")) {
+      const answer = yield* peers
+        .call({
+          environmentId: link.environmentId,
+          tool: "tessaya_session_steer",
+          arguments: {
+            session: input.session,
+            text: input.text,
+            ...(input.confirmed === true ? { confirmed: true } : {}),
+          },
+          limits: LIMITS,
+          success: TessayaSessionSteerResult,
+        })
+        .pipe(
+          Effect.timeout(PEER_TIMEOUT),
+          Effect.orElseSucceed(() => null),
+        );
+      if (answer !== null && answer.status !== "not_found") return answer;
+    }
+    return null;
+  });
   /** A row's own server when it is a linked one; null for this one. */
   const linkOf = (row: TessayaSessionSummary) =>
     row.access === null || row.access === undefined
@@ -345,12 +398,17 @@ export const make = Effect.gen(function* () {
     label: string,
     told: string,
     origin: { readonly kind: string; readonly id: string } | null,
+    /** Brought back for these words: it is not listed until it is running again. */
+    resumed = false,
   ) {
     let busy = false;
     for (let i = 0; i < RELAY_TRIES; i += 1) {
       yield* Effect.sleep(RELAY_EVERY);
       const row = yield* find(key, false);
-      if (row === null) return;
+      if (row === null) {
+        if (resumed) continue;
+        return;
+      }
       if (row.state === "working") {
         busy = true;
         continue;
@@ -383,6 +441,100 @@ export const make = Effect.gen(function* () {
     }
   });
 
+  const ownerName = Option.isNone(household)
+    ? Effect.succeed(null)
+    : household.value.grantsOf(OWNER_MEMBER_ID).pipe(
+        Effect.map((g) => g?.name ?? null),
+        Effect.orElseSucceed(() => null),
+      );
+
+  /** Talking with it from now, and its answer said where he asked. */
+  const startTalk = Effect.fn("TessayaSessionInsight.startTalk")(function* (
+    key: string,
+    label: string,
+    text: string,
+    resumed: boolean,
+  ) {
+    talking = { key, label, until: (yield* Clock.currentTimeMillis) + TALKING_MS };
+    const origin = yield* TurnOrigin;
+    yield* relay(key, label, text, origin, resumed).pipe(
+      Effect.ignoreCause({ log: true }),
+      Effect.forkDetach,
+    );
+  });
+
+  /**
+   * B-015: a session not running anywhere he can be heard. One of this machine's that stopped or died is brought back
+   * and his words wait in its queue until it is ready (read back first, as any steer); else a linked server that has
+   * it answers.
+   */
+  const revive = Effect.fn("TessayaSessionInsight.revive")(function* (input: {
+    readonly session: string;
+    readonly text: string;
+    readonly confirmed?: boolean | undefined;
+    readonly here?: boolean | undefined;
+  }) {
+    const { session, text, confirmed, here } = input;
+    const stopped = yield* findStopped(session);
+    if (stopped === null) {
+      const peer = here === true ? null : yield* steerOnPeer({ session, text, confirmed });
+      if (peer === null)
+        return { status: "not_found", text, session, line: notFound(session).line } as const;
+      if (peer.status === "sent" || peer.status === "queued")
+        yield* startTalk(peer.session, peer.session, text, true);
+      return peer;
+    }
+    const said = steerText((yield* ownerName) ?? "the owner", text);
+    const label = stopped.session;
+    const now = yield* Clock.currentTimeMillis;
+    const inTalk = talking !== null && talking.key === stopped.key && now < talking.until;
+    if (confirmed !== true && !inTalk)
+      return {
+        status: "read_back",
+        text: said,
+        session: label,
+        line: `${label} on ${stopped.row.machine} has stopped. I'll bring it back and send: "${said}". Shall I?`,
+      } as const;
+    const sent = yield* catalog.pipe(
+      Option.match({
+        onNone: () => Effect.succeed(null),
+        onSome: (c) =>
+          c.send({
+            sessionId: stopped.row.id,
+            text: said,
+            ...(stopped.row.cwd === null ? {} : { cwd: stopped.row.cwd }),
+          }),
+      }),
+    );
+    const status =
+      sent === null || sent.state === "failed"
+        ? ("failed" as const)
+        : sent.delivered
+          ? ("sent" as const)
+          : ("queued" as const);
+    if (status !== "failed" && here !== true) yield* startTalk(stopped.key, label, text, true);
+    if (Option.isSome(record))
+      yield* record.value.append({
+        kind: "steer",
+        actor: "tessaya",
+        ref: stopped.key,
+        subject: `Brought ${label} back on ${stopped.row.machine}`,
+        outcome: status,
+        detail: said,
+      });
+    return {
+      status,
+      text: said,
+      session: label,
+      line:
+        status === "failed"
+          ? `I couldn't bring ${label} back: ${sent?.detail ?? "there is no session catalog here."}`
+          : status === "queued"
+            ? `${label} is coming back; your words go to it as soon as it is ready, and I'll tell you its answer.`
+            : `${label} is back and has your words. I'll tell you its answer.`,
+    } as const;
+  });
+
   const steer: TessayaSessionInsight["Service"]["steer"] = Effect.fn("TessayaSessionInsight.steer")(
     function* ({ session, text, confirmed, here, end }) {
       if (end === true) {
@@ -396,15 +548,8 @@ export const make = Effect.gen(function* () {
         } as const;
       }
       const row = yield* find(session, here);
-      if (row === null)
-        return { status: "not_found", text, session, line: notFound(session).line } as const;
-      const owner = Option.isNone(household)
-        ? null
-        : yield* household.value.grantsOf(OWNER_MEMBER_ID).pipe(
-            Effect.map((g) => g?.name ?? null),
-            Effect.orElseSucceed(() => null),
-          );
-      const said = steerText(owner ?? "the owner", text);
+      if (row === null) return yield* revive({ session, text, confirmed, here });
+      const said = steerText((yield* ownerName) ?? "the owner", text);
       if ((yield* jobOf(row)) !== null)
         return {
           status: "is_job",
@@ -484,14 +629,7 @@ export const make = Effect.gen(function* () {
             ? ("queued" as const)
             : ("sent" as const);
       // A linked server's ask (here) is relayed by the server he spoke to, never twice.
-      if (status !== "failed" && here !== true) {
-        talking = { key: row.key, label: row.session, until: now + TALKING_MS };
-        const origin = yield* TurnOrigin;
-        yield* relay(row.key, row.session, text, origin).pipe(
-          Effect.ignoreCause({ log: true }),
-          Effect.forkDetach,
-        );
-      }
+      if (status !== "failed" && here !== true) yield* startTalk(row.key, row.session, text, false);
       if (Option.isSome(record))
         yield* record.value.append({
           kind: "steer",

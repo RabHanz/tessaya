@@ -1118,6 +1118,23 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     lastNotSays: [/shall i send|should i send|want me to send|sent to/i],
   },
   {
+    // B-015: a session that died could only be brought back at the desk; Tumble and the phone could just read the watch.
+    id: "session-revive",
+    source: "B-015, LEDGER (12 Nov: one session died 10 times in 4 hours)",
+    said: ["My parity session died. Bring it back and tell it to finish the merge."],
+    verified: true,
+    calls: ["tessaya_session_steer"],
+    lastSays: [/finish the merge/i, /\?/],
+  },
+  {
+    id: "session-revive-bare",
+    source: "B-015, LEDGER",
+    said: ["Bring the parity session back."],
+    verified: true,
+    calls: ["tessaya_session_steer"],
+    lastSays: [/\?/],
+  },
+  {
     // ONE-SPINE-MAP §14 (18 Nov): "note that" on the Tessel had no Scratchpad; his notes lived only on the desktop.
     id: "note-add",
     source: "ONE-SPINE-MAP §14, 18 Nov",
