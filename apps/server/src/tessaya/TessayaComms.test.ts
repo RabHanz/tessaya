@@ -686,6 +686,40 @@ layer("TessayaComms", (it) => {
     }),
   );
 
+  it.effect("a revoke ends a drop-in added to a call already under way", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      const rang = yield* comms("sara", { op: "call", to: ["room:kitchen"], from: "office" }).pipe(
+        h.inHouse,
+      );
+      yield* h.event("kitchen", rang.call!.id, "answer");
+      yield* h.event("kitchen", rang.call!.id, "live");
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "room:nursery",
+        caller: "sara",
+        state: "allow",
+      });
+      const dropped = yield* comms("sara", {
+        op: "call",
+        to: ["room:nursery"],
+        mode: "dropin",
+        from: "office",
+      }).pipe(h.inHouse);
+      assert.strictEqual(dropped.call?.id, rang.call!.id);
+      assert.include(h.bridged, "start nursery");
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "room:nursery",
+        caller: "sara",
+        state: "knock",
+      }).pipe(h.inHouse);
+      assert.include(h.bridged, "end nursery");
+      yield* h.event("kitchen", rang.call!.id, "ended", "local");
+    }),
+  );
+
   it.effect("ends a drop-in at its 30-minute cap", () =>
     Effect.gen(function* () {
       yield* on;
