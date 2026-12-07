@@ -12,7 +12,7 @@ import { HouseholdCaller, TessayaHousehold } from "./TessayaHousehold.ts";
 import { CallBridge } from "../home/CallBridge.ts";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { HomeDevices } from "../home/HomeDevices.ts";
-import { TurnOrigin } from "./TessayaTurn.ts";
+import { TessayaTurn, TurnOrigin } from "./TessayaTurn.ts";
 
 /** A pretend house: an R1 in the kitchen and the owner's desktop, which takes notes; what each was sent. */
 const house = () => {
@@ -740,6 +740,37 @@ layer("TessayaComms", (it) => {
       }).pipe(h.inHouse);
       assert.include(h.bridged, "end nursery");
       yield* h.event("kitchen", rang.call!.id, "ended", "local");
+    }),
+  );
+
+  it.effect("a call that ends while a drop-in is being added starts no leg on it", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      const rang = yield* comms("sara", { op: "call", to: ["room:kitchen"], from: "office" }).pipe(
+        h.inHouse,
+      );
+      yield* h.event("kitchen", rang.call!.id, "answer");
+      yield* h.event("kitchen", rang.call!.id, "live");
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "room:nursery",
+        caller: "sara",
+        state: "allow",
+      });
+      // the call ends while she is still working out who is home
+      const endsMeanwhile = TessayaTurn.of({
+        whoIsHome: h.event("kitchen", rang.call!.id, "ended", "local").pipe(Effect.as([])),
+      } as never);
+      const dropped = yield* comms("sara", {
+        op: "call",
+        to: ["room:nursery"],
+        mode: "dropin",
+        from: "office",
+      }).pipe(h.inHouse, Effect.provideService(TessayaTurn, endsMeanwhile));
+      assert.strictEqual(dropped.status, "refused");
+      assert.notInclude(h.bridged, "start nursery");
+      assert.deepStrictEqual((yield* comms("owner", { op: "calls" })).calls, []);
     }),
   );
 
