@@ -1,8 +1,8 @@
 diff --git a/apps/mobile/src/Stack.tsx b/apps/mobile/src/Stack.tsx
-index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e561eb7c89e 100644
+index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..f053411b6bea363aa9036194f3b66f06498e085a 100644
 --- a/apps/mobile/src/Stack.tsx
 +++ b/apps/mobile/src/Stack.tsx
-@@ -109,6 +109,21 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
+@@ -109,6 +109,22 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
  import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsClientStorageRouteScreen";
  import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
  import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
@@ -16,6 +16,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
 +import { SettingsProfileLinksRouteScreen } from "./features/settings/SettingsProfileLinksRouteScreen";
 +import { SettingsUpcomingRouteScreen } from "./features/settings/SettingsUpcomingRouteScreen";
 +import { SettingsPulseRouteScreen } from "./features/settings/SettingsPulseRouteScreen";
++import { SettingsHelpRouteScreen } from "./features/settings/SettingsHelpRouteScreen";
 +import { SettingsHealthRouteScreen } from "./features/settings/SettingsHealthRouteScreen";
 +import { SettingsBrainUsageRouteScreen } from "./features/settings/SettingsBrainUsageRouteScreen";
 +import { SettingsActivityRouteScreen } from "./features/settings/SettingsActivityRouteScreen";
@@ -24,7 +25,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
  import { SettingsAuthRouteScreen } from "./features/settings/SettingsAuthRouteScreen";
  import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
  import {
-@@ -225,6 +240,21 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
+@@ -225,6 +241,22 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
    ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
    Connections: msg("Environments"),
    ConnectionsNew: msg("Add Environment"),
@@ -37,6 +38,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
 +  SettingsUpcoming: msg("Coming up"),
 +  SettingsCast: msg("Cast"),
 +  SettingsPulse: msg("Pulse"),
++  SettingsHelp: msg("Help"),
 +  SettingsHealth: msg("Health"),
 +  SettingsBrainUsage: msg("Brain usage"),
 +  SettingsActivity: msg("Activity"),
@@ -46,7 +48,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
  };
  
  // Thread settings keep the Duo's vertical bar so cancel, search, filter and confirm sit in the
-@@ -298,6 +328,76 @@ const SETTINGS_SCREENS = {
+@@ -298,6 +330,81 @@ const SETTINGS_SCREENS = {
      linking: "settings/provider-accounts",
      options: settingsPage(),
    }),
@@ -95,6 +97,11 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
 +    linking: "settings/pulse",
 +    options: settingsPage(),
 +  }),
++  SettingsHelp: createNativeStackScreen({
++    screen: SettingsHelpRouteScreen,
++    linking: "settings/help",
++    options: settingsPage(),
++  }),
 +  SettingsHealth: createNativeStackScreen({
 +    screen: SettingsHealthRouteScreen,
 +    linking: "settings/health",
@@ -123,7 +130,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
    SettingsEnvironmentMaintenance: createNativeStackScreen({
      screen: SettingsEnvironmentMaintenanceRouteScreen,
      linking: "settings/maintenance",
-@@ -868,6 +968,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
+@@ -868,6 +975,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
        options: sheetRoute({ detent: 0.55, maxDetent: 0.7, androidFit: true }),
      }),
      ...SETTINGS_SCREENS,
@@ -136,7 +143,7 @@ index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..83d6a2a9f821b9c5e5fdc552dfb97e56
      SettingsLegal: createNativeStackScreen({
        screen: SettingsLegalRouteScreen,
        linking: "settings/legal",
-@@ -890,7 +996,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
+@@ -890,7 +1003,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
      ConnectionsNew: createNativeStackScreen({
        screen: ConnectionsNewRouteScreen,
        linking: "connections/new",
@@ -167,7 +174,7 @@ index 9aa12ba987e5f7eae98ec7770f810119f84ad55d..d2b9ed0c97814510948b17fdf5bcbb39
    "checkmark.circle": IconCircleCheck,
    "checkmark.circle.fill": IconCircleCheck,
 diff --git a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
-index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad78b4b28c6 100644
+index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..40e5662386615871a4e069e526097f8e4b61cff1 100644
 --- a/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsRouteScreen.tsx
 @@ -20,7 +20,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
@@ -226,7 +233,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
    const page = (
      target: SettingsPageTarget,
      icon: SettingsListRow["icon"],
-@@ -253,32 +264,40 @@ function useSettingsIndexSections(): SettingsListSection[] {
+@@ -253,32 +264,42 @@ function useSettingsIndexSections(): SettingsListSection[] {
    ): SettingsListRow => ({ id: target, icon, label, target, ...extra });
    const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
      page(target, icon, label, { disabled: noServerTargets });
@@ -245,6 +252,8 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
 -          : []),
 -        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
 -        page("SettingsVoice", "mic", gt`Voice`),
++        // her own docs ship in the app; only the lesson ticks need a server
++        page("SettingsHelp", "questionmark.bubble", gt`Help`),
 +        serverPage("SettingsUpcoming", "timer", gt`Coming up`),
 +        serverPage("SettingsForgotten", "arrow.uturn.backward", gt`Memories`),
 +        serverPage("SettingsMood", "face.smiling", gt`Her mood`),
@@ -283,7 +292,7 @@ index ab7d63cefe346ae7518ddd360069f3f3ad4bf53b..7e10bc1d765312234c39a5e572379ad7
          page(
            "SettingsProjectOverview",
            "folder",
-@@ -293,6 +312,74 @@ function useSettingsIndexSections(): SettingsListSection[] {
+@@ -293,6 +314,74 @@ function useSettingsIndexSections(): SettingsListSection[] {
          serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
        ],
      },
@@ -373,10 +382,10 @@ index ce61dec7cfe69d5100b15fb3ac4766fec44e2e82..b773f4084130aeb25860b70d5e1e9cbc
        navigation.navigate(props.fullScreenTarget);
      } else {
 diff --git a/apps/mobile/src/features/settings/components/settings-page-targets.ts b/apps/mobile/src/features/settings/components/settings-page-targets.ts
-index 26cc7cfb783db0a937768b01271e725e6d54556f..2ae24f2666f24953f10fdb216c3fc51d9306105e 100644
+index 26cc7cfb783db0a937768b01271e725e6d54556f..6bfe2bf6c6aa0a36a569410998cdcef759c24496 100644
 --- a/apps/mobile/src/features/settings/components/settings-page-targets.ts
 +++ b/apps/mobile/src/features/settings/components/settings-page-targets.ts
-@@ -16,6 +16,20 @@ export const SETTINGS_PAGE_TARGETS = [
+@@ -16,6 +16,21 @@ export const SETTINGS_PAGE_TARGETS = [
    "SettingsLabs",
    "SettingsEnvironmentMaintenance",
    "SettingsProviderAccounts",
@@ -389,6 +398,7 @@ index 26cc7cfb783db0a937768b01271e725e6d54556f..2ae24f2666f24953f10fdb216c3fc51d
 +  "SettingsUpcoming",
 +  "SettingsCast",
 +  "SettingsPulse",
++  "SettingsHelp",
 +  "SettingsBrainUsage",
 +  "SettingsActivity",
 +  "SettingsMood",
@@ -397,3 +407,19 @@ index 26cc7cfb783db0a937768b01271e725e6d54556f..2ae24f2666f24953f10fdb216c3fc51d
    "SettingsKeyboard",
    "SettingsVoice",
    "SettingsFollowUp",
+diff --git a/apps/mobile/src/features/settings/settings-search.ts b/apps/mobile/src/features/settings/settings-search.ts
+index a50f90ebae4d1b42619fa328e5260e5368266da7..fcffbaa4c94de38861359fa9d87e925a7a8487d5 100644
+--- a/apps/mobile/src/features/settings/settings-search.ts
++++ b/apps/mobile/src/features/settings/settings-search.ts
+@@ -177,6 +177,11 @@ const SETTINGS_SEARCH_TERMS = {
+     msg({ context: "settings search keyword" })`restart`,
+     msg({ context: "settings search keyword" })`manage environments`,
+   ],
++  SettingsHelp: [
++    msg({ context: "settings search keyword" })`lessons`,
++    msg({ context: "settings search keyword" })`how do I`,
++    msg({ context: "settings search keyword" })`what can she do`,
++  ],
+   SettingsAbout: [
+     msg({ context: "settings search keyword" })`version`,
+     msg({ context: "settings search keyword" })`diagnostics`,
