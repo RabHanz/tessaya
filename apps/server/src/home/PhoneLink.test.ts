@@ -192,7 +192,7 @@ it("is a call leg on the hub's bridge: rings, answers, goes live only on its bar
   expect(bridge.reachable("phone-b")).toBe(true);
   expect(bridge.reachable("phone-c")).toBe(false);
   bridge.start("call-1", "phone-a", "full");
-  bridge.ring("call-1", "phone-b", "Rabee");
+  bridge.ring("call-1", "phone-b", "Omid");
   // nothing of the caller's goes anywhere before its bar is up
   a.v.mic(new Uint8Array(1920).fill(7));
   a.v.callOp("live");
@@ -218,6 +218,6 @@ it("is a call leg on the hub's bridge: rings, answers, goes live only on its bar
     "phone-a:ended",
   ]);
   // b heard a's voice once (the mix of everyone but itself); a heard nothing (b was silent)
-  expect(b.seen).toEqual(["ring:Rabee", "play:1920", "end"]);
+  expect(b.seen).toEqual(["ring:Omid", "play:1920", "end"]);
   expect(a.seen).toEqual(["start", "end"]);
 });
