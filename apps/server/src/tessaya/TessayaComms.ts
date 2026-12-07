@@ -175,6 +175,8 @@ interface CallLeg {
   /** Who was called there; the first of their vessels to answer stops the others ringing. */
   readonly person: string | null;
   readonly caller: boolean;
+  /** Who dropped in here, whatever call it joined: a revoke of their consent ends this leg (§5.2). */
+  readonly dropinBy: string | null;
   readonly duplex: "half" | "full";
   state: "ringing" | "live" | "left";
   muted: boolean;
@@ -1453,6 +1455,7 @@ export const make = Effect.gen(function* () {
         shared: personalOf(device) === null,
         person,
         caller: false,
+        dropinBy: mode === "dropin" ? member : null,
         duplex: commsCaps(device).duplex,
         state: "ringing",
         muted: false,
@@ -1511,6 +1514,7 @@ export const make = Effect.gen(function* () {
         shared: mine === null,
         person: member,
         caller: true,
+        dropinBy: null,
         duplex: commsCaps(here).duplex,
         state: "ringing",
         muted: false,
@@ -1632,10 +1636,9 @@ export const make = Effect.gen(function* () {
     caller: string,
   ) {
     for (const c of calls.values())
-      if (c.mode === "dropin" && c.host === caller)
-        for (const l of c.legs.values())
-          if (!l.caller && l.state !== "left" && covers(target, l))
-            yield* leave(c, l, "drop-in revoked");
+      for (const l of c.legs.values())
+        if (l.dropinBy === caller && l.state !== "left" && covers(target, l))
+          yield* leave(c, l, "drop-in revoked");
   });
 
   const call = Effect.fn("TessayaComms.call")(function* (input: CommsCallInput) {
