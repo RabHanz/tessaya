@@ -53,6 +53,7 @@ export const TessayaMemorySource = Schema.Literals([
   "import",
   "sync",
   "felt",
+  "reflection",
 ]);
 export const TessayaMemoryScope = Schema.Literals(["global", "project", "person"]);
 

@@ -22,8 +22,19 @@ export type MemoryKind = (typeof MEMORY_KINDS)[number];
 /** Kinds read only by asking for them: never a sentence's recall, a default list, or the meaning index. */
 export const ASKED_FOR_ONLY: ReadonlyArray<MemoryKind> = ["skill", "understanding"];
 
-/** "felt": a moment her body felt (REQ-05-115), its `sourceRef` the `body.felt` event. */
-export const MEMORY_SOURCES = ["user", "thread", "job", "import", "sync", "felt"] as const;
+/**
+ * "felt": a moment her body felt (REQ-05-115), its `sourceRef` the `body.felt` event. "reflection": what a soul came to
+ * think overnight (REQ-06-064), its `sourceRef` the reflection run.
+ */
+export const MEMORY_SOURCES = [
+  "user",
+  "thread",
+  "job",
+  "import",
+  "sync",
+  "felt",
+  "reflection",
+] as const;
 export type MemorySource = (typeof MEMORY_SOURCES)[number];
 
 export const MEMORY_SCOPES = ["global", "project", "person"] as const;
