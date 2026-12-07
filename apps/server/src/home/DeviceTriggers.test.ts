@@ -538,6 +538,60 @@ it.effect("never keeps a stranger he said no to, nor asks about them again", () 
   }).pipe(Effect.provide(layer));
 });
 
+it.effect("a stranger he said no to is not asked about again after many others are seen", () => {
+  const CAP = "tall man with a red cap";
+  let seen = 0;
+  const { layer } = setup((prompt) => {
+    if (prompt.includes("Seen lately")) {
+      const lines = prompt.split("\n");
+      const now = JSON.parse(lines[1]!.slice(lines[1]!.indexOf(": ") + 2)) as string;
+      const earlier = lines.slice(3, -1).map((l) => JSON.parse(l.slice(l.indexOf(" ") + 1)));
+      const i = earlier.indexOf(now);
+      return { same: i < 0 ? null : i };
+    }
+    const n = seen++;
+    // twice the man in the red cap, then 20 others, then him again
+    return { fire: true, action: null, stranger: n < 2 || n >= 22 ? CAP : `stranger number ${n}` };
+  });
+  return Effect.gen(function* () {
+    const triggers = yield* DeviceTriggers;
+    const house = yield* HouseFeed;
+    const inbox = yield* TessayaPhoneInbox;
+    const fired = yield* triggers.fired;
+    yield* triggers.watch(
+      {
+        rule: {
+          name: "Who comes",
+          deviceId: null,
+          itemId: null,
+          when: null,
+          intent: "when someone comes, note it",
+          then: null,
+          house: { kinds: ["person"], entityId: null, look: true },
+        },
+        request: "x",
+      },
+      me,
+    );
+    const cards = Effect.map(inbox.pending, (all) =>
+      all.filter((p) => p.title === "Someone came back"),
+    );
+    const comes = (minutes: number) =>
+      PubSub.publish(house, doorPerson(NINE_ISH + minutes * 60_000)).pipe(
+        Effect.andThen(PubSub.take(fired)),
+      );
+    yield* comes(0);
+    yield* comes(60);
+    const [card] = yield* cards;
+    assert.isTrue(yield* inbox.answerPrompt(card!.id, 1));
+    yield* TestClock.adjust("15 seconds");
+    for (let i = 0; i < 20; i++) yield* comes(120 + i);
+    yield* comes(200);
+    yield* comes(260);
+    assert.lengthOf(yield* cards, 0);
+  }).pipe(Effect.provide(layer));
+});
+
 // "When I leave home, turn off the lamp": his leaving, read from the one presence estimate, is a change a rule waits on.
 it.effect(
   "a rule on his leaving fires when the presence estimate has him gone, judged as his leaving",

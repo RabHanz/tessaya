@@ -318,8 +318,13 @@ const make = Effect.gen(function* () {
     // kept by him meanwhile: they are known now, so nothing more to remember or ask
     if (earlier !== undefined && !sightings.includes(earlier)) return;
     if (earlier === undefined) {
+      // only a first sighting makes room: an open card or his No is never forgotten for a newcomer
+      if (sightings.length >= SIGHTINGS_MAX) {
+        const oldest = sightings.findIndex((x) => x.state === "seen");
+        if (oldest < 0) return;
+        sightings.splice(oldest, 1);
+      }
       sightings.push({ looks, camera, at, state: "seen", card: null, until: 0 });
-      if (sightings.length > SIGHTINGS_MAX) sightings.shift();
       return;
     }
     earlier.at = at;
