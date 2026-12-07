@@ -191,9 +191,19 @@ export const layer = Layer.effect(
     );
     return CallBridge.of({
       reachable: bridge.reachable,
-      ring: (call, vessel, from) => Effect.sync(() => bridge.ring(call, vessel, from)),
-      start: (call, vessel, duplex) => Effect.sync(() => bridge.start(call, vessel, duplex)),
-      end: (vessel) => Effect.sync(() => bridge.end(vessel)),
+      ring: Effect.fn("CallBridge.ring")(function* (call: string, vessel: string, from: string) {
+        bridge.ring(call, vessel, from);
+      }),
+      start: Effect.fn("CallBridge.start")(function* (
+        call: string,
+        vessel: string,
+        duplex: "half" | "full",
+      ) {
+        bridge.start(call, vessel, duplex);
+      }),
+      end: Effect.fn("CallBridge.end")(function* (vessel: string) {
+        bridge.end(vessel);
+      }),
       events: PubSub.subscribe(events),
     });
   }),

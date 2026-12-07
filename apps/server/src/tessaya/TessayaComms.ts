@@ -1336,7 +1336,7 @@ export const make = Effect.gen(function* () {
     const bridge = yield* Effect.serviceOption(CallBridge);
     if (Option.isNone(bridge)) return;
     const events = yield* bridge.value.events;
-    yield* Effect.forever(Effect.flatMap(PubSub.take(events), callEvent));
+    return yield* Effect.forever(Effect.flatMap(PubSub.take(events), callEvent));
   }, Effect.scoped);
 
   /** The vessel a request acts at: the one named, else the one the turn came from. */
