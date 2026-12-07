@@ -142,6 +142,10 @@ const REACH: Readonly<Record<string, ToolReach>> = {
       "comms_emergency",
       "comms_emergency_ok",
       "comms_false_alarm",
+      // Calls between the vessels here: who may ring or drop in on whom is consent, judged by the service.
+      "comms_call",
+      "comms_answer",
+      "comms_hangup",
     ].map((t) => [t, "home" as const]),
   ),
   ...Object.fromEntries(

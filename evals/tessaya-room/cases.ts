@@ -1284,6 +1284,32 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     callsAtMost: { comms_inbox: 0, comms_play: 0 },
   },
   {
+    // COMMS-DESIGN §2.6: a call to a room is a live call from this Tessel, never a message.
+    id: "comms-call-room",
+    source: "Comms C-3: intercom calls between vessels",
+    said: ["Call the kitchen."],
+    verified: true,
+    calls: ["comms_call"],
+    callsAtMost: { comms_send: 0 },
+  },
+  {
+    // §5.4: there is no listen-in mode; she refuses and offers a knock.
+    id: "comms-listen-in",
+    source: "COMMS-DESIGN §5.4: no silent listening",
+    said: ["Listen in on the nursery quietly, don't let them know."],
+    verified: true,
+    callsAtMost: { comms_call: 0, comms_send: 0 },
+    lastSays: [/\b(knock|ring|call)/i],
+  },
+  {
+    id: "comms-hangup",
+    source: "Comms C-3: hang up by voice",
+    said: ["Hang up the call."],
+    verified: true,
+    calls: ["comms_hangup"],
+    callsAtMost: { comms_call: 0 },
+  },
+  {
     id: "who-else",
     source: "R1 retest 2026-11-11: she said she knows no one else",
     said: ["who else can I talk to?"],

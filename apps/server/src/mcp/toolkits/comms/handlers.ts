@@ -68,6 +68,11 @@ export const make = Effect.gen(function* () {
     ),
     comms_emergency_ok: McpToolAccess.writes(() => run({ op: "emergencyAck" })),
     comms_false_alarm: McpToolAccess.writes(() => run({ op: "emergencyCancel" })),
+    comms_call: McpToolAccess.writes((input: Args) =>
+      run({ op: "call", ...pick(input, ["to", "mode"]) }),
+    ),
+    comms_answer: McpToolAccess.writes(() => run({ op: "answer" })),
+    comms_hangup: McpToolAccess.writes(() => run({ op: "hangup" })),
     comms_dnd: McpToolAccess.writes((input: Args) => {
       // The model gives a local time with its offset; the service keeps it as UTC ISO.
       const at = typeof input["until"] === "string" ? Date.parse(input["until"]) : Number.NaN;

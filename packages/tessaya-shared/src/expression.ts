@@ -231,6 +231,11 @@ export const LINE_EVENTS = {
       gesture: "leanIn",
     },
   ),
+  "call.missed": spec(
+    "{who} didn't answer.",
+    "He called someone in the home over the intercom and nobody picked up; {who} is who or where he called.",
+    { slots: ["who"], maxWords: 8, mood: "steady" },
+  ),
   "alarm.clear": spec(
     "False alarm: {label} is over. All clear.",
     "An emergency alert that sounded in every room has been called off; everyone is safe.",

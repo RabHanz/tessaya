@@ -86,6 +86,8 @@ export type CommsReceipt = typeof CommsReceipt.Type;
 
 export const CommsLeg = Schema.Struct({
   vessel: Schema.String,
+  /** The vessel's name, as the registry holds it. */
+  name: Schema.optionalKey(Schema.String),
   /** Who answered there, when the house knows. */
   person: Schema.NullOr(Schema.String),
   state: Schema.Literals(["ringing", "live", "left"]),
@@ -158,6 +160,8 @@ export const CommsEmergency = Schema.Struct({
 });
 export type CommsEmergency = typeof CommsEmergency.Type;
 
+const Vessel = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,60}$/));
+
 const op = <const O extends string, F extends Schema.Struct.Fields>(name: O, fields: F) =>
   Schema.Struct({ op: Schema.Literal(name), ...fields });
 
@@ -208,6 +212,25 @@ export const CommsCallInput = Schema.Union([
   op("emergencyAck", {}),
   /** A false alarm: it stops everywhere. */
   op("emergencyCancel", {}),
+  /**
+   * A live call (§2.5) from the caller's vessel (`from`, else the one their turn is at) to people, rooms or devices.
+   * knock (the default) rings there; dropin goes live at once where consent allows it. While the caller's vessel is in
+   * a call, it adds them to that call.
+   */
+  op("call", {
+    to: Schema.Array(CommsAddress).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+    mode: Schema.optionalKey(Schema.Literals(["knock", "dropin"])),
+    from: Schema.optionalKey(Vessel),
+  }),
+  /** Answers the call ringing at `at` (else the turn's vessel). */
+  op("answer", { at: Schema.optionalKey(Vessel) }),
+  /** Leaves the call at `at` (else the turn's vessel); `call` ends that whole call, for its host or the owner. */
+  op("hangup", {
+    at: Schema.optionalKey(Vessel),
+    call: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  }),
+  /** The calls ringing or live now that the caller is on or started; the owner sees every one. */
+  op("calls", {}),
   /** The comms log: a member's own; the owner sees everyone's metadata, never content (Decision 5). */
   op("log", {
     limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))),
@@ -225,6 +248,7 @@ export const CommsCallResult = Schema.Struct({
   receipts: Schema.optionalKey(Schema.Array(CommsReceipt)),
   consents: Schema.optionalKey(Schema.Array(CommsConsent)),
   call: Schema.optionalKey(CommsCall),
+  calls: Schema.optionalKey(Schema.Array(CommsCall)),
   settings: Schema.optionalKey(CommsSettings),
   emergency: Schema.optionalKey(Schema.NullOr(CommsEmergency)),
   emergencyKinds: Schema.optionalKey(Schema.Array(CommsEmergencyKind)),

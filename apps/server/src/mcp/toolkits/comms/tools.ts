@@ -119,6 +119,35 @@ const FalseAlarmTool = Tool.make("comms_false_alarm", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, false);
 
+const CallTool = Tool.make("comms_call", {
+  ...shared,
+  description: COMMS_TOOL_TEXT.comms_call,
+  parameters: Schema.Struct({
+    to: Schema.Array(CommsAddress).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+    mode: Schema.optionalKey(Schema.Literals(["knock", "dropin"])),
+  }),
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false);
+const AnswerTool = Tool.make("comms_answer", {
+  ...shared,
+  description: COMMS_TOOL_TEXT.comms_answer,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false);
+const HangupTool = Tool.make("comms_hangup", {
+  ...shared,
+  description: COMMS_TOOL_TEXT.comms_hangup,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false);
+
 export const CommsTools = [
   SendTool,
   InboxTool,
@@ -128,4 +157,7 @@ export const CommsTools = [
   EmergencyTool,
   EmergencyOkTool,
   FalseAlarmTool,
+  CallTool,
+  AnswerTool,
+  HangupTool,
 ] as const;

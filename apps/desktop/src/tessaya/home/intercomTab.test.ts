@@ -70,4 +70,59 @@ describe("createIntercomTab", () => {
     });
     expect(ops).toContain("emergencyCancel");
   });
+
+  it("shows a live call with its way out, and ends it as the server's hangup", async () => {
+    const asked: Array<[string, Record<string, unknown> | undefined]> = [];
+    const live = {
+      id: "call-1",
+      mode: "knock" as const,
+      host: "owner",
+      hostLabel: "Omid",
+      to: ["room:kitchen"],
+      legs: [
+        {
+          vessel: "t1",
+          name: "Office",
+          person: "owner",
+          state: "live" as const,
+          muted: false,
+          joinedAt: null,
+          leftAt: null,
+        },
+        {
+          vessel: "t2",
+          name: "Kitchen",
+          person: null,
+          state: "live" as const,
+          muted: false,
+          joinedAt: null,
+          leftAt: null,
+        },
+      ],
+      startedAt: "2026-12-07T06:00:00.000Z",
+      endedAt: null,
+      endReason: null,
+    };
+    const tab = createIntercomTab({
+      call: async (op, args) => {
+        asked.push([op, args]);
+        return {
+          status: "done",
+          line: "",
+          settings: { enabled: true, quietHours: null, dndUntil: null },
+          ...(op === "calls" ? { calls: [live] } : {}),
+        };
+      },
+      members: async () => [
+        { id: "owner", name: "Omid", role: "owner", state: "active", you: true } as never,
+      ],
+      refresh: () => undefined,
+    });
+    await tab.load();
+    const row = tab.controls().find((c) => c.id === "ic.call:call-1");
+    expect(row?.label).toBe("📞 Office · Kitchen");
+    tab.act("ic.call:call-1", undefined);
+    await tab.settled();
+    expect(asked).toContainEqual(["hangup", { call: "call-1" }]);
+  });
 });
