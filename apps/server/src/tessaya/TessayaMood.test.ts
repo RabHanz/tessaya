@@ -419,6 +419,8 @@ it.effect(
       assert.include(yield* mood.atDevice("tessel-1", "companion"), {
         label: "hurt",
         faceFor: OWNER_MEMBER_ID,
+        // shown for him with nobody placed there: never proof he is there
+        faceAssumed: true,
       });
       const guest: TurnEnvelope = {
         vessel: { kind: "device", id: "tessel-1" },

@@ -1851,11 +1851,16 @@ const make = Effect.gen(function* () {
     if (!m.strong && now - last.at < 4_000) return;
     const quiet = yield* quietNow(now);
     if (quiet && m.how !== "dropped") return;
-    // the persona this body wears, toward whoever its face is for here (one person, else no one in particular)
+    // the persona this body wears, toward the one person placed here (an owner's face shown by default is no one)
     const persona = (cast._tag === "Some" ? yield* cast.value.wearing(id) : null) ?? undefined;
     const face = mood._tag === "Some" ? yield* mood.value.atDevice(id, persona, undefined) : null;
     const member =
-      face === null || face.faceFor === "room" || face.faceFor === "general" ? null : face.faceFor;
+      face === null ||
+      face.faceAssumed === true ||
+      face.faceFor === "room" ||
+      face.faceFor === "general"
+        ? null
+        : face.faceFor;
     if (mood._tag === "Some")
       yield* mood.value.note(persona, { kind: "handled", how: m.how }, member);
     // her whole body handled is felt like any touch: provenance, and a felt memory for the soul wearing it
