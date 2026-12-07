@@ -39,7 +39,7 @@ const TALKS: ReadonlyArray<Talk> = [
   },
 ];
 
-export const gradeLine = (
+const gradeLine = (
   t: Talk,
   out: { summary: string; mine?: string; importance?: number } | null,
 ): { readonly pass: boolean; readonly why: string } => {
