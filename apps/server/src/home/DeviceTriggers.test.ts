@@ -82,8 +82,11 @@ const setup = (
     run: ({ prompt, outputSchema, images }) => {
       const said = judge(prompt, images ?? []);
       // a judge may answer later (an Effect), as the real model does
-      return Effect.map(Effect.isEffect(said) ? said : Effect.succeed(said), (v) =>
-        Schema.decodeUnknownSync(outputSchema as never)(v),
+      const later = Effect.isEffect(said)
+        ? (said as Effect.Effect<unknown>)
+        : Effect.succeed<unknown>(said);
+      return later.pipe(
+        Effect.map((v) => Schema.decodeUnknownSync(outputSchema as never)(v)),
       ) as never;
     },
   });
