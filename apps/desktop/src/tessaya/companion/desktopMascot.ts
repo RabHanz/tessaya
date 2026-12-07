@@ -1623,7 +1623,13 @@ export const createDesktopMascot = (input: {
         // her words, else her sound only while neither of them is speaking; muted, her face alone answers
         const quiet = phase === "idle" || phase === "done" || phase === "ended";
         const voiced =
-          options.muted === true ? "" : answer.text !== "" ? answer.text : quiet ? answer.sound : "";
+          options.muted === true
+            ? ""
+            : answer.text !== ""
+              ? answer.text
+              : quiet
+                ? answer.sound
+                : "";
         if (voiced !== "") input.speak?.(voiced);
         input.onNote?.("mascot_touch", {
           ms: Date.now() - at,

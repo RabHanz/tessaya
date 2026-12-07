@@ -303,7 +303,8 @@ export function TalkView(props: {
       post({ type: "cue", cue: { kind: "gesture", gesture: r.gesture } });
     // her words, else her own sound (a giggle, a hum), aloud only while neither of them is speaking and the ringer is on
     const line = typeof r?.text === "string" && r.text !== "" ? r.text : r?.sound;
-    if (typeof line === "string" && line !== "" && herPhaseNow() === "idle") void speak(line, false);
+    if (typeof line === "string" && line !== "" && herPhaseNow() === "idle")
+      void speak(line, false);
   };
   // a cost line not yet taken: one sent while the link was down is sent again with the next beat
   const costOwed = useRef<string | null>(null);
