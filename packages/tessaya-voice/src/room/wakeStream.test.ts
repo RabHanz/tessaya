@@ -279,6 +279,32 @@ describe("waking her by name with no session open", () => {
     });
   });
 
+  it("keeps a Tessel's longest segment whole, preroll included, for its capture", async () => {
+    const saved: Array<{ samples: number; sent?: number }> = [];
+    const stream = createWakeStream({
+      words: [{ word: "Tessaya", threshold: 0.99 }],
+      scorer: async (): Promise<WakeScorer> => ({
+        chunkSamples: 1280,
+        reset: () => undefined,
+        score: async () => [0],
+      }),
+      confirm: async () => [""],
+      onWake: () => undefined,
+      log: () => undefined,
+      capture: {
+        segment: (_id, _seg, pcm, _stage2, _kws, sent) =>
+          void saved.push({ samples: pcm.length, ...(sent === undefined ? {} : { sent }) }),
+        kws: () => undefined,
+        session: () => undefined,
+      },
+    });
+    // 25 frames of preroll and 100 after the onset: 7.5 s.
+    for (let i = 0; i < 125; i += 1) stream.frame("r1", frame(1));
+    stream.end("r1", 4, 125);
+    await stream.drained("r1");
+    expect(saved).toEqual([{ samples: 125 * 960, sent: 125 }]);
+  });
+
   it("never decides a rebooted Tessel's kws pass on an older segment with the same number (18 Nov 03:48)", async () => {
     let clock = 0;
     const t = rig("Hey Tessaya.", () => clock, [{ word: "Tessaya", threshold: 0.9 }]);
