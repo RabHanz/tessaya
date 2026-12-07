@@ -103,6 +103,14 @@ describe("the morning brief", () => {
       "Good morning. Past the daily guide for background turns: Freya 41, the team 130. Nothing was stopped.",
     );
   });
+
+  it("opens in her own words, and the facts after them stay plain", () => {
+    const own = { opener: "Morning, you.", quiet: "All quiet, nothing waiting." };
+    expect(morningBrief({ jobs: [], findings: [], now: NOW, ...own })).toBe(own.quiet);
+    expect(morningBrief({ jobs: [], findings: [], now: NOW, extra: ["Tax is due."], ...own })).toBe(
+      "Morning, you. Tax is due.",
+    );
+  });
 });
 
 describe("being silenced", () => {

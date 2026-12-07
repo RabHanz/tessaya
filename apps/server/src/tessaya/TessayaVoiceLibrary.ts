@@ -1155,7 +1155,14 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
     );
   switch (input.op) {
     case "express": {
-      const a = decode(Schema.Struct({ event: Text(16), persona: Schema.optionalKey(Text(60)) }));
+      const a = decode(
+        Schema.Struct({
+          event: Text(16),
+          persona: Schema.optionalKey(Text(60)),
+          // the moment's slot values ({days}), filled into her wording exactly, never by a model
+          facts: Schema.optionalKey(Schema.Record(Text(16), Text(24))),
+        }),
+      );
       if (Option.isNone(a) || !isLineEvent(a.value.event)) return bad;
       // what he did to her desktop body is felt by the one system: provenance and every vessel's next turns
       const felt = DESK_FELT[a.value.event];
@@ -1164,7 +1171,10 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
       const lines = yield* Effect.serviceOption(TessayaExpression);
       const said = Option.isNone(lines)
         ? null
-        : yield* lines.value.express(a.value.event, { persona: a.value.persona });
+        : yield* lines.value.express(a.value.event, {
+            persona: a.value.persona,
+            facts: a.value.facts,
+          });
       return { ok: true, value: said };
     }
     case "touch": {

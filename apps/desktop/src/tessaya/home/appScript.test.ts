@@ -2,6 +2,7 @@
 import * as NodeVM from "node:vm";
 
 import { describe, expect, it } from "vite-plus/test";
+import { isLineEvent } from "@t3tools/tessaya-shared/expression";
 
 import { APP_SCRIPT } from "./appScript.ts";
 
@@ -59,7 +60,11 @@ describe("the greeting", () => {
     `${/const STR = .*\nconst L = .*\n/.exec(APP_SCRIPT)![0]}${/const NIGHT_MS[\s\S]*?\n(?=let greet = null)/.exec(APP_SCRIPT)![0]}; ({ greetContext, greetLine })`,
   ) as {
     greetContext: (now: Date, saved: Saved, waiting: number) => { ctx: Ctx; nights: string[] };
-    greetLine: (c: Ctx, recent: string[], rand: () => number) => { key: string; text: string };
+    greetLine: (
+      c: Ctx,
+      recent: string[],
+      rand: () => number,
+    ) => { key: string; text: string; ask: { event: string; facts: Record<string, string> } };
   };
   const first = () => 0;
   const at = (iso: string) => new Date(iso);
@@ -92,6 +97,37 @@ describe("the greeting", () => {
     expect(line("2026-11-07T09:00:00").key).toMatch(/^greet\.weekend\./);
     const earlierToday = { last: "2026-11-09T08:00:00", recent: [], nights: [] };
     expect(line("2026-11-09T09:00:00", earlierToday).key).toMatch(/^greet\.morning\./);
+  });
+
+  it("asks the one brain to word the same moment, with its facts as slots", () => {
+    const seen = { last: "2026-11-05T07:00:00", recent: [], nights: [] };
+    const ask = (iso: string, saved: Saved = seen, waiting = 0) =>
+      page.greetLine(page.greetContext(at(iso), saved, waiting).ctx, [], first).ask;
+    expect(ask("2026-11-05T09:00:00")).toEqual({ event: "home.open", facts: {} });
+    expect(ask("2026-11-05T02:00:00")).toEqual({ event: "home.open", facts: {} });
+    expect(ask("2026-11-05T09:00:00", seen, 2)).toEqual({ event: "home.waiting", facts: {} });
+    expect(ask("2026-11-09T09:00:00", fresh)).toEqual({ event: "home.monday", facts: {} });
+    expect(ask("2026-11-07T09:00:00", fresh)).toEqual({ event: "home.weekend", facts: {} });
+    const away = { last: "2026-11-01T18:00:00", recent: [], nights: [] };
+    expect(ask("2026-11-05T09:00:00", away)).toEqual({ event: "home.away", facts: { days: "3" } });
+    const nights = ["Mon Nov 02 2026", "Tue Nov 03 2026"];
+    expect(ask("2026-11-05T00:30:00", { last: "2026-11-04T01:00:00", recent: [], nights })).toEqual(
+      {
+        event: "home.late",
+        facts: { nights: "3" },
+      },
+    );
+    // Every event it asks for is one of her moments.
+    for (const e of [
+      "home.open",
+      "home.waiting",
+      "home.away",
+      "home.late",
+      "home.monday",
+      "home.friday",
+      "home.weekend",
+    ])
+      expect(isLineEvent(e)).toBe(true);
   });
 
   it("counts late nights in a row and only remarks from the third", () => {

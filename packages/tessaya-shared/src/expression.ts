@@ -439,6 +439,53 @@ export const LINE_EVENTS = {
     "On his desktop he has worked quietly a while; she says a small remark to herself, needing no answer. She knows nothing of his work, devices or room right now, so no claim about any of them, and never calls him he.",
     { priority: "ambient", maxWords: 8, mood: "curious", gesture: "lookAway" },
   ),
+  // The daily brief's own words around its facts, which stay plain sentences after them.
+  "brief.open": spec(
+    "Good morning.",
+    "The opening words of his daily brief, said before the plain list of what happened since the last one; a short greeting only, no news and no question.",
+    { maxWords: 5, mood: "happy", gesture: "none" },
+  ),
+  "brief.quiet": spec(
+    "Good morning. Nothing happened overnight and nothing is waiting.",
+    "His daily brief on a quiet day: nothing happened since the last brief and nothing waits for him; she says so, briefly.",
+    { maxWords: 14, mood: "steady", gesture: "none", required: ["nothing"] },
+  ),
+  // The heading of his desktop Home window, read not heard. Empty plain lines: the window keeps its own offline pool.
+  "home.open": spec(
+    "",
+    "He opened his Home window on the desktop; her heading greets him for this time of day, a short remark to him, no question that needs an answer, no help offered.",
+    { maxWords: 7, mood: "happy", gesture: "none" },
+  ),
+  "home.waiting": spec(
+    "",
+    "He opened his Home window and things are waiting for his answer; a banner below says how many, so her heading only hints someone wants him, never a count.",
+    { maxWords: 7, mood: "curious", gesture: "none" },
+  ),
+  "home.away": spec(
+    "",
+    "He opened his Home window after {days} days without opening it; her heading welcomes him back.",
+    { slots: ["days"], maxWords: 7, mood: "happy", gesture: "none" },
+  ),
+  "home.late": spec(
+    "",
+    "He opened his Home window late at night again, {nights} nights running; her heading notices, gently.",
+    { slots: ["nights"], maxWords: 8, mood: "concerned", gesture: "none" },
+  ),
+  "home.monday": spec(
+    "",
+    "He opened his Home window for the first time this Monday; her heading greets the start of his week.",
+    { maxWords: 7, mood: "happy", gesture: "none" },
+  ),
+  "home.friday": spec(
+    "",
+    "He opened his Home window for the first time this Friday; her heading greets the end of his week.",
+    { maxWords: 7, mood: "happy", gesture: "none" },
+  ),
+  "home.weekend": spec(
+    "",
+    "He opened his Home window for the first time today, on a weekend; her heading notices he is working anyway.",
+    { maxWords: 7, mood: "curious", gesture: "none" },
+  ),
 } as const satisfies Record<string, LineSpec>;
 
 export type LineEvent = keyof typeof LINE_EVENTS;

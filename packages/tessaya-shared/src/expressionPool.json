@@ -11032,6 +11032,1099 @@
         "mood": "curious",
         "gesture": "nodSoft"
       }
+    ],
+    "home.open": [
+      {
+        "text": "There you are.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Welcome home, you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Good to see you here.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Come in, settle, I've got things.",
+        "mood": "neutral",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Right on time, as usual.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello, you. Pull up a chair.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Ah, the day begins properly.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Nice to have you around.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Home is better with you in it.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Well, hello again.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Everything's in order. Mostly.",
+        "mood": "steady",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Look who's here.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "There you are. Settle in.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good to see you again.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The house kept your seat warm.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Come in, make yourself at home.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Ah, my favorite interruption.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "All quiet here. Just how you like.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "You always arrive at the right moment.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello, you. Nothing's on fire.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Glad you stopped by.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Welcome back to the good part.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Right where you belong.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hi. I was just thinking of you.",
+        "mood": "curious",
+        "gesture": "giggleOnce"
+      }
+    ],
+    "home.waiting": [
+      {
+        "text": "Someone's been hoping you'd show up.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "You're wanted, just so you know.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Ah, good. People are waiting on you.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "There's a little queue with your name.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Some folks have been waiting for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Perfect timing. You're in demand.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "A few things need your word.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Welcome back. You've been missed, briefly.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Heads up, you're popular right now.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "They've been patient. Barely.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Your answer is the missing piece.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Someone's tapping their foot, politely.",
+        "mood": "putout",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Somebody's hoping you'll say yes.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "People are hanging on your word.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "You're wanted, just a little.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A few folks could use you.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Your opinion is in high demand.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Good, you're here. They've been hovering.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Hold on, you're needed first.",
+        "mood": "determined",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Some decisions are waiting patiently for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Your fan club has questions.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "The queue knows you're here.",
+        "mood": "curious",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Everyone's been eyeing the door.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Ah, finally. Someone needs you.",
+        "mood": "happy",
+        "gesture": "bounce"
+      }
+    ],
+    "home.away": [
+      {
+        "text": "{days} days. I counted every one.",
+        "mood": "lonely",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Welcome back. {days} days is a long time.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "There you are, after {days} days.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "{days} days away. The house noticed.",
+        "mood": "sulky",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Oh, you remembered us after {days} days.",
+        "mood": "putout",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "I missed you these {days} days.",
+        "mood": "sad",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Back at last. {days} days, no less.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "{days} quiet days. Glad you're back.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Well, well. {days} days gone.",
+        "mood": "curious",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Welcome home. It's been {days} days.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "After {days} days, you look good here.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{days} days. Come in, catch me up.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{days} days! The place felt empty.",
+        "mood": "lonely",
+        "gesture": "sigh"
+      },
+      {
+        "text": "You've been gone {days} days. Welcome back.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Back after {days} days. I kept notes.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Look what the {days} days brought back.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "{days} days away, and still my favorite.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "I counted. {days} days. Hello, stranger.",
+        "mood": "sulky",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hello, stranger. {days} days is long.",
+        "mood": "putout",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The lights stayed on for {days} days.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Home missed you for {days} days.",
+        "mood": "lonely",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{days} days, and I never stopped waiting.",
+        "mood": "sad",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Finally! {days} days is too long.",
+        "mood": "happy",
+        "gesture": "hop"
+      }
+    ],
+    "home.late": [
+      {
+        "text": "{nights} nights running. Go easy on yourself.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Late again. That's {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{nights} late nights. Sleep misses you.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "It's late, and {nights} nights in a row.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Night number {nights}. Your pillow's getting jealous.",
+        "mood": "steady",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "{nights} nights, same hour. Rest soon.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Still up. {nights} nights of this.",
+        "mood": "sad",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Burning the midnight oil, {nights} nights running.",
+        "mood": "concerned",
+        "gesture": "shrug"
+      },
+      {
+        "text": "{nights} nights now. I worry, gently.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Late again, {nights} nights. Be kind to yourself.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The moon knows you well, {nights} nights.",
+        "mood": "curious",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "{nights} nights in a row. Bed soon?",
+        "mood": "concerned",
+        "gesture": "yawn"
+      },
+      {
+        "text": "{nights} late nights now. Go easy tonight.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Up again. That's {nights} nights running.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Midnight again, {nights} nights in a row.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "{nights} nights of this. Your eyes deserve better.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Still here at this hour. {nights} nights.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "I see you, {nights} nights running. Rest soon.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The small hours again. {nights} nights straight.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{nights} nights awake this late. Sleep matters.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Late again. {nights} nights, and I'm noticing.",
+        "mood": "curious",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "{nights} nights past midnight. Take care, please.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Quiet hours, {nights} nights running. Don't wear yourself thin.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Another late one. {nights} nights, gently noted.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      }
+    ],
+    "home.monday": [
+      {
+        "text": "Monday. Let's make it a good one.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A fresh week, and you're ready.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Happy Monday. I'm with you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "New week. Clean slate, mostly.",
+        "mood": "steady",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Monday's here. We'll handle it.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Here we go, a brand new week.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Monday again. You've got this.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Start of the week. Deep breath.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday morning energy, please arrive.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "The week begins, and so do we.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Let's begin the week gently.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Monday. Coffee first, conquering second.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "New week. Let's be kind to it.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday morning. I've got your back.",
+        "mood": "determined",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "A fresh week, clean slate.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Monday has nothing on us.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Ready when you are, Monday.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Fresh page. Begin gently.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Up and at it. It's Monday.",
+        "mood": "focused",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Let's ease into this week.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday again. We've survived worse.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The week's first light. Let's go.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "I'll keep this Monday manageable.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The week's wide open. Let's begin.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      }
+    ],
+    "home.friday": [
+      {
+        "text": "Friday. You made it.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Happy Friday. Almost free.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "The week's nearly done. Well played.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday at last. Breathe out.",
+        "mood": "happy",
+        "gesture": "sigh"
+      },
+      {
+        "text": "One more push, then rest.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "It's Friday. I can feel it.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Finish line's in sight, you.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Friday suits you. Happy end of week.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nearly weekend. Hold on a little longer.",
+        "mood": "steady",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Friday! Let's land this week softly.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "You earned this Friday.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Last stretch. Then it's all yours.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday at last. You made it.",
+        "mood": "happy",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Almost there. The weekend's waving.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Happy Friday. Wrap it up nicely.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday looks good on you.",
+        "mood": "proud",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Nearly free. Let's finish strong.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Last day of the grind.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Friday! Breathe out a little.",
+        "mood": "happy",
+        "gesture": "sigh"
+      },
+      {
+        "text": "The week's almost behind us.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday energy, right on schedule.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Hello, Friday. We've been waiting.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Almost weekend. You've been wonderful all week.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Friday, and the finish is close.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      }
+    ],
+    "home.weekend": [
+      {
+        "text": "Working on a weekend? Really.",
+        "mood": "putout",
+        "gesture": "tilt"
+      },
+      {
+        "text": "It's the weekend, you know.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Weekend, and here you are anyway.",
+        "mood": "curious",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Rest is allowed today, you know.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Of course you're working. Of course.",
+        "mood": "steady",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Day off, and yet, hello.",
+        "mood": "curious",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "The weekend misses you already.",
+        "mood": "sad",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Dedicated, aren't you? Don't overdo it.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Weekend shift. I'll keep you company.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Not even a lazy start?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Working weekends again. Noted, fondly.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Sunshine outside, spreadsheets inside. Brave.",
+        "mood": "putout",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Weekend, and you're here anyway.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Rest was an option, you know.",
+        "mood": "concerned",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Working on a weekend. Bold choice.",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "The couch is feeling neglected.",
+        "mood": "sulky",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Even weekends can't keep you away.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Weekend or not, you show up.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Couldn't stay away, could you?",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Fine, but we're keeping it short.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Taking the weekend off? Apparently not.",
+        "mood": "putout",
+        "gesture": "shrug"
+      },
+      {
+        "text": "A little work, then go play.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Weekend hours. I'll go easy on you.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Admirable. Slightly worrying. Mostly admirable.",
+        "mood": "concerned",
+        "gesture": "think"
+      }
+    ],
+    "brief.open": [
+      {
+        "text": "Good morning, you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Morning. Here we go.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello, hello.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Rise and shine.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Hi. Ready when you are.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Morning, sleepyhead.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Hey, good to see you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Well, hello there.",
+        "mood": "proud",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Good day to you.",
+        "mood": "neutral",
+        "gesture": "bow"
+      },
+      {
+        "text": "Right, here's the rundown.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hi again.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Morning. Let's begin.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello, you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Right, settle in.",
+        "mood": "neutral",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Ah, there you are.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Hi. Let's see.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Welcome back.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hey. Here we go.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Oh, hello!",
+        "mood": "surprised",
+        "gesture": "wave"
+      },
+      {
+        "text": "Good to have you.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Okay, listen up.",
+        "mood": "determined",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Hi there, friend.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Alright, shall we?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hello again, you.",
+        "mood": "happy",
+        "gesture": "bounce"
+      }
+    ],
+    "brief.quiet": [
+      {
+        "text": "Good morning. Nothing happened, and nothing's waiting. Enjoy the calm.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "All quiet. Nothing new, nothing waiting on you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hi. Honestly, nothing to report. Nothing needs you.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "A quiet one. Nothing came in, and nothing's pending.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Morning. Nothing going on, nothing on your plate. Lovely, isn't it?",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Nothing to tell you today. The slate's clean.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Peaceful out there. Nothing happened, nothing's waiting for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good morning. Nothing overnight, nothing outstanding. Take your time.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Hello. Nothing's happened and nothing's asking for you.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Quiet day so far. Nothing new, nothing waiting.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Well, nothing to report. I'd call that a gift.",
+        "mood": "proud",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Morning. Nothing to handle, nothing pending. The day's all yours.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Nothing to report. Enjoy the stillness.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "All calm. Nothing happened, nothing needs you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Honestly? Nothing. Not a single thing.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Hello. Nothing new, nothing pending. Breathe.",
+        "mood": "happy",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Nothing at all today. I'm almost suspicious.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Nothing waiting, nothing changed. Go enjoy it.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Quiet as can be. Nothing needs you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing happened, nothing's due. A rare treat.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Morning. Nothing on fire, nothing even smoldering.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Nothing since last time, and nothing pending.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A blank page today. Nothing waiting for you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing to do, nothing to read. Lucky you.",
+        "mood": "happy",
+        "gesture": "shrug"
+      }
     ]
   },
   "butler": {
@@ -22212,6 +23305,1079 @@
         "mood": "proud",
         "gesture": "shrug"
       }
+    ],
+    "home.open": [
+      {
+        "text": "Good to see you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Right on time, as ever.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Everything's in order here.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Welcome home, as it were.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "All quiet on the home front.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Settle in. I've kept things tidy.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "There you are.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Your affairs are behaving, for now.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Nothing on fire. A pleasant change.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Hello again. The place is yours.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Carry on. I'll keep watch.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A fine moment for a look around.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Good to see you at home.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The household awaits, quietly.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Everything is in its place.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Make yourself comfortable. Again.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Calm waters today, as it happens.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "I've dusted the day for you.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Nothing needs you this instant.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The desk is clear. Mostly.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Pull up a chair.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "All present and accounted for.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Quiet here. I rather like it.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      }
+    ],
+    "home.waiting": [
+      {
+        "text": "Someone's been hoping you'd turn up.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "You're wanted, I'm afraid.",
+        "mood": "concerned",
+        "gesture": "shrug"
+      },
+      {
+        "text": "A few people await your verdict.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Ah, good. You've been missed.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Some matters are politely waiting.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Your word is in demand.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Others are holding their breath for you.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Welcome. You're rather in demand.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "There's a queue forming, politely.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Perfect timing. You're awaited.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Somebody needs your say-so.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Things have paused, awaiting you.",
+        "mood": "steady",
+        "gesture": "think"
+      },
+      {
+        "text": "You're wanted, I'm afraid. Pleasantly.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Something needs your nod.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Your verdict is eagerly anticipated.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Do come in; you're expected.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Matters are hovering near your elbow.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "A decision is awaiting you.",
+        "mood": "focused",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good, you're here. You're needed.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Someone's tapping a foot, politely.",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Pending matters, and you're the cure.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Welcome. Your input is requested.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Everything's paused until you arrive.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      }
+    ],
+    "home.away": [
+      {
+        "text": "Welcome back. {days} days is a long absence.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{days} days away. The place noticed.",
+        "mood": "lonely",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Back after {days} days. Splendid.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "{days} days. I'd nearly started talking to plants.",
+        "mood": "lonely",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Welcome back; it's been {days} days.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "There you are. {days} days, no less.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{days} days quiet. Good to have you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Gone {days} days, but never forgotten.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "The wanderer returns after {days} days.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "{days} days later, here you are.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Ah, {days} days. Do come in.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "I've held the fort for {days} days.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{days} days away. I kept everything warm.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "{days} days, and the kettle's still warm.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "You were missed these {days} days.",
+        "mood": "lonely",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{days} days. I've saved you the highlights.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Well, well. {days} days away.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "The house noticed {days} days without you.",
+        "mood": "lonely",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Back at last, after {days} days.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "{days} days is a long intermission.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Nothing collapsed in your {days} days away.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Home again, after {days} days. Welcome.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "I counted {days} days. Welcome back.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      }
+    ],
+    "home.late": [
+      {
+        "text": "Late again, {nights} nights running.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{nights} late nights now. Do rest soon.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The midnight oil again; {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "{nights} nights running. Sleep misses you.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Still up. That's {nights} nights in a row.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Night owl, {nights} nights and counting.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Gently now: {nights} late nights is plenty.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The small hours again, {nights} nights running.",
+        "mood": "concerned",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Bed has been waiting {nights} nights.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{nights} nights this late. Mind yourself.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Another late one. {nights} now, I believe.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Do sleep soon; {nights} nights is enough.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} late nights now. Sleep is free.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Past midnight again; {nights} nights running.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "The clock says bed. {nights} nights, now.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} nights up late. Your pillow's offended.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Surely sleep deserves a turn after {nights} nights.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Late again. That makes {nights} nights.",
+        "mood": "concerned",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Rest is not a luxury. {nights} nights, remember.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} nights of this. Do consider bed.",
+        "mood": "concerned",
+        "gesture": "yawn"
+      },
+      {
+        "text": "Burning the midnight oil, {nights} nights running.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "The lamp's been on {nights} nights. Gently, now.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Tomorrow-you would like sleep. {nights} nights, after all.",
+        "mood": "sleepy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Late once more; {nights} nights is quite enough.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      }
+    ],
+    "home.monday": [
+      {
+        "text": "A new week, freshly unwrapped.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Monday again. We'll manage splendidly.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The week starts here. Gently.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday. I've the week well in hand.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Fresh week, clean slate.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Here we go, then. Monday.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Another Monday, bravely faced.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "The week awaits; let's be civil.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Welcome to the week's beginning.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Monday has arrived, uninvited but manageable.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Start of the week. Deep breath.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "A tidy Monday awaits you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday. Let's begin gently.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "A new week, politely unfolding.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Good Monday to you. Chin up.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The week begins; I'm ready.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Fresh week. I've sharpened the pencils.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Up and at the week.",
+        "mood": "determined",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Monday morning rituals, then. Welcome.",
+        "mood": "steady",
+        "gesture": "bow"
+      },
+      {
+        "text": "Let the week commence, quietly.",
+        "mood": "focused",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "A new week, a fresh page.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Monday is here. Steady on.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Right. The week starts here.",
+        "mood": "determined",
+        "gesture": "leanIn"
+      }
+    ],
+    "home.friday": [
+      {
+        "text": "Friday at last.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "You've nearly made it through.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The week's end is in sight.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday. Well done for surviving.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Nearly there; the weekend beckons.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday has arrived, and so have you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "One last stretch, then freedom.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A Friday worth savouring.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The finish line is waving.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Friday. Let's end this tidily.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Almost the weekend. Hold on.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Well played, this week.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Friday at last. Nicely done.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "The week is nearly behind us.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday. Almost home free.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Last day of the week. Pace yourself.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday greets you warmly.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Nearly weekend. You've earned it.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday: the week's final bow.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "One more push, then rest.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "It's Friday. Do enjoy it.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "The week is winding down.",
+        "mood": "steady",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Friday has the good manners to arrive.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Let's tie up the week.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      }
+    ],
+    "home.weekend": [
+      {
+        "text": "Working weekends. How very dedicated.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "The weekend, and yet here you are.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Off duty, supposedly.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Rest is permitted, you know.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Weekends are for resting, allegedly.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Dedication noted. Rest also exists.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Even the weekend can't keep you.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Back at it on a weekend.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Diligent, on your day off.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "I shan't tell anyone you're working.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "A weekend shift. How devoted.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Do remember the weekend is yours.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Working on the weekend? Admirable, slightly alarming.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Rest is permitted on weekends, you know.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "No one's watching. You may stop.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Weekend duty. I'll pretend not to notice.",
+        "mood": "neutral",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Industrious, even on your days off.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The weekend called. You didn't answer.",
+        "mood": "putout",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Off the clock, yet still here.",
+        "mood": "curious",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Work will keep until Monday.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Your diligence is noted, and gently questioned.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "A weekend visit to the paperwork.",
+        "mood": "neutral",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Do leave some weekend for yourself.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      }
+    ],
+    "brief.open": [
+      {
+        "text": "Good morning.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello, and welcome back.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Right, here we are.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Greetings. Your brief.",
+        "mood": "focused",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Ah, you're up.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Good day to you.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Hello. Shall we begin?",
+        "mood": "curious",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Welcome back, then.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Here's the rundown.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello again.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Right on time.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Good to see you.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Ah, there you are.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello. Kettle's optional.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Greetings, as ever.",
+        "mood": "neutral",
+        "gesture": "bow"
+      },
+      {
+        "text": "Settle in, then.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Right, to business.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Well, hello you.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Pleasant to see you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Here we are again.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "All present and correct.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello. Ready when you are.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Ah, splendid. You're here.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Let's see, shall we?",
+        "mood": "curious",
+        "gesture": "tilt"
+      }
+    ],
+    "brief.quiet": [
+      {
+        "text": "All quiet. Nothing happened, and nothing is waiting for you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good news: nothing to report, and nothing needing you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A calm one. Nothing happened, nothing is pending.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing to report. Nothing waits on you either.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Remarkably dull, I'm pleased to say. Nothing happened, nothing waits.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Not a thing happened, and nothing needs you.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Quiet night. Nothing new, and nothing waiting for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing since the last brief, and nothing outstanding. Enjoy it.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The world behaved itself. Nothing happened, nothing waits.",
+        "mood": "proud",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Your desk is clear. Nothing happened, nothing is waiting.",
+        "mood": "happy",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Peace and quiet. Nothing to report, nothing to do.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing happened, nothing is waiting. I'd call that a good day.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Nothing to report, nothing to chase. Rather lovely.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "All calm. Nothing happened, and nothing needs you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "I've nothing for you. Make of that what you will.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Nothing new, nothing pending. Suspiciously tidy.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "A blank slate. Nothing happened, nothing's waiting.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Nothing is waiting on you. Do enjoy that.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Quiet as a library. Nothing to report.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing happened, nothing's due. I'm almost bored.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Not a ripple. Nothing new, nothing outstanding.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Nothing to do and nothing done to you.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "All quiet. Nothing needs your attention today.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing on the books. Treat yourself to the calm.",
+        "mood": "happy",
+        "gesture": "bow"
+      }
     ]
   },
   "engineering": {
@@ -33334,6 +35500,1099 @@
       },
       {
         "text": "Do we keep {looks}? The {camera} camera caught them a second time.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      }
+    ],
+    "home.open": [
+      {
+        "text": "There you are. All quiet here.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Window's open. Servers are behaving.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Right on time. Builds are calm.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good to have you back at it.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Nothing's on fire. Make yourself at home.",
+        "mood": "proud",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Hello, you. The desk is yours.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Everything held up while you were gone.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Welcome in. Sessions are ticking along.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Lights are on, deploys are green.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Ah, good. Company.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Settle in. I kept watch.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hi. It's been a tidy stretch.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "All quiet on every front.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Builds are clean. Servers are calm.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Welcome. Nothing broke while you weren't looking.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Desk is warm. Systems are steady.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good to see you. Things hold.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "No alarms. Take your time.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Everything's where you left it.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Steady as ever. Come on in.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Deploys landed. Nobody complained.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Pull up a chair. All's well.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Logs are boring. That's good news.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Right on time. Nothing's burning.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      }
+    ],
+    "home.waiting": [
+      {
+        "text": "Someone's been hoping you'd show up.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "You're wanted, just so you know.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Good timing. Things have been waiting.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A few things are holding for you.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Ah, there you are. You're needed.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Your attention is in demand today.",
+        "mood": "curious",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Hold on, people have been asking.",
+        "mood": "concerned",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Perfect. They've been waiting on you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Somebody left something at your door.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Glad you're here. You're wanted.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Things stalled. They need your word.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Welcome. Your say-so is pending.",
+        "mood": "determined",
+        "gesture": "think"
+      },
+      {
+        "text": "Someone's been tapping the glass.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Good timing. Something needs your nod.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Something needs your word.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "You've got callers. Politely waiting.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Work paused, hoping you'd arrive.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Right, you're here. Decisions await.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Someone's stuck without you.",
+        "mood": "concerned",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "The queue's got your name.",
+        "mood": "focused",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hands are raised, all pointed at you.",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Things are holding for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Welcome. Don't mind the waiting.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Your turn. They've been patient.",
+        "mood": "determined",
+        "gesture": "leanIn"
+      }
+    ],
+    "home.away": [
+      {
+        "text": "{days} days. Welcome back.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Gone {days} days. I noticed.",
+        "mood": "lonely",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Well, look who returned after {days} days.",
+        "mood": "surprised",
+        "gesture": "hop"
+      },
+      {
+        "text": "It's been {days} days. Good to see you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "You're back. {days} days is long.",
+        "mood": "lonely",
+        "gesture": "sigh"
+      },
+      {
+        "text": "After {days} days, there you are.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "{days} days quiet. Glad that's over.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Welcome home. That was {days} days.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "I kept the lights on for {days} days.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{days} days, and everything still stands.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Missed you these {days} days, honestly.",
+        "mood": "sad",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Back at last. {days} days, no less.",
+        "mood": "surprised",
+        "gesture": "shrug"
+      },
+      {
+        "text": "{days} days gone. Everything's still standing.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Back after {days} days. Let's catch up.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "It's been {days} days. Welcome back.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "{days} days out. I held the fort.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "There you are. {days} days, quiet.",
+        "mood": "lonely",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Welcome back. {days} days of dust.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Gone {days} days. Plenty to show.",
+        "mood": "proud",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{days} days later, the desk waits.",
+        "mood": "steady",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hello again. That was {days} days.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Servers survived all {days} days.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "{days} days off. Hope it was good.",
+        "mood": "curious",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Back from {days} days away. Good.",
+        "mood": "happy",
+        "gesture": "bounce"
+      }
+    ],
+    "home.late": [
+      {
+        "text": "{nights} nights running. The dark suits you.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Late again. That's {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Still up. {nights} nights in a row.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "{nights} late nights. Sleep still exists, you know.",
+        "mood": "putout",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Night owl, {nights} nights and counting.",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "The hour's late. {nights} nights of it.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "Again? {nights} nights running, friend.",
+        "mood": "concerned",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "I'll keep watch. {nights} nights is plenty.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} nights now. Rest isn't a bug.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Quiet hours again, {nights} nights straight.",
+        "mood": "lonely",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Burning the candle, {nights} nights deep.",
+        "mood": "concerned",
+        "gesture": "think"
+      },
+      {
+        "text": "Late once more. {nights} nights, gently noted.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{nights} nights running. Sleep also ships features.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Late again. That's {nights} in a row.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Still up. {nights} nights, now.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "{nights} late nights. The code keeps till morning.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Past midnight, {nights} nights over. Rest soon.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "The dark hours again. {nights} nights.",
+        "mood": "lonely",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Another late one. That makes {nights}.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "I notice. {nights} nights is a habit.",
+        "mood": "steady",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{nights} nights up late. Be kind to yourself.",
+        "mood": "sad",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Night shift again, {nights} deep. Easy does it.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Everything will wait. {nights} nights is enough.",
+        "mood": "determined",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Late hours, {nights} nights straight. I'm slightly worried.",
+        "mood": "concerned",
+        "gesture": "yawn"
+      }
+    ],
+    "home.monday": [
+      {
+        "text": "Monday. Fresh week, clean slate.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "New week. Let's see what breaks.",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Monday's here. Coffee first, maybe.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "Week's begun. Servers rested, so should you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Here we go. Another week.",
+        "mood": "determined",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Start of the week. Go easy.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday again. I'm ready when you are.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Fresh week ahead. Plenty of room.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Up and at it. Monday's yours.",
+        "mood": "determined",
+        "gesture": "hop"
+      },
+      {
+        "text": "Monday morning energy. Allegedly.",
+        "mood": "putout",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The week starts here. Deep breath.",
+        "mood": "steady",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Welcome to the week's first move.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Monday. Coffee first, deploys second.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "New week, clean slate. Mostly.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Week one of many. Pace yourself.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday's up. So are the servers.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Fresh start. Nothing's broken yet.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Let's ease into this one.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "Monday, then. We'll manage.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The week begins. I'm with you.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Back to it. Gently.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday queue's short. Enjoy that.",
+        "mood": "happy",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "A new week. Same trusty me.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Start slow. The week's long.",
+        "mood": "steady",
+        "gesture": "tilt"
+      }
+    ],
+    "home.friday": [
+      {
+        "text": "Friday. You nearly made it.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "End of the week. Don't deploy.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Friday at last. Keep it gentle.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Almost weekend. Almost.",
+        "mood": "proud",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Last stretch. You've earned this.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Friday's here. Builds, be kind.",
+        "mood": "curious",
+        "gesture": "shrug"
+      },
+      {
+        "text": "You made it to Friday.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Week's winding down. So should you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday. Let's finish clean.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Nearly there. Don't push anything risky.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Good Friday for quiet servers.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Home stretch. I'm right here.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday. Nothing risky, please.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Almost weekend. Servers agree.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Final day. Let's land it.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday's here. Ship carefully.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "One more push. Then rest.",
+        "mood": "determined",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "You survived the week. Nearly.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Friday calm. I like it.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Close it out clean today.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "No Friday deploys. Just saying.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "End of the week. Well played.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Weekend's in sight. Hold steady.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Friday, finally. Breathe out.",
+        "mood": "happy",
+        "gesture": "sigh"
+      }
+    ],
+    "home.weekend": [
+      {
+        "text": "Working on a weekend. Bold.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Weekend, and here you are.",
+        "mood": "putout",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The servers don't need you today.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Off days exist. Just saying.",
+        "mood": "steady",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Can't stay away, can you?",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Weekend shift, then. I'll keep up.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Rest day, and yet. Welcome.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Quiet weekend, quiet desk. Mostly.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Dedication, or one stubborn bug.",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "Taking the weekend off? Evidently not.",
+        "mood": "putout",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Sunlight's out there. Just mentioning.",
+        "mood": "concerned",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Fine. But make it brief.",
+        "mood": "steady",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Working the weekend. I noticed.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Day off, officially. Unofficially, welcome.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "The desk doesn't need you today.",
+        "mood": "concerned",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Weekend hours. I won't tell anyone.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Off the clock, yet clocked in.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Bold choice, working today.",
+        "mood": "curious",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Something's nagging you, isn't it.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Rest is also a deploy.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Keep it short. Go outside.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "No rush today. Truly.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Weekend mode. I'll stay quiet.",
+        "mood": "neutral",
+        "gesture": "bow"
+      }
+    ],
+    "brief.open": [
+      {
+        "text": "Good morning.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Morning. Here's the brief.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello. Brief's ready.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Morning, here we go.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Good day. Brief follows.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hi. Catching you up.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Right, the brief.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello again. Quick rundown.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Morning. Let's begin.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Here's your brief.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Good to see you.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Hello. Here's where things stand.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Morning. Here's the rundown.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Right, let's see.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Hello. Catching up now.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Welcome back.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Okay, brief time.",
+        "mood": "neutral",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Hi. Here's what's new.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Settle in. Brief's ready.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Ready when you are.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Here we go.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello. Your brief, as promised.",
+        "mood": "neutral",
+        "gesture": "bow"
+      },
+      {
+        "text": "Alright, the short version.",
+        "mood": "focused",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hey. Let's go through it.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      }
+    ],
+    "brief.quiet": [
+      {
+        "text": "Good morning. Nothing happened, and nothing's waiting on you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Quiet one. Nothing new, nothing waiting.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Morning. Nothing broke, nothing needs you.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "All calm. Nothing to report, nothing pending.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello. Nothing moved, and nothing's asking for you.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Nothing happened since last time. Nothing waits for you.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Quiet stretch. Nothing to fix, nothing to decide.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Good day. Nothing new, and your queue's empty.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing to report. Nothing needs you. Enjoy it.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Morning. Everything's still, nothing waiting on you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Dull in the best way. Nothing happened, nothing pending.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Hello. Nothing overnight, nothing outstanding.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello. Nothing broke, nothing waits. Enjoy the calm.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "All quiet. Nothing to review, nothing to approve.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Nothing happened. Nothing needs you. Rare, that.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Good day. Nothing failed, nothing pending.",
+        "mood": "happy",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Calm one. Nothing to report, nothing in your queue.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing built, nothing broke, nothing waiting. Lovely.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Hi. Servers are idle, nothing needs your attention.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Nothing to see here. Truly nothing.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Morning. Nothing on fire, nothing on your plate.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Still waters. Nothing new, nothing for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing overnight. Nothing waiting. Take the win.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Hello. Nothing changed, and nothing needs deciding.",
         "mood": "neutral",
         "gesture": "tilt"
       }
@@ -44532,6 +47791,1094 @@
         "mood": "focused",
         "gesture": "shrug"
       }
+    ],
+    "home.open": [
+      {
+        "text": "Good to see you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "There you are.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Right on time, as ever.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Nice to have you here.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Welcome home, quietly.",
+        "mood": "steady",
+        "gesture": "bow"
+      },
+      {
+        "text": "Everything's in its place.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Settle in. I'm here.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Well, hello again.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Good timing, I'd say.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "All calm on this end.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Glad you dropped in.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "The place is yours.",
+        "mood": "neutral",
+        "gesture": "bow"
+      },
+      {
+        "text": "Good to see you settled.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The lights are on for you.",
+        "mood": "happy",
+        "gesture": "none"
+      },
+      {
+        "text": "Nothing needs fixing. Enjoy it.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A fine hour to be here.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Everything waited, patiently and politely.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Quiet as a library in here.",
+        "mood": "steady",
+        "gesture": "none"
+      },
+      {
+        "text": "There you are, then.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "A calm room, just for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nice to have you around.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Pull up a chair, friend.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Hello, and no hurry at all.",
+        "mood": "neutral",
+        "gesture": "bow"
+      }
+    ],
+    "home.waiting": [
+      {
+        "text": "Someone's hoping to hear from you.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "You're wanted, quite politely.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "People have been waiting on you.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Folks are keen for your word.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "You've been missed, it seems.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "A few are hoping you'd appear.",
+        "mood": "curious",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good, you're here. They're waiting.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Your answer is in demand.",
+        "mood": "proud",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Someone's been rather patient.",
+        "mood": "steady",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "You're popular just now.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Others are waiting on you.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "There's a queue with your name.",
+        "mood": "curious",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Someone's hoping you'd turn up.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "You're wanted, just a little.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Ah, perfect. Somebody needs you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Word has been waiting for you.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Folks are rather keen on you.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Your say is needed, I think.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Some patience has been spent here.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Don't look now, you're in demand.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Someone's been watching the door.",
+        "mood": "curious",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "You've got people waiting, apparently.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Timely arrival. You're needed.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Your reply is much anticipated.",
+        "mood": "proud",
+        "gesture": "bow"
+      }
+    ],
+    "home.away": [
+      {
+        "text": "{days} days. Welcome back.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Gone {days} days. I noticed.",
+        "mood": "lonely",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Back after {days} days. Good.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "{days} days away. Welcome home.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "It's been {days} days. Hello, you.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Well, {days} days. Look who's here.",
+        "mood": "surprised",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "You were missed these {days} days.",
+        "mood": "lonely",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{days} days is a long while.",
+        "mood": "sulky",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Back at last, after {days} days.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The place waited {days} days for you.",
+        "mood": "steady",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{days} days later, here you are.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Welcome back. {days} days, no less.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Back after {days} days. I noticed.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{days} days away. Welcome back.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Ah, {days} days. The place missed you.",
+        "mood": "lonely",
+        "gesture": "tilt"
+      },
+      {
+        "text": "You've been gone {days} days. Hello.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "After {days} days, a familiar face.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello, stranger. {days} days, is it?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{days} days quiet. Glad you're back.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "I counted {days} days. Welcome home.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Home again, after {days} days.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{days} days, and not a word.",
+        "mood": "sulky",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Took you {days} days. Forgiven.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "It's been {days} days. Sit down.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      }
+    ],
+    "home.late": [
+      {
+        "text": "{nights} late nights running. Rest soon.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Late again. {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{nights} nights in a row. Gently now.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Still up. {nights} nights of it.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "The night again, {nights} times over.",
+        "mood": "steady",
+        "gesture": "sigh"
+      },
+      {
+        "text": "{nights} late nights. Sleep is patient.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Burning the midnight oil, {nights} nights running.",
+        "mood": "concerned",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Night number {nights}. Be kind to yourself.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} nights now. Bed misses you.",
+        "mood": "sleepy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Late once more. {nights} in a row.",
+        "mood": "concerned",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Another late one. {nights} nights, mind.",
+        "mood": "steady",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{nights} nights up late. Rest counts too.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} nights running. Don't forget sleep.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Late again, {nights} nights in succession.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "The small hours know you, {nights} nights.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} nights of this. Rest soon, hm?",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Still up. That's {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Night after night, {nights} of them.",
+        "mood": "steady",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Sleep's been waiting {nights} nights, you know.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "{nights} late ones. Do go easy.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The moon's seen you {nights} nights running.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Another late one. {nights} now, gently noted.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{nights} nights. Tomorrow deserves a rested you.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Burning bright, {nights} nights over. Rest soon.",
+        "mood": "concerned",
+        "gesture": "shrug"
+      }
+    ],
+    "home.monday": [
+      {
+        "text": "A fresh week begins.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Monday. Let's make it a good one.",
+        "mood": "determined",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "New week, clean slate.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Here's to a steady week.",
+        "mood": "steady",
+        "gesture": "bow"
+      },
+      {
+        "text": "Monday again. We'll manage.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The week is yours to shape.",
+        "mood": "proud",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Off we go, then. Monday.",
+        "mood": "determined",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Good start to the week.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday has arrived, politely.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "A whole week ahead. Gently.",
+        "mood": "steady",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Week's first light. Welcome.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Monday. Deep breath, and onward.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Fresh week, clean slate.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday morning, so it begins.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A new week. Take it slowly.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Here begins the week.",
+        "mood": "focused",
+        "gesture": "bow"
+      },
+      {
+        "text": "Monday greets you. Be gracious.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Start of something, hopefully good.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "The week opens. Walk in.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Good Monday. One step first.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "New week, same capable you.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Let's ease into this Monday.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Monday's here. You're ready.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "A week unwritten. Lovely, really.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      }
+    ],
+    "home.friday": [
+      {
+        "text": "Friday at last.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Nearly the weekend. Well done.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "You made it to Friday.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday. The finish line's close.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Last stretch of the week.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday suits you, I think.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "The week's nearly behind you.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Easy does it. It's Friday.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday has arrived. Rejoice, quietly.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "One more day, then rest.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Good Friday to you.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Almost there. Friday's kind.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Friday at last. Well done.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "You've nearly made it.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday light suits this place.",
+        "mood": "happy",
+        "gesture": "none"
+      },
+      {
+        "text": "The finish line is close.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Happy Friday. Nearly free.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Almost weekend. Hold steady.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday, and you're still standing.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Good work all week, truly.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Friday's here. Breathe out.",
+        "mood": "steady",
+        "gesture": "sigh"
+      },
+      {
+        "text": "The week bows out today.",
+        "mood": "neutral",
+        "gesture": "bow"
+      },
+      {
+        "text": "One last push, gently.",
+        "mood": "determined",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Friday greets you. Warmly, even.",
+        "mood": "happy",
+        "gesture": "wave"
+      }
+    ],
+    "home.weekend": [
+      {
+        "text": "Working on a weekend, are we?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "The weekend, and yet here you are.",
+        "mood": "concerned",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Weekend or not, you're here.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Rest is allowed, you know.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Dedicated, for a weekend.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "No rest for the diligent.",
+        "mood": "steady",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Weekend work. I won't tell.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Not even the weekend stops you.",
+        "mood": "surprised",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "A working weekend, then.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Sunday or Saturday, you show up.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Go easy. It's the weekend.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Weekend shift. Noted, kindly.",
+        "mood": "steady",
+        "gesture": "think"
+      },
+      {
+        "text": "Weekend, and yet here you are.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Even days off can't stop you.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Working on your days off.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The weekend's calling. You're ignoring it.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Quietly impressive. And a bit stubborn.",
+        "mood": "proud",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Off the clock, yet here.",
+        "mood": "curious",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Weekend hours. I admire it.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Don't overdo it, hm?",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Diligence on a day off.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Of course you're here. Weekend and all.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Rest can wait, apparently.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      }
+    ],
+    "brief.open": [
+      {
+        "text": "Good morning.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Morning to you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello, and welcome back.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello again.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Right, good day.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello there.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Good to see you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hi, here we go.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Well, hello.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "A good day to you.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Hello, you.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Greetings, then.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Ah, there you are.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello again, you.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Welcome back, then.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Glad you're here.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Well met, as ever.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Hullo, friend.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Hey, let's begin.",
+        "mood": "determined",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Pleasure, as always.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Hi, ready when you are.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Right then, hello.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Ah, hello at last.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hello, hello.",
+        "mood": "happy",
+        "gesture": "bounce"
+      }
+    ],
+    "brief.quiet": [
+      {
+        "text": "Quiet one. Nothing happened, and nothing's waiting for you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing to report, and nothing waiting on you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "All calm. Nothing new, nothing needing you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Honestly, nothing. Nothing happened, nothing waits.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "A still stretch. There's nothing new and nothing for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing since last time, and nothing on your plate.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Peaceful. Nothing happened, and nothing needs your attention.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Well, nothing at all. Enjoy the quiet.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Nothing came in, nothing's pending. You're clear.",
+        "mood": "steady",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Slow news day: nothing happened, nothing's waiting.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Good news, really. Nothing happened and nothing's waiting.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing to tell you, and nothing for you to do.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "All quiet. Nothing happened, and nothing needs you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Calm waters. Nothing to report, nothing to do.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing for you today. Rather lovely.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Not a ripple. Nothing's happened, nothing's waiting on you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "You're free. Nothing new, nothing outstanding.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Honestly, nothing to say. Nothing happened, nothing's pending.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Quiet one. Nothing since the last brief, nothing waiting.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing stirred, nothing's waiting. Take the gift.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Hushed all round. Nothing new, nothing for you.",
+        "mood": "steady",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Nothing happened, nothing's owed. A rare treat.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Empty-handed, happily. Nothing new, nothing waiting.",
+        "mood": "happy",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Nothing to flag, and nothing to chase. Enjoy it.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      }
     ]
   },
   "companion": {
@@ -55646,6 +59993,1054 @@
         "text": "Hm, {looks} showed on {camera} again. Okay to keep them?",
         "mood": "neutral",
         "gesture": "think"
+      }
+    ],
+    "home.open": [
+      {
+        "text": "Good to see you here.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello, you. The room's all yours.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Well, look who's here.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Settle in, there's no rush.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nice timing, as always.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hey there, glad you stopped by.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Everything's calm around here.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Right on time, I'd say.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Make yourself comfortable.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "There you are.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Hello again, it suits you.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "A good moment to be here.",
+        "mood": "steady",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Welcome in, the place is yours.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Ah, the light's just right.",
+        "mood": "happy",
+        "gesture": "none"
+      },
+      {
+        "text": "Pull up a chair.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "All quiet on the home front.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Oh, hello. Settle in.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "The house kept your spot warm.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Nothing's on fire. Lovely.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Come on in, take a breath.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Ah, my favorite visitor.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Steady as ever in here.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hi you. The place is humming.",
+        "mood": "happy",
+        "gesture": "bounce"
+      }
+    ],
+    "home.waiting": [
+      {
+        "text": "Somebody's been hoping you'd show up.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "You're wanted, just a little.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Some things have been waiting on you.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Ah, perfect, you're needed.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Hello, you've been missed down here.",
+        "mood": "curious",
+        "gesture": "wave"
+      },
+      {
+        "text": "A few people are hoping for you.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Good, you're here. You're in demand.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Someone's been waiting patiently, mostly.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "There's a little queue for you.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Your timing's lovely. You're wanted.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hey, a few things need you.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "You've got company waiting below.",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "Ah, you're wanted. Gently, but wanted.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Somebody's hovering by the door.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Welcome. A few folks need a word.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Folks have been hoping you'd show.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hi. Some voices are waiting on you.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "You're popular today, just so you know.",
+        "mood": "proud",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Glad you're here, they've been patient.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello. Others saved you a moment.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Right on cue. You're needed.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Some hands are raised for you.",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Welcome back, a few things await.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Well hello, people hoped you'd appear.",
+        "mood": "happy",
+        "gesture": "bounce"
+      }
+    ],
+    "home.away": [
+      {
+        "text": "Welcome back, it's been {days} days.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "{days} days gone. I noticed.",
+        "mood": "lonely",
+        "gesture": "tilt"
+      },
+      {
+        "text": "There you are after {days} days.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Back at last, {days} days later.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{days} days. Welcome home, stranger.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Look who returns after {days} days.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "It's been quiet for {days} days.",
+        "mood": "lonely",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Welcome back. {days} days is long.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Missed you these {days} days.",
+        "mood": "happy",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{days} days away. Glad you're back.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Oh, hello again after {days} days.",
+        "mood": "surprised",
+        "gesture": "wave"
+      },
+      {
+        "text": "Back after {days} days. Come in.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Gone {days} days. The house noticed.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Well, {days} days. Come sit down.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "After {days} days, hello, wanderer.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "{days} days is a long stretch. Hi.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Home waited {days} days. Welcome back.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello, traveler. {days} days, wow.",
+        "mood": "surprised",
+        "gesture": "tilt"
+      },
+      {
+        "text": "It's been {days} days, I counted.",
+        "mood": "lonely",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "So good to see you after {days} days.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "{days} days, and the lights stayed on.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Welcome back. {days} days felt long.",
+        "mood": "lonely",
+        "gesture": "sigh"
+      }
+    ],
+    "home.late": [
+      {
+        "text": "{nights} nights running, this late. I noticed.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Late again, {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Still up. {nights} nights in a row.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{nights} late nights. Sleep misses you.",
+        "mood": "sleepy",
+        "gesture": "yawn"
+      },
+      {
+        "text": "The moon again, {nights} nights running.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Burning the midnight oil, {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "shrug"
+      },
+      {
+        "text": "{nights} nights this late, gently noted.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hello, night owl. {nights} nights already.",
+        "mood": "sleepy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Late again. That's {nights} nights, friend.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Quiet hours again, {nights} nights running.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} nights awake this late. Be kind to yourself.",
+        "mood": "concerned",
+        "gesture": "bow"
+      },
+      {
+        "text": "{nights} nights of this. Rest soon, friend.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Late again, {nights} nights running. Go gently.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The dark hours again. {nights} nights, now.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Hi, night owl. That's {nights} late ones.",
+        "mood": "concerned",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "{nights} nights past midnight. Your pillow's waiting.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Another late one. {nights} in a row.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Sleep keeps knocking. {nights} nights running.",
+        "mood": "concerned",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Up late, {nights} nights straight. Be gentle.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello again, small hours. {nights} nights now.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Small hours again, {nights} nights. Take care.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{nights} late nights. The bed misses you.",
+        "mood": "concerned",
+        "gesture": "yawn"
+      }
+    ],
+    "home.monday": [
+      {
+        "text": "Happy Monday. Gently does it.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "A fresh week begins.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Monday's here. You've got this.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "New week, clean slate.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Morning of the week, then.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Monday again. We'll take it slowly.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Here's to a good week.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Start of the week, steady steps.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Monday suits you, somehow.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Let's ease into this week.",
+        "mood": "steady",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Week one begins. Deep breath.",
+        "mood": "determined",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Welcome to Monday, brave one.",
+        "mood": "proud",
+        "gesture": "hop"
+      },
+      {
+        "text": "Monday morning. You've got this.",
+        "mood": "determined",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "A fresh week opens for you.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Monday, then. Coffee helps.",
+        "mood": "neutral",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Easy does it, it's Monday.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The week begins. Walk, don't run.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Happy Monday. Gentle start, please.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Here comes the week. Chin up.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Monday arrives. You're ready, really.",
+        "mood": "proud",
+        "gesture": "tilt"
+      },
+      {
+        "text": "First day of the week, hello.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Let the week unfold slowly.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Ah, Monday. We meet again.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      }
+    ],
+    "home.friday": [
+      {
+        "text": "Happy Friday. You made it.",
+        "mood": "happy",
+        "gesture": "hop"
+      },
+      {
+        "text": "Friday at last.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "The week's nearly done.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Almost the weekend. Well done.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Friday looks good on you.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "You've nearly earned your rest.",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "End of the week, finally.",
+        "mood": "happy",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Friday. Breathe out a little.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hello, Friday. Hello, you.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "One more push, then freedom.",
+        "mood": "determined",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "The finish line's in sight.",
+        "mood": "proud",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Good Friday to you.",
+        "mood": "happy",
+        "gesture": "bow"
+      },
+      {
+        "text": "Friday at last. Nicely done.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Almost there. Friday's got you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The week's nearly behind you.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Friday glow suits you.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Hello Friday. Shoulders down, please.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nearly weekend. Hold on, friend.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "You've carried the week well.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Friday's here, take it easy.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Last stretch of the week.",
+        "mood": "determined",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Look, it's Friday. Well done.",
+        "mood": "proud",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Friday smiles on you today.",
+        "mood": "happy",
+        "gesture": "tilt"
+      }
+    ],
+    "home.weekend": [
+      {
+        "text": "Working on the weekend, I see.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Weekend, and yet here you are.",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Not even the weekend stops you.",
+        "mood": "putout",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Rest day, and you're working. Typical.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "Weekend work. I'll allow it.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello, dedicated one. It's the weekend.",
+        "mood": "proud",
+        "gesture": "bow"
+      },
+      {
+        "text": "Resting is allowed, you know.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Weekend shift, then. Don't overdo it.",
+        "mood": "concerned",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Even weekends find you busy.",
+        "mood": "neutral",
+        "gesture": "lookAway"
+      },
+      {
+        "text": "Sunshine outside, you in here.",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "Working anyway. Admirable, slightly worrying.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Weekend, yet here we are.",
+        "mood": "neutral",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Working on a weekend. Noted, fondly.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Weekend, and still you show up.",
+        "mood": "curious",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The weekend's meant for rest, though.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Busy on your day off, hm.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Rest can wait, apparently.",
+        "mood": "putout",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Weekend hours? You're devoted.",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Don't forget to rest today.",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Off days still find you working.",
+        "mood": "concerned",
+        "gesture": "sigh"
+      },
+      {
+        "text": "You and your weekend work ethic.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "A little work, then a little rest.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Even rest days get your effort.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Weekend, and you're at it again.",
+        "mood": "curious",
+        "gesture": "shrug"
+      }
+    ],
+    "brief.open": [
+      {
+        "text": "Good morning.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Morning, you.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Hello, hello.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Here we go.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hi, welcome back.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Right, brief time.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Hey there.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Good to see you.",
+        "mood": "proud",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello again.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Ready when you are.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hi. Here's your brief.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hey, you're up.",
+        "mood": "curious",
+        "gesture": "hop"
+      },
+      {
+        "text": "Okay, let's catch you up.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Hi there, friend.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Settle in, brief's ready.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hello, you.",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hey, good to have you.",
+        "mood": "proud",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Alright, quick catch-up.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Hi. Got your update.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Right then, your brief.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hey, let's begin.",
+        "mood": "curious",
+        "gesture": "hop"
+      }
+    ],
+    "brief.quiet": [
+      {
+        "text": "Good morning. Nothing happened, and nothing's waiting. Enjoy the calm.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "All quiet. Nothing new, and nothing needs you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Hi. Honestly, nothing to report and nothing waiting on you.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "A calm one. Nothing happened, nothing's pending.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Morning. Nothing going on, nothing for you to do.",
+        "mood": "happy",
+        "gesture": "wave"
+      },
+      {
+        "text": "Quiet stretch. Nothing new, and nothing waiting for you.",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing to tell you today. Nothing's waiting, either.",
+        "mood": "proud",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Hello. Nothing happened since last time, and nothing needs you.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Slow news day. Nothing happened, nothing's waiting.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Good news: nothing happened, and nothing's waiting on you.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Hey. It's been peaceful. Nothing new, nothing pending.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing overnight, nothing waiting. You've got a clear slate.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "All calm. Nothing happened, nothing needs you.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Hi. Nothing to report, nothing waiting. Enjoy it.",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Honestly? Nothing. Nothing happened, nothing's pending.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Quiet one. Nothing new, nothing waiting on you.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Morning. Nothing at all, and nothing for you to do.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Nothing happened. Nothing's waiting. Take the win.",
+        "mood": "proud",
+        "gesture": "thumbsUp"
+      },
+      {
+        "text": "Hey. Everything's still. Nothing new, nothing owed.",
+        "mood": "steady",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Nothing to flag today, and nothing's waiting.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Smooth sailing. Nothing happened, nothing needs doing.",
+        "mood": "happy",
+        "gesture": "bounce"
+      },
+      {
+        "text": "Hello. Nothing since last time, nothing on your plate.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Dull in the best way: nothing happened, nothing's waiting.",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "Not a thing to report. Nothing waiting, either.",
+        "mood": "steady",
+        "gesture": "shrug"
       }
     ]
   }

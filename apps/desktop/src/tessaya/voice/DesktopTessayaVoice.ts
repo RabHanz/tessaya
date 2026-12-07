@@ -584,6 +584,7 @@ import {
   type MascotSound,
   type PersonaBody,
   type PrivateBodySize,
+  sayOf,
 } from "../companion/desktopMascot.ts";
 import {
   type CharacterPlace,
@@ -7121,6 +7122,18 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
               .load()
               .runs.findLast((r) => r.id === "morning_brief" && r.outcome === "ran")?.at ??
             now - 24 * 3_600_000;
+          // the lead's own words around the facts, worded by the one brain; unreachable, the plain ones
+          const own = (event: "brief.open" | "brief.quiet") =>
+            (
+              input.direct?.(
+                BATON_VOICE_WS_METHODS.call,
+                { kind: "act", op: "express", args: { event } },
+                3_000,
+              ) ?? Promise.resolve(null)
+            )
+              .then((r) => sayOf(r)?.text || undefined)
+              .catch(() => undefined);
+          const [opener, quiet] = await Promise.all([own("brief.open"), own("brief.quiet")]);
           const text = morningBrief({
             jobs,
             findings,
@@ -7130,6 +7143,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
             now,
             guide: await guideNotes(),
             extra: briefExtra(),
+            opener,
+            quiet,
           });
           if (settings.briefMode !== "off" && !signal.aborted)
             input.extras?.announce(text, settings.briefMode === "spoken");
@@ -9968,7 +9983,16 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     ...(input.embed === undefined ? {} : { embed: input.embed }),
     ...(learnDoor === undefined
       ? {}
-      : { learn: (call) => learnDoor(BATON_LEARN_WS_METHODS.call, call, 5_000) }),
+      : {
+          learn: (call) => learnDoor(BATON_LEARN_WS_METHODS.call, call, 5_000),
+          // her Home heading, worded by the one brain (TessayaExpression) in the persona on his desktop
+          greet: (event, facts) =>
+            learnDoor(
+              BATON_VOICE_WS_METHODS.call,
+              { kind: "act", op: "express", args: { event, facts, ...mascotPersonaArg() } },
+              3_000,
+            ).then((r) => sayOf(r)?.text || null),
+        }),
     onTab: (tab) => {
       if (tab === "jobs" || tab === "approvals") wantJobs();
       if (tab === "intercom") void intercomTab?.load();

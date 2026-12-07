@@ -171,7 +171,7 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           const lines = Layer.succeed(TessayaExpression, {
             express: (event, input) =>
               Effect.sync(() => {
-                asked.push([event, input?.persona]);
+                asked.push([event, input?.persona, input?.facts]);
                 return {
                   event,
                   persona: input?.persona ?? "executive",
@@ -191,7 +191,16 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
             event: "moment.poked",
             persona: "butler",
           }).pipe(Effect.provide(lines));
-          assert.deepStrictEqual(asked, [["moment.poked", "butler"]]);
+          // His Home heading's facts reach the wording exactly as the window sent them.
+          yield* call("act", "express", {
+            event: "home.away",
+            persona: "butler",
+            facts: { days: "4" },
+          }).pipe(Effect.provide(lines));
+          assert.deepStrictEqual(asked, [
+            ["moment.poked", "butler", undefined],
+            ["home.away", "butler", { days: "4" }],
+          ]);
           assert.strictEqual((said.value as { text: string }).text, "Gently, if you please.");
           // Not one of her moments, and a server without the service, say nothing.
           assert.isFalse(
