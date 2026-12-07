@@ -65,7 +65,11 @@ export function PhoneCallBar() {
           <Text style={{ color: "#fff", fontWeight: "600" }} numberOfLines={1}>
             {live ? gt`Live: you can be heard` : gt`${{ from }} is calling`}
           </Text>
-          {live && call.from !== null ? (
+          {live && call.talking != null ? (
+            <Text style={{ color: "#fee2e2" }} numberOfLines={1}>
+              {gt`${{ who: call.talking }} is talking`}
+            </Text>
+          ) : live && call.from !== null ? (
             <Text style={{ color: "#fee2e2" }} numberOfLines={1}>
               {gt`On a call with ${{ from }}`}
             </Text>

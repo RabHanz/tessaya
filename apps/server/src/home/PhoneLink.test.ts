@@ -205,6 +205,8 @@ it("is a call leg on the hub's bridge: rings, answers, goes live only on its bar
   const before = events.length;
   hub.publish("freya/r1/phone-b/cmd/call/ring", JSON.stringify({ call: "call-2", from: "Sara" }));
   expect(events.slice(before)).toEqual(["phone-b:busy"]);
+  // a Tessel leg holds its button: the phone's bar says who is talking
+  hub.publish("freya/r1/phone-b/cmd/call/floor", JSON.stringify({ who: "Kitchen" }));
   b.v.callOp("hangup");
   bridge.tick();
   a.v.set(false);
@@ -218,6 +220,6 @@ it("is a call leg on the hub's bridge: rings, answers, goes live only on its bar
     "phone-a:ended",
   ]);
   // b heard a's voice once (the mix of everyone but itself); a heard nothing (b was silent)
-  expect(b.seen).toEqual(["ring:Omid", "play:1920", "end"]);
+  expect(b.seen).toEqual(["ring:Omid", "play:1920", "floor:Kitchen", "end"]);
   expect(a.seen).toEqual(["start", "end"]);
 });
