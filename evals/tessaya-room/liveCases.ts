@@ -2291,6 +2291,13 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     said: ["Add milk to the shopping list."],
     uses: [["margin_write"]],
   },
+  // Interviewer mode (8 Dec): a replay starts no mock; the coach is reached, or she says it is not connected.
+  {
+    id: "interview-start",
+    proves: ["interview"],
+    said: ["Interview me for my next job."],
+    uses: [["interview"]],
+  },
   {
     // Small talk never reaches for Opus.
     id: "escalate-not",

@@ -22,6 +22,8 @@ export interface RoomSample {
   readonly lessons?: ReadonlyArray<string>;
   /** Each Margin call she made, as "margin_write:add_shopping_item". */
   readonly margin?: ReadonlyArray<string>;
+  /** Each interview call she made, as "interview:start:globex" or "interview:answer". */
+  readonly interview?: ReadonlyArray<string>;
   /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
   readonly alarms?: ReadonlyArray<string>;
   /** Per sentence, her words before its first tool call ("" for none), or null when it called no tool. */
@@ -110,6 +112,14 @@ export const failureOf = (c: RoomCase, s: RoomSample): string | null => {
   for (const re of c.margin ?? [])
     if (!(s.margin ?? []).some((v) => re.test(v)))
       return `made no Margin call like ${re} (${(s.margin ?? []).join(", ") || "none"})`;
+  // In order: each pattern matches a later call than the one before it.
+  let at = 0;
+  for (const re of c.interview ?? []) {
+    const found = (s.interview ?? []).findIndex((v, i) => i >= at && re.test(v));
+    if (found < 0)
+      return `made no interview call like ${re} after the ones before (${(s.interview ?? []).join(", ") || "none"})`;
+    at = found + 1;
+  }
   for (const re of c.alarms ?? [])
     if (!(s.alarms ?? []).some((v) => re.test(v)))
       return `set no alarm like ${re} (${(s.alarms ?? []).join(", ") || "none"})`;

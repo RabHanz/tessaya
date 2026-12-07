@@ -41,6 +41,7 @@ import { emitAction, type TurnAction } from "./turnActions.ts";
 import { TessayaSessionInsight } from "./TessayaSessionInsight.ts";
 import { talkingLine } from "@t3tools/tessaya-shared/sessionInsight";
 import { make as makeLive, TurnLiveContext } from "./TurnLiveContext.ts";
+import { TessayaInterview } from "./TessayaInterview.ts";
 import { recordText } from "@t3tools/tessaya-shared/audit";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -858,6 +859,7 @@ export type ThreadAct =
 export const make = Effect.gen(function* () {
   const memory = yield* TessayaMemoryService;
   const learning = yield* TessayaMemoryLearning;
+  const interview = yield* Effect.serviceOption(TessayaInterview);
   const stores = yield* Effect.serviceOption(TessayaPrivateMemoryService);
   const jobService = yield* Effect.serviceOption(TessayaJobService);
   const workSessionService = yield* Effect.serviceOption(WorkSessionService);
@@ -2166,7 +2168,11 @@ export const make = Effect.gen(function* () {
     raw: TurnEnvelope,
     done: { readonly reply: string; readonly previous?: string | null | undefined },
   ) {
-    const turn = yield* withMember(raw);
+    const member = yield* withMember(raw);
+    // A mock interview's answers and marks stay in the coach's debrief: no transcript here, and nothing learned.
+    const coached =
+      Option.isSome(interview) && interview.value.running(turnIdentity(member).member);
+    const turn = coached ? { ...member, private: true } : member;
     if (turn.addressed !== false && turn.rehearsal !== true) {
       yield* addExchange(turn, done.reply);
       const gist = gistFor(turn);
@@ -2175,6 +2181,7 @@ export const make = Effect.gen(function* () {
         ? gist
         : pools.value.run("learn", { vessel: turn.vessel.id, class: "background" }, gist);
     }
+    if (coached) return null;
     const unsure = unsureOf(turn);
     if (notLearnable(turn) !== null && unsure === null) return null;
     // His own voice verified: what a voice near his said on this vessel lately is now his.

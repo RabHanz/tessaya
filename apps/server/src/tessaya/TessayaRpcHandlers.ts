@@ -12,6 +12,7 @@
 import { ActionLog } from "../provenance/ActionLog.ts";
 import { PersonaOps } from "./PersonaOps.ts";
 import { TessayaMargin } from "./TessayaMargin.ts";
+import { TessayaInterview } from "./TessayaInterview.ts";
 import { activityList, activityWhy } from "../provenance/activity.ts";
 import { teamBoard } from "./TessayaTeamBoard.ts";
 import { readGrants, setGrant } from "./consent.ts";
@@ -233,7 +234,8 @@ export type TessayaServices =
   | ProblemReports
   | ActionLog
   | PersonaOps
-  | TessayaMargin;
+  | TessayaMargin
+  | TessayaInterview;
 
 /** The vessel a memory call comes from: the desktop app's own session, or another client (a browser, the phone page). */
 const vesselOf = (viewer: "server" | "desktop" | "client"): TurnEnvelope["vessel"] =>
