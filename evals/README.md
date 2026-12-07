@@ -4,33 +4,34 @@ An eval runs a real model against T3 Code's real text or code and scores what th
 
 Write or run an eval when a change affects what a model sees or does: agent instructions, MCP tool descriptions and schemas, tool results, generated titles, or the guidance an agent gets for a feature such as Device Manager.
 
-| Eval                                              | Measures                                                                                                                        |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [mcp-tool-use](mcp-tool-use/)                     | Whether agents use T3's MCP tools correctly, including device routing and recovery, in fake threads.                            |
-| [thread-titles](thread-titles/)                   | Whether generated thread titles name the right subject.                                                                         |
-| [pr-content](pr-content/)                         | Whether PR generation describes the diff when project instructions try to redirect it.                                          |
-| [voice-cleanup](voice-cleanup/)                   | Whether optional dictation cleanup edits only the spoken text and preserves its meaning.                                        |
-| [test-signal](test-signal/)                       | Whether a cheap model running the test-signal check flags low-signal tests.                                                     |
-| [workflow-authoring](workflow-authoring/)         | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                                             |
-| [tessaya-assistant](tessaya-assistant/)           | Which tool Tessaya's one assistant reaches for first after a spoken sentence.                                                   |
-| [tessaya-body-direction](tessaya-body-direction/) | Whether a direction to her body ("act like you just heard great news") becomes a whole, valid performance, seen against unseen. |
-| [tessaya-outside](tessaya-outside/)               | How an agent signed in to `/mcp` from outside uses Tessaya's tools: reads, and asks before acting.                              |
-| [tessaya-room](tessaya-room/)                     | What the Tessel desk device says and does on a fake house: status, the lamp, his work, the camera.                              |
-| [tessaya-lines](tessaya-lines/)                   | Whether the lines Tessaya writes ahead keep their facts and required words, and how varied they are.                            |
-| [tessaya-plan](tessaya-plan/)                     | Whether a job's plan names the sites, apps and acts his yes leases, and leases nothing for code.                                |
-| [tessaya-read](tessaya-read/)                     | Whether the per-turn read of his words gets the tone, topic, how he seems, shared moments and a fair opinion.                   |
-| [tessaya-understanding](tessaya-understanding/)   | Whether her standing understanding of a person, or of herself, changes only on clear, fair evidence and keeps the rest.         |
-| [tessaya-dictation](tessaya-dictation/)           | Whether Tessaya's dictation clean-up settles restatements, fixes mis-hearings and writes numbers, and is not refused.           |
-| [tessaya-learning](tessaya-learning/)             | Whether a learning loop makes repeated jobs pass more often in fewer steps, against Hermes and none.                            |
-| [tessaya-pulse](tessaya-pulse/)                   | Whether her pulse stays quiet on routine events and raises what matters, and its tokens per review.                             |
-| [tessaya-group](tessaya-group/)                   | Who speaks next in a group of personas: turn-taking, addressing by name, and the stop at the speaker budget.                    |
-| [tessaya-hire](tessaya-hire/)                     | Whether a persona drafted from one sentence keeps his name and words, fits its dials, and obeys nothing inside them.            |
-| [tessaya-wish](tessaya-wish/)                     | Whether her rare wish of her own, with nobody talking to her, fits how she feels and stays calm in ordinary moments.            |
-| [tessaya-house-rules](tessaya-house-rules/)       | Whether a house rule in his words fires at the right time, day and person, with the action he asked for.                        |
-| [tessaya-felt-memory](tessaya-felt-memory/)       | Whether she recalls what her body felt (a pat, being picked up, a hurt) and never claims a touch that did not happen.           |
-| [tessaya-memory-voice](tessaya-memory-voice/)     | Whether what a persona keeps after a turn speaks of her as herself, never as "the assistant" or a kind.                         |
-| [tessaya-persona-manner](tessaya-persona-manner/) | Whether the same greeting to each soul gets answers a judge can tell apart, each in its own manner.                             |
-| [tessaya-persona-forms](tessaya-persona-forms/)   | Whether each soul, changing form on his phone, speaks of its own animal and never another's (Tessaya's fox).                    |
+| Eval                                              | Measures                                                                                                                          |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [mcp-tool-use](mcp-tool-use/)                     | Whether agents use T3's MCP tools correctly, including device routing and recovery, in fake threads.                              |
+| [thread-titles](thread-titles/)                   | Whether generated thread titles name the right subject.                                                                           |
+| [pr-content](pr-content/)                         | Whether PR generation describes the diff when project instructions try to redirect it.                                            |
+| [voice-cleanup](voice-cleanup/)                   | Whether optional dictation cleanup edits only the spoken text and preserves its meaning.                                          |
+| [test-signal](test-signal/)                       | Whether a cheap model running the test-signal check flags low-signal tests.                                                       |
+| [workflow-authoring](workflow-authoring/)         | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                                               |
+| [tessaya-assistant](tessaya-assistant/)           | Which tool Tessaya's one assistant reaches for first after a spoken sentence.                                                     |
+| [tessaya-body-direction](tessaya-body-direction/) | Whether a direction to her body ("act like you just heard great news") becomes a whole, valid performance, seen against unseen.   |
+| [tessaya-outside](tessaya-outside/)               | How an agent signed in to `/mcp` from outside uses Tessaya's tools: reads, and asks before acting.                                |
+| [tessaya-room](tessaya-room/)                     | What the Tessel desk device says and does on a fake house: status, the lamp, his work, the camera.                                |
+| [tessaya-lines](tessaya-lines/)                   | Whether the lines Tessaya writes ahead keep their facts and required words, and how varied they are.                              |
+| [tessaya-plan](tessaya-plan/)                     | Whether a job's plan names the sites, apps and acts his yes leases, and leases nothing for code.                                  |
+| [tessaya-read](tessaya-read/)                     | Whether the per-turn read of his words gets the tone, topic, how he seems, shared moments and a fair opinion.                     |
+| [tessaya-understanding](tessaya-understanding/)   | Whether her standing understanding of a person, or of herself, changes only on clear, fair evidence and keeps the rest.           |
+| [tessaya-dictation](tessaya-dictation/)           | Whether Tessaya's dictation clean-up settles restatements, fixes mis-hearings and writes numbers, and is not refused.             |
+| [tessaya-learning](tessaya-learning/)             | Whether a learning loop makes repeated jobs pass more often in fewer steps, against Hermes and none.                              |
+| [tessaya-pulse](tessaya-pulse/)                   | Whether her pulse stays quiet on routine events and raises what matters, and its tokens per review.                               |
+| [tessaya-group](tessaya-group/)                   | Who speaks next in a group of personas: turn-taking, addressing by name, and the stop at the speaker budget.                      |
+| [tessaya-hire](tessaya-hire/)                     | Whether a persona drafted from one sentence keeps his name and words, fits its dials, and obeys nothing inside them.              |
+| [tessaya-wish](tessaya-wish/)                     | Whether her rare wish of her own, with nobody talking to her, fits how she feels and stays calm in ordinary moments.              |
+| [tessaya-house-rules](tessaya-house-rules/)       | Whether a house rule in his words fires at the right time, day and person, with the action he asked for.                          |
+| [tessaya-felt-memory](tessaya-felt-memory/)       | Whether she recalls what her body felt (a pat, being picked up, a hurt) and never claims a touch that did not happen.             |
+| [tessaya-soul-stream](tessaya-soul-stream/)       | Whether each soul keeps what it lived as its own (a milestone past twelve moments, how a talk felt) and recalls it by importance. |
+| [tessaya-memory-voice](tessaya-memory-voice/)     | Whether what a persona keeps after a turn speaks of her as herself, never as "the assistant" or a kind.                           |
+| [tessaya-persona-manner](tessaya-persona-manner/) | Whether the same greeting to each soul gets answers a judge can tell apart, each in its own manner.                               |
+| [tessaya-persona-forms](tessaya-persona-forms/)   | Whether each soul, changing form on his phone, speaks of its own animal and never another's (Tessaya's fox).                      |
 
 ## Run an eval
 

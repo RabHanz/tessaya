@@ -9,6 +9,8 @@ import { BatonMemoryRefusedError } from "@t3tools/tessaya-contracts";
 import {
   ASKED_FOR_ONLY,
   EPISODE_TTL_DAYS,
+  HIGH_IMPORTANCE,
+  recallWeight,
   SAME_ITEM_OVERLAP,
   applyDecision,
   DEFAULT_RECALL_TOKENS,
@@ -127,6 +129,7 @@ interface ItemRow {
   readonly visibility?: string | null;
   readonly surface?: string | null;
   readonly speaker?: string | null;
+  readonly importance?: number | null;
   readonly unsure_json?: string | null;
 }
 
@@ -222,6 +225,7 @@ const fromRow = (row: ItemRow): MemoryItem => ({
   visibility: row.visibility === "persona" ? "persona" : "household",
   surface: row.surface ?? null,
   speaker: row.speaker ?? null,
+  ...(row.importance == null ? {} : { importance: row.importance }),
   ...(row.unsure_json == null ? {} : { unsure: unsureOf(row.unsure_json) }),
 });
 
@@ -593,7 +597,7 @@ export const make = Effect.gen(function* () {
         let both = 0;
         for (const w of wanted) if (have.has(w) || [...have].some((h) => h.startsWith(w))) both++;
         const score =
-          (both / wanted.size) * (0.5 + 0.5 * effectiveConfidence(item, now)) +
+          (both / wanted.size) * recallWeight(item, now) +
           (item.pinned ? 0.1 : 0) +
           (query.scopeRef !== undefined &&
           query.scopeRef !== null &&
@@ -650,7 +654,7 @@ export const make = Effect.gen(function* () {
     const id = globalThis.crypto.randomUUID();
     const expiresAt =
       draft.expiresAt ??
-      (draft.kind === "episode"
+      (draft.kind === "episode" && (draft.importance ?? 0) < HIGH_IMPORTANCE
         ? DateTime.formatIso(DateTime.makeUnsafe(ms + EPISODE_TTL_DAYS * DAY_MS))
         : null);
     // held for his yes: a tainted turn's, or one from a voice not verified ("not sure who"), whoever it seemed to be
@@ -662,14 +666,14 @@ export const make = Effect.gen(function* () {
       INSERT INTO fabric_memory_items (
         id, kind, text, source, source_ref, scope, scope_ref, confidence, pinned, proposed,
         created_at, updated_at, last_used_at, expires_at, superseded_by, origin, received_at,
-        persona, visibility, surface, speaker, unsure_json
+        persona, visibility, surface, speaker, unsure_json, importance
       ) VALUES (
         ${id}, ${draft.kind}, ${text}, ${draft.source}, ${draft.sourceRef ?? null}, ${scope},
         ${scopeRef}, ${startingConfidence(draft)}, ${draft.pinned === true ? 1 : 0},
         ${proposed ? 1 : 0}, ${born}, ${born}, NULL, ${expiresAt}, NULL, ${origin}, ${at},
         ${draft.persona ?? null}, ${draft.visibility === "persona" && draft.persona != null ? "persona" : "household"},
         ${draft.surface ?? null}, ${draft.speaker ?? null},
-        ${draft.unsure === undefined ? null : JSON.stringify(draft.unsure)}
+        ${draft.unsure === undefined ? null : JSON.stringify(draft.unsure)}, ${draft.importance ?? null}
       )
     `.pipe(Effect.orDie);
     const created = yield* requireItem(id);
@@ -1577,13 +1581,14 @@ export const make = Effect.gen(function* () {
           INSERT INTO fabric_memory_items (
             id, kind, text, source, source_ref, scope, scope_ref, confidence, pinned, proposed,
             created_at, updated_at, last_used_at, expires_at, superseded_by, origin, received_at,
-            persona, visibility, surface, speaker, unsure_json
+            persona, visibility, surface, speaker, unsure_json, importance
           ) VALUES (
             ${i.id}, ${i.kind}, ${i.text}, ${i.source}, ${i.sourceRef}, ${i.scope}, ${i.scopeRef},
             ${i.confidence}, ${i.pinned ? 1 : 0}, ${i.proposed ? 1 : 0}, ${i.createdAt}, ${i.updatedAt}, ${i.lastUsedAt},
             ${i.expiresAt}, ${i.supersededBy}, ${change.writer}, ${at},
             ${i.persona ?? null}, ${i.visibility === "persona" && i.persona != null ? "persona" : "household"},
-            ${i.surface ?? null}, ${i.speaker ?? null}, ${i.unsure == null ? null : JSON.stringify(i.unsure)}
+            ${i.surface ?? null}, ${i.speaker ?? null}, ${i.unsure == null ? null : JSON.stringify(i.unsure)},
+            ${i.importance ?? null}
           )
         `.pipe(Effect.orDie);
         yield* noteEntities(i);

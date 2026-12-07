@@ -141,6 +141,42 @@ layer("BatonMemoryLearning", (it) => {
       }),
   );
 
+  it.effect(
+    "a talk's end also keeps the soul's own first-person line in its stream, walled to it and him (REQ-04-097)",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const learning = yield* TessayaMemoryLearning;
+        reply = {
+          summary: "He said he had felt alone since the move; Freya suggested calling his sister.",
+          mine: "He told me he had felt alone since the move, and I was glad he trusted me with it.",
+          importance: 8,
+        };
+        yield* learning.learn({
+          ...turn(),
+          origin: "conversation" as const,
+          said: "he said: I've felt alone since the move.\nFreya replied: I'm glad you told me.",
+          reply: "",
+          sourceRef: "conversation:companion:40-41",
+          agent: "companion",
+          at: "2026-11-05T18:00:00.000Z",
+        });
+        assert.include(prompts.at(-1) ?? "", "Freya's own memory of this talk");
+        const mine = (yield* memory.search({ text: "alone since the move", agent: "companion" }))
+          .map((h) => h.item)
+          .find((i) => i.persona === "companion");
+        assert.include(mine?.text ?? "", "my own memory of it: He told me");
+        assert.deepEqual(
+          [mine?.visibility, mine?.speaker, mine?.importance, mine?.sourceRef],
+          ["persona", "owner", 0.8, "conversation:companion:40-41:mine"],
+        );
+        // another soul recalls the house's diary of it, never her line
+        const alfred = yield* memory.search({ text: "alone since the move", agent: "butler" });
+        assert.isTrue(alfred.length > 0 && alfred.every((h) => h.item.visibility !== "persona"));
+        reply = { items: [] };
+      }).pipe(Effect.provideService(MemoryViewer, "desktop")),
+  );
+
   it.effect("stores what the extractor proposes, replacing the belief it contradicts", () =>
     Effect.gen(function* () {
       const memory = yield* TessayaMemoryService;

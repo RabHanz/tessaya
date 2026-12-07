@@ -60,6 +60,8 @@ export interface MemoryItem {
   /** The vessel kind that heard it ("device", "desktop", ...), and the voice that told it ("owner", a person id). */
   readonly surface?: string | null;
   readonly speaker?: string | null;
+  /** How much a soul's lived moment weighs, 0 to 1 (REQ-04-097): recall ranks by it; at HIGH_IMPORTANCE it does not fade. */
+  readonly importance?: number | null;
   /** Learned from a voice not verified: held ("not sure who") until it is placed with a person, never lost. */
   readonly unsure?: MemoryUnsure | null;
 }
@@ -99,6 +101,7 @@ export interface MemoryDraft {
   readonly visibility?: MemoryVisibility;
   readonly surface?: string | null;
   readonly speaker?: string | null;
+  readonly importance?: number;
   readonly unsure?: MemoryUnsure;
 }
 
@@ -366,14 +369,22 @@ export const MODEL_CONFIDENCE_CAP = 0.95;
 export const startingConfidence = (draft: MemoryDraft): number =>
   draft.confidence ?? (draft.source === "user" ? 1 : MODEL_START_CONFIDENCE);
 
-/** Confidence after decay. Pinned items and his own words do not decay. */
+/** A soul's moment this important keeps its weight, as a pin does: the first "I missed you" outlives a hundred lamp asks. */
+export const HIGH_IMPORTANCE = 0.8;
+
+/** Confidence after decay. Pinned items, his own words and a soul's most important moments do not decay. */
 export const effectiveConfidence = (item: MemoryItem, nowMs: number): number => {
   const half = HALF_LIFE_DAYS[item.kind];
-  if (item.pinned || half === null) return item.confidence;
+  if (item.pinned || half === null || (item.importance ?? 0) >= HIGH_IMPORTANCE)
+    return item.confidence;
   const since = Date.parse(item.lastUsedAt ?? item.updatedAt);
   const days = Math.max(0, (nowMs - since) / DAY_MS);
   return item.confidence * 0.5 ** (days / half);
 };
+
+/** How strongly an item is recalled beside its match: its confidence after decay, and a soul's moment by how much it mattered (REQ-04-097, Generative Agents' importance). */
+export const recallWeight = (item: MemoryItem, nowMs: number): number =>
+  (0.5 + 0.5 * effectiveConfidence(item, nowMs)) * (1 + 0.5 * (item.importance ?? 0));
 
 /** Expired, or faded under the floor; pinned items stay. */
 export const shouldDelete = (item: MemoryItem, nowMs: number): boolean =>

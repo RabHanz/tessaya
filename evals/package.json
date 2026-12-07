@@ -32,6 +32,7 @@
     "tessaya-wish": "node tessaya-wish/run.ts",
     "tessaya-house-rules": "node tessaya-house-rules/run.ts",
     "tessaya-felt-memory": "node tessaya-felt-memory/run.ts",
+    "tessaya-soul-stream": "node tessaya-soul-stream/run.ts",
     "tessaya-memory-voice": "node tessaya-memory-voice/run.ts",
     "tessaya-persona-manner": "node tessaya-persona-manner/run.ts",
     "tessaya-persona-forms": "node tessaya-persona-forms/run.ts",

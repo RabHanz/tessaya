@@ -9,7 +9,11 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import { TessayaMemoryLearning } from "./TessayaMemoryLearning.ts";
-import { layer as memoryLayer } from "./TessayaMemoryService.ts";
+import {
+  layer as memoryLayer,
+  MemoryViewer,
+  TessayaMemoryService,
+} from "./TessayaMemoryService.ts";
 import { TessayaPrivateMemoryService } from "./TessayaPrivateMemoryService.ts";
 import { layer as MemberPreferencesLayer } from "./MemberPreferences.ts";
 import { layer as expressionLayer, TessayaExpression } from "./TessayaExpression.ts";
@@ -231,6 +235,72 @@ it.effect(
       );
       assert.deepStrictEqual(feelings((yield* rowOf)[OWNER_MEMBER_ID]!), beforeRough);
     }).pipe(Effect.provide(setup())),
+);
+
+it.effect(
+  "a moment past the twelve she keeps lands in Freya's own stream; Alfred never recalls it (REQ-04-097, REQ-06-048)",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2027-01-02T09:00:00.000Z"));
+      const mood = yield* TessayaMood;
+      const memory = yield* TessayaMemoryService;
+      yield* mood.note(
+        "companion",
+        { kind: "shared", what: "milestone", text: "they got the lighthouse keeper job" },
+        OWNER_MEMBER_ID,
+      );
+      for (let i = 0; i < 12; i++) {
+        yield* TestClock.adjust("1 minute");
+        yield* mood.note(
+          "companion",
+          { kind: "shared", what: "joke", text: `running joke number ${i} about socks` },
+          OWNER_MEMBER_ID,
+        );
+      }
+      const hers = yield* memory.search({ text: "lighthouse keeper job", agent: "companion" });
+      assert.strictEqual(hers.length, 1);
+      assert.include(hers[0]!.item.text, "they got the lighthouse keeper job");
+      assert.strictEqual(hers[0]!.item.persona, "companion");
+      assert.strictEqual(hers[0]!.item.visibility, "persona");
+      assert.strictEqual(hers[0]!.item.speaker, OWNER_MEMBER_ID);
+      assert.strictEqual(hers[0]!.item.importance, 0.9);
+      // a milestone keeps its weight: no 90-day end
+      assert.isNull(hers[0]!.item.expiresAt);
+      // felt in the conversation: her turn with him recalls it, Alfred's and her turn with Sara do not
+      const ask = { ...his, text: "Do you remember the lighthouse keeper job?" };
+      assert.include(yield* blockOf(ask), "lighthouse keeper job");
+      assert.notInclude(yield* blockOf({ ...ask, persona: "butler" }), "lighthouse");
+      assert.notInclude(yield* blockOf({ ...ask, member: "sara" }), "lighthouse");
+      // the twelve still kept are not written twice
+      assert.deepStrictEqual(
+        yield* memory.search({ text: "running joke socks", agent: "companion" }),
+        [],
+      );
+    }).pipe(Effect.provideService(MemoryViewer, "desktop"), Effect.provide(setup())),
+);
+
+it.effect("a soul's important moment outranks a newer trivial one in recall (REQ-04-097)", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2027-01-02T09:00:00.000Z"));
+    const memory = yield* TessayaMemoryService;
+    const soul = { persona: "companion", visibility: "persona" as const, speaker: OWNER_MEMBER_ID };
+    yield* memory.add({
+      kind: "episode",
+      text: "Saturday, we made up after the argument about the garden shed",
+      source: "thread",
+      ...soul,
+      importance: 0.8,
+    });
+    yield* TestClock.adjust("3 days");
+    yield* memory.add({
+      kind: "episode",
+      text: "Tuesday, he asked about the garden shed key",
+      source: "thread",
+      ...soul,
+    });
+    const hits = yield* memory.search({ text: "garden shed", agent: "companion" });
+    assert.include(hits[0]!.item.text, "made up");
+  }).pipe(Effect.provideService(MemoryViewer, "desktop"), Effect.provide(setup())),
 );
 
 it.effect("off: no line, a neutral face, and the state is cleared", () =>
