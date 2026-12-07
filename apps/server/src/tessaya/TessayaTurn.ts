@@ -2425,6 +2425,12 @@ export const make = Effect.gen(function* () {
     if (origin.rehearsal === true) return "Forgotten.";
     if (!(yield* memory.forget(id, ownerVoice(origin.assurance ?? 0))))
       return "There is no memory by that id.";
+    // "Forget what you decided about him": a night's thought goes with what that night did to her opinion of him.
+    if (item.source === "reflection" && item.sourceRef !== null && item.speaker != null) {
+      const mood = yield* Effect.serviceOption(TessayaMood);
+      if (Option.isSome(mood))
+        yield* mood.value.reassign({ from: item.speaker, to: null, ref: item.sourceRef });
+    }
     return `Forgotten. It can be put back for ${days} days.`;
   });
 

@@ -14,6 +14,7 @@ import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
@@ -21,11 +22,14 @@ import { forkParked } from "../serverActivation.ts";
 import { TessayaEngine } from "./TessayaEngine.ts";
 import { TessayaJobService } from "./TessayaJobService.ts";
 import { dailyEpisode, personaDayEpisodes } from "./TessayaMemoryEpisode.ts";
+import { reflectSouls } from "./SoulReflection.ts";
 import { pullIfEnabled } from "./TessayaMemoryPull.ts";
 import { TessayaMemoryLearning } from "./TessayaMemoryLearning.ts";
 import { TessayaMemoryService } from "./TessayaMemoryService.ts";
 import { TessayaMemorySync } from "./TessayaMemorySync.ts";
+import { TessayaMood } from "./TessayaMood.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
+import { TessayaUnderstanding } from "./TessayaUnderstanding.ts";
 import { checkJobReport, learnFromJobReply } from "./TessayaPlaybook.ts";
 import { WorkSessionService } from "./WorkSessionService.ts";
 
@@ -141,6 +145,9 @@ export const layer = Layer.effect(
       | ChildProcessSpawner.ChildProcessSpawner
       | Path.Path
       | ServerConfig.ServerConfig
+      | SqlClient.SqlClient
+      | TessayaMood
+      | TessayaUnderstanding
     >();
     return {
       start: Effect.fn("BatonMemoryReactor.start")(function* () {
@@ -174,6 +181,7 @@ export const layer = Layer.effect(
               Effect.flatMap(TessayaMemoryLearning, (learning) => learning.consolidate).pipe(
                 Effect.andThen(Effect.flatMap(Clock.currentTimeMillis, dailyEpisode)),
                 Effect.andThen(Effect.flatMap(Clock.currentTimeMillis, personaDayEpisodes)),
+                Effect.andThen(Effect.flatMap(Clock.currentTimeMillis, reflectSouls)),
                 Effect.andThen(weeklyIfDue),
                 Effect.andThen(pullIfEnabled),
                 Effect.ignoreCause({ log: true }),

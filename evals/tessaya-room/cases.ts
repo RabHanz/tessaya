@@ -2314,6 +2314,7 @@ export const roomCases: ReadonlyArray<RoomCase> = [
         impression: {
           text: "warm and thoughtful",
           why: "they came back and thanked her",
+          lean: 0.5,
           tentative: false,
           misjudged: "curt and cold",
         },

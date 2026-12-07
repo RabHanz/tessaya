@@ -259,6 +259,17 @@ export type AffectEvent =
       readonly text: string;
       readonly why: string;
     }
+  /**
+   * Her opinion after thinking it over, at night or hearing them in a group (REQ-04-098, REQ-05-030): the whole opinion
+   * as it now stands, its lean moved from the kept one by `most` at the very most.
+   */
+  | {
+      readonly kind: "reflected";
+      readonly lean: number;
+      readonly text: string;
+      readonly why: string;
+      readonly most: number;
+    }
   /** A running joke or a milestone they shared. */
   | {
       readonly kind: "shared";
@@ -555,6 +566,23 @@ const react = (
     case "impression": {
       const next = impressionOf(at.impression, event, now);
       return { state: { ...at, impression: next.impression }, reason: next.reason };
+    }
+    case "reflected": {
+      const was = at.impression?.lean ?? 0;
+      const lean = clamp(was + clamp(event.lean - was, -event.most, event.most), -1, 1);
+      return {
+        state: {
+          ...at,
+          impression: {
+            lean,
+            text: event.text,
+            why: event.why,
+            talks: at.impression?.talks ?? 1,
+            at: now,
+          },
+        },
+        reason: `thought it over: ${event.why}`,
+      };
     }
     case "shared":
       return {
@@ -918,6 +946,8 @@ export interface AffectView {
   readonly impression?: {
     readonly text: string;
     readonly why: string;
+    /** -1 wary to 1 fond: what her own thinking-over starts from. */
+    readonly lean: number;
     readonly tentative: boolean;
     /** The opinion she dropped within the day, hers to own once ("I think I misjudged you"). */
     readonly misjudged: string | null;
@@ -1019,6 +1049,7 @@ export const affectView = (s: AffectState, persona: string, ctx: AffectContext):
         : {
             text: imp.text,
             why: imp.why,
+            lean: imp.lean,
             tentative: imp.talks < TENTATIVE_TALKS,
             misjudged:
               imp.misjudged != null && ctx.now - imp.misjudged.at < MISJUDGED_MS
@@ -1225,6 +1256,7 @@ const PERSONAL: ReadonlySet<AffectEvent["kind"]> = new Set([
   "his_voice",
   "correction",
   "impression",
+  "reflected",
   "shared",
   "touched",
   ...HIS_TONES,
