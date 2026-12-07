@@ -14,8 +14,12 @@ import { speechLevel } from "./audio.ts";
 import type { WakeCapture } from "./wakeCapture.ts";
 
 const RATE = 16_000;
-/** The R1 caps a wake segment at 6 s; a little more never needs keeping. */
-const KEEP_SAMPLES = 7 * RATE;
+/**
+ * A Tessel's longest wake segment: 1.5 s of preroll and 6 s after the onset (firmware WAKE_PRE 25 + WAKE_MAX 100 frames,
+ * 7.5 s). Kept whole: a 7 s cap cut the preroll's first 0.5 s from every full segment, so its kws clip lost its place
+ * and its capture read as frames lost (875 of 877 "incomplete" records, 3-5 Dec, were exactly 7.0 s).
+ */
+const KEEP_SAMPLES = 8 * RATE;
 /**
  * openWakeWord scores nothing until it has 16 embeddings (1.28 s). The R1's segments are often shorter (his name alone
  * with 300 ms before and 480 ms after is 1.0-1.3 s), so each starts after this much silence, and ends with a little
