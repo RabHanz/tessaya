@@ -132,7 +132,7 @@ import * as HouseholdDevices from "./HouseholdDevices.ts";
 import { TessayaCast } from "./TessayaCast.ts";
 import { bodyHolderLine } from "./TessayaBody.ts";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
-import { herdrSend } from "./HerdrSend.ts";
+import { herdrSendOrQueue } from "./HerdrSend.ts";
 import { TessayaSessionsAcross } from "./TessayaSessionsAcross.ts";
 import { TessayaIntentService } from "./IntentService.ts";
 import {
@@ -618,7 +618,12 @@ export const makeHandlers = Effect.gen(function* () {
     [BATON_SESSIONS_WS_METHODS.across]: (input) =>
       run(Effect.flatMap(TessayaSessionsAcross, (sessions) => sessions.list(input))),
     [BATON_LIVE_WS_METHODS.herdrSend]: (input) =>
-      run(Effect.flatMap(AdoptedSessionService, (adopted) => herdrSend(adopted, input))),
+      run(
+        Effect.flatMap(
+          Effect.all([AdoptedSessionService, TessayaWeaveService]),
+          ([adopted, weave]) => herdrSendOrQueue(adopted, weave, input),
+        ),
+      ),
     // Settling a work session settles its threads in upstream too, so T3's own sidebar agrees.
     [BATON_WS_METHODS.workSessionSettle]: (input) =>
       run(

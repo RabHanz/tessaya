@@ -8,7 +8,6 @@ import {
   maskAccount,
   orderSessions,
   requestFor,
-  sendRefusal,
   sessionControls,
 } from "./sessionRows.ts";
 
@@ -81,12 +80,6 @@ describe("the assistant's session tools", () => {
     expect(findSession(rows, "k1")?.key).toBe("k1");
     expect(findSession(rows, "Build: Tests")?.key).toBe("k1");
     expect(findSession(rows, "nope")).toBeNull();
-  });
-  it("types nothing into a session that waits on him, whatever its pane runs", () => {
-    expect(sendRefusal(row("k", { state: "waiting", urgent: true }))).toContain("nothing was sent");
-    expect(sendRefusal(row("k", { state: "waiting" }))).toBeNull();
-    // Another computer's session is typed into over T3's own session to it, so the link's access does not apply.
-    expect(sendRefusal(row("k", { access: "read-only" }))).toBeNull();
   });
   it("types into this computer.s panes through its server, and never sends another computer.s over it", () => {
     const pane = (environmentId: string) => ({ environmentId, pane: "s~1" });
