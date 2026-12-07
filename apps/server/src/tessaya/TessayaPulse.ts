@@ -23,6 +23,7 @@ import {
   PULSE_SYSTEM,
   pulsePrompt,
   rulesDecision,
+  speakerOf,
   PulseDecisionSchema,
   reviewDue,
   SENSE_MS,
@@ -61,6 +62,7 @@ import * as TessayaHealth from "./TessayaHealth.ts";
 import { ProblemReports } from "./ProblemReports.ts";
 import { TessayaMemoryService } from "./TessayaMemoryService.ts";
 import { TessayaMood } from "./TessayaMood.ts";
+import { TessayaCast } from "./TessayaCast.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { TessayaPeople } from "./TessayaPeople.ts";
 import { TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
@@ -270,6 +272,9 @@ export const sense = Effect.fn("TessayaPulse.sense")(function* (state: PulseStat
         });
     }
   const moodService = yield* Effect.serviceOption(TessayaMood);
+  // Every soul's plans, not only the lead's (REQ-04-101): a plan he told Freya is followed up by Freya.
+  const cast = yield* Effect.serviceOption(TessayaCast);
+  const souls = Option.isNone(cast) ? [] : (yield* cast.value.view).personas;
   // Who is near which vessel: an arrival or a leaving is an event about that person.
   const presence = yield* Effect.serviceOption(TessayaPresence);
   const near: Record<string, string | null> = {};
@@ -281,24 +286,31 @@ export const sense = Effect.fn("TessayaPulse.sense")(function* (state: PulseStat
       const was = state.near[m.member] ?? null;
       if ((was === null) !== (at === null)) {
         // Back after a plan they told her (a nap, a trip): worth one warm word asking how it went.
-        const plan =
-          at === null || m.guest || Option.isNone(moodService)
-            ? undefined
-            : (yield* moodService.value.view(undefined, zone, m.member)).shared?.find(
-                (x) => x.kind === "plan",
-              );
+        let plan: { readonly text: string; readonly soul: string | null } | undefined;
+        if (at !== null && !m.guest && Option.isSome(moodService))
+          for (const soul of souls.length === 0 ? [undefined] : souls.map((p) => p.id)) {
+            const held = (yield* moodService.value.view(soul, zone, m.member)).shared?.find(
+              (x) => x.kind === "plan",
+            );
+            if (held !== undefined) {
+              plan = { text: held.text, soul: soul ?? null };
+              break;
+            }
+          }
+        const holder = souls.find((p) => p.id === plan?.soul)?.name;
         events.push({
           id: `presence:${m.member}:${at ?? "gone"}:${Math.floor(now / 600_000)}`,
           category: "people",
           text:
             at === null
               ? `${m.member} is no longer around`
-              : `${m.member} just arrived${at === "around" ? "" : ` near ${at}`}${plan === undefined ? "" : `, back after their plan: "${plan.text.replace(/"/g, "'")}"`}`,
+              : `${m.member} just arrived${at === "around" ? "" : ` near ${at}`}${plan === undefined ? "" : `, back after their plan${holder === undefined ? "" : ` they told ${holder}`}: "${plan.text.replace(/"/g, "'")}"`}`,
           at: now,
           member: m.member,
           weight: at === null ? 15 : plan === undefined ? 35 : 55,
           urgent: false,
           told: false,
+          ...(plan?.soul == null ? {} : { persona: plan.soul }),
         });
       }
     }
@@ -573,13 +585,19 @@ export const review = Effect.fn("TessayaPulse.review")(function* (state: PulseSt
   });
   let { decision, held } = gated;
   const logId = `pulse:${now}`;
+  // The soul that says it: its name on the card and the line, its voice and body where it is said (REQ-07-012).
+  const cast = yield* Effect.serviceOption(TessayaCast);
+  const souls = Option.isNone(cast) ? [] : (yield* cast.value.view).personas;
+  const soul = speakerOf(decision, state.digest);
+  decision = { ...decision, persona: soul };
+  const soulName = souls.find((p) => p.id === soul)?.name;
   // A question also goes to the one inbox, so he can answer it later, anywhere, even with no vessel near him.
   const inbox = yield* Effect.serviceOption(TessayaPhoneInbox);
   const carded = decision.action === "ask" && Option.isSome(inbox);
   if (carded)
     yield* inbox.value.mirror({
       id: logId,
-      title: "Tessaya asks",
+      title: `${soulName ?? "Tessaya"} asks`,
       detail: decision.text,
       buttons: ASK_BUTTONS,
       yes: ASK_YES,
@@ -605,13 +623,20 @@ export const review = Effect.fn("TessayaPulse.review")(function* (state: PulseSt
         decision.action === "speak" && decision.category === "people"
           ? yield* Effect.serviceOption(TessayaMood)
           : Option.none();
-      const view = Option.isNone(felt) ? null : yield* felt.value.view(undefined, zone, member);
+      const view = Option.isNone(felt)
+        ? null
+        : yield* felt.value.view(soul ?? undefined, zone, member);
+      // A soul's line on a body worn by another: it visits that body for the conversation, as a hand-off does.
+      if (soul !== null && Option.isSome(cast) && (yield* cast.value.wearing(where)) !== soul)
+        yield* cast.value
+          .call({ op: "call", body: where, persona: soul, stay: false }, false, true)
+          .pipe(Effect.ignoreCause({ log: true }));
       const tone = view === null ? null : toneFor(view.label, view.intensity);
       yield* devices.value
         .command(
           where,
           { op: "say", text: decision.text, ...(tone === null ? {} : { tone }) },
-          { who: "Tessaya", surface: "assistant" },
+          { who: soulName ?? "Tessaya", surface: "assistant" },
         )
         .pipe(Effect.ignoreCause({ log: true }));
     }
