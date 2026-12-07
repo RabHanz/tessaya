@@ -429,7 +429,10 @@ export interface TessayaHomeInput {
   /** His tips' progress on this machine's server (`baton.learn.call`); absent, the window keeps it alone. */
   readonly learn?: (call: TessayaLearnCallInput) => Promise<unknown>;
   /** Her heading for this open, worded by the one brain in the persona she wears (`express`); null keeps the window's own. */
-  readonly greet?: (event: string, facts: Readonly<Record<string, string>>) => Promise<string | null>;
+  readonly greet?: (
+    event: string,
+    facts: Readonly<Record<string, string>>,
+  ) => Promise<string | null>;
   /** The window moved to this tab. */
   readonly onTab?: (tab: string) => void;
   /** System, Light or Dark, as he chose it in Settings. */

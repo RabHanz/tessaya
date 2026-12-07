@@ -111,12 +111,22 @@ describe("the greeting", () => {
     const away = { last: "2026-11-01T18:00:00", recent: [], nights: [] };
     expect(ask("2026-11-05T09:00:00", away)).toEqual({ event: "home.away", facts: { days: "3" } });
     const nights = ["Mon Nov 02 2026", "Tue Nov 03 2026"];
-    expect(ask("2026-11-05T00:30:00", { last: "2026-11-04T01:00:00", recent: [], nights })).toEqual({
-      event: "home.late",
-      facts: { nights: "3" },
-    });
+    expect(ask("2026-11-05T00:30:00", { last: "2026-11-04T01:00:00", recent: [], nights })).toEqual(
+      {
+        event: "home.late",
+        facts: { nights: "3" },
+      },
+    );
     // Every event it asks for is one of her moments.
-    for (const e of ["home.open", "home.waiting", "home.away", "home.late", "home.monday", "home.friday", "home.weekend"])
+    for (const e of [
+      "home.open",
+      "home.waiting",
+      "home.away",
+      "home.late",
+      "home.monday",
+      "home.friday",
+      "home.weekend",
+    ])
       expect(isLineEvent(e)).toBe(true);
   });
 
