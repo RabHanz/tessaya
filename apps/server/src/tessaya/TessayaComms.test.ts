@@ -887,4 +887,36 @@ layer("TessayaComms", (it) => {
         );
       }),
   );
+  it.effect(
+    "a block by name or in another case blocks that member; an unknown caller is refused",
+    () =>
+      Effect.gen(function* () {
+        yield* on;
+        const h = callHouse();
+        const block = (caller: string) =>
+          comms("owner", { op: "consentSet", target: "room:kitchen", caller, state: "never" });
+        assert.strictEqual((yield* block("Bob")).status, "refused");
+        const byName = yield* block("Sara");
+        assert.strictEqual(byName.consents?.[0]?.caller, "sara");
+        assert.strictEqual(
+          (yield* comms("sara", { op: "call", to: ["room:kitchen"], from: "office" }).pipe(
+            h.inHouse,
+          )).status,
+          "refused",
+        );
+        yield* comms("owner", {
+          op: "consentSet",
+          target: "room:kitchen",
+          caller: "sara",
+          state: "knock",
+        });
+        yield* block("SARA");
+        assert.strictEqual(
+          (yield* comms("sara", { op: "call", to: ["room:kitchen"], from: "office" }).pipe(
+            h.inHouse,
+          )).status,
+          "refused",
+        );
+      }),
+  );
 });
