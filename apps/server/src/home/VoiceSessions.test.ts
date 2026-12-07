@@ -248,7 +248,7 @@ describe("warm subscription sessions for spoken turns", () => {
     }
   });
 
-  it("renews a waiting session before it goes stale, and stops once the vessel has gone quiet", async () => {
+  it("renews a waiting session while its vessel is in use, and lets it go once quiet", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
       let clock = 0;
@@ -259,16 +259,90 @@ describe("warm subscription sessions for spoken turns", () => {
         retryMs: 1,
       });
       await sessions.warm("r1", spec);
-      clock += 30 * 60_000;
+      clock = 15 * 60_000;
+      await sessions.warm("r1", spec);
+      clock = 30 * 60_000;
       await vi.advanceTimersByTimeAsync(30 * 60_000);
       // Two replacements warmed, then the two they replaced went.
       expect(killed.toSorted()).toEqual([1, 2]);
-      clock += 13 * 60 * 60_000;
+      clock = 60 * 60_000;
       await vi.advanceTimersByTimeAsync(30 * 60_000);
       expect(killed.toSorted()).toEqual([1, 2, 3, 4]);
       await sessions.close();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /** Live `claude` processes: warmed minus killed. */
+  const alive = (heard: ReadonlyArray<string>, killed: ReadonlyArray<number>) =>
+    heard.filter((h) => h.includes(WARM)).length - killed.length;
+
+  it("N vessels never keep 2N processes: past the cap the idlest vessel's sessions go", async () => {
+    let clock = 0;
+    const heard: Array<string> = [];
+    const killed: Array<number> = [];
+    const sessions = createVoiceSessions({
+      spawn: fakeClaude(heard, { count: 0 }, () => undefined, killed),
+      now: () => clock,
+      retryMs: 1,
+    });
+    for (let n = 1; n <= 20; n += 1) {
+      clock += 1;
+      await sessions.warm(`r1-${n}`, spec);
+    }
+    // 7 Dec: 20 vessels kept 40 (and, renewing, up to 60).
+    expect(alive(heard, killed)).toBe(8);
+    // The vessel he just used still has its warm session.
+    await sessions.turn("r1-20", spec, "hello", {
+      run: async () => ({ text: "" }),
+      onEvent: () => undefined,
+    });
+    expect(heard.filter((h) => h === "hello")).toHaveLength(1);
+    await sessions.warm("r1-20", spec);
+    expect(alive(heard, killed)).toBe(8);
+    await sessions.close();
+  });
+
+  it("idle vessels release their sessions at the first renewal", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      let clock = 0;
+      const heard: Array<string> = [];
+      const killed: Array<number> = [];
+      const sessions = createVoiceSessions({
+        spawn: fakeClaude(heard, { count: 0 }, () => undefined, killed),
+        now: () => clock,
+        retryMs: 1,
+      });
+      for (const vessel of ["r1", "desktop", "phone"]) await sessions.warm(vessel, spec);
+      expect(alive(heard, killed)).toBe(6);
+      clock = 30 * 60_000;
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(alive(heard, killed)).toBe(0);
+      await sessions.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a pretend vessel's turn runs cold and keeps nothing warm", async () => {
+    const heard: Array<string> = [];
+    const killed: Array<number> = [];
+    const sessions = createVoiceSessions({
+      spawn: fakeClaude(heard, { count: 0 }, () => undefined, killed),
+      retryMs: 1,
+      keepWarm: (vessel) => !vessel.startsWith("replay-"),
+    });
+    await sessions.warm("replay-e2e-1", spec);
+    expect(alive(heard, killed)).toBe(0);
+    for (let n = 1; n <= 5; n += 1)
+      await sessions.turn(`replay-e2e-${n}`, spec, "hi", {
+        run: async () => ({ text: "" }),
+        onEvent: () => undefined,
+      });
+    expect(heard.filter((h) => h === "hi")).toHaveLength(5);
+    expect(alive(heard, killed)).toBe(0);
+    await sessions.close();
   });
 });
