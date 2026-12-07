@@ -1516,6 +1516,9 @@ export const make = Effect.gen(function* () {
       }
       legs.push(leg);
     }
+    // The call may have ended during the reads above; a leg added to it then would have nothing to end it.
+    const ended = () => into !== null && calls.get(into.id) !== into;
+    if (ended()) return refused("That call just ended. Ask again to start a new one.");
     if (renew.length > 0 && into !== null) {
       const renewed = renew.map((l) => l.name).join(" and ");
       // Never quietly: the chime plays there before the cap moves.
@@ -1551,6 +1554,7 @@ export const make = Effect.gen(function* () {
       } satisfies Result;
 
     const at = yield* nowIso;
+    if (ended()) return refused("That call just ended. Ask again to start a new one.");
     const c: LiveCall = into ?? {
       id: `call-${(yield* Clock.currentTimeMillis).toString(36)}-${(yield* Random.nextIntBetween(0, 0xffffff)).toString(16)}`,
       mode,
