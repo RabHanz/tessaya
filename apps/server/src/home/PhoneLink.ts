@@ -160,7 +160,7 @@ export const makePhoneVessel = (io: {
   readonly listen: (on: boolean) => void;
   /** Tells the phone's call screen: a ring (and from whom), go live, or the call is over. */
   readonly call: (msg: {
-    readonly ev: "ring" | "start" | "end";
+    readonly ev: "ring" | "start" | "end" | "floor";
     readonly call: string;
     readonly from?: string;
   }) => void;
@@ -211,6 +211,8 @@ export const makePhoneVessel = (io: {
       call = { id: call?.id ?? str(payload, "call"), state: "starting" };
       io.call({ ev: "start", call: call.id });
     } else if (op === "end") endCall("server");
+    else if (op === "floor" && call?.state === "live")
+      io.call({ ev: "floor", call: call.id, from: str(payload, "who") });
   };
   const deliver = (tail: string, payload: Buffer) => {
     if (tail.startsWith("cmd/call/")) callCommand(tail.slice(9), payload);

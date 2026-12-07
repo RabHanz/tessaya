@@ -171,6 +171,36 @@ describe("makeCallBridge", () => {
     expect(ends()).toBe(2);
   });
 
+  it("holds the far end back from a Tessel while its button is held, and says who has the floor", () => {
+    const t = setup();
+    for (const v of ["kitchen", "office"]) {
+      t.bridge.start("c1", v, "half");
+      t.from(v, "state/call", { call: "c1", ev: "live" });
+    }
+    t.from("kitchen", "event/key", { key: "s2", act: "hold", did: "talk" });
+    t.from("office", "call/up", tone(440));
+    t.from("kitchen", "call/up", tone(300));
+    t.bridge.tick();
+    // the kitchen talks: the office hears it, the kitchen hears nothing back, so its half-duplex mic stays open
+    expect(t.downs().map((s) => s.topic)).toEqual(["freya/r1/office/call/down"]);
+    t.from("kitchen", "event/key", { key: "s2", act: "hold_end", did: "talk" });
+    t.from("office", "call/up", tone(440));
+    t.bridge.tick();
+    expect(
+      t
+        .downs()
+        .map((s) => s.topic)
+        .at(-1),
+    ).toBe("freya/r1/kitchen/call/down");
+    // another key, or a key from a vessel in no call, changes nothing
+    t.from("kitchen", "event/key", { key: "s1", act: "hold" });
+    t.from("hall", "event/key", { key: "s2", act: "hold" });
+    expect(t.events.filter((e) => e.ev === "floor").map((e) => `${e.vessel} ${e.why}`)).toEqual([
+      "kitchen on",
+      "kitchen off",
+    ]);
+  });
+
   it("ends a leg at once and tells the vessel", () => {
     const t = setup();
     t.bridge.start("c1", "a", "half");

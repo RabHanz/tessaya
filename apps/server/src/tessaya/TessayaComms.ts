@@ -1318,6 +1318,11 @@ export const make = Effect.gen(function* () {
         l.state = "live";
         l.joinedAt ??= yield* nowIso;
         return yield* saveLeg(c.id, l);
+      case "floor":
+        for (const other of c.legs.values())
+          if (other !== l && other.state === "live")
+            yield* bridgeDo((b) => b.floor(other.vessel, e.why === "on" ? l.name : null));
+        return;
       case "muted":
       case "unmuted":
         l.muted = e.ev === "muted";

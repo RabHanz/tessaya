@@ -113,6 +113,7 @@ const callHouse = () => {
     ring: (_call, vessel) => Effect.sync(() => void bridged.push(`ring ${vessel}`)),
     start: (_call, vessel) => Effect.sync(() => void bridged.push(`start ${vessel}`)),
     end: (vessel) => Effect.sync(() => void bridged.push(`end ${vessel}`)),
+    floor: (vessel, who) => Effect.sync(() => void bridged.push(`floor ${vessel} ${who}`)),
     events: Effect.die("not in tests"),
   });
   const inHouse = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -608,7 +609,11 @@ layer("TessayaComms", (it) => {
           live.flatMap((c) => c.legs.map((l) => `${l.vessel} ${l.state}`)),
           ["office live", "kitchen live"],
         );
-        // The kitchen holds its button: the office's leg ends too.
+        // The kitchen holds its button to talk: the office is told who has the floor, then that it is free.
+        yield* h.event("kitchen", id, "floor", "on");
+        yield* h.event("kitchen", id, "floor", "off");
+        assert.deepStrictEqual(h.bridged.slice(-2), ["floor office kitchen", "floor office null"]);
+        // The kitchen ends it with a long press: the office's leg ends too.
         yield* h.event("kitchen", id, "ended", "local");
         assert.include(h.bridged, "end office");
         assert.deepStrictEqual((yield* comms("owner", { op: "calls" })).calls, []);

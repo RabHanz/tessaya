@@ -130,6 +130,8 @@ export interface PhoneCall {
   readonly id: string;
   readonly from: string | null;
   readonly state: "ringing" | "live";
+  /** Who holds the floor (their button held), shown on the bar; null: nobody. */
+  readonly talking?: string | null;
 }
 let call: PhoneCall | null = null;
 /** The live bar is on screen: the mic is the call's. */
@@ -332,6 +334,8 @@ function PhoneRouteLink({
         // a drop-in or his own call answered: live at once, its bar drawn before the mic opens
         else if (m.ev === "start") setCall({ id: m.call, from: call?.from ?? null, state: "live" });
         else if (m.ev === "end" && call?.id === m.call) setCall(null);
+        else if (m.ev === "floor" && call?.id === m.call)
+          setCall({ ...call, talking: m.from === "" ? null : (m.from ?? null) });
       }
     };
     // A dropped link comes back with a fresh ticket; the server routes to her speaker meanwhile.

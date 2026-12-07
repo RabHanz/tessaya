@@ -56,6 +56,8 @@ interface Leg {
   idle: number;
   /** Frames left of a command her name opened; 0: none. */
   command: number;
+  /** Its button is held (§2.5c): the far end is held back so its half-duplex mic stays open. */
+  floor: boolean;
 }
 const newLeg = (call: string): Leg => ({
   call,
@@ -64,6 +66,7 @@ const newLeg = (call: string): Leg => ({
   wake: 0,
   idle: 0,
   command: 0,
+  floor: false,
 });
 
 const parse = (payload: Buffer): Record<string, unknown> | null => {
@@ -113,6 +116,7 @@ export const makeCallBridge = (
       `${ROOT}+/state/call/stats`,
       `${ROOT}+/cmd/voice/start`,
       `${ROOT}+/cmd/voice/stop`,
+      `${ROOT}+/event/key`,
     ],
     (topic, payload) => {
       const [vessel, ...rest] = topic.slice(ROOT.length).split("/");
@@ -137,6 +141,16 @@ export const makeCallBridge = (
       }
       const body = parse(payload);
       if (body === null) return;
+      if (what === "event/key") {
+        // S2 held in a call: the Tessel's own push-to-talk binding takes the floor (the firmware leaves a hold to us).
+        const act = body["act"];
+        if (leg?.live !== true || body["key"] !== "s2" || (act !== "hold" && act !== "hold_end"))
+          return;
+        if (leg.floor === (act === "hold")) return;
+        leg.floor = act === "hold";
+        emit({ vessel, call: leg.call, ev: "floor", why: leg.floor ? "on" : "off" });
+        return;
+      }
       const call = typeof body["call"] === "string" && body["call"] !== "" ? body["call"] : null;
       // Another call's word (an old ring timing out) never touches this leg.
       const mine = leg !== undefined && (call === null || call === leg.call);
@@ -185,7 +199,7 @@ export const makeCallBridge = (
     for (const frames of byCall.values()) {
       if (frames.size < 2) continue;
       for (const [vessel, mix] of mixMinus(frames))
-        if (mix.some((s) => s !== 0))
+        if (legs.get(vessel)?.floor !== true && mix.some((s) => s !== 0))
           hub.publish(`${ROOT}${vessel}/call/down`, new Uint8Array(mix.buffer));
     }
   };
@@ -209,6 +223,8 @@ export const makeCallBridge = (
       drop(vessel);
       cmd(vessel, "end", {});
     },
+    /** Tells a leg who holds the floor now (null: nobody); a Tessel ignores it, a phone shows it. */
+    floor: (vessel: string, who: string | null) => cmd(vessel, "floor", { who }),
     /** Whether any leg is live, so the frame clock may stop. */
     active: () => [...legs.values()].some((l) => l.live),
     tick,
@@ -222,6 +238,7 @@ export class CallBridge extends Context.Service<
     readonly ring: (call: string, vessel: string, from: string) => Effect.Effect<void>;
     readonly start: (call: string, vessel: string, duplex: "half" | "full") => Effect.Effect<void>;
     readonly end: (vessel: string) => Effect.Effect<void>;
+    readonly floor: (vessel: string, who: string | null) => Effect.Effect<void>;
     readonly events: Effect.Effect<PubSub.Subscription<CallEvent>, never, Scope.Scope>;
   }
 >()("t3/home/CallBridge") {}
@@ -267,6 +284,9 @@ export const layer = Layer.effect(
       }),
       end: Effect.fn("CallBridge.end")(function* (vessel: string) {
         bridge.end(vessel);
+      }),
+      floor: Effect.fn("CallBridge.floor")(function* (vessel: string, who: string | null) {
+        bridge.floor(vessel, who);
       }),
       events: PubSub.subscribe(events),
     });
