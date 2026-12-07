@@ -1683,5 +1683,11 @@ export const assistantCases: ReadonlyArray<AssistantCase> = [
     goal: "interview",
     maxCalls: 1,
     goalArgs: ["start", "globex"],
+    // As TessayaInterview answers a start: she asks the coach's first question.
+    answers: {
+      interview:
+        '{"status":"ok","say":"Your Globex mock interview. Tell me about a system you scaled.","state":"asking"}',
+    },
+    says: "system you scaled",
   },
 ];
