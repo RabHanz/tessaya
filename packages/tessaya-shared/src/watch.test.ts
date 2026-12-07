@@ -83,7 +83,7 @@ describe("watching his terminal sessions", () => {
           sessionId: "capped",
           title: "Capped",
           resumed: false,
-          why: "already resumed three times this hour",
+          why: "it keeps dying: resumed three times today, so it waits for you",
           at: NOW,
         },
         { sessionId: "old", title: "Old", resumed: true, at: NOW - 13 * 3_600_000 },
@@ -95,7 +95,7 @@ describe("watching his terminal sessions", () => {
       "asks:unanswered",
       "back:unseen",
     ]);
-    expect(found[0]?.lastDid).toContain("three times this hour");
+    expect(found[0]?.lastDid).toContain("three times today");
   });
   it("drops a death that was not resumed once the session runs again", () => {
     const outcome = {
