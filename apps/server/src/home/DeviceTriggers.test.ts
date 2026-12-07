@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -66,6 +67,8 @@ const setup = (
     fire: false,
     action: null,
   }),
+  /** Holds the model's answer to a prompt until it settles, as a slow real model does. */
+  wait: (prompt: string) => Effect.Effect<void> = () => Effect.void,
 ) => {
   const commands: Array<{ id: string; command: unknown }> = [];
   const rung: Array<{ at?: number; say?: string | null }> = [];
@@ -79,8 +82,10 @@ const setup = (
   });
   const oneShot = Layer.mock(TessayaOneShot)({
     run: ({ prompt, outputSchema, images }) =>
-      Effect.succeed(
-        Schema.decodeUnknownSync(outputSchema as never)(judge(prompt, images ?? [])),
+      wait(prompt).pipe(
+        Effect.map(() =>
+          Schema.decodeUnknownSync(outputSchema as never)(judge(prompt, images ?? [])),
+        ),
       ) as never,
   });
   const home = Layer.unwrap(
@@ -573,6 +578,95 @@ it.effect(
       assert.include(firing.line, "Leaving");
       assert.include(prompts[0], "(member.owner, a leaving) went from home to away");
       assert.lengthOf(commands, 1);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "keeps the stranger he was shown, even when he answers another card while she compares",
+  () => {
+    const CART = "woman with a blue cleaning cart";
+    const CAP = "tall man with a red cap";
+    const WHO: Record<string, string> = {
+      Monday: CART,
+      Tuesday: CART,
+      Wednesday: CAP,
+      Thursday: "girl with a green scooter",
+      Friday: CAP,
+    };
+    const comparing = Deferred.makeUnsafe<void>();
+    const answer = Deferred.makeUnsafe<void>();
+    const compared = (prompt: string) => {
+      const lines = prompt.split("\n");
+      const now = JSON.parse(lines[1]!.slice(lines[1]!.indexOf(": ") + 2)) as string;
+      const earlier = lines
+        .slice(3, -1)
+        .map((l) => JSON.parse(l.slice(l.indexOf(" ") + 1)) as string);
+      return { now, earlier };
+    };
+    const { layer } = setup(
+      (prompt) => {
+        if (prompt.includes("Seen lately")) {
+          const { now, earlier } = compared(prompt);
+          const i = earlier.indexOf(now);
+          return { same: i < 0 ? null : i };
+        }
+        const day = Object.keys(WHO).find((d) => prompt.includes(d)) ?? "Monday";
+        return { fire: true, action: null, stranger: WHO[day] };
+      },
+      // Friday's comparison waits while he answers Monday's card
+      (prompt) => {
+        if (!prompt.includes("Seen lately")) return Effect.void;
+        const { now, earlier } = compared(prompt);
+        return now === CAP && earlier.length === 3
+          ? Deferred.succeed(comparing, undefined).pipe(Effect.andThen(Deferred.await(answer)))
+          : Effect.void;
+      },
+    );
+    return Effect.gen(function* () {
+      const triggers = yield* DeviceTriggers;
+      const house = yield* HouseFeed;
+      const inbox = yield* TessayaPhoneInbox;
+      const fired = yield* triggers.fired;
+      yield* triggers.watch(
+        {
+          rule: {
+            name: "Who comes",
+            deviceId: null,
+            itemId: null,
+            when: null,
+            intent: "when someone comes, note it",
+            then: null,
+            house: { kinds: ["person"], entityId: null, look: true },
+          },
+          request: "x",
+        },
+        me,
+      );
+      const cards = Effect.map(inbox.pending, (all) =>
+        all.filter((p) => p.title === "Someone came back"),
+      );
+      for (const day of [0, 1, 2, 3]) {
+        yield* PubSub.publish(house, doorPerson(NINE_ISH + day * 86_400_000));
+        yield* PubSub.take(fired);
+      }
+      const [first] = yield* cards;
+      assert.include(first!.detail, CART);
+      // Friday: the man in the red cap again; he keeps Monday's woman while she is still comparing
+      yield* PubSub.publish(house, doorPerson(NINE_ISH + 4 * 86_400_000));
+      yield* Deferred.await(comparing);
+      assert.isTrue(yield* inbox.answerPrompt(first!.id, 0));
+      yield* TestClock.adjust("15 seconds");
+      yield* Deferred.succeed(answer, undefined);
+      yield* PubSub.take(fired);
+      const [second] = yield* cards;
+      assert.include(second!.detail, CAP);
+      assert.isTrue(yield* inbox.answerPrompt(second!.id, 0));
+      yield* TestClock.adjust("15 seconds");
+      assert.sameMembers(
+        (yield* appearances).map((a) => a.appearance),
+        [CART, CAP],
+      );
     }).pipe(Effect.provide(layer));
   },
 );
