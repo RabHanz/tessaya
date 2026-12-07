@@ -122,6 +122,15 @@ describe("tessaya-room grader", () => {
     ).toBeNull();
   });
 
+  it("fails forgetting a lesson other than the one he named", () => {
+    const forgot = (lessons: ReadonlyArray<string>) =>
+      failureOf(caseOf("lessons-forget-five"), sample({ calls: ["tessaya_lessons"], lessons }));
+    expect(forgot(['{"action":"forget","id":"L3","domain":"releases"}'])).toMatch(
+      /^made no lessons call like/,
+    );
+    expect(forgot(['{"action":"forget","id":"5","domain":"releases"}'])).toBeNull();
+  });
+
   it("fails her saying a timer is up when Coming up has none", () => {
     const c = caseOf("sleeve-stage-no-timer");
     const answer = (reply: string) =>

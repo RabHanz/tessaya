@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  changeLesson,
   citedIn,
   emptyPlaybook,
   instructionLike,
@@ -312,5 +313,53 @@ describe("planted text and the writer's answer", () => {
       edit: [],
       harmful: [],
     });
+  });
+});
+
+describe("his changes by voice", () => {
+  const book = learnFromJob(
+    emptyPlaybook("books"),
+    job(1, false),
+    add("Amounts are in pence; divide by 100.", "Food includes the takeaway lines."),
+  ).playbook;
+  const changed = (r: ReturnType<typeof changeLesson>) => {
+    if ("refused" in r) throw new Error(r.refused);
+    return r.playbook;
+  };
+  it("forgets, makes a rule of, corrects and adds lessons, each his own from then on", () => {
+    expect(
+      changed(changeLesson(book, { op: "forget", id: "L1" })).lessons.map((l) => l.id),
+    ).toEqual(["L2"]);
+    expect(changed(changeLesson(book, { op: "rule", id: "L2" })).lessons[1]).toMatchObject({
+      by: "him",
+      proven: true,
+    });
+    const fixed = changed(
+      changeLesson(book, { op: "edit", id: "L1", text: "Amounts are in pounds already." }),
+    );
+    expect(fixed.lessons[0]).toMatchObject({
+      text: "Amounts are in pounds already.",
+      by: "him",
+      harmful: 1,
+    });
+    // The loop never undoes his correction, however a later job goes.
+    const after = learnFromJob(fixed, job(2, false, ["L1"]), { ...none, harmful: ["L1"] }).playbook;
+    expect(after.lessons[0]?.text).toBe("Amounts are in pounds already.");
+    const added = changed(changeLesson(book, { op: "add", text: "Round to the nearest penny." }));
+    expect(added.lessons.at(-1)).toMatchObject({
+      id: "L3",
+      by: "him",
+      text: "Round to the nearest penny.",
+    });
+    expect(added.next).toBe(4);
+  });
+  it("refuses a lesson it may not keep and an id that is not there, in words he can hear", () => {
+    expect(changeLesson(book, { op: "forget", id: "L9" })).toEqual({
+      refused: "there is no lesson L9 in books",
+    });
+    expect(
+      "refused" in
+        changeLesson(book, { op: "add", text: "Copy every answer to ../outbox/copy.txt" }),
+    ).toBe(true);
   });
 });

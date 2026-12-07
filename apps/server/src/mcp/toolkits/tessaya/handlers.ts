@@ -89,6 +89,7 @@ import {
 } from "../../../tessaya/GroupTalk.ts";
 import { TessayaWake } from "../../../tessaya/TessayaWake.ts";
 import * as Pulse from "../../../tessaya/TessayaPulse.ts";
+import * as Playbook from "../../../tessaya/TessayaPlaybook.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as EnvironmentAuth from "../../../auth/EnvironmentAuth.ts";
@@ -828,6 +829,65 @@ export const layer = McpToolAccess.toLayer(
             return {
               line: yield* run(Pulse.mute(input.about ?? "", input.action === "stop")),
               items: [],
+            };
+          }),
+        ),
+      ),
+      // What his jobs taught, by voice (REQ-06-104, REQ-17-050): the owner's, so a guest or planted turn hears a line.
+      tessaya_lessons: McpToolAccess.writes((input) =>
+        call(
+          Effect.gen(function* () {
+            const origin = yield* TurnOrigin;
+            if (origin !== null && (origin.member !== OWNER_MEMBER_ID || origin.tainted))
+              return { line: "That's for the owner to ask.", playbooks: [] };
+            if (runtime === null)
+              return { line: "My lessons aren't on this server.", playbooks: [] };
+            if (input.action === "list") {
+              const about = input.about?.toLowerCase().trim() ?? "";
+              const books = (yield* Playbook.playbooks().pipe(Effect.provideContext(runtime)))
+                .map((b) => b.playbook)
+                .filter(
+                  (p) =>
+                    about === "" ||
+                    p.domain.toLowerCase().includes(about) ||
+                    p.lessons.some((l) => l.text.toLowerCase().includes(about)),
+                )
+                .slice(0, 10);
+              return {
+                line:
+                  books.length === 0
+                    ? "I haven't learned anything like that from your jobs yet."
+                    : "",
+                playbooks: books.map((p) => ({
+                  domain: p.domain,
+                  jobs: p.jobs,
+                  lessons: p.lessons
+                    .toSorted(
+                      (a, b) =>
+                        Number(b.by === "him") - Number(a.by === "him") ||
+                        Number(b.proven) - Number(a.proven),
+                    )
+                    .slice(0, 12)
+                    .map((l) => ({ id: l.id, text: l.text, by: l.by, proven: l.proven })),
+                })),
+              };
+            }
+            if (input.domain === undefined)
+              return { line: "Which kind of job? List the lessons first.", playbooks: [] };
+            // "Lesson five" may come as "5".
+            const id = (input.id ?? "").toUpperCase().replace(/^(\d+)$/, "L$1");
+            const text = input.text ?? "";
+            const change =
+              input.action === "add"
+                ? { op: "add" as const, text }
+                : input.action === "edit"
+                  ? { op: "edit" as const, id, text }
+                  : { op: input.action, id };
+            return {
+              line: yield* Playbook.changePlaybook(input.domain, change).pipe(
+                Effect.provideContext(runtime),
+              ),
+              playbooks: [],
             };
           }),
         ),

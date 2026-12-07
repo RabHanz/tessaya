@@ -109,6 +109,8 @@ const ROOM_TOOLS = [
   "tessaya_cast",
   // Her pulse (B-003): "what have you noticed?", "that was helpful", "stop telling me about X".
   "tessaya_pulse",
+  // What his jobs taught (REQ-06-104): "what have you learned about releases?", "forget lesson five".
+  "tessaya_lessons",
   "tessaya_preference_set",
   "tessaya_persona_handoff",
   "tessaya_job_lead",

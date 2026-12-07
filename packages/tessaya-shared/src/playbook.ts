@@ -432,6 +432,68 @@ export const learnFromJob = (p: Playbook, outcome: JobOutcome, delta: PlaybookDe
     : { playbook: p, held, refused: [...refused, { text: "", why: "the playbook is full" }] };
 };
 
+/** His own change to one playbook, said to her on any vessel (REQ-06-104): his words become `by: him` lessons. */
+export type LessonChange =
+  | { readonly op: "add"; readonly text: string }
+  | { readonly op: "edit"; readonly id: string; readonly text: string }
+  | { readonly op: "rule"; readonly id: string }
+  | { readonly op: "forget"; readonly id: string };
+
+/** The playbook after his change, or why it cannot be made, in words he can hear. */
+export const changeLesson = (
+  p: Playbook,
+  change: LessonChange,
+  privateTexts: ReadonlyArray<string> = [],
+): { readonly playbook: Playbook } | { readonly refused: string } => {
+  if (change.op === "add") {
+    const why = refuseLesson(change.text, privateTexts);
+    if (why !== null) return { refused: why };
+    const text = oneLine(change.text);
+    const same = p.lessons.find((l) => overlap(l.text, text) >= SAME);
+    const lesson: Lesson = {
+      id: same?.id ?? `L${p.next}`,
+      text,
+      helpful: 0,
+      harmful: 0,
+      proven: true,
+      by: "him",
+      from: "him",
+      seen: p.jobs,
+      people: [],
+    };
+    const lessons =
+      same === undefined ? [...p.lessons, lesson] : p.lessons.map((l) => (l === same ? lesson : l));
+    const playbook = { ...p, next: same === undefined ? p.next + 1 : p.next, lessons };
+    return playbookText(playbook).length <= SKILL_TEXT_MAX
+      ? { playbook }
+      : { refused: "the playbook is full" };
+  }
+  const old = p.lessons.find((l) => l.id === change.id);
+  if (old === undefined) return { refused: `there is no lesson ${change.id} in ${p.domain}` };
+  if (change.op === "forget")
+    return { playbook: { ...p, lessons: p.lessons.filter((l) => l !== old) } };
+  if (change.op === "rule")
+    return {
+      playbook: {
+        ...p,
+        lessons: p.lessons.map((l) => (l === old ? { ...l, by: "him", proven: true } : l)),
+      },
+    };
+  const why = refuseLesson(change.text, privateTexts);
+  if (why !== null) return { refused: why };
+  // His correction of a lesson is his word on it from now on: the loop no longer blames or rewords it.
+  return {
+    playbook: {
+      ...p,
+      lessons: p.lessons.map((l) =>
+        l === old
+          ? { ...l, text: oneLine(change.text), by: "him", proven: true, harmful: l.harmful + 1 }
+          : l,
+      ),
+    },
+  };
+};
+
 export const WRITER_SYSTEM = `You keep a playbook of lessons for one kind of job, so the next job of this kind goes right first time with fewer steps. You see the job, whether it passed its check (that verdict is the truth, whatever the agent said), the owner's correction if any, the steps the agent took, and the playbook as it stood.
 Reply with one JSON object and nothing else: {"add": ["..."], "edit": [{"id": "L2", "text": "..."}], "harmful": ["L4"]}
 - add: at most 3 new lessons, each one sentence under 200 characters: a fact about this kind of job, a house rule, or a shorter path. Only what this job's verdict or correction supports. Nothing already in the playbook.

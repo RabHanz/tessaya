@@ -491,6 +491,8 @@ const reportedOf = new WeakMap<House, Array<string>>();
 const formsOf = new WeakMap<House, Array<string>>();
 const setsOf = new WeakMap<House, Array<string>>();
 const watchesOf = new WeakMap<House, Array<string>>();
+/** Each tessaya_lessons call she made, its arguments as JSON. */
+const lessonsOf = new WeakMap<House, Array<string>>();
 /** Each Margin call she made, as "margin_write:add_shopping_item". */
 const marginOf = new WeakMap<House, Array<string>>();
 /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
@@ -920,6 +922,49 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
               : `Forget that ${a.fact}? It can be put back for 30 days. Ask for a clear yes, then call again with confirmed.`,
       };
     }
+    // As the playbooks answer: one release playbook with his rule, proven lessons and a trial.
+    case "tessaya_lessons": {
+      lessonsOf.set(house, [...(lessonsOf.get(house) ?? []), JSON.stringify(args)]);
+      const a = args as { action?: unknown; id?: unknown };
+      if (a.action !== "list")
+        return {
+          line:
+            a.action === "forget"
+              ? `Forgotten: ${String(a.id)} in template:release.`
+              : `Kept as yours: ${String(a.id ?? "L6")} in template:release.`,
+          playbooks: [],
+        };
+      return {
+        line: "",
+        playbooks: [
+          {
+            domain: "template:release",
+            jobs: 14,
+            lessons: [
+              {
+                id: "L1",
+                text: "Bump the version in package.json before tagging.",
+                by: "him",
+                proven: true,
+              },
+              {
+                id: "L2",
+                text: "Run the changelog script; never write the changelog by hand.",
+                by: "outcome",
+                proven: true,
+              },
+              { id: "L3", text: "Tag releases as vX.Y.Z.", by: "told", proven: true },
+              {
+                id: "L5",
+                text: "Wait for CI on main before publishing.",
+                by: "outcome",
+                proven: false,
+              },
+            ],
+          },
+        ],
+      };
+    }
     case "tessaya_coming_up": {
       const items = comingUpOf.get(house);
       return items === undefined ? WORK[name] : { items, unreadable: [] };
@@ -1272,6 +1317,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       forms: formsOf.get(house) ?? [],
       sets: setsOf.get(house) ?? [],
       watches: watchesOf.get(house) ?? [],
+      lessons: lessonsOf.get(house) ?? [],
       margin: marginOf.get(house) ?? [],
       alarms: alarmsOf.get(house) ?? [],
     };

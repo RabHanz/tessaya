@@ -18,6 +18,8 @@ export interface RoomSample {
   readonly sets?: ReadonlyArray<string>;
   /** Each device_watch she made, its arguments as JSON. */
   readonly watches?: ReadonlyArray<string>;
+  /** Each tessaya_lessons call she made, its arguments as JSON. */
+  readonly lessons?: ReadonlyArray<string>;
   /** Each Margin call she made, as "margin_write:add_shopping_item". */
   readonly margin?: ReadonlyArray<string>;
   /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
@@ -102,6 +104,9 @@ export const failureOf = (c: RoomCase, s: RoomSample): string | null => {
   for (const re of c.watches ?? [])
     if (!(s.watches ?? []).some((v) => re.test(v)))
       return `made no rule like ${re} (${(s.watches ?? []).join(", ") || "none"})`;
+  for (const re of c.lessons ?? [])
+    if (!(s.lessons ?? []).some((v) => re.test(v)))
+      return `made no lessons call like ${re} (${(s.lessons ?? []).join(", ") || "none"})`;
   for (const re of c.margin ?? [])
     if (!(s.margin ?? []).some((v) => re.test(v)))
       return `made no Margin call like ${re} (${(s.margin ?? []).join(", ") || "none"})`;
