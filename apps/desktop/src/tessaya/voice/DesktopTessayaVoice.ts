@@ -931,7 +931,6 @@ interface VoiceSettings {
   readonly needsFeeds: ReadonlyArray<string>;
   /** Sources he expects; one with no readable feed is listed as not connected. */
   readonly needsExpect: ReadonlyArray<string>;
-  readonly pillEdge: "bottom" | "top";
   readonly dictation: "baton" | "wispr";
   /**
    * "v3" is many languages at 740 MB; "fast" is English only, 229 MB, 3.4x quicker; "personal" is his own fine-tune,
@@ -1108,7 +1107,6 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   needsDeadlinesFile: null,
   needsFeeds: [],
   needsExpect: [],
-  pillEdge: "bottom",
   dictation: "baton",
   speechModel: "v3",
   holdKey: HOLD_KEY,
@@ -5568,7 +5566,6 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       playing: (ms) => core?.playingCue(ms),
     },
     rest: () => restWanted(),
-    edge: () => settings.pillEdge,
     stateDir: input.stateDir,
     holdEscape: input.holdEscape,
     onDictation: dictationAction,
@@ -8646,7 +8643,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         label: "Pill position",
         hint: "Or drag it: it lines up on a grid and snaps to centre, top and bottom. Hold Alt or Shift to place it freely. Right-click it for the same places.",
         kind: "choice",
-        value: pill.placed() ? pill.place() : settings.pillEdge === "top" ? "top" : "taskbar",
+        value: pill.placed() ? pill.place() : "taskbar",
         options: [
           ...PLACES.map((p) => ({ value: p.id, label: p.label })),
           { value: "taskbar", label: "Above the taskbar" },
@@ -9696,16 +9693,16 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       recordingSpace.reset();
       render();
     } else if (id === "v.pillPlace" && value === "taskbar") {
-      save({ pillEdge: "bottom" });
       pill.reposition();
       pill.putBack();
+      pushHome();
     } else if (
       id === "v.pillPlace" &&
       typeof value === "string" &&
       PLACES.some((p) => p.id === value)
     ) {
-      save({ pillEdge: value === "top" ? "top" : "bottom" });
       pill.moveTo(value as PlaceId);
+      pushHome();
     } else if (id === "v.pillHide") {
       save({
         pillHiddenUntil: Date.now() < settings.pillHiddenUntil ? 0 : Date.now() + HIDE_FOR_MS,
