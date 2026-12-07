@@ -1,6 +1,6 @@
 /**
  * When the pill's cues sound and how loud. The notes and their wave live in `@t3tools/tessaya-voice` (cueSounds.ts), shared
- * with the R1's room loop; scripts/tessaya/voice-lab/sound-score.ts puts the same waves through the wake models and Silero.
+ * with the R1's room loop; pillSounds.test.ts puts the same waves through the wake models and Silero.
  */
 
 import type { TurnPhase } from "@t3tools/tessaya-shared/voiceTurn";
