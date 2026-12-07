@@ -208,6 +208,18 @@ export const LINE_EVENTS = {
     "A message for him arrived from someone at home; {text} is their words, read out exactly.",
     { slots: ["from", "text"], priority: "important", maxWords: 6, gesture: "tilt" },
   ),
+  "seen.again": spec(
+    "The {camera} camera saw {looks} again. Keep them as someone you know?",
+    "A house camera saw a person nobody described for the second time; she asks on his phone card whether to remember them by how they look. {looks} is how they look, {camera} which camera. Buttons Keep and No.",
+    {
+      slots: ["camera", "looks"],
+      required: ["keep"],
+      priority: "important",
+      maxWords: 12,
+      mood: "curious",
+      gesture: "tilt",
+    },
+  ),
   "msg.private": spec(
     "A private message from {from}.",
     "A private message arrived; she says who it is from and never what it says.",

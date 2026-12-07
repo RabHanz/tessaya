@@ -16,8 +16,11 @@ import {
   fires,
   hears,
   houseRulePrompt,
+  HouseVerdict,
   ruleLine,
   RuleVerdict,
+  StrangerMatch,
+  strangerMatchPrompt,
   watches,
 } from "@t3tools/tessaya-shared/deviceRules";
 import * as Clock from "effect/Clock";
@@ -25,6 +28,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -33,7 +37,8 @@ import { emitAction, withCause } from "../provenance/ActionLog.ts";
 import { houseZone } from "../tessaya/houseZone.ts";
 import { TessayaAlarms } from "../tessaya/TessayaAlarms.ts";
 import { TessayaOneShot } from "../tessaya/TessayaOneShot.ts";
-import { appearances } from "../tessaya/TessayaPeople.ts";
+import { expressOr } from "../tessaya/TessayaExpression.ts";
+import { appearances, keepByLooks } from "../tessaya/TessayaPeople.ts";
 import { TessayaPhoneInbox } from "../tessaya/TessayaPhoneInbox.ts";
 import { TessayaRecordService } from "../tessaya/TessayaRecordService.ts";
 import { TurnLiveContext } from "../tessaya/TurnLiveContext.ts";
@@ -50,6 +55,22 @@ export interface RuleFired {
 /** A rule in plain words is judged at most this often, whatever the device reports. */
 const JUDGE_GAP_MS = 30_000;
 const decodeRule = Schema.decodeUnknownOption(Schema.fromJsonString(DeviceRule));
+/**
+ * How long a stranger's description waits, in memory only, to be recognised on a second visit (M-114). shortcut: a
+ * restart forgets them, since nothing about a stranger is stored without his yes.
+ */
+const SIGHTING_KEEP_MS = 7 * 86_400_000;
+const SIGHTINGS_MAX = 20;
+
+/** A person a camera saw that nobody described; `asked` waits on his card, `declined` is not asked about again. */
+interface Sighting {
+  looks: string;
+  camera: string;
+  at: number;
+  state: "seen" | "asked" | "declined";
+  card: string | null;
+  until: number;
+}
 
 export class DeviceTriggers extends Context.Service<
   DeviceTriggers,
@@ -75,6 +96,7 @@ const make = Effect.gen(function* () {
   const scope = yield* Effect.scope;
   const fired = yield* PubSub.unbounded<RuleFired>();
   const judgedAt = new Map<string, number>();
+  const sightings: Array<Sighting> = [];
   let counter = 0;
 
   const audit = (id: string, subject: string, outcome: string) =>
@@ -223,7 +245,7 @@ const make = Effect.gen(function* () {
     rule: DeviceRule,
     event: HouseEvent,
   ) {
-    if (oneShot._tag === "None") return null;
+    if (oneShot._tag === "None") return { verdict: null, camera: null };
     const shot =
       rule.house?.look === true && event.camera !== null && home._tag === "Some"
         ? yield* home.value.snapshot(event.camera).pipe(Effect.option)
@@ -245,10 +267,10 @@ const make = Effect.gen(function* () {
         .filter((d) => d.kind === "r1")
         .map((d) => ({ deviceId: d.deviceId, name: d.name })),
     });
-    return yield* oneShot.value
+    const verdict = yield* oneShot.value
       .run({
         prompt,
-        outputSchema: RuleVerdict,
+        outputSchema: HouseVerdict,
         role: "intent",
         feature: "house-trigger",
         ...(shot?._tag === "Some"
@@ -256,6 +278,93 @@ const make = Effect.gen(function* () {
           : {}),
       })
       .pipe(Effect.orElseSucceed(() => null));
+    return { verdict, camera: shot?._tag === "Some" ? shot.value.name : null };
+  });
+
+  /**
+   * Someone nobody described, seen by a camera (M-114): the first time only remembered in memory for a week; seen
+   * again, he is asked on his phone whether to keep them by how they look. Nothing is stored without his yes.
+   */
+  const sawStranger = Effect.fn("DeviceTriggers.sawStranger")(function* (
+    looks: string,
+    camera: string,
+    at: number,
+  ) {
+    for (let i = sightings.length - 1; i >= 0; i--)
+      if (sightings[i]!.at + SIGHTING_KEEP_MS <= at) sightings.splice(i, 1);
+    const same =
+      sightings.length === 0 || oneShot._tag === "None"
+        ? null
+        : yield* oneShot.value
+            .run({
+              prompt: strangerMatchPrompt({ now: looks, earlier: sightings.map((x) => x.looks) }),
+              outputSchema: StrangerMatch,
+              role: "intent",
+              feature: "stranger-match",
+            })
+            .pipe(
+              Effect.map((m) => m.same),
+              Effect.orElseSucceed(() => null),
+            );
+    const earlier = same === null ? undefined : sightings[same];
+    if (earlier === undefined) {
+      sightings.push({ looks, camera, at, state: "seen", card: null, until: 0 });
+      if (sightings.length > SIGHTINGS_MAX) sightings.shift();
+      return;
+    }
+    earlier.at = at;
+    if (earlier.state !== "seen" || inbox._tag === "None") return;
+    const card = `stranger-${at.toString(36)}${(counter++ % 1296).toString(36)}`;
+    const facts = { camera, looks };
+    const said = yield* expressOr("seen.again", { facts });
+    yield* inbox.value.mirror({
+      id: card,
+      title: "Someone came back",
+      detail:
+        said?.text ??
+        `The ${camera} camera saw ${looks} again. Keep them as someone you know? Nothing is kept unless you say yes.`,
+      buttons: ["Keep", "No"],
+      yes: 0,
+      cancel: 1,
+    });
+    earlier.state = "asked";
+    earlier.card = card;
+    earlier.until = at + (yield* inbox.value.cardLife) * 60_000;
+    yield* emitAction({
+      kind: "person.offer",
+      actor: { kind: "system", certainty: 1 },
+      subject: camera,
+      outcome: "asked",
+      evidence: [{ kind: "card", ref: card }],
+    });
+  });
+
+  /** His answers on the "someone came back" cards: kept by their looks on Keep, never asked again on No. */
+  const answers = Effect.gen(function* () {
+    if (inbox._tag === "None") return;
+    const now = yield* Clock.currentTimeMillis;
+    for (const x of sightings) {
+      if (x.state !== "asked" || x.card === null) continue;
+      const card = x.card;
+      const picked = yield* inbox.value.promptAnswer(card);
+      if (picked === null && x.until > now) continue;
+      const answered = yield* emitAction({
+        kind: "person.offer",
+        actor: picked === null ? { kind: "system", certainty: 1 } : { kind: "owner", certainty: 1 },
+        subject: x.camera,
+        outcome: picked === 0 ? "kept" : picked === null ? "expired" : "declined",
+        evidence: [{ kind: "card", ref: card }],
+      });
+      if (picked === 0) {
+        const id = yield* keepByLooks(x.looks).pipe(withCause(answered));
+        sightings.splice(sightings.indexOf(x), 1);
+        yield* audit(id, "kept someone by how they look", "kept");
+        return;
+      }
+      if (picked === null) yield* inbox.value.closePrompt(card);
+      x.state = picked === null ? "seen" : "declined";
+      x.card = null;
+    }
   });
 
   /** One change in the house against the rules that wait on it; each judgement and firing is an event with its cause. */
@@ -264,13 +373,20 @@ const make = Effect.gen(function* () {
       SELECT id, config, once FROM fabric_home_automations
       WHERE id LIKE ${`${DEVICE_RULE_PREFIX}%`} AND status = 'active'
     `.pipe(Effect.orDie);
+    // Several rules may look at one arrival; it is one person seen once.
+    let strangerSeen = false;
     for (const row of rows) {
       const decoded = decodeRule(row.config);
       if (decoded._tag === "None" || !hears(decoded.value, event)) continue;
       const rule = decoded.value;
       if (event.at - (judgedAt.get(row.id) ?? -Infinity) < JUDGE_GAP_MS) continue;
       judgedAt.set(row.id, event.at);
-      const verdict = yield* judgeHouse(rule, event);
+      const { verdict, camera } = yield* judgeHouse(rule, event);
+      const stranger = verdict?.stranger?.trim() ?? "";
+      if (stranger !== "" && camera !== null && !strangerSeen) {
+        strangerSeen = true;
+        yield* sawStranger(stranger.slice(0, 200), camera, event.at);
+      }
       const action = rule.then ?? verdict?.action ?? null;
       const judged = yield* emitAction({
         kind: "rule.judged",
@@ -322,6 +438,11 @@ const make = Effect.gen(function* () {
       Effect.flatMap(handleHouse),
       Effect.ignoreCause({ log: true }),
       Effect.forever,
+      Effect.forkIn(scope),
+    );
+    yield* answers.pipe(
+      Effect.ignoreCause({ log: true }),
+      Effect.repeat(Schedule.spaced("15 seconds")),
       Effect.forkIn(scope),
     );
   }

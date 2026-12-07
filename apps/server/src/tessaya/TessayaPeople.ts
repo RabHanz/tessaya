@@ -146,8 +146,24 @@ export class TessayaPeople extends Context.Service<
 export const appearances = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   return yield* sql<{ name: string; appearance: string }>`
-    SELECT name, appearance FROM fabric_memory_entities WHERE appearance IS NOT NULL ORDER BY name LIMIT 40
+    SELECT CASE WHEN status = 'unknown' THEN 'someone he chose to remember, not named yet' ELSE name END AS name, appearance
+    FROM fabric_memory_entities WHERE appearance IS NOT NULL AND forgotten_json IS NULL ORDER BY name LIMIT 40
   `.pipe(Effect.orDie);
+});
+
+/**
+ * Someone a camera saw again, kept by how they look on his yes (M-114): a person without a name until he gives one,
+ * never faded, with only the words, never a picture.
+ */
+export const keepByLooks = Effect.fn("TessayaPeople.keepByLooks")(function* (looks: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const at = iso(yield* Clock.currentTimeMillis);
+  const id = globalThis.crypto.randomUUID();
+  yield* sql`
+    INSERT INTO fabric_memory_entities (id, name, aliases_json, updated_at, kind, status, first_seen, last_seen, appearance)
+    VALUES (${id}, ${`?${id.slice(0, 8)}`}, '[]', ${at}, 'person', 'unknown', ${at}, ${at}, ${looks.trim().slice(0, 400)})
+  `.pipe(Effect.orDie);
+  return id;
 });
 
 export const make = Effect.gen(function* () {

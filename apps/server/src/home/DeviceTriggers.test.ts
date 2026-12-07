@@ -5,10 +5,12 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as TestClock from "effect/testing/TestClock";
 
 import { TessayaAlarms } from "../tessaya/TessayaAlarms.ts";
 import { layerMemory as TessayaDatabaseMemory } from "../tessaya/TessayaDatabase.ts";
 import { TessayaOneShot } from "../tessaya/TessayaOneShot.ts";
+import { appearances } from "../tessaya/TessayaPeople.ts";
 import { TessayaPhoneInbox, layer as inboxLayer } from "../tessaya/TessayaPhoneInbox.ts";
 import { layer as recordLayer } from "../tessaya/TessayaRecordService.ts";
 import { TurnLiveContext, layer as liveLayer } from "../tessaya/TurnLiveContext.ts";
@@ -285,10 +287,10 @@ it.effect(
     const prompts: Array<string> = [];
     const { rung, looks, layer } = setup((prompt, images) => {
       prompts.push(prompt);
-      if (prompt.includes("a doorbell")) return { fire: true, action: null };
+      if (prompt.includes("a doorbell")) return { fire: true, action: null, stranger: null };
       return images.length === 1 && prompt.includes("Rosa: short, grey hair, blue apron")
-        ? { fire: true, action: { kind: "alarm", say: "Rosa is here." } }
-        : { fire: false, action: null };
+        ? { fire: true, action: { kind: "alarm", say: "Rosa is here." }, stranger: null }
+        : { fire: false, action: null, stranger: null };
     });
     return Effect.gen(function* () {
       const triggers = yield* DeviceTriggers;
@@ -372,5 +374,127 @@ it.effect("refuses a rule on the house with a coded condition or without his wor
       .watch({ rule: { ...rule, when: null, intent: null }, request: "x" }, me)
       .pipe(Effect.flip);
     assert.include(wordless.why, "needs a condition");
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "asks him about a stranger the camera sees again, and keeps only their words, only on his yes",
+  () => {
+    const matches: Array<string> = [];
+    const { layer } = setup((prompt) => {
+      if (prompt.includes("Seen lately")) {
+        matches.push(prompt);
+        return { same: prompt.includes("courier") ? null : 0 };
+      }
+      return {
+        fire: true,
+        action: null,
+        stranger: prompt.includes("Thursday")
+          ? "man in a brown courier uniform"
+          : "woman with a blue cleaning cart",
+      };
+    });
+    return Effect.gen(function* () {
+      const triggers = yield* DeviceTriggers;
+      const house = yield* HouseFeed;
+      const inbox = yield* TessayaPhoneInbox;
+      const fired = yield* triggers.fired;
+      const sql = yield* SqlClient.SqlClient;
+      yield* triggers.watch(
+        {
+          rule: {
+            name: "Who comes",
+            deviceId: null,
+            itemId: null,
+            when: null,
+            intent: "when someone comes to the door, note it",
+            then: null,
+            house: { kinds: ["person"], entityId: null, look: true },
+          },
+          request: "when someone comes to the door, note it",
+        },
+        me,
+      );
+      const cards = Effect.map(inbox.pending, (all) =>
+        all.filter((p) => p.title === "Someone came back"),
+      );
+      const people = sql<{ name: string; status: string; appearance: string | null }>`
+        SELECT name, status, appearance FROM fabric_memory_entities`;
+      // First visit: nothing is asked, nothing is stored, and there is nobody yet to compare with.
+      yield* PubSub.publish(house, doorPerson(NINE_ISH));
+      yield* PubSub.take(fired);
+      assert.lengthOf(yield* cards, 0);
+      assert.lengthOf(matches, 0);
+      // Next day, the same woman: one card, still nothing stored.
+      yield* PubSub.publish(house, doorPerson(NINE_ISH + 86_400_000));
+      yield* PubSub.take(fired);
+      const asked = yield* cards;
+      assert.lengthOf(asked, 1);
+      assert.include(asked[0]!.detail, "woman with a blue cleaning cart");
+      assert.deepStrictEqual(asked[0]!.buttons, ["Keep", "No"]);
+      assert.lengthOf(yield* people, 0);
+      // A courier on Thursday is someone else: compared, not asked about.
+      yield* PubSub.publish(house, doorPerson(NINE_ISH + 3 * 86_400_000));
+      yield* PubSub.take(fired);
+      assert.lengthOf(matches, 2);
+      assert.lengthOf(yield* cards, 1);
+      // He keeps her: a person with no name yet and only the words.
+      assert.isTrue(yield* inbox.answerPrompt(asked[0]!.id, 0));
+      yield* TestClock.adjust("15 seconds");
+      assert.deepStrictEqual(
+        (yield* people).map((p) => [p.status, p.appearance]),
+        [["unknown", "woman with a blue cleaning cart"]],
+      );
+      assert.deepStrictEqual(yield* appearances, [
+        {
+          name: "someone he chose to remember, not named yet",
+          appearance: "woman with a blue cleaning cart",
+        },
+      ]);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("never keeps a stranger he said no to, nor asks about them again", () => {
+  const { layer } = setup((prompt) =>
+    prompt.includes("Seen lately")
+      ? { same: 0 }
+      : { fire: true, action: null, stranger: "tall man with a red cap" },
+  );
+  return Effect.gen(function* () {
+    const triggers = yield* DeviceTriggers;
+    const house = yield* HouseFeed;
+    const inbox = yield* TessayaPhoneInbox;
+    const fired = yield* triggers.fired;
+    const sql = yield* SqlClient.SqlClient;
+    yield* triggers.watch(
+      {
+        rule: {
+          name: "Who comes",
+          deviceId: null,
+          itemId: null,
+          when: null,
+          intent: "when someone comes, note it",
+          then: null,
+          house: { kinds: ["person"], entityId: null, look: true },
+        },
+        request: "x",
+      },
+      me,
+    );
+    for (const day of [0, 1]) {
+      yield* PubSub.publish(house, doorPerson(NINE_ISH + day * 86_400_000));
+      yield* PubSub.take(fired);
+    }
+    const [card] = (yield* inbox.pending).filter((p) => p.title === "Someone came back");
+    assert.isTrue(yield* inbox.answerPrompt(card!.id, 1));
+    yield* TestClock.adjust("15 seconds");
+    yield* PubSub.publish(house, doorPerson(NINE_ISH + 2 * 86_400_000));
+    yield* PubSub.take(fired);
+    assert.lengthOf(
+      (yield* inbox.pending).filter((p) => p.title === "Someone came back"),
+      0,
+    );
+    assert.lengthOf(yield* sql`SELECT id FROM fabric_memory_entities`, 0);
   }).pipe(Effect.provide(layer));
 });

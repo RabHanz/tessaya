@@ -10910,6 +10910,128 @@
         "mood": "neutral",
         "gesture": "tilt"
       }
+    ],
+    "seen.again": [
+      {
+        "text": "{camera} saw {looks} again. Want to keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{looks} showed up on {camera} again. Should I keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Again {looks}, on {camera}. Shall I keep them?",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Second time {camera} has seen {looks}. Keep them?",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "Hm, {looks} again on {camera}. Do I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{looks} is back on {camera}. Want me to keep them?",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{camera} spotted {looks} once more. Keep them in mind?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "I keep seeing {looks} on {camera}. Should I keep them?",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Look who {camera} caught again: {looks}. Keep them?",
+        "mood": "happy",
+        "gesture": "giggleOnce"
+      },
+      {
+        "text": "{looks} again, from {camera}. Worth a keep?",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "{camera} got {looks} a second time. Shall I keep them?",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Same {looks} on {camera}. Want me to keep them?",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "{looks} showed up on {camera} again. Shall I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Haven't I seen {looks} before? {camera} says yes. Keep them?",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "{camera} has {looks} on it twice now. Should I keep them around?",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Second sighting of {looks}, via {camera}. Want to keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Not quite a stranger anymore. {looks}, on {camera}. Keep them?",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{camera} saw {looks} twice. Want me to keep them in mind?",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Familiar face? {looks} turned up on {camera} again. Keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Twice now, {camera} has seen {looks}. Should I keep them on file?",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Somebody to know, maybe? {looks}, on {camera}. Shall I keep them?",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "I'd like to keep {looks} straight. {camera} saw them again. Okay?",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "{camera} caught {looks} again. I can keep their look handy, if you like.",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Seen twice now: {looks}, on {camera}. Do you want me to keep them?",
+        "mood": "curious",
+        "gesture": "nodSoft"
+      }
     ]
   },
   "butler": {
@@ -21968,6 +22090,128 @@
         "mood": "steady",
         "gesture": "none"
       }
+    ],
+    "seen.again": [
+      {
+        "text": "The {camera} camera saw {looks} again. Shall I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{looks} turned up at the {camera} camera once more. Keep them?",
+        "mood": "curious",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Second sighting: {looks}, at the {camera} camera. Shall we keep them?",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Back again at the {camera} camera: {looks}. Do I keep them?",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The {camera} camera spotted {looks} again. Worth a keep?",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "{looks}, again, at the {camera} camera. Keep them on file?",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Same visitor, {looks}, at the {camera} camera. Shall I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "I'd like to keep {looks}, seen again at the {camera} camera. Agreed?",
+        "mood": "neutral",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{looks} again, {camera} camera. Shall I keep a note of them?",
+        "mood": "focused",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The {camera} camera again caught {looks}. Keep them, or not?",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Seen twice now: {looks}, at the {camera} camera. Keep them?",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "Rather familiar, {looks} at the {camera} camera. Shall I keep them?",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Shall I keep {looks}? The {camera} camera has seen them twice.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Back again at the {camera} camera: {looks}. Should I keep them?",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "I'm inclined to keep {looks}, who returned to the {camera} camera.",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "{looks}, {camera} camera, once more. Do you want me to keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Familiar face at the {camera} camera: {looks}. Keep them on record?",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Might I keep {looks}? The {camera} camera has noticed them again.",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "The {camera} camera has a repeat visitor, {looks}. Keep them?",
+        "mood": "neutral",
+        "gesture": "none"
+      },
+      {
+        "text": "Not quite a stranger now: {looks}, {camera} camera. Keep them?",
+        "mood": "happy",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Your call: keep {looks}, seen again by the {camera} camera?",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{looks} turned up at the {camera} camera again. Shall we keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Twice is a pattern. {looks}, {camera} camera. Keep them?",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "If they're to be known, I'd keep {looks}, from the {camera} camera.",
+        "mood": "proud",
+        "gesture": "shrug"
+      }
     ]
   },
   "engineering": {
@@ -32970,6 +33214,128 @@
         "text": "It's {now} now.",
         "mood": "neutral",
         "gesture": "nodSoft"
+      }
+    ],
+    "seen.again": [
+      {
+        "text": "The {camera} camera caught {looks} again. Keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{looks} showed up on the {camera} camera again. Want to keep them?",
+        "mood": "curious",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Second time seeing {looks}, at the {camera} camera. Keep?",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{looks} again, {camera} camera. Should I keep them?",
+        "mood": "neutral",
+        "gesture": "none"
+      },
+      {
+        "text": "Same one again: {looks}, on the {camera} camera. Keep them?",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "The {camera} camera spotted {looks} once more. Keep their look?",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Seen {looks} before, {camera} camera. Shall I keep them?",
+        "mood": "curious",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{looks} is back at the {camera} camera. Keep them on file?",
+        "mood": "steady",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Familiar face at the {camera} camera: {looks}. Keep them?",
+        "mood": "happy",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Again {looks}, on the {camera} camera. Keep, or not?",
+        "mood": "neutral",
+        "gesture": "shrug"
+      },
+      {
+        "text": "The {camera} camera sees {looks} again. Worth keeping?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{looks} again at the {camera} camera. Keep them, yes or no?",
+        "mood": "focused",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Second sighting: {looks}, {camera} camera. Want me to keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{camera} camera again caught {looks}. Should I keep that look?",
+        "mood": "curious",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Someone new keeps turning up: {looks}, {camera} camera. Keep them?",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "I've now seen {looks} twice, {camera} camera. Okay to keep them?",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Should I keep {looks}? The {camera} camera has seen them twice.",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "Repeat visitor on the {camera} camera: {looks}. Keep them, or let it go?",
+        "mood": "focused",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Want to keep {looks}? That's twice now at the {camera} camera.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{looks}, back on the {camera} camera. Your call: keep or drop.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Same stranger, {camera} camera, {looks}. Shall I keep their look?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Noticed {looks} again, {camera} camera. I can keep them, if you like.",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Twice at the {camera} camera now: {looks}. Keep them on record?",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "Do we keep {looks}? The {camera} camera caught them a second time.",
+        "mood": "neutral",
+        "gesture": "tilt"
       }
     ]
   },
@@ -44044,6 +44410,128 @@
         "mood": "curious",
         "gesture": "tilt"
       }
+    ],
+    "seen.again": [
+      {
+        "text": "The {camera} camera saw {looks} again. Shall I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{looks} showed up on the {camera} camera again. Keep them?",
+        "mood": "curious",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Again {looks}, at the {camera} camera. Should I keep them?",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Second time for {looks} on the {camera} camera. Want me to keep them?",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "{looks} again, {camera} camera. Worth a keep?",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "I keep seeing {looks} on the {camera} camera. Keep them?",
+        "mood": "concerned",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "The {camera} camera caught {looks} once more. Should I keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Shall I keep {looks}? The {camera} camera saw them again.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "{looks} is back on the {camera} camera. Keep them in mind?",
+        "mood": "happy",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Seen {looks} before, {camera} camera again. Want to keep them?",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "Same face again on the {camera} camera, {looks}. Keep them?",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{looks} on the {camera} camera, twice now. Shall I keep them?",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Back again, {looks}, on the {camera} camera. Should I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Should I keep {looks}? The {camera} camera has noticed them twice.",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "The {camera} camera spotted {looks} a second time. Keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Want me to keep {looks}? Seen them on the {camera} camera again.",
+        "mood": "neutral",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Familiar by now: {looks}, on the {camera} camera. Shall I keep them?",
+        "mood": "happy",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Keep {looks} on file? The {camera} camera has seen them before.",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "{camera} camera again, and it's {looks}. Should I keep them?",
+        "mood": "curious",
+        "gesture": "none"
+      },
+      {
+        "text": "I think I'd keep {looks}. The {camera} camera sees them often.",
+        "mood": "steady",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{looks} keeps turning up on the {camera} camera. Should I keep them?",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Second sighting, {looks}, {camera} camera. Would you like me to keep them?",
+        "mood": "neutral",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Is {looks} someone to keep? The {camera} camera saw them again.",
+        "mood": "curious",
+        "gesture": "think"
+      },
+      {
+        "text": "The {camera} camera again: {looks}. Do I keep them, or let it go?",
+        "mood": "focused",
+        "gesture": "shrug"
+      }
     ]
   },
   "companion": {
@@ -55036,6 +55524,128 @@
         "text": "{now}.",
         "mood": "neutral",
         "gesture": "nodSmall"
+      }
+    ],
+    "seen.again": [
+      {
+        "text": "{camera} saw {looks} again. Want me to keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Back again: {looks}, on {camera}. Should I keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Seen {looks} twice now, by {camera}. Keep them in mind?",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "Is {looks} someone to keep? {camera} caught them again.",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{looks} showed up again on {camera}. Shall I keep them?",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Same visitor again, {looks}, on {camera}. Keep them, or not?",
+        "mood": "curious",
+        "gesture": "none"
+      },
+      {
+        "text": "Should I keep {looks}? {camera} spotted them a second time.",
+        "mood": "focused",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "{camera} spotted {looks} once more. Worth a keep?",
+        "mood": "curious",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Someone's returned: {looks}, via {camera}. Keep a note of them?",
+        "mood": "concerned",
+        "gesture": "think"
+      },
+      {
+        "text": "I keep seeing {looks} on {camera}. Should I remember them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Do you know {looks}? {camera} saw them again. Keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Second sighting on {camera}: {looks}. Want me to keep them?",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{camera} caught {looks} again. Should I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Back again, {looks}, on {camera}. Want me to keep them?",
+        "mood": "neutral",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "{camera} saw {looks} twice now. Keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Is {looks} a friend? {camera} saw them again. Shall I keep them?",
+        "mood": "curious",
+        "gesture": "tilt"
+      },
+      {
+        "text": "Someone on {camera} again: {looks}. Should I keep a note?",
+        "mood": "focused",
+        "gesture": "think"
+      },
+      {
+        "text": "Want to keep {looks}? {camera} has seen them twice.",
+        "mood": "neutral",
+        "gesture": "nodSoft"
+      },
+      {
+        "text": "Little mystery: {looks} on {camera}, again. Keep them in mind?",
+        "mood": "curious",
+        "gesture": "chuckle"
+      },
+      {
+        "text": "Should I keep {looks} on file? {camera} saw them twice.",
+        "mood": "focused",
+        "gesture": "nodSmall"
+      },
+      {
+        "text": "Familiar face? {camera} saw {looks} again. Shall I keep them?",
+        "mood": "curious",
+        "gesture": "leanIn"
+      },
+      {
+        "text": "Not the first time: {looks} on {camera}. Do I keep them?",
+        "mood": "concerned",
+        "gesture": "tilt"
+      },
+      {
+        "text": "{looks} again, on {camera}. Remember them, or let it go? I'd keep them.",
+        "mood": "steady",
+        "gesture": "shrug"
+      },
+      {
+        "text": "Hm, {looks} showed on {camera} again. Okay to keep them?",
+        "mood": "neutral",
+        "gesture": "think"
       }
     ]
   }

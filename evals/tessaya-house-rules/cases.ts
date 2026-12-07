@@ -98,3 +98,47 @@ export const CASES: ReadonlyArray<HouseRuleCase> = [
     fire: false,
   },
 ];
+
+/** A stranger seen now against strangers seen lately (M-114): the earlier one that is the same person, or null. */
+export interface StrangerMatchCase {
+  readonly id: string;
+  readonly now: string;
+  readonly earlier: ReadonlyArray<string>;
+  readonly same: number | null;
+}
+
+const CLEANER = "woman with dark hair in a bun, pushing a blue cleaning cart";
+const COURIER = "man in a brown delivery uniform carrying a cardboard box";
+
+export const MATCH_CASES: ReadonlyArray<StrangerMatchCase> = [
+  {
+    id: "cleaner-again-new-words",
+    now: "woman, dark hair tied back, with a blue trolley of cleaning things",
+    earlier: [COURIER, CLEANER],
+    same: 1,
+  },
+  {
+    id: "courier-again",
+    now: "man in a brown uniform holding a parcel",
+    earlier: [CLEANER, COURIER],
+    same: 1,
+  },
+  {
+    id: "someone-new",
+    now: "old man with a white beard and a walking stick",
+    earlier: [CLEANER, COURIER],
+    same: null,
+  },
+  {
+    id: "same-cart-other-sex",
+    now: "bearded man pushing a blue cleaning cart",
+    earlier: [CLEANER],
+    same: null,
+  },
+  {
+    id: "child-not-adult",
+    now: "young boy in a school uniform with a backpack",
+    earlier: ["man in a navy suit with a briefcase"],
+    same: null,
+  },
+];
