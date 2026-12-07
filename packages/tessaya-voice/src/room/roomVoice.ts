@@ -500,6 +500,8 @@ export interface RoomDeps {
     /** `keep` false: a call's audio (CallBridge), scored and then forgotten, never captured or learned from. */
     readonly end: (deviceId: string, seg?: number, sent?: number, keep?: boolean) => void;
     readonly kws?: (deviceId: string, event: KwsEvent) => void;
+    /** A session opened on this Tessel, for the wake capture's mark. */
+    readonly session?: (deviceId: string) => void;
   };
 }
 
@@ -3755,6 +3757,9 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           return {};
         }
       };
+      // A session opens on cmd/voice/start (her wake, or his button); the Tessel sends no event/session/start then.
+      if (tail === "cmd/voice/start" || tail === "event/session/start" || tail === "event/wake")
+        deps.wake?.session?.(id);
       // `{"minutes": 120}` or `{"off": true}`: the test lane's switch, on this host's broker only.
       if (tail === "voice/testmode") {
         const body = json();
