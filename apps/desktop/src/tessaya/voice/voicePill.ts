@@ -16,7 +16,6 @@ import {
   PLACES,
   clearOf,
   cursorOverCapsule,
-  defaultPosition,
   baseOf,
   frostBounds,
   createLowerHold,
@@ -463,7 +462,6 @@ export const createVoicePill = (input: {
   readonly menuItems?: () => ReadonlyArray<Electron.MenuItemConstructorOptions>;
   /** BATON_TEST_DIR: a PNG of the pill's own page at every state change, taken from inside the app. */
   readonly captureDir?: string;
-  readonly edge: () => "bottom" | "top";
   /** Where `baton-pill.json` is kept: the places he dragged it to. */
   readonly stateDir: string;
   readonly holdEscape: (onPress: () => void) => () => void;
@@ -706,15 +704,12 @@ export const createVoicePill = (input: {
       window: input.workArea?.() ?? null,
       cursor: Electron.screen.getCursorScreenPoint(),
     });
-  /** Where it goes on this display: his one place if he moved it, else the default. */
+  /** Where it goes on this display: his one place if he moved it, else centred above the taskbar. */
   const placeFor = (display: Electron.Display) => {
     const size = { width: WIDTH, height: HEIGHT };
     const spot = sharedSpot(spots);
     return spot === undefined
-      ? defaultPosition(display.workArea, size, input.edge(), {
-          top: TOP_MARGIN,
-          bottom: ABOVE_WORK_AREA,
-        })
+      ? placePosition(display.workArea, size, "bottom", margins())
       : positionOf(display.workArea, size, spot);
   };
   const saveSpots = () => {

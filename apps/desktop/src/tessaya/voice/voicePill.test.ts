@@ -99,7 +99,6 @@ const setup = () => {
     createVoicePill({
       cueGain: () => 0,
       rest: () => false,
-      edge: () => "bottom",
       stateDir,
       holdEscape: (press) => {
         escapes.push(press);

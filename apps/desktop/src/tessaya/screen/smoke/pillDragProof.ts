@@ -67,7 +67,6 @@ const makePill = (stateDir: string, mode: Mode) =>
   createVoicePill({
     cueGain: () => 0,
     rest: () => mode === "always-on rest",
-    edge: () => "bottom",
     captureDir: out,
     stateDir,
     holdEscape: () => () => undefined,

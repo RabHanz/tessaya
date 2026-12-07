@@ -126,7 +126,6 @@ Electron.app.whenReady().then(async () => {
   const pill = createVoicePill({
     cueGain: () => 0,
     rest: () => false,
-    edge: () => "bottom",
     stateDir: NodeOS.tmpdir(),
     holdEscape: () => () => undefined,
     onDismiss: () => undefined,

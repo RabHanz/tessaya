@@ -5,7 +5,6 @@ import {
   sharedSpot,
   PLACES,
   cursorOverCapsule,
-  defaultPosition,
   parseSpots,
   placePosition,
   positionOf,
@@ -25,8 +24,8 @@ const second = { x: 1920, y: 0, width: 2560, height: 1400 };
 describe("where the pill sits", () => {
   it("starts centred above the taskbar, or at the top", () => {
     const m = { top: 10, bottom: 44 };
-    expect(defaultPosition(hd, size, "bottom", m)).toEqual({ x: 750, y: 944 });
-    expect(defaultPosition(hd, size, "top", m)).toEqual({ x: 750, y: 10 });
+    expect(placePosition(hd, size, "bottom", m)).toEqual({ x: 750, y: 944 });
+    expect(placePosition(hd, size, "top", m)).toEqual({ x: 750, y: 10 });
   });
   it("is centred on the work area at fractional display scales, from his saved centre spot too", () => {
     const pill = { width: 420, height: 40 };
@@ -40,7 +39,7 @@ describe("where the pill sits", () => {
       };
       const centre = area.x + area.width / 2;
       const placed = [
-        defaultPosition(area, pill, "bottom", { top: 10, bottom: 52 }),
+        placePosition(area, pill, "bottom", { top: 10, bottom: 52 }),
         positionOf(area, pill, { fx: 0.5002816901408451, fy: 0.973803071364047 }),
       ];
       for (const at of placed)
