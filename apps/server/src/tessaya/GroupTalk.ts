@@ -8,6 +8,10 @@ import {
   choicePrompt,
   choiceSchema,
   groupLine,
+  listenerPrompt,
+  ListenerViews,
+  salientTurn,
+  soulLineTone,
   MAX_MEMBERS,
   nextStep,
   stepFromChoice,
@@ -16,6 +20,9 @@ import {
   type Spoken,
   type Step,
 } from "@t3tools/tessaya-shared/groupTalk";
+import { SAME_CONVERSATION_MS } from "@t3tools/tessaya-shared/agentPrompt";
+import { episodeText } from "@t3tools/tessaya-shared/memoryLearning";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -26,6 +33,9 @@ import { CurrentPersona } from "./CurrentPersona.ts";
 import { personasList } from "./OperatingSystemPack.ts";
 import { TessayaMood } from "./TessayaMood.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
+import { AffectCause } from "./AffectCause.ts";
+import { spentToday } from "./BrainUsage.ts";
+import { TessayaMemoryService } from "./TessayaMemoryService.ts";
 import { conversationKey, originOf, type TurnEnvelope } from "./TessayaTurn.ts";
 
 /** His one group, whichever vessel he starts it on or speaks to it from. */
@@ -174,6 +184,111 @@ export const groupFor = Effect.fn("GroupTalk.groupFor")(function* (
   return { group: { ...group, members }, private: isPrivate };
 });
 
+/** One-line views a day from the listening souls' cheap read; past it they feel by rule alone (REQ-04-102). */
+// shortcut: a constant, not a setting; move it into the mood settings when he wants to tune it by voice.
+const SOUL_APPRAISE_CALLS = 30;
+/** How far one conversation may move a listener's opinion of him (REQ-05-030). */
+const LISTENER_LEAN_MAX = 0.1;
+/** Each listener's opinion of him when a conversation began, so a conversation moves it 0.1 at most in all. */
+const leanAtStart = new Map<string, { readonly lean: number; readonly at: number }>();
+
+/**
+ * Every present soul takes the turn in (REQ-05-030, REQ-04-102, REQ-04-099): by rule, his words reach each listener's
+ * row with him and each line heard reaches its row with the soul who said it, praise or a jab aimed at it by name
+ * moving it as an agent's act. A salient turn also gets one batched cheap call: each silent soul's own view, kept in
+ * its own stream, and a small lean on him. The room mood stays the general moods (above); no row crosses souls.
+ */
+const listened = Effect.fn("GroupTalk.listened")(function* (
+  turn: TurnEnvelope,
+  group: PersonaGroup,
+  personas: ReadonlyArray<Persona>,
+  spoken: ReadonlyArray<Spoken>,
+  mood: TessayaMood["Service"],
+) {
+  const member = turn.member ?? null;
+  const at = yield* Clock.currentTimeMillis;
+  const cause = { ref: `group:${conversationKey(turn)}:${at}`, vessel: turn.vessel.id };
+  const silent = group.members.filter((m) => !spoken.some((s) => s.id === m.id));
+  yield* Effect.gen(function* () {
+    for (const m of group.members) {
+      const me = personas.find((p) => p.id === m.id);
+      if (me === undefined) continue;
+      if (member !== null && silent.includes(m)) yield* mood.heard(m.id, turn.timeZone, member);
+      for (const s of spoken.filter((x) => x.id !== m.id)) {
+        yield* mood.heard(m.id, turn.timeZone, `persona:${s.id}`);
+        const tone = soulLineTone(s.said, me.name);
+        if (tone !== null) yield* mood.note(m.id, { kind: tone }, `persona:${s.id}`);
+      }
+    }
+  }).pipe(Effect.provideService(AffectCause, cause));
+  if (member === null || silent.length === 0 || !salientTurn(turn.text)) return;
+  const oneShot = yield* Effect.serviceOption(TessayaOneShot);
+  if (Option.isNone(oneShot) || (yield* spentToday("soul-appraise")).calls >= SOUL_APPRAISE_CALLS)
+    return;
+  const listeners = yield* Effect.forEach(silent, (m) =>
+    Effect.map(mood.view(m.id, turn.timeZone, member), (v) => {
+      const p = personas.find((x) => x.id === m.id);
+      return {
+        id: m.id,
+        name: p?.name ?? m.id,
+        self: p?.self,
+        opinion: v.impression?.text,
+        lean: v.impression?.lean ?? 0,
+      };
+    }),
+  );
+  const answer = yield* oneShot.value
+    .run({
+      prompt: listenerPrompt({
+        his: turn.text,
+        spoken: spoken.map((s) => ({
+          name: personas.find((p) => p.id === s.id)?.name ?? s.id,
+          said: s.said,
+        })),
+        listeners,
+      }),
+      outputSchema: ListenerViews,
+      role: "background",
+      feature: "soul-appraise",
+    })
+    .pipe(Effect.orElseSucceed(() => null));
+  if (answer === null) return;
+  const memory = yield* Effect.serviceOption(TessayaMemoryService);
+  for (const l of listeners) {
+    const v = answer.views.find((x) => x.persona === l.id);
+    const view = v?.view.replace(/[<>]/g, "").trim().slice(0, 200) ?? "";
+    if (v === undefined || view === "") continue;
+    if (Option.isSome(memory))
+      yield* memory.value
+        .add({
+          kind: "episode",
+          text: episodeText(at, "what I made of it, listening", view, turn.timeZone),
+          source: "thread",
+          sourceRef: cause.ref,
+          persona: l.id,
+          visibility: "persona",
+          speaker: member,
+          importance: 0.6,
+        })
+        .pipe(Effect.ignoreCause({ log: true }));
+    if (v.lean === null || !Number.isFinite(v.lean)) continue;
+    const key = `${l.id}|${member}|${conversationKey(turn)}`;
+    const start = leanAtStart.get(key);
+    const base =
+      start !== undefined && at - start.at < SAME_CONVERSATION_MS ? start : { lean: l.lean, at };
+    leanAtStart.set(key, { lean: base.lean, at });
+    const most = Math.max(0, LISTENER_LEAN_MAX - Math.abs(l.lean - base.lean));
+    if (most > 0)
+      yield* mood
+        .note(
+          l.id,
+          { kind: "reflected", lean: v.lean, text: view, why: v.why.slice(0, 200), most },
+          member,
+        )
+        .pipe(Effect.provideService(AffectCause, cause));
+  }
+});
+
 /**
  * Runs his turn through the group: `speak` answers as one persona with its group line and returns what it said
  * (null stops the turn: it failed, or he barged in). Returns who said what, in order.
@@ -259,6 +374,8 @@ export const groupTurn = Effect.fn("GroupTalk.turn")(
       }
       spoken.push({ id, said });
     }
+    if (!input.private && spoken.length > 0 && Option.isSome(mood))
+      yield* listened(turn, group, personas, spoken, mood.value);
     yield* Effect.logInfo("group turn", {
       speakers: spoken.map((s) => s.id),
       stopped,

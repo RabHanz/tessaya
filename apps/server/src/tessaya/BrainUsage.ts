@@ -33,6 +33,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";
@@ -664,6 +665,24 @@ const CALLS_LIMIT = 200;
  * The Usage page's and `tessaya_usage_report`'s read: the last `days` days in `timeZone`, its unit costs and his
  * spend alerts; with `detail`, the calls behind one line instead of the totals (the drill-down to the turn).
  */
+/** One feature's calls and tokens today, in the house's zone, from the one usage record (no counter of its own). */
+export const spentToday = Effect.fn("BrainUsage.spentToday")(function* (feature: string) {
+  const usage = yield* Effect.serviceOption(BrainUsage);
+  if (Option.isNone(usage)) return { calls: 0, tokens: 0 };
+  const zone = yield* houseZone();
+  const now = yield* Clock.currentTimeMillis;
+  const totals = yield* usage.value.totals({ since: periodStarts(zone, now).day, timeZone: zone });
+  return totals
+    .filter((t) => t.feature === feature)
+    .reduce(
+      (n, t) => ({
+        calls: n.calls + t.calls,
+        tokens: n.tokens + t.input + t.cacheRead + t.cacheWrite + t.output,
+      }),
+      { calls: 0, tokens: 0 },
+    );
+});
+
 export const brainUsageReport = Effect.fn("BrainUsage.report")(function* <R>(
   input: BrainUsageInput,
   /** Each job's and schedule's provider turns since a time (ms), which the ledger does not hold. */

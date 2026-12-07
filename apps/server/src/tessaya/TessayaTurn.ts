@@ -1385,6 +1385,18 @@ export const make = Effect.gen(function* () {
     if (Option.isSome(current)) yield* current.value.set(conversation, target.id);
     const fromName = personas.find((p) => p.id === from)?.name ?? "the persona before";
     if (from !== null) handedFrom.set(conversation, from);
+    // Both souls feel the hand-over (REQ-04-099): a little warmth and a moment, each in its row with the other.
+    const feel = yield* Effect.serviceOption(TessayaMood);
+    if (from !== null && from !== target.id && Option.isSome(feel)) {
+      const about = mine?.gist == null ? "" : ` (${mine.gist.slice(0, 80)})`;
+      for (const [soul, other, text] of [
+        [target.id, from, `${fromName} handed me his conversation${about}`],
+        [from, target.id, `I handed his conversation to ${target.name}${about}`],
+      ] as const) {
+        yield* feel.value.note(soul, { kind: "warmth" }, `persona:${other}`);
+        yield* feel.value.note(soul, { kind: "shared", what: "moment", text }, `persona:${other}`);
+      }
+    }
     // On a Tessel the persona must be worn there too, or "Alfred has it from here" is not what he hears (18 Nov).
     const body =
       origin.kind !== "device" || Option.isNone(cast) || origin.persona === target.id

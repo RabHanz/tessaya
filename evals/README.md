@@ -30,6 +30,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [tessaya-felt-memory](tessaya-felt-memory/)       | Whether she recalls what her body felt (a pat, being picked up, a hurt) and never claims a touch that did not happen.             |
 | [tessaya-soul-stream](tessaya-soul-stream/)       | Whether each soul keeps what it lived as its own (a milestone past twelve moments, how a talk felt) and recalls it by importance. |
 | [tessaya-reflect](tessaya-reflect/)               | Whether a soul's nightly thinking-over keeps only cited, capped proposals and is felt when he asks what it has come to think.     |
+| [tessaya-soul-views](tessaya-soul-views/)         | Whether each soul listening in a group forms its own view of what he said, and later speaks of it as its own.                     |
 | [tessaya-memory-voice](tessaya-memory-voice/)     | Whether what a persona keeps after a turn speaks of her as herself, never as "the assistant" or a kind.                           |
 | [tessaya-persona-manner](tessaya-persona-manner/) | Whether the same greeting to each soul gets answers a judge can tell apart, each in its own manner.                               |
 | [tessaya-persona-forms](tessaya-persona-forms/)   | Whether each soul, changing form on his phone, speaks of its own animal and never another's (Tessaya's fox).                      |
