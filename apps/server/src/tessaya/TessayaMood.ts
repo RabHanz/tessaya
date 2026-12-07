@@ -495,9 +495,15 @@ const make = Effect.gen(function* () {
     // shortcut: desktop turns note their vessel as "desktop", not the device; split when a second desktop matters.
     const vessels = known?.kind === "desktop" ? [device, "desktop"] : [device];
     const member = faceMemberAt({ ...owned, vessels, estimate });
-    if (member !== null) return { ...personaView(state, persona, ctx, member), faceFor: member };
-    // Several people placed here: the room's mood, weighted by how sure presence is of each.
     const at = new Set(vessels);
+    if (member !== null) {
+      const placed = estimate.members.some(
+        (m) => m.member === member && m.nearest !== null && at.has(m.nearest.vessel),
+      );
+      const face = { ...personaView(state, persona, ctx, member), faceFor: member };
+      return placed ? face : { ...face, faceAssumed: true as const };
+    }
+    // Several people placed here: the room's mood, weighted by how sure presence is of each.
     const here = estimate.members.flatMap((m) =>
       m.nearest !== null && at.has(m.nearest.vessel) && m.nearest.confidence >= PRESENCE_BARS.around
         ? [{ key: m.member, weight: m.nearest.confidence }]

@@ -934,6 +934,8 @@ export interface AffectView {
   readonly awayHours: number | null;
   /** A device's face only (M-094): whom it is for, a member id, "room" (several people) or "general" (nobody's). */
   readonly faceFor?: string;
+  /** `faceFor` is the device's owner only because nobody is placed there: shown for them, never proof they are there. */
+  readonly faceAssumed?: true;
   /**
    * When they were last with her (spoke, typed, touched, or were around), on any vessel; for the general mood, anyone.
    * The one answer to "when was he last with her" (her wishes read it too).

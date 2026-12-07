@@ -2283,6 +2283,28 @@ it.effect(
   },
 );
 
+it.effect("a Tessel picked up with nobody placed near it is felt as nobody's, never his", () => {
+  const mood = Layer.mock(TessayaMood)({
+    changes: () => Stream.empty,
+    atDevice: () => Effect.succeed({ faceFor: "owner", faceAssumed: true } as never),
+    note: () => Effect.void,
+  });
+  const { layer } = setup(undefined, mood);
+  return Effect.gen(function* () {
+    const devices = yield* HomeDevices.HomeDevices;
+    yield* devices.tick;
+    yield* devices.receive(`${root}/state/online`, "1");
+    const actors: Array<unknown> = [];
+    const off = onAction((e) => void (e.kind === "body.felt" && actors.push(e.actor)));
+    yield* devices.receive(
+      `${root}/event/motion`,
+      JSON.stringify({ kind: "shake", conf: 0.6, intensity: 20, in: { session: false } }),
+    );
+    off();
+    assert.deepStrictEqual(actors, [{ kind: "device", id: ID, certainty: 1 }]);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect(
   "a talk on a phone vessel (no Tessel near) places him at the phone, not at a Tessel",
   () => {
