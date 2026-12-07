@@ -156,6 +156,9 @@ export function TalkView(props: {
   const [personas, setPersonas] = useState<ReadonlyArray<TessayaPersona>>([]);
   // who the Cast has on this phone, read on show and after each turn (a Sleeve hears it live through `wearing`)
   const [castWearing, setCastWearing] = useState<string | null>(null);
+  // his tap on a chip, shown and asked as at once while the Cast takes it (taps during "Reconnecting…" were dropped,
+  // and his next words went to the persona still shown; 6 Dec)
+  const [picked, setPicked] = useState<string | null>(null);
   // why her voice could not play, shown until her next line plays
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   // his one conversation with her (M-124): the room transcript a page at a time, then this phone's own exchanges
@@ -223,7 +226,7 @@ export function TalkView(props: {
   const listPersonas = useAtomCommand(tessayaWorkSessions.personasList, { reportFailure: false });
   const phoneCall = useAtomCommand(tessayaWorkSessions.phoneCall, { reportFailure: false });
   const voiceCall = useAtomCommand(tessayaWorkSessions.voiceCall, { reportFailure: false });
-  const persona = talkPersona(personas, props.wearing ?? castWearing);
+  const persona = talkPersona(personas, picked ?? props.wearing ?? castWearing);
   // the private layer opens for the soul he is talking to here
   phoneSoulIs(persona?.id ?? null);
   const drawing = focused && active;
@@ -717,12 +720,18 @@ export function TalkView(props: {
   };
 
   /** His pick puts that soul on this phone in the Cast (REQ-04-053): her body, voice and words all follow the one Cast. */
-  const wear = async (id: string) => {
-    if (environmentId === null || id === persona?.id) return;
+  const wear = (id: string) => {
+    if (id === persona?.id) return;
+    setPicked(id);
+    // with the link down the Cast hears it when the link is back (below)
+    if (environmentId !== null) void cast(environmentId, id);
+  };
+  const cast = async (env: NonNullable<typeof environmentId>, id: string) => {
+    const settled = () => setPicked((was) => (was === id ? null : was));
     const manifest = manifestNow();
     // the Cast lists the bodies heard lately: this phone says it is here first
     await devicesCall({
-      environmentId,
+      environmentId: env,
       input: {
         kind: "vessel",
         op: "publish",
@@ -730,16 +739,23 @@ export function TalkView(props: {
       },
     });
     const r = await castCall({
-      environmentId,
+      environmentId: env,
       input: { op: "call", body: manifest.deviceId, persona: id, stay: true },
     });
     if (r._tag !== "Success") {
+      settled();
       const name = personas.find((p) => p.id === id)?.name ?? "They";
       return setVoiceNote(`${name} couldn't come to this phone. Try again.`);
     }
     hush();
     setCastWearing(r.value.bodies.find((b) => b.id === manifest.deviceId)?.wearing ?? id);
+    settled();
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pick made while the link was down reaches the Cast once it is back
+  useEffect(() => {
+    if (environmentId !== null && picked !== null) void cast(environmentId, picked);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- only the link coming back sends a held pick
+  }, [environmentId]);
 
   const ask = async (text: string, spoken: boolean) => {
     if (environmentId === null || text.trim() === "") return;
@@ -1049,7 +1065,7 @@ export function TalkView(props: {
                 key={p.id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: p.id === persona?.id }}
-                onPress={() => void wear(p.id)}
+                onPress={() => wear(p.id)}
                 className={`rounded-full px-3 py-1.5 ${p.id === persona?.id ? "bg-primary" : "bg-secondary"}`}
               >
                 <Text
