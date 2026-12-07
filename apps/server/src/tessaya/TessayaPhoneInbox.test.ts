@@ -267,6 +267,18 @@ layer("BatonPhoneInbox", (it) => {
         assert.strictEqual(yield* inbox.promptAnswer("prompt-8"), 7);
       }),
   );
+  it.effect("a client's ask never claims his verified voice; only the gated MCP ask may", () =>
+    Effect.gen(function* () {
+      const inbox = yield* TessayaPhoneInbox;
+      while ((yield* inbox.take) !== null);
+      yield* phoneCall({
+        op: "ask",
+        args: { id: "client-1", text: "open my notes", hisVoice: true },
+      });
+      assert.isFalse((yield* inbox.get("client-1"))?.hisVoice);
+    }),
+  );
+
   it.effect(
     "only the MCP toolkit asks as an agent, and agents asking together get three in all",
     () =>
