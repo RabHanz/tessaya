@@ -17,7 +17,6 @@ import {
   type TessayaWeaveBridgeRequest,
   type TessayaMemoryBridgeRequest,
   type EnvironmentId,
-  type ProjectId,
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/tessaya-contracts";
@@ -35,7 +34,6 @@ import { tessayaUsageSummaries } from "../../tessayaUsage";
 
 import { focusedWorkSessionFromThreads } from "../../tessayaContextView";
 import { useTessayaFleet } from "../../tessayaFleetResolvers";
-import { useProjects } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { weaveAcross, weaveSessionsOf } from "./tessayaWeaveAcross";
 import { copyCommitmentsOnce } from "./tessayaCommitmentsCopy";
@@ -87,7 +85,6 @@ export function TessayaSidebarSection(props: {
   const fleet = useTessayaFleet();
   const fleets = useTessayaFleets(fleet.environmentIds);
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
-  const projects = useProjects();
   const [liveOnly, setLiveOnly] = useTessayaLiveOnly();
   const primary = fleet.environmentIds[0];
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -156,13 +153,6 @@ export function TessayaSidebarSection(props: {
   const jobRevoke = useAtomCommand(tessayaWorkSessions.jobRevoke, quiet);
   if (primary === undefined) return null;
 
-  const projectByEnvironmentId = new Map(
-    projects.map((project) => [`${project.environmentId}:${project.id}`, project]),
-  );
-  const resolveWorkProject = (environmentId: EnvironmentId, projectId: ProjectId) => {
-    const project = projectByEnvironmentId.get(`${environmentId}:${projectId}`);
-    return project === undefined ? null : tessayaProjectKey(project);
-  };
   /** The desktop assistant's job tools: the project by the name he said, the first ready Claude as the worker. */
   const onJob = async (request: TessayaJobBridgeRequest): Promise<unknown> => {
     const { op, args } = request;
@@ -599,7 +589,6 @@ export function TessayaSidebarSection(props: {
       <TessayaSessionRequests
         environmentIds={fleet.environmentIds}
         resolveEnvironmentLabel={fleet.resolveEnvironmentLabel}
-        resolveWorkProject={resolveWorkProject}
         onOpenThreadById={(environmentId, threadId) =>
           void props.onOpenThread(scopeThreadRef(environmentId, threadId as ThreadId))
         }
