@@ -16,7 +16,7 @@ export function useComposerPillLook(environmentId: EnvironmentId) {
   const hostHere = useEnvironmentScope(environmentId, AuthTessayaHandsHostScope);
   const hostAtHome = useEnvironmentScope(primaryId, AuthTessayaHandsHostScope);
   // Only a desktop's own session reads its settings: a remote thread takes this desktop's look rather than asking
-  // a server that refuses every minute (7 Dec: 164 refusals in two hours on hive, 236 on onnyx).
+  // a server that refuses every minute (one remote host logged 164 refusals in two hours).
   const source = hostHere ? environmentId : hostAtHome ? primaryId : null;
   const view = Option.getOrNull(
     AsyncResult.value(
