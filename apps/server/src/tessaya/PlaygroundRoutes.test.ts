@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
+import { startedRun, type DirectProgress } from "./BodyDirect.ts";
 import { PersonaLayers, type PersonaLayer } from "./PersonaLayers.ts";
 import { playgroundCall } from "./PlaygroundRoutes.ts";
 
@@ -77,6 +78,56 @@ describe("playground hello", () => {
       expect(r.outfits[0]!.url).toMatch(
         /^\/tessaya\/playground\/outfit\/tessaya-abaya\.bin\?v=\d+$/,
       );
+    }),
+  );
+});
+
+describe("playground ratings", () => {
+  const doneRun = (id: string) =>
+    startedRun(id, {
+      model: "haiku",
+      said: "wave",
+      calls: [],
+      done: true,
+      reasoning: "",
+      firstMotionMs: null,
+      ms: 1,
+      graded: null,
+      error: null,
+    } satisfies DirectProgress);
+  const ratingsOf = (dir: string) =>
+    NodeFS.readFileSync(NodePath.join(dir, "tessaya", "body-playground-ratings.json"), "utf8");
+
+  it.effect("two ratings at once both keep", () =>
+    Effect.gen(function* () {
+      const dir = userdata();
+      doneRun("rate-a");
+      doneRun("rate-b");
+      yield* Effect.all(
+        [
+          playgroundCall("agent.rate", { id: "rate-a", good: true }, who(dir)),
+          playgroundCall("agent.rate", { id: "rate-b", good: false }, who(dir)),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const ids = (JSON.parse(ratingsOf(dir)) as ReadonlyArray<{ id: string }>).map((r) => r.id);
+      expect(ids.sort()).toEqual(["playground-rate-a", "playground-rate-b"]);
+    }),
+  );
+
+  it.effect("a torn ratings file is kept aside, never overwritten", () =>
+    Effect.gen(function* () {
+      const dir = userdata();
+      const torn = '[{"id":"playground-old","score":5},{"id":"playgr';
+      NodeFS.writeFileSync(NodePath.join(dir, "tessaya", "body-playground-ratings.json"), torn);
+      doneRun("rate-c");
+      yield* playgroundCall("agent.rate", { id: "rate-c", good: true }, who(dir));
+      const aside = NodeFS.readdirSync(NodePath.join(dir, "tessaya")).filter((f) =>
+        f.startsWith("body-playground-ratings.json.unreadable-"),
+      );
+      expect(aside).toHaveLength(1);
+      expect(NodeFS.readFileSync(NodePath.join(dir, "tessaya", aside[0]!), "utf8")).toBe(torn);
+      expect(ratingsOf(dir)).toContain("playground-rate-c");
     }),
   );
 });
