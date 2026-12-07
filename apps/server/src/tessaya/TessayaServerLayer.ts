@@ -234,6 +234,13 @@ const homeDevicesLayer = HomeDevices.layer.pipe(
   ),
   Layer.provide(TessayaPhoneInbox.layer),
 );
+// Alarms and spoken wake-ups (M-108): her commitments, rung on the Tessel nearest him by her brain. One instance (it
+// rings on its own clock), shared by the house rules that wake him.
+const alarmsLayer = TessayaAlarms.layer.pipe(
+  Layer.provide(homeDevicesLayer),
+  Layer.provide(TessayaCommitmentService.layer),
+  Layer.provide(homeLayer),
+);
 
 // Her pulse (B-003) beside the intent surface, so every service provided below reaches it.
 const servicesInner = Layer.mergeAll(
@@ -289,20 +296,17 @@ const servicesInner = Layer.mergeAll(
       // One responder per utterance across every vessel that heard him (R1-P7).
       // Her brain holds the one arbiter, other servers claim there; the registry says which vessels are online.
       VoiceArbiter.layer.pipe(Layer.provide(homeLayer), Layer.provide(DeviceRegistry.layer)),
-      // Rules on device state, fired on each registry change; their actions go through the devices and the house.
+      // Rules on device state and house events, fired on each change; their actions go through the devices, the house
+      // and the one alarm clock.
       DeviceTriggers.layer.pipe(
         Layer.provide(homeDevicesLayer),
         Layer.provide(DeviceRegistry.layer),
         Layer.provide(homeLayer),
         Layer.provide(TessayaOneShot.layer),
+        Layer.provide(alarmsLayer),
       ),
       homeDevicesLayer,
-      // Alarms and spoken wake-ups (M-108): her commitments, rung on the Tessel nearest him by her brain.
-      TessayaAlarms.layer.pipe(
-        Layer.provide(homeDevicesLayer),
-        Layer.provide(TessayaCommitmentService.layer),
-        Layer.provide(homeLayer),
-      ),
+      alarmsLayer,
       vesselBodiesLayer,
       // The engine is provided here: a sibling in this mergeAll is not visible to it, and without it a new session
       // on a machine with no Herdr found no way to start a thread.

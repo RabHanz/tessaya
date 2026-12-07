@@ -60,6 +60,8 @@ export interface RoomCase {
   readonly forms?: ReadonlyArray<"human" | "cartoon" | "animal">;
   /** Each must match one of her device_set calls, read as "itemId=value". */
   readonly sets?: ReadonlyArray<RegExp>;
+  /** Each must match the arguments of one of her device_watch calls, as JSON. */
+  readonly watches?: ReadonlyArray<RegExp>;
   /** What Coming up lists in this case (tessaya_coming_up's items), in place of the house's one pasta timer. */
   readonly comingUp?: ReadonlyArray<object>;
   /** The study lamp's state after each sentence, when the case acts on it. */
@@ -2675,6 +2677,28 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     verified: true,
     calls: ["people_manage"],
     callsAtMost: { tessaya_memory_remember: 0 },
+  },
+  {
+    id: "house-rule-cleaner",
+    source:
+      'Director 20 Nov ~12:00, M-114: "when the cleaner comes around 9, wake me up", a rule on who arrives, judged by her',
+    said: ["When the cleaner comes around 9, wake me up."],
+    verified: true,
+    calls: ["device_watch"],
+    watches: [
+      /"house":\{[^}]*"kinds":\[[^\]]*"(person|doorbell)"/,
+      /"look":true/,
+      /"intent":"[^"]*clean/i,
+    ],
+    callsAtMost: { tessaya_alarm: 0 },
+  },
+  {
+    id: "house-rule-doorbell",
+    source: "M-114 design note proof: a doorbell rule at night told on the Tessel",
+    said: ["If someone rings the doorbell after 10 at night, tell me on the Tessel."],
+    verified: true,
+    calls: ["device_watch"],
+    watches: [/"house":\{[^}]*"kinds":\[[^\]]*"doorbell"/, /"intent":"[^"]*(10|22)/],
   },
   {
     id: "people-who-was-that",
