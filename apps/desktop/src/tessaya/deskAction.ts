@@ -7,7 +7,8 @@ type Direct = ((method: string, body: unknown) => Promise<unknown>) | undefined;
 export const deskAction = (
   direct: Direct,
   action: {
-    readonly kind: "desk.tool" | "desk.look" | "settings.changed";
+    /** `desk.use`: a feature he used here (dictation, a snippet, a transform), for Help's lessons (D-036). */
+    readonly kind: "desk.tool" | "desk.look" | "desk.use" | "settings.changed";
     readonly subject: string;
     readonly outcome?: "ok" | "fail";
     /** How long the step took, so where a turn's seconds go can be read back (D-004). */

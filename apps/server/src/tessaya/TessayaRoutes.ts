@@ -368,7 +368,7 @@ export const routes = HttpRouter.use((router) =>
     // What the desktop did on its own (a hands step, an app command, a Settings save): names and outcomes, no content.
     const decodeDeskAction = Schema.decodeUnknownOption(
       Schema.Struct({
-        kind: Schema.Literals(["desk.tool", "desk.look", "settings.changed"]),
+        kind: Schema.Literals(["desk.tool", "desk.look", "desk.use", "settings.changed"]),
         subject: Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/)),
         outcome: Schema.optional(Schema.Literals(["ok", "fail"])),
         ms: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3_600_000 }))),
@@ -471,9 +471,9 @@ export const routes = HttpRouter.use((router) =>
         yield* emitAction({
           ...action,
           ...(ms === undefined ? {} : { data: { ms } }),
-          // A hands step or look is hers; a Settings save is whoever signed this desktop in.
+          // A hands step or look is hers; a Settings save or a feature he used is whoever signed this desktop in.
           actor:
-            action.kind !== "settings.changed"
+            action.kind === "desk.tool" || action.kind === "desk.look"
               ? { kind: "persona", certainty: 1 }
               : {
                   kind: member === null ? "owner" : "member",

@@ -37,9 +37,15 @@ export const rpcChangesState = (method: string): boolean => {
   return scopes === undefined || scopes.some((scope) => !scope.endsWith(":read"));
 };
 
+/** A one-method RPC's op ("invite" on `baton.household.call`): a name, never an argument. */
+const opOf = (payload: unknown): { readonly data?: { readonly op: string } } => {
+  const op = (payload as { readonly op?: unknown } | null)?.op;
+  return typeof op === "string" && /^[A-Za-z][\w.-]{0,39}$/.test(op) ? { data: { op } } : {};
+};
+
 export const rpcActionLayer = (session: Pick<AuthenticatedSession, "subject" | "sessionId">) => {
   const member = memberOfSubject(session.subject);
-  return Layer.succeed(RpcInstrumentation)((effect, { rpc }) => {
+  return Layer.succeed(RpcInstrumentation)((effect, { rpc, payload }) => {
     const measured = instrumentRpc(effect, rpc._tag);
     return rpcChangesState(rpc._tag)
       ? traced({
@@ -51,6 +57,7 @@ export const rpcActionLayer = (session: Pick<AuthenticatedSession, "subject" | "
             certainty: 0.8,
           },
           subject: rpc._tag,
+          ...opOf(payload),
           evidence: [{ kind: "session", ref: String(session.sessionId) }],
         })(measured)
       : measured;

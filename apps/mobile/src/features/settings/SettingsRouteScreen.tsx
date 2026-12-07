@@ -269,6 +269,8 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       title: gt`Her`,
       rows: [
+        // her own docs ship in the app; only the lesson ticks need a server
+        page("SettingsHelp", "questionmark.bubble", gt`Help`),
         serverPage("SettingsUpcoming", "timer", gt`Coming up`),
         serverPage("SettingsForgotten", "arrow.uturn.backward", gt`Memories`),
         serverPage("SettingsMood", "face.smiling", gt`Her mood`),

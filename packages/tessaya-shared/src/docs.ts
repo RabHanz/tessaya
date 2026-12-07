@@ -3,6 +3,7 @@
  * every surface and for her own answers (`tessaya_help`). docsBundle.data.ts carries the markdown into each build.
  */
 import { DOCS_FEATURES_MD, DOCS_LESSONS_MD } from "./docsBundle.data.ts";
+import type { ActionEnvelope } from "./provenance.ts";
 
 export type DocStatus = "live" | "beta" | "coming";
 export type DocArea = "start" | "talk" | "know" | "today" | "agents" | "devices";
@@ -229,12 +230,88 @@ export function helpAnswer(query: string, limit = 3): string {
 }
 
 /**
- * Which steps of a lesson are done: a step is done once its feature's page has been used (LearnProgress.used, shared
- * by every device). shortcut: opening the page counts, not the step working; upgrade when steps name a proving event.
+ * An action in the log (B-046) that shows a Help feature working for him: its kind, and when set its subject, its
+ * outcome, or the `op` a one-method RPC (`baton.household.call`) carried.
  */
-export function lessonDone(lesson: DocLesson, used: ReadonlyArray<string>): ReadonlyArray<boolean> {
-  return lesson.steps.map((step) => {
-    const place = DOC_FEATURES.find((f) => f.id === step.feature)?.place;
-    return place !== undefined && used.includes(place);
-  });
+export interface FeatureProof {
+  readonly kind: string;
+  readonly subject?: string;
+  readonly op?: string;
+  readonly outcome?: string;
+}
+
+const tool = (subject: string): FeatureProof => ({ kind: "tool.call", subject });
+const rpc = (subject: string, op?: string): FeatureProof =>
+  op === undefined ? { kind: "rpc.call", subject } : { kind: "rpc.call", subject, op };
+/** The desktop's own: `desk.use` is a feature it ran for him, `desk.tool` a step her hands took. */
+const desk = (subject: string, kind = "desk.use"): FeatureProof => ({ kind, subject });
+
+/** What proves each feature a lesson step teaches: him using it, never only opening its page. */
+export const FEATURE_PROOFS: Readonly<Record<string, ReadonlyArray<FeatureProof>>> = {
+  wake: [{ kind: "room.wake.kws" }, desk("wake")],
+  dictation: [desk("dictation")],
+  jobs: [
+    tool("job_start"),
+    rpc("baton.job.start"),
+    rpc("baton.job.place"),
+    desk("job_create", "desk.tool"),
+  ],
+  approvals: [
+    tool("job_agree"),
+    rpc("baton.job.agree"),
+    { kind: "record.approval", outcome: "approved" },
+    // his yes at his desktop's own gate, which the desktop reports
+    { kind: "record.approval_reported_by_client", outcome: "approved" },
+  ],
+  "tessel-setup": [{ kind: "device.online", outcome: "online" }],
+  "tessel-buttons": [tool("device_button"), rpc("baton.devices.call", "keyBind")],
+  style: [desk("style")],
+  snippets: [desk("snippets")],
+  transforms: [desk("transforms"), desk("text_transform", "desk.tool")],
+  household: [tool("member_invite"), rpc("baton.household.call", "invite")],
+  voiceid: [rpc("baton.household.call", "saveVoice"), rpc("baton.devices.call", "enrol")],
+  intercom: [tool("comms_send")],
+  screen: [{ kind: "desk.look" }],
+  sessions: [tool("tessaya_session_steer"), desk("session_send", "desk.tool")],
+  trust: [tool("tessaya_always_allowed"), rpc("baton.consent.set")],
+};
+
+type ProvenAction = Pick<
+  ActionEnvelope,
+  "kind" | "subject" | "outcome" | "actor" | "evidence" | "data"
+>;
+
+/** Not him: an agent's or a rule's call, a rehearsal's pretend vessel (replay-*), or a call that did not work. */
+const notHis = (action: ProvenAction) =>
+  action.actor.kind === "agent" ||
+  action.actor.kind === "rule" ||
+  action.outcome === "fail" ||
+  action.outcome === "interrupted" ||
+  action.evidence.some((e) => e.kind === "device" && e.ref.startsWith("replay-"));
+
+const PROOF_KINDS = new Set(Object.values(FEATURE_PROOFS).flatMap((ps) => ps.map((p) => p.kind)));
+
+/** The features one logged action proves he used; most actions leave at the first check. */
+export function featuresProvenBy(action: ProvenAction): ReadonlyArray<string> {
+  if (!PROOF_KINDS.has(action.kind) || notHis(action)) return [];
+  const op = (action.data as { readonly op?: unknown } | null | undefined)?.op;
+  return Object.entries(FEATURE_PROOFS)
+    .filter(([, proofs]) =>
+      proofs.some(
+        (p) =>
+          p.kind === action.kind &&
+          (p.subject === undefined || p.subject === action.subject) &&
+          (p.outcome === undefined || p.outcome === action.outcome) &&
+          (p.op === undefined || p.op === op),
+      ),
+    )
+    .map(([feature]) => feature);
+}
+
+/** Which steps of a lesson are done: a step is done once he has used its feature (LearnProgress.proven). */
+export function lessonDone(
+  lesson: DocLesson,
+  proven: ReadonlyArray<string>,
+): ReadonlyArray<boolean> {
+  return lesson.steps.map((step) => proven.includes(step.feature));
 }

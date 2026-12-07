@@ -230,7 +230,7 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
   const [surface, setSurface] = useState<DocSurface | null>(null);
   const [audience, setAudience] = useState<DocAudience | null>(null);
   const [answer, setAnswer] = useState<{ q: string; line: string } | null>(null);
-  const [used, setUsed] = useState<ReadonlyArray<string>>([]);
+  const [proven, setProven] = useState<ReadonlyArray<string>>([]);
   const lead = useLeadAsk(environmentId, (line) =>
     setAnswer((a) => (a === null ? a : { ...a, line })),
   );
@@ -242,7 +242,7 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
     let live = true;
     void learnCall({ environmentId, input: { kind: "read", op: "get" } }).then((result) => {
       if (live && result._tag === "Success" && result.value.ok)
-        setUsed(readLearnProgress(result.value.value).used);
+        setProven(readLearnProgress(result.value.value).proven);
     });
     return () => {
       live = false;
@@ -350,7 +350,7 @@ export function TessayaHelpPanel({ environmentId }: { readonly environmentId: En
 
       <SettingsSection title={gt`Lessons`}>
         {DOC_LESSONS.map((lesson) => {
-          const done = lessonDone(lesson, used);
+          const done = lessonDone(lesson, proven);
           const count = done.filter(Boolean).length;
           return (
             <SettingsRow

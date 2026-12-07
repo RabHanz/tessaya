@@ -177,6 +177,11 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`restart`,
     msg({ context: "settings search keyword" })`manage environments`,
   ],
+  SettingsHelp: [
+    msg({ context: "settings search keyword" })`lessons`,
+    msg({ context: "settings search keyword" })`how do I`,
+    msg({ context: "settings search keyword" })`what can she do`,
+  ],
   SettingsAbout: [
     msg({ context: "settings search keyword" })`version`,
     msg({ context: "settings search keyword" })`diagnostics`,
