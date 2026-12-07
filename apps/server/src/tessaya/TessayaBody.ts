@@ -1063,12 +1063,14 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
   const nerves = nervesFor(f, form, yield* Clock.currentTimeMillis);
   // how it felt moves her quick reaction (never her mood), keyed to whoever's hand it was; her own is no one's
   const mood = yield* Effect.serviceOption(TessayaMood);
+  // a person's touch is toward that person (their row, movable by "that wasn't me"), another soul's toward that soul
+  // (REQ-04-099); an agent's or her own is no one's
+  const toward = member ?? (f.by === undefined ? null : `persona:${f.by}`);
   if (nerves?.tone != null && mood._tag === "Some" && f.self !== true)
-    // a person's touch is toward that person (their row, movable by "that wasn't me"); an agent's or her own is not
     yield* mood.value.note(
       f.persona ?? undefined,
-      { kind: member === null ? "felt" : "touched", tone: nerves.tone },
-      member,
+      { kind: toward === null ? "felt" : "touched", tone: nerves.tone },
+      toward,
     );
   // his own hand on her is him being with her: when he was last with her, for every body's wishes
   if (owner && f.by === undefined && mood._tag === "Some")

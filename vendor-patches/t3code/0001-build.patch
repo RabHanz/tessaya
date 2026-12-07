@@ -258,10 +258,10 @@ index 591988f593d3406cf603df0d000809a2179b61ea..69a751a95c60e113469d572d372b38fb
      "@vercel/config": "^0.3.0",
      "@vitejs/plugin-react": "^6.1.2",
 diff --git a/evals/README.md b/evals/README.md
-index d2ecb73dd71be26d84597d338be69ba7385dc3b7..b064dfa9e145ea7daf202026296d09eda4b714ac 100644
+index d2ecb73dd71be26d84597d338be69ba7385dc3b7..b5a5b36376f103b6301d7ef8a23e609a9964f77d 100644
 --- a/evals/README.md
 +++ b/evals/README.md
-@@ -4,14 +4,35 @@ An eval runs a real model against T3 Code's real text or code and scores what th
+@@ -4,14 +4,36 @@ An eval runs a real model against T3 Code's real text or code and scores what th
  
  Write or run an eval when a change affects what a model sees or does: agent instructions, MCP tool descriptions and schemas, tool results, generated titles, or the guidance an agent gets for a feature such as Device Manager.
  
@@ -299,6 +299,7 @@ index d2ecb73dd71be26d84597d338be69ba7385dc3b7..b064dfa9e145ea7daf202026296d09ed
 +| [tessaya-felt-memory](tessaya-felt-memory/)       | Whether she recalls what her body felt (a pat, being picked up, a hurt) and never claims a touch that did not happen.             |
 +| [tessaya-soul-stream](tessaya-soul-stream/)       | Whether each soul keeps what it lived as its own (a milestone past twelve moments, how a talk felt) and recalls it by importance. |
 +| [tessaya-reflect](tessaya-reflect/)               | Whether a soul's nightly thinking-over keeps only cited, capped proposals and is felt when he asks what it has come to think.     |
++| [tessaya-soul-views](tessaya-soul-views/)         | Whether each soul listening in a group forms its own view of what he said, and later speaks of it as its own.                     |
 +| [tessaya-memory-voice](tessaya-memory-voice/)     | Whether what a persona keeps after a turn speaks of her as herself, never as "the assistant" or a kind.                           |
 +| [tessaya-persona-manner](tessaya-persona-manner/) | Whether the same greeting to each soul gets answers a judge can tell apart, each in its own manner.                               |
 +| [tessaya-persona-forms](tessaya-persona-forms/)   | Whether each soul, changing form on his phone, speaks of its own animal and never another's (Tessaya's fox).                      |
@@ -306,10 +307,10 @@ index d2ecb73dd71be26d84597d338be69ba7385dc3b7..b064dfa9e145ea7daf202026296d09ed
  ## Run an eval
  
 diff --git a/evals/package.json b/evals/package.json
-index 21f022a680466bb95e149436f070cafd284207e8..689bffcc54d849794e838a73cea0609515ab096d 100644
+index 21f022a680466bb95e149436f070cafd284207e8..1badf8c3faa08d148ca93aba989a8c3f2ec81b57 100644
 --- a/evals/package.json
 +++ b/evals/package.json
-@@ -12,8 +12,34 @@
+@@ -12,8 +12,35 @@
      "voice-cleanup": "node --env-file-if-exists=../.env voice-cleanup/run.ts",
      "test-signal": "node --env-file-if-exists=../.env test-signal/run.ts",
      "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts",
@@ -336,6 +337,7 @@ index 21f022a680466bb95e149436f070cafd284207e8..689bffcc54d849794e838a73cea06095
 +    "tessaya-felt-memory": "node tessaya-felt-memory/run.ts",
 +    "tessaya-soul-stream": "node tessaya-soul-stream/run.ts",
 +    "tessaya-reflect": "node tessaya-reflect/run.ts",
++    "tessaya-soul-views": "node tessaya-soul-views/run.ts",
 +    "tessaya-memory-voice": "node tessaya-memory-voice/run.ts",
 +    "tessaya-persona-manner": "node tessaya-persona-manner/run.ts",
 +    "tessaya-persona-forms": "node tessaya-persona-forms/run.ts",

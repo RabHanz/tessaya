@@ -52,7 +52,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { HomeDevices } from "../home/HomeDevices.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
-import { BrainUsage, periodStarts } from "./BrainUsage.ts";
+import { spentToday } from "./BrainUsage.ts";
 import { houseZone } from "./houseZone.ts";
 import { toneFor } from "@t3tools/tessaya-shared/expressionMap";
 import { LATE_RUN_MS } from "@t3tools/tessaya-shared/upcoming";
@@ -462,24 +462,6 @@ const OWNER_TZ_FORMAT = (zone: string) =>
     timeZone: zone,
   });
 
-/** Today's pulse calls and tokens, from the one usage record (no counter of its own). */
-const spentToday = Effect.gen(function* () {
-  const usage = yield* Effect.serviceOption(BrainUsage);
-  if (Option.isNone(usage)) return { calls: 0, tokens: 0 };
-  const zone = yield* houseZone();
-  const now = yield* Clock.currentTimeMillis;
-  const totals = yield* usage.value.totals({ since: periodStarts(zone, now).day, timeZone: zone });
-  return totals
-    .filter((t) => t.feature === "pulse")
-    .reduce(
-      (n, t) => ({
-        calls: n.calls + t.calls,
-        tokens: n.tokens + t.input + t.cacheRead + t.cacheWrite + t.output,
-      }),
-      { calls: 0, tokens: 0 },
-    );
-});
-
 export interface ReviewResult {
   readonly state: PulseState;
   readonly decision: PulseDecision | null;
@@ -528,7 +510,7 @@ export const review = Effect.fn("TessayaPulse.review")(function* (state: PulseSt
         .filter((r) => r.outcome === "speak" || r.outcome === "ask")
         .map((r) => r.subject);
   const oneShot = yield* Effect.serviceOption(TessayaOneShot);
-  const spent = yield* spentToday;
+  const spent = yield* spentToday("pulse");
   // Near the cap (90%) she goes rules-only, like the brain near a plan limit.
   const overBudget =
     spent.calls >= pulse.dailyCalls * 0.9 || spent.tokens >= pulse.dailyTokens * 0.9;

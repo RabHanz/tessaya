@@ -34,6 +34,7 @@
     "tessaya-felt-memory": "node tessaya-felt-memory/run.ts",
     "tessaya-soul-stream": "node tessaya-soul-stream/run.ts",
     "tessaya-reflect": "node tessaya-reflect/run.ts",
+    "tessaya-soul-views": "node tessaya-soul-views/run.ts",
     "tessaya-memory-voice": "node tessaya-memory-voice/run.ts",
     "tessaya-persona-manner": "node tessaya-persona-manner/run.ts",
     "tessaya-persona-forms": "node tessaya-persona-forms/run.ts",
