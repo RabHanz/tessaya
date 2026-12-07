@@ -12,6 +12,7 @@ import {
   skillFileText,
   skillFromWriter,
   skillsBlock,
+  twinOf,
   verdict,
   writerInput,
   type LearnedSkill,
@@ -144,6 +145,19 @@ describe("learned skills", () => {
         "mcp__baton__type_text",
       ]),
     ).toBe(false);
+  });
+});
+
+describe("the skills maintainer", () => {
+  it("finds the skill already filed for the same kind of request, and only that", () => {
+    const draft = { ...notepad, slug: "type-into-notepad", when: "type text into notepad" };
+    expect(twinOf(draft, [notepad])?.slug).toBe(notepad.slug);
+    expect(twinOf({ ...notepad, when: "open a new tab" }, [notepad])?.slug).toBe(notepad.slug);
+    // Another request, persona, app or set of tools is another skill.
+    expect(twinOf({ ...draft, when: "open a new browser tab" }, [notepad])).toBeUndefined();
+    expect(twinOf({ ...draft, persona: "engineering" }, [notepad])).toBeUndefined();
+    expect(twinOf({ ...draft, apps: ["chrome.exe"] }, [notepad])).toBeUndefined();
+    expect(twinOf({ ...draft, tools: ["click"] }, [notepad])).toBeUndefined();
   });
 });
 

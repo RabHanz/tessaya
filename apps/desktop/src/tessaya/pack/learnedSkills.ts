@@ -19,6 +19,7 @@ import {
   skillFileText,
   skillFromWriter,
   skillsBlock,
+  twinOf,
   SKILLS_FOLDER,
   verdict,
   WRITER_SYSTEM,
@@ -239,7 +240,9 @@ export const learnFromTurn = async (input: {
     input.turn.allowed,
   );
   if (!written.ok) return `I could not learn from that. ${written.why}`;
-  const skill = written.skill;
+  // One skill per kind of request: a draft for one already filed is its next version, tested against it.
+  const twin = twinOf(written.skill, readSkills(input.dir));
+  const skill = twin === undefined ? written.skill : { ...written.skill, slug: twin.slug };
   const states = readStates(input.dir);
   const before = states[skill.slug];
   if (
@@ -271,7 +274,7 @@ export const learnFromTurn = async (input: {
     return out;
   };
   input.progress?.("Testing it on that turn…");
-  const without = await run(target);
+  const without = await run(target, twin === undefined ? undefined : skillsBlock([twin]));
   const withSkill = await run(target, block);
   // Only the kept cases this skill would be given to can change.
   const others = readCases(input.dir).filter(
@@ -294,6 +297,8 @@ export const learnFromTurn = async (input: {
     otherResults.push({ before: passes(await run(c)), after: passes(await run(c, block)) });
   }
   const result = verdict({ without, with: withSkill, others: otherResults });
+  if (!result.pass && twin !== undefined)
+    return `I tried a new version of my skill for "${twin.when}", but it did no better than the one I have (${result.evidence}), so I kept that one.`;
   if (!result.pass)
     return `I tried a skill for "${skill.when}", but it did not help (${result.evidence}), so I did not keep it.`;
   NodeFS.mkdirSync(casesDir(input.dir), { recursive: true });
@@ -325,7 +330,9 @@ export const learnFromTurn = async (input: {
       hash: fingerprint(kept),
     },
   });
-  return `I learned a skill for "${skill.when}" and tested it: ${result.evidence}. It waits for your yes under What I've learned.`;
+  return twin === undefined
+    ? `I learned a skill for "${skill.when}" and tested it: ${result.evidence}. It waits for your yes under What I've learned.`
+    : `I made a better version of my skill for "${skill.when}" and tested it against the old one: ${result.evidence}. It waits for your yes under What I've learned.`;
 };
 
 const recentDir = (dir: string) => NodePath.join(dir, ".recent");
