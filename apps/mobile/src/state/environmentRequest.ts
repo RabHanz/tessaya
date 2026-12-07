@@ -4,9 +4,11 @@
  */
 import type { EnvironmentId } from "@t3tools/contracts";
 import { authorizeEnvironmentRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
+import { mintMediaTicket } from "@t3tools/client-runtime/state/deviceHubAccess";
 import type { HttpMethod } from "effect/http";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import { AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -68,4 +70,23 @@ export async function environmentFetch(
   if (first?.response?.status !== 401 || first.auth.accessToken === null)
     return first?.response ?? null;
   return (await send(first.auth.accessToken))?.response ?? null;
+}
+
+/** A short-lived media ticket for what can't carry the session's headers (a WebView's first load); null when not connected. */
+export function mediaTicket(environmentId: EnvironmentId): Promise<string | null> {
+  const prepared = appAtomRegistry.get(
+    environmentSession.preparedConnectionValueAtom(environmentId),
+  );
+  if (Option.isNone(prepared)) return Promise.resolve(null);
+  return Effect.runPromise(
+    AtomRegistry.getResult(appAtomRegistry, connectionAtomRuntime).pipe(
+      Effect.flatMap((context) =>
+        mintMediaTicket(prepared.value).pipe(
+          Effect.map((issued) => Redacted.value(issued.ticket)),
+          Effect.provide(context),
+        ),
+      ),
+      Effect.orElseSucceed(() => null),
+    ),
+  );
 }

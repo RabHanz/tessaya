@@ -100,7 +100,7 @@ index 2e6bd03c74619c4fa8da6e45efeb9c7cc68e98d1..af21ab34ba4ac398c3eecf0c63f59bb8
        "preserves a rejected MCP pairing code for exactly one concurrent lower-access retry",
        () =>
 diff --git a/apps/server/src/auth/EnvironmentAuth.ts b/apps/server/src/auth/EnvironmentAuth.ts
-index 658e578750ff207c92bf2194f66ecab8d2e70f23..69d7f6395dffa36e58e83b777f8a51f3d23ac007 100644
+index 658e578750ff207c92bf2194f66ecab8d2e70f23..8a245af82298741fa53521718f2f86ded71be395 100644
 --- a/apps/server/src/auth/EnvironmentAuth.ts
 +++ b/apps/server/src/auth/EnvironmentAuth.ts
 @@ -1,9 +1,12 @@
@@ -189,6 +189,15 @@ index 658e578750ff207c92bf2194f66ecab8d2e70f23..69d7f6395dffa36e58e83b777f8a51f3
      ) => Effect.Effect<
        AuthPairingCredentialResult,
        ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
+@@ -634,7 +675,7 @@ export class EnvironmentAuth extends Context.Service<
+     ) => Effect.Effect<AuthenticatedSession, ServerAuthCredentialError | ServerAuthInternalError>;
+     readonly issueWebSocketTicket: (
+       session: Pick<AuthenticatedSession, "sessionId" | "proofKeyThumbprint">,
+-      input?: { readonly use?: AuthWebSocketTicketUse },
++      input?: { readonly use?: AuthWebSocketTicketUse; readonly ttl?: Duration.Duration },
+     ) => Effect.Effect<AuthWebSocketTicketResult, ServerAuthInternalError>;
+     readonly issueStartupPairingUrl: (
+       baseUrl: string,
 @@ -1049,7 +1090,23 @@ export const make = Effect.gen(function* () {
    > & {
      readonly method: PairingGrantStore.BootstrapGrant["method"] | "reusable-dev-token";
@@ -249,7 +258,15 @@ index 658e578750ff207c92bf2194f66ecab8d2e70f23..69d7f6395dffa36e58e83b777f8a51f3
        ...(input?.label ? { label: input.label } : {}),
        ...(input?.access && input.purpose !== "peer-link" ? { mcpApproval: input.access } : {}),
      }).pipe(
-@@ -1666,7 +1732,14 @@ export const make = Effect.gen(function* () {
+@@ -1560,6 +1626,7 @@ export const make = Effect.gen(function* () {
+     sessions
+       .issueWebSocketToken(session.sessionId, {
+         ...(input?.use ? { audience: input.use } : {}),
++        ...(input?.ttl ? { ttl: input.ttl } : {}),
+         ...(input?.use === "rpc" && session.proofKeyThumbprint
+           ? { proofKeyThumbprint: session.proofKeyThumbprint }
+           : {}),
+@@ -1666,7 +1733,14 @@ export const make = Effect.gen(function* () {
        mapSessionVerificationErrors,
        Effect.flatMap(
          Effect.fnUntraced(function* (session) {
@@ -265,7 +282,7 @@ index 658e578750ff207c92bf2194f66ecab8d2e70f23..69d7f6395dffa36e58e83b777f8a51f3
              return yield* new ServerAuthInvalidCredentialError({
                diagnostic: "Only MCP client sessions are accepted here.",
              });
-@@ -1676,7 +1749,9 @@ export const make = Effect.gen(function* () {
+@@ -1676,7 +1750,9 @@ export const make = Effect.gen(function* () {
              label: session.client.label ?? "MCP client",
              access: session.scopes.includes(AuthOrchestrationOperateScope)
                ? (session.runtimeModeCeiling ?? "approval-required")
@@ -276,7 +293,7 @@ index 658e578750ff207c92bf2194f66ecab8d2e70f23..69d7f6395dffa36e58e83b777f8a51f3
              peerLink: session.peerLink === true,
            } satisfies McpClientSession;
            if (session.peerLink !== true || session.expiresAt === undefined) return client;
-@@ -1715,7 +1790,7 @@ export const make = Effect.gen(function* () {
+@@ -1715,7 +1791,7 @@ export const make = Effect.gen(function* () {
          method: "bearer-access-token",
          scopes: mcpClientScopes(input.access),
          ttl: MCP_CLIENT_SESSION_TTL,
@@ -285,7 +302,7 @@ index 658e578750ff207c92bf2194f66ecab8d2e70f23..69d7f6395dffa36e58e83b777f8a51f3
          peerLink: input.peerLink,
          client: { ...input.client, label: input.label, deviceType: "bot" },
        })
-@@ -1743,6 +1818,16 @@ export const make = Effect.gen(function* () {
+@@ -1743,6 +1819,16 @@ export const make = Effect.gen(function* () {
        requiredScopes: mcpClientScopes(access),
        allowedSubject: `${peerLink ? PEER_LINK_PAIRING_SUBJECT_PREFIX : MCP_APPROVAL_SUBJECT_PREFIX}${access}`,
      }).pipe(
