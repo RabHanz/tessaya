@@ -32,7 +32,7 @@ import {
 import { cloneGrant, stands } from "@t3tools/tessaya-shared/consent";
 import { isLineEvent } from "@t3tools/tessaya-shared/expression";
 import { PROPS, toneStyle } from "@t3tools/tessaya-shared/expressionMap";
-import { touchReaction, touchSound } from "@t3tools/tessaya-shared/touchReaction";
+import { touchReaction } from "@t3tools/tessaya-shared/touchReaction";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { AffectCause } from "./AffectCause.ts";
 import { setPersonaField } from "@t3tools/tessaya-shared/personaFile";
@@ -80,7 +80,7 @@ import { Consent, readGrants, setGrant } from "./consent.ts";
 import { readPack } from "./OperatingSystemPack.ts";
 import { TessayaExpression } from "./TessayaExpression.ts";
 import { TessayaMood } from "./TessayaMood.ts";
-import { feel, type Felt, wearerOf } from "./TessayaBody.ts";
+import { feel, type Felt, touchSoundNow, wearerOf } from "./TessayaBody.ts";
 import { browsFor, propStateFor } from "./propState.ts";
 import { SessionMember, TessayaTurn } from "./TessayaTurn.ts";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
@@ -1086,26 +1086,6 @@ const TOUCH_EVENT = {
 } as const;
 // shortcut: when each persona last said something about a touch, per process; a restart may let one more line through
 const touchWordsAt = new Map<string, number>();
-/** Each soul's last sound for a touch and when, so she never makes the same one twice running. */
-const touchSoundOf = new Map<string, { readonly at: number; readonly sound: string }>();
-/** Her own sound for a touch on any of her bodies, per soul: never the same twice running, at most one per gap. */
-export const touchSoundNow = (
-  soul: string,
-  tone: "pleasant" | "firm" | "hurt" | null,
-  mood: string,
-  now: number,
-): string | null => {
-  const before = touchSoundOf.get(soul);
-  const sound = touchSound({
-    tone,
-    mood,
-    last: before?.sound ?? null,
-    sinceSoundMs: before === undefined ? Infinity : now - before.at,
-    rand: Math.random(),
-  });
-  if (sound !== null) touchSoundOf.set(soul, { at: now, sound });
-  return sound;
-};
 let touchCauses = 0;
 export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
   input: TessayaVoiceCallInput,

@@ -88,9 +88,14 @@ import { DeviceRefusedError, DeviceRegistry, offlineWhy } from "./DeviceRegistry
 import { HomeAssistantService, type R1Device } from "./HomeAssistantService.ts";
 import { connectMqtt } from "@t3tools/tessaya-shared/mqtt";
 import { expressOr } from "../tessaya/TessayaExpression.ts";
-import { type Felt, feel, interruptBody, noteTesselHandled } from "../tessaya/TessayaBody.ts";
+import {
+  type Felt,
+  feel,
+  interruptBody,
+  noteTesselHandled,
+  touchSoundNow,
+} from "../tessaya/TessayaBody.ts";
 import { AffectCause } from "../tessaya/AffectCause.ts";
-import { touchSoundNow } from "../tessaya/TessayaVoiceLibrary.ts";
 import { CurrentPersona } from "../tessaya/CurrentPersona.ts";
 import { type CastWhere, TessayaCast } from "../tessaya/TessayaCast.ts";
 import { LINE_EVENTS, sayPayload, type LineEvent } from "@t3tools/tessaya-shared/expression";
