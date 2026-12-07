@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -78,10 +79,13 @@ const setup = (
       }),
   });
   const oneShot = Layer.mock(TessayaOneShot)({
-    run: ({ prompt, outputSchema, images }) =>
-      Effect.succeed(
-        Schema.decodeUnknownSync(outputSchema as never)(judge(prompt, images ?? [])),
-      ) as never,
+    run: ({ prompt, outputSchema, images }) => {
+      const said = judge(prompt, images ?? []);
+      // a judge may answer later (an Effect), as the real model does
+      return Effect.map(Effect.isEffect(said) ? said : Effect.succeed(said), (v) =>
+        Schema.decodeUnknownSync(outputSchema as never)(v),
+      ) as never;
+    },
   });
   const home = Layer.unwrap(
     Effect.map(HouseFeed, (house) =>
@@ -573,6 +577,84 @@ it.effect(
       assert.include(firing.line, "Leaving");
       assert.include(prompts[0], "(member.owner, a leaving) went from home to away");
       assert.lengthOf(commands, 1);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "keeps the stranger he was shown, even when he answers another card while she compares",
+  () => {
+    const WHO: Record<string, string> = {
+      Monday: "woman with a blue cleaning cart",
+      Tuesday: "woman with a blue cleaning cart",
+      Wednesday: "tall man with a red cap",
+      Thursday: "girl with a green scooter",
+      Friday: "tall man with a red cap",
+    };
+    const comparing = Deferred.makeUnsafe<void>();
+    const answer = Deferred.makeUnsafe<void>();
+    const { layer } = setup((prompt) => {
+      if (prompt.includes("Seen lately")) {
+        const lines = prompt.split("\n");
+        const now = JSON.parse(lines[1]!.slice(lines[1]!.indexOf(": ") + 2)) as string;
+        const earlier = lines.slice(3, -1).map((l) => JSON.parse(l.slice(l.indexOf(" ") + 1)));
+        const i = earlier.indexOf(now);
+        const same = { same: i < 0 ? null : i };
+        // Friday's comparison waits while he answers Monday's card
+        return now === WHO["Friday"] && earlier.length === 3
+          ? Deferred.succeed(comparing, undefined).pipe(
+              Effect.andThen(Deferred.await(answer)),
+              Effect.as(same),
+            )
+          : same;
+      }
+      const day = Object.keys(WHO).find((d) => prompt.includes(d)) ?? "Monday";
+      return { fire: true, action: null, stranger: WHO[day] };
+    });
+    return Effect.gen(function* () {
+      const triggers = yield* DeviceTriggers;
+      const house = yield* HouseFeed;
+      const inbox = yield* TessayaPhoneInbox;
+      const fired = yield* triggers.fired;
+      yield* triggers.watch(
+        {
+          rule: {
+            name: "Who comes",
+            deviceId: null,
+            itemId: null,
+            when: null,
+            intent: "when someone comes, note it",
+            then: null,
+            house: { kinds: ["person"], entityId: null, look: true },
+          },
+          request: "x",
+        },
+        me,
+      );
+      const cards = Effect.map(inbox.pending, (all) =>
+        all.filter((p) => p.title === "Someone came back"),
+      );
+      for (const day of [0, 1, 2, 3]) {
+        yield* PubSub.publish(house, doorPerson(NINE_ISH + day * 86_400_000));
+        yield* PubSub.take(fired);
+      }
+      const [first] = yield* cards;
+      assert.include(first!.detail, WHO["Monday"]);
+      // Friday: the man in the red cap again; he keeps Monday's woman while she is still comparing
+      yield* PubSub.publish(house, doorPerson(NINE_ISH + 4 * 86_400_000));
+      yield* Deferred.await(comparing);
+      assert.isTrue(yield* inbox.answerPrompt(first!.id, 0));
+      yield* TestClock.adjust("15 seconds");
+      yield* Deferred.succeed(answer, undefined);
+      yield* PubSub.take(fired);
+      const [second] = yield* cards;
+      assert.include(second!.detail, WHO["Friday"]);
+      assert.isTrue(yield* inbox.answerPrompt(second!.id, 0));
+      yield* TestClock.adjust("15 seconds");
+      assert.sameMembers(
+        (yield* appearances).map((a) => a.appearance),
+        [WHO["Monday"], WHO["Friday"]],
+      );
     }).pipe(Effect.provide(layer));
   },
 );

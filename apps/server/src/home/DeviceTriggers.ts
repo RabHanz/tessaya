@@ -298,12 +298,14 @@ const make = Effect.gen(function* () {
   ) {
     for (let i = sightings.length - 1; i >= 0; i--)
       if (sightings[i]!.at + SIGHTING_KEEP_MS <= at) sightings.splice(i, 1);
+    // the numbers she compares by: his answers may drop a sighting from the list while she compares
+    const shown = [...sightings];
     const same =
-      sightings.length === 0 || oneShot._tag === "None"
+      shown.length === 0 || oneShot._tag === "None"
         ? null
         : yield* oneShot.value
             .run({
-              prompt: strangerMatchPrompt({ now: looks, earlier: sightings.map((x) => x.looks) }),
+              prompt: strangerMatchPrompt({ now: looks, earlier: shown.map((x) => x.looks) }),
               outputSchema: StrangerMatch,
               role: "intent",
               feature: "stranger-match",
@@ -312,7 +314,9 @@ const make = Effect.gen(function* () {
               Effect.map((m) => m.same),
               Effect.orElseSucceed(() => null),
             );
-    const earlier = same === null ? undefined : sightings[same];
+    const earlier = same === null ? undefined : shown[same];
+    // kept by him meanwhile: they are known now, so nothing more to remember or ask
+    if (earlier !== undefined && !sightings.includes(earlier)) return;
     if (earlier === undefined) {
       sightings.push({ looks, camera, at, state: "seen", card: null, until: 0 });
       if (sightings.length > SIGHTINGS_MAX) sightings.shift();
