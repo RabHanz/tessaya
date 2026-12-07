@@ -67,6 +67,8 @@ const setup = (
     fire: false,
     action: null,
   }),
+  /** Holds the model's answer to a prompt until it settles, as a slow real model does. */
+  wait: (prompt: string) => Effect.Effect<void> = () => Effect.void,
 ) => {
   const commands: Array<{ id: string; command: unknown }> = [];
   const rung: Array<{ at?: number; say?: string | null }> = [];
@@ -79,16 +81,12 @@ const setup = (
       }),
   });
   const oneShot = Layer.mock(TessayaOneShot)({
-    run: ({ prompt, outputSchema, images }) => {
-      const said = judge(prompt, images ?? []);
-      // a judge may answer later (an Effect), as the real model does
-      const later = Effect.isEffect(said)
-        ? (said as Effect.Effect<unknown>)
-        : Effect.succeed<unknown>(said);
-      return later.pipe(
-        Effect.map((v) => Schema.decodeUnknownSync(outputSchema as never)(v)),
-      ) as never;
-    },
+    run: ({ prompt, outputSchema, images }) =>
+      wait(prompt).pipe(
+        Effect.map(() =>
+          Schema.decodeUnknownSync(outputSchema as never)(judge(prompt, images ?? [])),
+        ),
+      ) as never,
   });
   const home = Layer.unwrap(
     Effect.map(HouseFeed, (house) =>
@@ -596,24 +594,33 @@ it.effect(
     };
     const comparing = Deferred.makeUnsafe<void>();
     const answer = Deferred.makeUnsafe<void>();
-    const { layer } = setup((prompt) => {
-      if (prompt.includes("Seen lately")) {
-        const lines = prompt.split("\n");
-        const now = JSON.parse(lines[1]!.slice(lines[1]!.indexOf(": ") + 2)) as string;
-        const earlier = lines.slice(3, -1).map((l) => JSON.parse(l.slice(l.indexOf(" ") + 1)));
-        const i = earlier.indexOf(now);
-        const same = { same: i < 0 ? null : i };
-        // Friday's comparison waits while he answers Monday's card
+    const compared = (prompt: string) => {
+      const lines = prompt.split("\n");
+      const now = JSON.parse(lines[1]!.slice(lines[1]!.indexOf(": ") + 2)) as string;
+      const earlier = lines
+        .slice(3, -1)
+        .map((l) => JSON.parse(l.slice(l.indexOf(" ") + 1)) as string);
+      return { now, earlier };
+    };
+    const { layer } = setup(
+      (prompt) => {
+        if (prompt.includes("Seen lately")) {
+          const { now, earlier } = compared(prompt);
+          const i = earlier.indexOf(now);
+          return { same: i < 0 ? null : i };
+        }
+        const day = Object.keys(WHO).find((d) => prompt.includes(d)) ?? "Monday";
+        return { fire: true, action: null, stranger: WHO[day] };
+      },
+      // Friday's comparison waits while he answers Monday's card
+      (prompt) => {
+        if (!prompt.includes("Seen lately")) return Effect.void;
+        const { now, earlier } = compared(prompt);
         return now === WHO["Friday"] && earlier.length === 3
-          ? Deferred.succeed(comparing, undefined).pipe(
-              Effect.andThen(Deferred.await(answer)),
-              Effect.as(same),
-            )
-          : same;
-      }
-      const day = Object.keys(WHO).find((d) => prompt.includes(d)) ?? "Monday";
-      return { fire: true, action: null, stranger: WHO[day] };
-    });
+          ? Deferred.succeed(comparing, undefined).pipe(Effect.andThen(Deferred.await(answer)))
+          : Effect.void;
+      },
+    );
     return Effect.gen(function* () {
       const triggers = yield* DeviceTriggers;
       const house = yield* HouseFeed;
