@@ -26,6 +26,7 @@ import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
+import { PhoneCallBar } from "./features/tessel/PhoneCallBar";
 import { PhoneRouteHost } from "./features/tessel/phoneRoute";
 import * as Dialog from "./components/ui/Dialog";
 import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
@@ -347,6 +348,7 @@ function AppContent() {
             <IslandHost open={linkToAppPath} />
             <SleeveHost />
             <PrivateHost />
+            <PhoneCallBar />
             <TessayaWelcome />
           </SafeAreaProvider>
         </KeyboardProvider>

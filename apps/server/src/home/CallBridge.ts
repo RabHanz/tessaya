@@ -54,7 +54,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0
 
 /** The bridge over one hub; `emit` hears every vessel's call events. Pure but for the hub: the layer runs `tick`. */
 export const makeCallBridge = (
-  hub: Pick<Hub, "attach" | "publish" | "connected">,
+  hub: Pick<Hub, "attach" | "publish" | "connected" | "vessels">,
   emit: (event: CallEvent) => void,
 ) => {
   const legs = new Map<string, Leg>();
@@ -129,8 +129,8 @@ export const makeCallBridge = (
   };
 
   return {
-    /** Whether a vessel can be a leg here now: connected to this hub. */
-    reachable: (vessel: string) => hub.connected(vessel),
+    /** Whether a vessel can be a leg here now: connected to this hub, or a phone bound to it as its own vessel. */
+    reachable: (vessel: string) => hub.connected(vessel) || hub.vessels().includes(vessel),
     ring: (call: string, vessel: string, from: string) => {
       legs.set(vessel, { call, live: false, frames: [] });
       cmd(vessel, "ring", { call, from });
