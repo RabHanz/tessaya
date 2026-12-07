@@ -1446,3 +1446,60 @@ index 6a93ab0123696e30ad8ff97d95a9baffd7170bb6..70a7f1c5fbb67153381b31260cefaad7
        ...(input.sourceProposedPlan === undefined
          ? {}
          : { sourcePlanRef: input.sourceProposedPlan }),
+diff --git a/packages/shared/src/orchestrationV2PendingBackgroundWork.test.ts b/packages/shared/src/orchestrationV2PendingBackgroundWork.test.ts
+index a6b2464c1a6766fc361057ec4b99d650bb3dc739..1f0f4276f2de04a3609e6627723fd06b44025cc3 100644
+--- a/packages/shared/src/orchestrationV2PendingBackgroundWork.test.ts
++++ b/packages/shared/src/orchestrationV2PendingBackgroundWork.test.ts
+@@ -62,6 +62,31 @@ describe("derivePendingBackgroundWork", () => {
+     expect(tasks).toEqual([{ taskId: "roster-item", kind: "subagent", providerInstanceId: owner }]);
+   });
+ 
++  it("lists the earlier provider's roster after a hand-off, the active thread's entry first", () => {
++    const tasks = derivePendingBackgroundWork({
++      latestRun: { id: "run-2" as never, ordinal: 2, status: "completed" },
++      providerThreads: [
++        {
++          id: ProviderThreadId.make("pt-claude"),
++          pendingBackgroundTasks: [
++            { taskId: "dev-server", description: "vp run dev", kind: "command" },
++            { taskId: "shared", description: "earlier", kind: "command" },
++          ],
++        },
++        {
++          id: ProviderThreadId.make("pt-codex"),
++          pendingBackgroundTasks: [{ taskId: "shared", description: "active", kind: "command" }],
++        },
++      ],
++      turnItems: [],
++      activeProviderThreadId: "pt-codex",
++    });
++    expect(tasks).toEqual([
++      { taskId: "shared", description: "active", kind: "command" },
++      { taskId: "dev-server", description: "vp run dev", kind: "command" },
++    ]);
++  });
++
+   it("returns empty while the latest run is not settled", () => {
+     const tasks = derivePendingBackgroundWork({
+       latestRun: { id: "run-1" as never, ordinal: 1, status: "running" },
+diff --git a/packages/shared/src/orchestrationV2PendingBackgroundWork.ts b/packages/shared/src/orchestrationV2PendingBackgroundWork.ts
+index 376b6f5c495a70de002c7f147d66c8ffa13450b8..9b20ee4e49f64d9c3792e28ca9f557b07c18bd9e 100644
+--- a/packages/shared/src/orchestrationV2PendingBackgroundWork.ts
++++ b/packages/shared/src/orchestrationV2PendingBackgroundWork.ts
+@@ -287,10 +287,12 @@ export function derivePendingBackgroundWork(input: {
+ 
+   const byTaskId = new Map<string, PendingBackgroundWorkTask>();
+ 
+-  const providerThreads =
+-    input.activeProviderThreadId === undefined || input.activeProviderThreadId === null
+-      ? input.providerThreads
+-      : input.providerThreads.filter((thread) => thread.id === input.activeProviderThreadId);
++  // A hand-off leaves the earlier provider's session running its background work, and Stop
++  // reaches it, so its roster is listed too; the active thread's entry wins a shared task id.
++  const providerThreads = [
++    ...input.providerThreads.filter((thread) => thread.id === input.activeProviderThreadId),
++    ...input.providerThreads.filter((thread) => thread.id !== input.activeProviderThreadId),
++  ];
+ 
+   for (const providerThread of providerThreads) {
+     for (const task of providerThread.pendingBackgroundTasks ?? []) {

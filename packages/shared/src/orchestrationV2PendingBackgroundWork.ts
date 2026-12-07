@@ -287,10 +287,12 @@ export function derivePendingBackgroundWork(input: {
 
   const byTaskId = new Map<string, PendingBackgroundWorkTask>();
 
-  const providerThreads =
-    input.activeProviderThreadId === undefined || input.activeProviderThreadId === null
-      ? input.providerThreads
-      : input.providerThreads.filter((thread) => thread.id === input.activeProviderThreadId);
+  // A hand-off leaves the earlier provider's session running its background work, and Stop
+  // reaches it, so its roster is listed too; the active thread's entry wins a shared task id.
+  const providerThreads = [
+    ...input.providerThreads.filter((thread) => thread.id === input.activeProviderThreadId),
+    ...input.providerThreads.filter((thread) => thread.id !== input.activeProviderThreadId),
+  ];
 
   for (const providerThread of providerThreads) {
     for (const task of providerThread.pendingBackgroundTasks ?? []) {
