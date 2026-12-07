@@ -26,6 +26,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [tessaya-group](tessaya-group/)                   | Who speaks next in a group of personas: turn-taking, addressing by name, and the stop at the speaker budget.                    |
 | [tessaya-hire](tessaya-hire/)                     | Whether a persona drafted from one sentence keeps his name and words, fits its dials, and obeys nothing inside them.            |
 | [tessaya-wish](tessaya-wish/)                     | Whether her rare wish of her own, with nobody talking to her, fits how she feels and stays calm in ordinary moments.            |
+| [tessaya-house-rules](tessaya-house-rules/)       | Whether a house rule in his words fires at the right time, day and person, with the action he asked for.                        |
 | [tessaya-felt-memory](tessaya-felt-memory/)       | Whether she recalls what her body felt (a pat, being picked up, a hurt) and never claims a touch that did not happen.           |
 | [tessaya-memory-voice](tessaya-memory-voice/)     | Whether what a persona keeps after a turn speaks of her as herself, never as "the assistant" or a kind.                         |
 | [tessaya-persona-manner](tessaya-persona-manner/) | Whether the same greeting to each soul gets answers a judge can tell apart, each in its own manner.                             |

@@ -142,6 +142,14 @@ export class TessayaPeople extends Context.Service<
   }
 >()("t3/tessaya/TessayaPeople") {}
 
+/** How the people he described look, in his words (M-114): what a rule's camera still is compared against. */
+export const appearances = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* sql<{ name: string; appearance: string }>`
+    SELECT name, appearance FROM fabric_memory_entities WHERE appearance IS NOT NULL ORDER BY name LIMIT 40
+  `.pipe(Effect.orDie);
+});
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const now = Clock.currentTimeMillis;

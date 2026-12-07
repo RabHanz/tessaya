@@ -561,12 +561,27 @@ export const DeviceRuleAction = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("notify"), text: Short(300) }),
   /** Said aloud on a device that speaks (the R1). */
   Schema.Struct({ kind: Schema.Literal("say"), deviceId: Short(60), text: Short(300) }),
+  /** Rung now as his wake-up alarm is, on the Tessel nearest him, until he stops it; `say` replaces the wake-up words. */
+  Schema.Struct({ kind: Schema.Literal("alarm"), say: Schema.NullOr(Short(300)) }),
 ]);
 export type DeviceRuleAction = typeof DeviceRuleAction.Type;
 
 /**
- * A rule on device state. With `when` it is checked in code; without, his words (`intent`) are judged by the brain on
- * each change of the device and item it watches, and the brain picks the action when `then` is absent.
+ * The changes in the house a rule waits on (M-114): the kinds the house reports that could mean it (person, presence,
+ * motion, door, doorbell, lock, window, ...), one entity, or both; null is any. `look`: judge it with a still from the
+ * camera beside it.
+ */
+export const DeviceRuleHouse = Schema.Struct({
+  kinds: Schema.NullOr(Schema.Array(Short(40)).check(Schema.isMaxLength(8))),
+  entityId: Schema.NullOr(Short(200)),
+  look: Schema.optionalKey(Schema.Boolean),
+});
+export type DeviceRuleHouse = typeof DeviceRuleHouse.Type;
+
+/**
+ * A rule on device state, or with `house` on a change in the house. With `when` it is checked in code; without, his
+ * words (`intent`) are judged by the brain on each change it watches, and the brain picks the action when `then` is
+ * absent.
  */
 export const DeviceRule = Schema.Struct({
   name: Short(120),
@@ -575,6 +590,7 @@ export const DeviceRule = Schema.Struct({
   when: Schema.NullOr(DeviceRuleWhen),
   intent: Schema.NullOr(Short(400)),
   then: Schema.NullOr(DeviceRuleAction),
+  house: Schema.optionalKey(DeviceRuleHouse),
 });
 export type DeviceRule = typeof DeviceRule.Type;
 

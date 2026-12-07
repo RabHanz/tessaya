@@ -487,6 +487,7 @@ const healthOf = new WeakMap<House, NonNullable<RoomCase["health"]>>();
 const reportedOf = new WeakMap<House, Array<string>>();
 const formsOf = new WeakMap<House, Array<string>>();
 const setsOf = new WeakMap<House, Array<string>>();
+const watchesOf = new WeakMap<House, Array<string>>();
 /** Each Margin call she made, as "margin_write:add_shopping_item". */
 const marginOf = new WeakMap<House, Array<string>>();
 /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
@@ -715,6 +716,16 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
     }
     case "device_button":
       return { ok: true, value: { status: "done", line: "Saved." } };
+    // As DeviceTriggers.watch answers a rule it took.
+    case "device_watch":
+      watchesOf.set(house, [...(watchesOf.get(house) ?? []), JSON.stringify(args)]);
+      return {
+        ok: true,
+        value: {
+          id: "tessaya_device_1",
+          line: "Saved the rule. Pause, resume or delete it like any automation.",
+        },
+      };
     // One made-up guest the fake house's people know.
     case "people_list":
     case "people_who":
@@ -1242,6 +1253,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       reported: reportedOf.get(house) ?? [],
       forms: formsOf.get(house) ?? [],
       sets: setsOf.get(house) ?? [],
+      watches: watchesOf.get(house) ?? [],
       margin: marginOf.get(house) ?? [],
       alarms: alarmsOf.get(house) ?? [],
     };

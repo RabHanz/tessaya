@@ -1,9 +1,12 @@
 import { assert, it } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
+import { TessayaAlarms } from "../tessaya/TessayaAlarms.ts";
 import { layerMemory as TessayaDatabaseMemory } from "../tessaya/TessayaDatabase.ts";
 import { TessayaOneShot } from "../tessaya/TessayaOneShot.ts";
 import { TessayaPhoneInbox, layer as inboxLayer } from "../tessaya/TessayaPhoneInbox.ts";
@@ -11,15 +14,27 @@ import { layer as recordLayer } from "../tessaya/TessayaRecordService.ts";
 import { TurnLiveContext, layer as liveLayer } from "../tessaya/TurnLiveContext.ts";
 import { DeviceRegistry, layer as registryLayer } from "./DeviceRegistry.ts";
 import { DeviceTriggers, layer as triggersLayer } from "./DeviceTriggers.ts";
-import { HomeAssistantService } from "./HomeAssistantService.ts";
+import { HomeAssistantService, type HouseEvent } from "./HomeAssistantService.ts";
 import * as HomeDevices from "./HomeDevices.ts";
 
 const PHONE = "phone-pixel";
 const R1 = "r1-3d57b3";
 const me = { who: "Tessaya via R1", surface: "assistant" } as const;
 
-const setup = (judge: (prompt: string) => unknown = () => ({ fire: false, action: null })) => {
+/** The house's change stream the fake house publishes, for a test to feed. */
+class HouseFeed extends Context.Service<HouseFeed, PubSub.PubSub<HouseEvent>>()(
+  "t3/home/DeviceTriggers.test/HouseFeed",
+) {}
+
+const setup = (
+  judge: (prompt: string, images: ReadonlyArray<unknown>) => unknown = () => ({
+    fire: false,
+    action: null,
+  }),
+) => {
   const commands: Array<{ id: string; command: unknown }> = [];
+  const rung: Array<{ at?: number; say?: string | null }> = [];
+  const looks: Array<string | null> = [];
   const devices = Layer.mock(HomeDevices.HomeDevices)({
     command: (id, command) =>
       Effect.sync(() => {
@@ -28,8 +43,35 @@ const setup = (judge: (prompt: string) => unknown = () => ({ fire: false, action
       }),
   });
   const oneShot = Layer.mock(TessayaOneShot)({
-    run: ({ prompt, outputSchema }) =>
-      Effect.succeed(Schema.decodeUnknownSync(outputSchema as never)(judge(prompt))) as never,
+    run: ({ prompt, outputSchema, images }) =>
+      Effect.succeed(
+        Schema.decodeUnknownSync(outputSchema as never)(judge(prompt, images ?? [])),
+      ) as never,
+  });
+  const home = Layer.unwrap(
+    Effect.map(HouseFeed, (house) =>
+      Layer.mock(HomeAssistantService)({
+        events: PubSub.subscribe(house),
+        timeZone: Effect.succeed("Asia/Karachi"),
+        snapshot: (camera) =>
+          Effect.sync(() => {
+            looks.push(camera);
+            return {
+              camera: camera ?? "",
+              name: "Front door",
+              mediaType: "image/jpeg",
+              data: "AAAA",
+            };
+          }),
+      }),
+    ),
+  );
+  const alarms = Layer.mock(TessayaAlarms)({
+    set: (input) =>
+      Effect.sync(() => {
+        rung.push(input);
+        return { id: "alarm-1", line: "Ringing now." };
+      }),
   });
   const layer = triggersLayer.pipe(
     Layer.provideMerge(
@@ -40,12 +82,14 @@ const setup = (judge: (prompt: string) => unknown = () => ({ fire: false, action
         inboxLayer,
         recordLayer,
         liveLayer,
-        Layer.mock(HomeAssistantService)({}),
+        home,
+        alarms,
       ),
     ),
     Layer.provideMerge(TessayaDatabaseMemory),
+    Layer.provideMerge(Layer.effect(HouseFeed, PubSub.unbounded<HouseEvent>())),
   );
-  return { commands, layer };
+  return { commands, rung, looks, layer };
 };
 
 const manifests = Effect.gen(function* () {
@@ -221,3 +265,112 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+/** 7 Dec 2026 09:05 in Karachi (GMT+5). */
+const NINE_ISH = Date.UTC(2026, 11, 7, 4, 5);
+const doorPerson = (at: number): HouseEvent => ({
+  entityId: "binary_sensor.front_door_person",
+  name: "Front door person",
+  kind: "person",
+  area: "Hall",
+  from: "off",
+  to: "on",
+  at,
+  camera: "camera.front_door",
+});
+
+it.effect(
+  "wakes him when the cleaner comes around 9: his words judged with the house's time and a camera still, once",
+  () => {
+    const prompts: Array<string> = [];
+    const { rung, looks, layer } = setup((prompt, images) => {
+      prompts.push(prompt);
+      if (prompt.includes("a doorbell")) return { fire: true, action: null };
+      return images.length === 1 && prompt.includes("Rosa: short, grey hair, blue apron")
+        ? { fire: true, action: { kind: "alarm", say: "Rosa is here." } }
+        : { fire: false, action: null };
+    });
+    return Effect.gen(function* () {
+      const triggers = yield* DeviceTriggers;
+      const house = yield* HouseFeed;
+      const fired = yield* triggers.fired;
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO fabric_memory_entities (id, name, aliases_json, updated_at, kind, status, appearance)
+        VALUES ('p-rosa', 'Rosa', '[]', '2026-12-07', 'person', 'guest', 'short, grey hair, blue apron')`;
+      const saved = yield* triggers.watch(
+        {
+          rule: {
+            name: "Cleaner wakes me",
+            deviceId: null,
+            itemId: null,
+            when: null,
+            intent: "when the cleaner comes around 9, wake me up",
+            then: null,
+            house: { kinds: ["person", "doorbell"], entityId: null, look: true },
+          },
+          once: true,
+          request: "when the cleaner comes around 9, wake me up",
+        },
+        me,
+      );
+      // A lock is not a person: never judged.
+      yield* PubSub.publish(house, { ...doorPerson(NINE_ISH), kind: "lock", camera: null });
+      yield* PubSub.publish(house, doorPerson(NINE_ISH));
+      assert.strictEqual((yield* PubSub.take(fired)).id, saved.id);
+      assert.deepStrictEqual(
+        rung.map((r) => r.say),
+        ["Rosa is here."],
+      );
+      assert.deepStrictEqual(looks, ["camera.front_door"]);
+      assert.strictEqual(prompts.length, 1);
+      assert.include(prompts[0], '"when the cleaner comes around 9, wake me up"');
+      assert.include(prompts[0], "Monday 9:05 am");
+      // Once: it is finished, and a second arrival is not judged (the doorbell after it drains the queue).
+      const bell = yield* triggers.watch(
+        {
+          rule: {
+            name: "probe",
+            deviceId: null,
+            itemId: null,
+            when: null,
+            intent: "x",
+            then: null,
+            house: { kinds: ["doorbell"], entityId: null },
+          },
+          request: "x",
+        },
+        me,
+      );
+      yield* PubSub.publish(house, doorPerson(NINE_ISH + 60 * 60_000));
+      yield* PubSub.publish(house, {
+        ...doorPerson(NINE_ISH + 61 * 60_000),
+        entityId: "event.doorbell",
+        kind: "doorbell",
+      });
+      assert.strictEqual((yield* PubSub.take(fired)).id, bell.id);
+      assert.strictEqual(prompts.length, 2);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("refuses a rule on the house with a coded condition or without his words", () => {
+  const { layer } = setup();
+  return Effect.gen(function* () {
+    const triggers = yield* DeviceTriggers;
+    const rule = {
+      name: "x",
+      deviceId: null,
+      itemId: null,
+      then: null,
+      house: { kinds: ["doorbell"], entityId: null },
+    } as const;
+    const coded = yield* triggers
+      .watch({ rule: { ...rule, when: { op: "changes" }, intent: "ring" }, request: "x" }, me)
+      .pipe(Effect.flip);
+    assert.include(coded.why, "judged by his words");
+    const wordless = yield* triggers
+      .watch({ rule: { ...rule, when: null, intent: null }, request: "x" }, me)
+      .pipe(Effect.flip);
+    assert.include(wordless.why, "needs a condition");
+  }).pipe(Effect.provide(layer));
+});

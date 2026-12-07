@@ -1,14 +1,25 @@
 // @effect-diagnostics globalJsonInEffect:off preferSchemaOverJson:off
 /**
- * Rules on device state (R1-P13 step 3), stored beside Tessaya's Home Assistant automations so the Automations list,
- * pause, resume, delete, undo and the Record treat them alike. Each registry change is checked against the active
- * rules that watch its device and item, on the change itself (no polling). A rule in plain words is judged by the
- * brain; every action goes through the gate it has anywhere else.
+ * Rules on device state (R1-P13) and house changes (M-114), stored beside her Home Assistant automations so the
+ * Automations list, pause, undo and the Record treat them alike. Each change is checked against the rules that watch
+ * it as it happens; a rule in plain words is judged by the brain, and every action passes its usual gate.
  */
-import { DeviceRule, DeviceRuleAction, type DeviceWatchInput } from "@t3tools/tessaya-contracts";
+import {
+  DeviceRule,
+  type DeviceRuleAction,
+  type DeviceWatchInput,
+} from "@t3tools/tessaya-contracts";
 import { recordText } from "@t3tools/tessaya-shared/audit";
 import { valueText } from "@t3tools/tessaya-shared/deviceItems";
-import { DEVICE_RULE_PREFIX, fires, ruleLine, watches } from "@t3tools/tessaya-shared/deviceRules";
+import {
+  DEVICE_RULE_PREFIX,
+  fires,
+  hears,
+  houseRulePrompt,
+  ruleLine,
+  RuleVerdict,
+  watches,
+} from "@t3tools/tessaya-shared/deviceRules";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -18,12 +29,16 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { emitAction, withCause } from "../provenance/ActionLog.ts";
+import { houseZone } from "../tessaya/houseZone.ts";
+import { TessayaAlarms } from "../tessaya/TessayaAlarms.ts";
 import { TessayaOneShot } from "../tessaya/TessayaOneShot.ts";
+import { appearances } from "../tessaya/TessayaPeople.ts";
 import { TessayaPhoneInbox } from "../tessaya/TessayaPhoneInbox.ts";
 import { TessayaRecordService } from "../tessaya/TessayaRecordService.ts";
 import { TurnLiveContext } from "../tessaya/TurnLiveContext.ts";
 import { DeviceRefusedError, DeviceRegistry, type DeviceChange } from "./DeviceRegistry.ts";
-import { HomeAssistantService } from "./HomeAssistantService.ts";
+import { HomeAssistantService, type HouseEvent } from "./HomeAssistantService.ts";
 import { HomeDevices, type DeviceActor } from "./HomeDevices.ts";
 
 /** One firing, for the Record and for tests that wait on it. */
@@ -35,10 +50,6 @@ export interface RuleFired {
 /** A rule in plain words is judged at most this often, whatever the device reports. */
 const JUDGE_GAP_MS = 30_000;
 const decodeRule = Schema.decodeUnknownOption(Schema.fromJsonString(DeviceRule));
-const Judged = Schema.Struct({
-  fire: Schema.Boolean,
-  action: Schema.NullOr(DeviceRuleAction),
-});
 
 export class DeviceTriggers extends Context.Service<
   DeviceTriggers,
@@ -60,6 +71,7 @@ const make = Effect.gen(function* () {
   const record = yield* Effect.serviceOption(TessayaRecordService);
   const oneShot = yield* Effect.serviceOption(TessayaOneShot);
   const live = yield* Effect.serviceOption(TurnLiveContext);
+  const alarms = yield* Effect.serviceOption(TessayaAlarms);
   const scope = yield* Effect.scope;
   const fired = yield* PubSub.unbounded<RuleFired>();
   const judgedAt = new Map<string, number>();
@@ -113,6 +125,11 @@ const make = Effect.gen(function* () {
             Effect.map((o) => o.line),
             Effect.catchTags({ HomeRefusedError: refused }),
           );
+      case "alarm": {
+        if (alarms._tag === "None") return "not done: alarms do not ring from this server.";
+        const at = yield* Clock.currentTimeMillis;
+        return (yield* alarms.value.set({ at, say: action.say })).line;
+      }
       case "notify": {
         if (inbox._tag === "Some")
           yield* inbox.value.mirror({
@@ -149,7 +166,7 @@ const make = Effect.gen(function* () {
         : "action: null (the rule's action is already fixed).",
     ].join("\n");
     return yield* oneShot.value
-      .run({ prompt, outputSchema: Judged, role: "intent", feature: "device-trigger" })
+      .run({ prompt, outputSchema: RuleVerdict, role: "intent", feature: "device-trigger" })
       .pipe(Effect.orElseSucceed(() => null));
   });
 
@@ -198,6 +215,86 @@ const make = Effect.gen(function* () {
   });
 
   /**
+   * A rule in his words on a change in the house: the brain says whether it applies now, at this hour, to whoever it
+   * is, and what to do when he named no action. A rule that cares who it is gets one still from the camera beside the
+   * sensor, shown for this call only and never kept.
+   */
+  const judgeHouse = Effect.fn("DeviceTriggers.judgeHouse")(function* (
+    rule: DeviceRule,
+    event: HouseEvent,
+  ) {
+    if (oneShot._tag === "None") return null;
+    const shot =
+      rule.house?.look === true && event.camera !== null && home._tag === "Some"
+        ? yield* home.value.snapshot(event.camera).pipe(Effect.option)
+        : null;
+    const prompt = houseRulePrompt({
+      rule,
+      event,
+      timeZone: yield* houseZone(),
+      look:
+        shot === null
+          ? rule.house?.look === true
+            ? "failed"
+            : null
+          : shot._tag === "Some"
+            ? { camera: shot.value.name }
+            : "failed",
+      people: shot?._tag === "Some" ? yield* appearances : [],
+      speakers: (yield* registry.list)
+        .filter((d) => d.kind === "r1")
+        .map((d) => ({ deviceId: d.deviceId, name: d.name })),
+    });
+    return yield* oneShot.value
+      .run({
+        prompt,
+        outputSchema: RuleVerdict,
+        role: "intent",
+        feature: "house-trigger",
+        ...(shot?._tag === "Some"
+          ? { images: [{ mediaType: shot.value.mediaType, data: shot.value.data }] }
+          : {}),
+      })
+      .pipe(Effect.orElseSucceed(() => null));
+  });
+
+  /** One change in the house against the rules that wait on it; each judgement and firing is an event with its cause. */
+  const handleHouse = Effect.fn("DeviceTriggers.handleHouse")(function* (event: HouseEvent) {
+    const rows = yield* sql<{ id: string; config: string; once: number }>`
+      SELECT id, config, once FROM fabric_home_automations
+      WHERE id LIKE ${`${DEVICE_RULE_PREFIX}%`} AND status = 'active'
+    `.pipe(Effect.orDie);
+    for (const row of rows) {
+      const decoded = decodeRule(row.config);
+      if (decoded._tag === "None" || !hears(decoded.value, event)) continue;
+      const rule = decoded.value;
+      if (event.at - (judgedAt.get(row.id) ?? -Infinity) < JUDGE_GAP_MS) continue;
+      judgedAt.set(row.id, event.at);
+      const verdict = yield* judgeHouse(rule, event);
+      const action = rule.then ?? verdict?.action ?? null;
+      const judged = yield* emitAction({
+        kind: "rule.judged",
+        actor: { kind: "rule", id: row.id, certainty: 1 },
+        subject: event.entityId,
+        outcome: verdict === null ? "unjudged" : verdict.fire ? "fire" : "hold",
+        evidence: [{ kind: "house_event", ref: `${event.entityId}:${event.from}>${event.to}` }],
+        data: { rule: rule.name, kind: event.kind, action: verdict?.fire ? action?.kind : null },
+      });
+      if (verdict === null || !verdict.fire) continue;
+      const outcome =
+        action === null
+          ? "it applied, but there was nothing to do"
+          : yield* act(row.id, rule, action).pipe(withCause(judged));
+      if (row.once === 1)
+        yield* sql`UPDATE fabric_home_automations SET status = 'finished', updated_at = ${event.at} WHERE id = ${row.id}`.pipe(
+          Effect.orDie,
+        );
+      yield* audit(row.id, `rule fired: ${ruleLine(rule)}`, recordText(outcome, 200));
+      yield* PubSub.publish(fired, { id: row.id, line: `${rule.name}: ${outcome}` });
+    }
+  });
+
+  /**
    * A device's report as a line for her next turns (G6): an event, or a state that flipped. A number that drifts (a
    * temperature, a level) stays out; home_state reads it when he asks.
    */
@@ -219,6 +316,15 @@ const make = Effect.gen(function* () {
     Effect.forever,
     Effect.forkIn(scope),
   );
+  if (home._tag === "Some") {
+    const house = yield* home.value.events;
+    yield* PubSub.take(house).pipe(
+      Effect.flatMap(handleHouse),
+      Effect.ignoreCause({ log: true }),
+      Effect.forever,
+      Effect.forkIn(scope),
+    );
+  }
 
   const watch = Effect.fn("DeviceTriggers.watch")(function* (
     input: DeviceWatchInput,
@@ -229,6 +335,12 @@ const make = Effect.gen(function* () {
       return yield* new DeviceRefusedError({
         why: "A rule needs a condition on an item, or his words to judge it by.",
       });
+    if (rule.house !== undefined && (rule.when !== null || rule.intent === null))
+      return yield* new DeviceRefusedError({
+        why: "A rule on the house is judged by his words: leave when null and put them in intent.",
+      });
+    if (rule.house !== undefined && home._tag === "None")
+      return yield* new DeviceRefusedError({ why: "The house is not connected here." });
     if (rule.when === null && oneShot._tag === "None")
       return yield* new DeviceRefusedError({
         why: "Rules in plain words need the brain, which is not running here; give a condition on an item.",

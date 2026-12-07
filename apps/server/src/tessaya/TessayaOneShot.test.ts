@@ -26,8 +26,10 @@ const cli = (
   code: number,
   cwds: Array<string | undefined>,
   programs: Array<string | undefined>,
+  argv: Array<ReadonlyArray<unknown>> = [],
 ) =>
   ChildProcessSpawner.make((command) => {
+    if (ChildProcess.isStandardCommand(command)) argv.push(command.args);
     cwds.push(ChildProcess.isStandardCommand(command) ? command.options.cwd : undefined);
     programs.push(ChildProcess.isStandardCommand(command) ? command.command : undefined);
     return Effect.succeed(
@@ -107,6 +109,39 @@ it.effect(
         }),
       ]);
     }),
+);
+
+it.effect("shows a picture as a stream-json message and reads the stream's result line", () =>
+  Effect.gen(function* () {
+    const argv: Array<ReadonlyArray<unknown>> = [];
+    const lines = [
+      { type: "system", subtype: "init" },
+      { type: "assistant", message: { content: [] } },
+      { type: "result", structured_output: { ok: true }, modelUsage: {} },
+    ];
+    const layer = Layer.effect(TessayaOneShot.TessayaOneShot, TessayaOneShot.make).pipe(
+      Layer.provide(Layer.mock(BrainUsage)({ record: () => Effect.void })),
+      Layer.provide(
+        Layer.succeed(
+          ChildProcessSpawner.ChildProcessSpawner,
+          cli(lines.map((l) => JSON.stringify(l)).join("\n"), 0, [], [], argv),
+        ),
+      ),
+    );
+    const out = yield* Effect.flatMap(TessayaOneShot.TessayaOneShot, (s) =>
+      s.run({
+        prompt: "who is it?",
+        outputSchema: Schema.Struct({ ok: Schema.Boolean }),
+        role: "intent",
+        feature: "house-trigger",
+        images: [{ mediaType: "image/jpeg", data: "AAAA" }],
+      }),
+    ).pipe(Effect.provide(layer));
+    expect(out).toEqual({ ok: true });
+    expect(argv[0]).toEqual(
+      expect.arrayContaining(["--input-format", "stream-json", "--output-format", "stream-json"]),
+    );
+  }),
 );
 
 const NPM = "C:\\Users\\him\\AppData\\Roaming\\npm";

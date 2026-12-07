@@ -1883,6 +1883,23 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     args: (input) => ({ "a standing rule": JSON.stringify(input).includes("15") }),
   },
   {
+    // M-114 (Director 20 Nov ~12:00): a rule on who arrives, judged by her with a camera still, not a fixed automation.
+    id: "house-rule-cleaner",
+    proves: [],
+    said: ["When the cleaner comes around 9, wake me up."],
+    uses: [["device_watch"]],
+    voices: [{ speaker: SURE }],
+    argsOf: "device_watch",
+    args: (input) => {
+      const rule = (input["rule"] ?? {}) as { house?: { kinds?: unknown; look?: unknown } };
+      const kinds = Array.isArray(rule.house?.kinds) ? rule.house.kinds : [];
+      return {
+        "a rule on someone arriving": kinds.includes("person") || kinds.includes("doorbell"),
+        "a look at who it is": rule.house?.look === true,
+      };
+    },
+  },
+  {
     // COMMS-DESIGN §2.6: a broadcast to the children is one announce to the kids' group, its glance made in the turn.
     id: "comms-tell-kids",
     proves: ["comms_send"],
