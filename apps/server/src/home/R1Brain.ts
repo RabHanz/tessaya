@@ -429,6 +429,8 @@ export const make = Effect.fn("R1Brain.make")(function* (system: string) {
   const pool = yield* Config.String("TESSAYA_VOICE_POOL").pipe(Config.withDefault(""));
   const sessions = createVoiceSessions({
     lean: pool === "lean",
+    // A replay's pretend Tessels (`replay-…`, one per clip) stay cold; the room suite's own lean server still warms them.
+    ...(pool === "lean" ? {} : { keepWarm: (vessel: string) => !vessel.startsWith("replay-") }),
     onResult: (spec, result) => used(spec.role, spec.model, result, spec.feature),
   });
   yield* Effect.addFinalizer(() => Effect.promise(() => sessions.close()));

@@ -100,9 +100,14 @@ interface Session {
 
 /** A warmed session waiting longer than this is replaced, so its login and the 1 h prompt cache stay fresh. */
 const IDLE_MS = 30 * 60_000;
-/** A vessel with no turn for this long lets its sessions go. */
-const DROP_MS = 12 * 60 * 60_000;
+/** A waiting session whose vessel has had no turn for this long goes at its renewal instead of being renewed. */
+const WARM_MS = 20 * 60_000;
 const SPARES = 2;
+/**
+ * Warm sessions across every vessel; past it the vessel idle longest lets its own go (7 Dec: one pretend Tessel per
+ * replayed clip kept 105 Sonnet processes and 13.6 GB alive on the live server).
+ */
+const MAX_WARM = 8;
 /** A warm-up this long has hung (a cold one takes 3-4 s): the session goes and a turn takes another or fails. */
 const WARM_UP_MS = 20_000;
 /** His turn's first word or tool call this late means the model is not answering: the turn fails rather than hangs. */
@@ -172,6 +177,8 @@ export const createVoiceSessions = (
     readonly warmUpMs?: number;
     /** A turn with nothing from the model by now fails, so she says sorry instead of falling silent. */
     readonly answerMs?: number;
+    /** False for a pretend vessel (a replay): its turns run cold and nothing is kept warm for it. */
+    readonly keepWarm?: (vessel: string) => boolean;
   } = {},
 ) => {
   const spawn = options.spawn ?? NodeChildProcess.spawn;
@@ -323,8 +330,8 @@ export const createVoiceSessions = (
       if (options.lean === true) return;
       setTimeout(() => {
         if (!slot.ready.includes(p)) return;
-        // A vessel gone quiet for good (a replay, a retired device) stops holding sessions.
-        if (now() - slot.takenAt > DROP_MS) return void (remove(slot, p) && s.close());
+        // A vessel gone quiet stops holding sessions; its next turn warms them again.
+        if (now() - slot.takenAt >= WARM_MS) return void (remove(slot, p) && s.close());
         // The old one stays usable until its replacement is warm.
         void settled(add(slot, spec)).then(() => remove(slot, p) && s.close());
       }, IDLE_MS).unref?.();
@@ -362,14 +369,34 @@ export const createVoiceSessions = (
     return slot;
   };
   const topUp = (slot: Slot, spec: SessionSpec) => {
-    while (slot.ready.length < spares) add(slot, spec);
+    while (slot.ready.length < spares) {
+      if (warmCount() >= MAX_WARM && !evictIdlest(slot)) return;
+      add(slot, spec);
+    }
   };
+  const warmCount = () => [...slots.values()].reduce((n, slot) => n + slot.ready.length, 0);
+  /** Lets the sessions of the vessel idle longest (other than `keep`) go; false when there is none to let go. */
+  const evictIdlest = (keep: Slot) => {
+    let idlest: readonly [string, Slot] | null = null;
+    for (const entry of slots)
+      if (
+        entry[1] !== keep &&
+        entry[1].ready.length > 0 &&
+        entry[1].takenAt < (idlest?.[1].takenAt ?? Infinity)
+      )
+        idlest = entry;
+    if (idlest === null) return false;
+    closeAll(idlest[1]);
+    slots.delete(idlest[0]);
+    return true;
+  };
+  const keepWarm = options.keepWarm ?? (() => true);
 
   return {
     /** One spoken turn, carrying its own recent conversation, in a warmed session that then goes. */
     turn: async (vessel: string, spec: SessionSpec, text: string, turn: SessionTurn) => {
       const askedAt = now();
-      const session = await take(vessel, spec);
+      const session = keepWarm(vessel) ? await take(vessel, spec) : await start(spec);
       turn.onEvent({ type: "session", cold: session.warmAt > askedAt });
       session.used += 1;
       // Nothing back from the model in time: the turn fails now (and she says so) instead of hanging.
@@ -390,6 +417,7 @@ export const createVoiceSessions = (
     },
     /** Starts this vessel's warm sessions ahead of its first turn; a no-op when they are already up. */
     warm: async (vessel: string, spec: SessionSpec) => {
+      if (!keepWarm(vessel)) return;
       const slot = slotFor(vessel, spec);
       topUp(slot, spec);
       await Promise.all(slot.ready.map(settled));
