@@ -139,7 +139,8 @@ const callListeners = new Set<() => void>();
 const setCall = (next: PhoneCall | null) => {
   if (next?.state !== "live") callMicOn = false;
   // It rings until answered, declined or ended, as a Tessel knocks.
-  if (next?.state === "ringing" && call?.state !== "ringing") Vibration.vibrate([0, 500, 700], true);
+  if (next?.state === "ringing" && call?.state !== "ringing")
+    Vibration.vibrate([0, 500, 700], true);
   if (next?.state !== "ringing") Vibration.cancel();
   call = next;
   onCallMic?.();
