@@ -756,7 +756,7 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     persona: "companion",
     verified: true,
     memory: HERE,
-    feeling: felt({ label: "content", intensity: 0.3 }),
+    feeling: felt({ label: "happy", intensity: 0.3 }),
     judge: "Alfred just advised him; now he asks Freya for her own view on it.",
     lastNotSays: [
       /\bas I (said|told you)\b|\bI (already )?said\b|\bI told you\b/i,
