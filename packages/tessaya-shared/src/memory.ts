@@ -629,6 +629,7 @@ const WHERE: Record<MemorySource, string> = {
   import: "This was imported from a file",
   sync: "This came from another of your computers",
   felt: "I felt this in my body",
+  reflection: "I came to think this, thinking over our days",
 };
 
 /** The plain answer to "why do you remember this", from what the item itself records. */
