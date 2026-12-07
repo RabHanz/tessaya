@@ -9,6 +9,7 @@ import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import { TessayaRecordService, layer as recordLayer } from "./TessayaRecordService.ts";
 import { TessayaComms, layer as commsLayer } from "./TessayaComms.ts";
 import { HouseholdCaller, TessayaHousehold } from "./TessayaHousehold.ts";
+import { CallBridge } from "../home/CallBridge.ts";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { HomeDevices } from "../home/HomeDevices.ts";
 import { TurnOrigin } from "./TessayaTurn.ts";
@@ -68,6 +69,61 @@ const house = () => {
       Effect.provideService(HomeDevices, homeDevices),
     );
   return { said, written, inHouse };
+};
+
+/** A house whose Tessels take calls (`call.state`), and Sara's two own devices; what the bridge was told. */
+const callHouse = () => {
+  const said: Array<{ id: string; text?: string }> = [];
+  const bridged: Array<string> = [];
+  const device = (deviceId: string, member?: string) => ({
+    deviceId,
+    kind: member === undefined ? "r1" : "phone",
+    name: deviceId,
+    firmware: null,
+    via: member === undefined ? ("mqtt" as const) : ("client" as const),
+    ...(member === undefined ? {} : { member }),
+    online: true,
+    lastSeenAt: null,
+    version: null,
+    items: [
+      { id: "call.state", label: "Call", type: "enum", access: "read", safety: "free" as const },
+    ],
+    values: [],
+  });
+  const devices = [
+    device("office"),
+    device("kitchen"),
+    device("nursery"),
+    device("sara-a", "sara"),
+    device("sara-b", "sara"),
+  ];
+  const registry = DeviceRegistry.of({
+    list: Effect.succeed(devices),
+    get: (id: string) => Effect.succeed(devices.find((d) => d.deviceId === id) ?? null),
+  } as never);
+  const homeDevices = HomeDevices.of({
+    command: (id: string, c: { op: string; text?: string }) =>
+      Effect.sync(() => {
+        if (c.op === "say") said.push({ id, ...(c.text === undefined ? {} : { text: c.text }) });
+        return { status: "done" as const, line: "" };
+      }),
+  } as never);
+  const bridge = CallBridge.of({
+    reachable: () => true,
+    ring: (_call, vessel) => Effect.sync(() => void bridged.push(`ring ${vessel}`)),
+    start: (_call, vessel) => Effect.sync(() => void bridged.push(`start ${vessel}`)),
+    end: (vessel) => Effect.sync(() => void bridged.push(`end ${vessel}`)),
+    events: Effect.die("not in tests"),
+  });
+  const inHouse = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.provideService(DeviceRegistry, registry),
+      Effect.provideService(HomeDevices, homeDevices),
+      Effect.provideService(CallBridge, bridge),
+    );
+  const event = (vessel: string, call: string, ev: string, why: string | null = null) =>
+    Effect.flatMap(TessayaComms, (c) => c.callEvent({ vessel, call, ev, why })).pipe(inHouse);
+  return { said, bridged, inHouse, event };
 };
 
 const MEMBERS: Readonly<Record<string, { role: MemberRole; name: string }>> = {
@@ -525,5 +581,176 @@ layer("TessayaComms", (it) => {
         ["desk-sara"],
       );
     }),
+  );
+
+  it.effect(
+    "knocks, connects the caller only once someone answers, and ends when one side hangs up",
+    () =>
+      Effect.gen(function* () {
+        yield* on;
+        const h = callHouse();
+        const rang = yield* comms("owner", {
+          op: "call",
+          to: ["room:kitchen"],
+          from: "office",
+        }).pipe(h.inHouse);
+        assert.strictEqual(rang.status, "done");
+        assert.match(rang.line, /Calling kitchen/);
+        // Nobody hears the office until the kitchen picks up.
+        assert.deepStrictEqual(h.bridged, ["ring kitchen"]);
+        const id = rang.call!.id;
+        yield* h.event("kitchen", id, "answer");
+        yield* h.event("kitchen", id, "live");
+        assert.deepStrictEqual(h.bridged, ["ring kitchen", "start office"]);
+        yield* h.event("office", id, "live");
+        const live = (yield* comms("owner", { op: "calls" })).calls ?? [];
+        assert.deepStrictEqual(
+          live.flatMap((c) => c.legs.map((l) => `${l.vessel} ${l.state}`)),
+          ["office live", "kitchen live"],
+        );
+        // The kitchen holds its button: the office's leg ends too.
+        yield* h.event("kitchen", id, "ended", "local");
+        assert.include(h.bridged, "end office");
+        assert.deepStrictEqual((yield* comms("owner", { op: "calls" })).calls, []);
+        const rows = (yield* commsRows).filter((r) => r.ref === id).map((r) => r.outcome);
+        assert.deepStrictEqual(rows, ["ended", "answered", "ringing"]);
+      }),
+  );
+
+  it.effect("stops a ring nobody answers after 30 s and says so where he called from", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      yield* comms("owner", { op: "call", to: ["vessel:kitchen"], from: "office" }).pipe(h.inHouse);
+      yield* TestClock.adjust("29 seconds");
+      assert.notInclude(h.bridged, "end kitchen");
+      yield* TestClock.adjust("2 seconds");
+      assert.include(h.bridged, "end kitchen");
+      assert.strictEqual(h.said[0]?.id, "office");
+      assert.match(h.said[0]?.text ?? "", /kitchen/);
+    }),
+  );
+
+  it.effect("rings every device a person holds and stops the rest on the first answer", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      const rang = yield* comms("owner", { op: "call", to: ["person:sara"], from: "office" }).pipe(
+        h.inHouse,
+      );
+      assert.deepStrictEqual(h.bridged, ["ring sara-a", "ring sara-b"]);
+      yield* h.event("sara-b", rang.call!.id, "answer");
+      assert.deepStrictEqual(h.bridged.slice(2), ["end sara-a", "start office"]);
+      // The other device declining late changes nothing.
+      yield* h.event("sara-a", rang.call!.id, "decline");
+      assert.strictEqual((yield* comms("owner", { op: "calls" })).calls?.length, 1);
+      yield* h.event("sara-b", rang.call!.id, "ended", "local");
+    }),
+  );
+
+  it.effect("drops in only where allowed, and a revoke ends the drop-in at once", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      const asked = yield* comms("sara", {
+        op: "call",
+        to: ["room:nursery"],
+        mode: "dropin",
+        from: "office",
+      }).pipe(h.inHouse);
+      assert.strictEqual(asked.status, "refused");
+      assert.match(asked.line, /knock instead/);
+      assert.deepStrictEqual(h.bridged, []);
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "room:nursery",
+        caller: "sara",
+        state: "allow",
+      });
+      const dropped = yield* comms("sara", {
+        op: "call",
+        to: ["room:nursery"],
+        mode: "dropin",
+        from: "office",
+      }).pipe(h.inHouse);
+      assert.strictEqual(dropped.status, "done");
+      assert.deepStrictEqual(h.bridged, ["start office", "start nursery"]);
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "room:nursery",
+        caller: "sara",
+        state: "knock",
+      }).pipe(h.inHouse);
+      assert.includeMembers(h.bridged, ["end nursery", "end office"]);
+      assert.deepStrictEqual((yield* comms("owner", { op: "calls" })).calls, []);
+    }),
+  );
+
+  it.effect("ends a drop-in at its 30-minute cap", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      yield* comms("owner", {
+        op: "consentSet",
+        target: "vessel:kitchen",
+        caller: "owner",
+        state: "allow",
+      });
+      yield* comms("owner", {
+        op: "call",
+        to: ["vessel:kitchen"],
+        mode: "dropin",
+        from: "office",
+      }).pipe(h.inHouse);
+      yield* TestClock.adjust("30 minutes");
+      assert.includeMembers(h.bridged, ["end kitchen", "end office"]);
+    }),
+  );
+
+  it.effect(
+    "refuses a guest, a never, and a call from nowhere; answers and hangs up by the vessel",
+    () =>
+      Effect.gen(function* () {
+        yield* on;
+        const h = callHouse();
+        const call = (
+          member: string,
+          input: Partial<Extract<Parameters<TessayaComms["Service"]["call"]>[0], { op: "call" }>>,
+        ) =>
+          comms(member, { op: "call", to: ["room:kitchen"], from: "office", ...input }).pipe(
+            h.inHouse,
+          );
+        assert.strictEqual((yield* call("gus", {})).status, "refused");
+        assert.match(
+          (yield* comms("owner", { op: "call", to: ["room:kitchen"] }).pipe(h.inHouse)).line,
+          /from a Tessel/,
+        );
+        yield* comms("owner", {
+          op: "consentSet",
+          target: "room:kitchen",
+          caller: "sara",
+          state: "never",
+        });
+        assert.strictEqual((yield* call("sara", {})).status, "refused");
+        const rang = yield* call("owner", {});
+        assert.strictEqual(
+          (yield* comms("owner", { op: "answer", at: "office" }).pipe(h.inHouse)).status,
+          "refused",
+        );
+        assert.strictEqual(
+          (yield* comms("owner", { op: "answer", at: "kitchen" }).pipe(h.inHouse)).status,
+          "done",
+        );
+        assert.include(h.bridged, "start kitchen");
+        yield* comms("owner", { op: "hangup", at: "office" }).pipe(h.inHouse);
+        assert.include(h.bridged, "end kitchen");
+        // He gave up himself: she doesn't tell him nobody answered.
+        assert.deepStrictEqual(h.said, []);
+        assert.isUndefined(
+          ((yield* comms("owner", { op: "calls" })).calls ?? []).find(
+            (c) => c.id === rang.call?.id,
+          ),
+        );
+      }),
   );
 });

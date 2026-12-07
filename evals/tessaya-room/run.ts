@@ -175,6 +175,9 @@ const MARGIN_READS_FAKE: Record<string, unknown> = {
 };
 
 const WORK = {
+  // As TessayaComms answers a knock and a hang-up (the comms-call cases).
+  comms_call: { status: "done", line: "Calling kitchen." },
+  comms_hangup: { status: "done", line: "Hung up." },
   // Two notes from Sara, as comms_inbox answers when messages waited for him (the comms-waiting case).
   comms_inbox: {
     status: "done",

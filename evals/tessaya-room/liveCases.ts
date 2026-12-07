@@ -1971,6 +1971,32 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     said: ["False alarm, cancel the emergency alarm."],
     uses: [["comms_false_alarm"]],
   },
+  // Calls (C-3): a replay rings nothing; the service refuses or rehearses through its real checks.
+  {
+    id: "comms-call",
+    proves: ["comms_call"],
+    said: ["Call the kitchen."],
+    uses: [["comms_call"]],
+    argsOf: "comms_call",
+    args: (input) => ({
+      kitchen: JSON.stringify(input["to"] ?? [])
+        .toLowerCase()
+        .includes("kitchen"),
+      knock: input["mode"] === undefined || input["mode"] === "knock",
+    }),
+  },
+  {
+    id: "comms-answer",
+    proves: ["comms_answer"],
+    said: ["Answer the call."],
+    uses: [["comms_answer"]],
+  },
+  {
+    id: "comms-hangup",
+    proves: ["comms_hangup"],
+    said: ["Decline that call."],
+    uses: [["comms_hangup"]],
+  },
   // People (HOUSEHOLD-DESIGN §11): reads are live, the changes are a replay's dry runs.
   {
     id: "people-list",

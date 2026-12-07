@@ -9,6 +9,7 @@ import { DND_PREFIX, QUIET_KEY, readDndUntil, readQuietHours } from "./quietHour
 import {
   CommsEmergencyKind,
   type CommsAddress,
+  type CommsCall,
   type CommsCallInput,
   type CommsCallResult,
   type CommsConsent,
@@ -46,10 +47,12 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import * as PubSub from "effect/PubSub";
 import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { CallBridge, type CallEvent } from "../home/CallBridge.ts";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { HomeDevices } from "../home/HomeDevices.ts";
 import { TessayaTurn, TurnOrigin } from "./TessayaTurn.ts";
@@ -162,6 +165,44 @@ export const addressedTo = (
     return false;
   });
 
+interface CallLeg {
+  readonly vessel: string;
+  readonly name: string;
+  /** Its id and name as one slug, which a `room:` address matches (as notes' rooms do). */
+  readonly slug: string;
+  /** A room's vessel, not someone's own. */
+  readonly shared: boolean;
+  /** Who was called there; the first of their vessels to answer stops the others ringing. */
+  readonly person: string | null;
+  readonly caller: boolean;
+  readonly duplex: "half" | "full";
+  state: "ringing" | "live" | "left";
+  muted: boolean;
+  joinedAt: string | null;
+  leftAt: string | null;
+}
+interface LiveCall {
+  readonly id: string;
+  readonly mode: "knock" | "dropin";
+  readonly host: string | null;
+  readonly hostLabel: string;
+  readonly to: ReadonlyArray<CommsAddress>;
+  readonly startedAt: string;
+  readonly legs: Map<string, CallLeg>;
+}
+const UNANSWERED: ReadonlySet<string> = new Set(["no answer", "declined", "busy"]);
+const slugOf = (id: string, name: string) =>
+  `${id} ${name}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+/** Whether a consent's target is this leg: its device, its room, or the person called there. */
+const covers = (address: string, leg: CallLeg) => {
+  const t = parseAddress(address);
+  return (
+    (t?.kind === "vessel" && t.id === leg.vessel.toLowerCase()) ||
+    (t?.kind === "room" && leg.shared && leg.slug.includes(t.id)) ||
+    (t?.kind === "person" && leg.person !== null && t.id === leg.person.toLowerCase())
+  );
+};
+
 export class TessayaComms extends Context.Service<
   TessayaComms,
   {
@@ -175,8 +216,19 @@ export class TessayaComms extends Context.Service<
       member: string,
       vessel: string,
     ) => Effect.Effect<ReadonlyArray<{ readonly from: string; readonly count: number }>>;
+    /** One word from a leg's vessel (answered, declined, live, ended, its stats): the call moves on. */
+    readonly callEvent: (event: CallEvent) => Effect.Effect<void>;
+    /** Hears the call bridge for as long as it runs; the server's workers run it, with every vessel's adapter. */
+    readonly watchCalls: Effect.Effect<void>;
   }
 >()("t3/tessaya/TessayaComms") {}
+
+/** A ring nobody answers stops after this (§2.5b); the Tessel's own safety stop is later. */
+export const RING_MS = 30_000;
+/** A drop-in ends after this, light on throughout (Decision 6). */
+export const DROPIN_MAX_MS = 30 * 60_000;
+/** The item a vessel's manifest declares when it speaks the call contract (firmware call mode, `cmd/call/*`). */
+export const CALL_ITEM = "call.state";
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -649,6 +701,7 @@ export const make = Effect.gen(function* () {
       subject: `drop-in on ${target} by ${input.caller}`,
       outcome: input.state,
     });
+    if (input.state !== "allow") yield* revokeDropIns(target, input.caller);
     const line =
       input.state === "allow"
         ? `${input.caller} may now drop in on ${target}. Set it back to knock any time.`
@@ -1115,6 +1168,476 @@ export const make = Effect.gen(function* () {
     return [...told].map(([from, count]) => ({ from, count }));
   });
 
+  // Live calls (§2.5, C-3): who is in which call lives here; the bridge rings, starts and ends legs and moves the audio.
+  const calls = new Map<string, LiveCall>();
+  const scope = yield* Effect.scope;
+  const restartedAt = yield* nowIso;
+  // A restart dropped every Tessel's link, which ends its call there; the rows say so too.
+  yield* sql`UPDATE tessaya_comms_calls SET ended_at = ${restartedAt}, end_reason = 'server restarted'
+    WHERE ended_at IS NULL`.pipe(Effect.orDie);
+  yield* sql`UPDATE tessaya_comms_legs SET state = 'left', left_at = ${restartedAt}
+    WHERE state != 'left'`.pipe(Effect.orDie);
+
+  const callView = (c: LiveCall, endedAt: string | null = null, endReason: string | null = null) =>
+    ({
+      id: c.id,
+      mode: c.mode,
+      host: c.host,
+      hostLabel: c.hostLabel,
+      to: c.to,
+      legs: [...c.legs.values()].map((l) => ({
+        vessel: l.vessel,
+        name: l.name,
+        person: l.person,
+        state: l.state,
+        muted: l.muted,
+        joinedAt: l.joinedAt,
+        leftAt: l.leftAt,
+      })),
+      startedAt: c.startedAt,
+      endedAt,
+      endReason,
+    }) satisfies CommsCall;
+  const saveLeg = (callId: string, l: CallLeg) =>
+    sql`
+      INSERT INTO tessaya_comms_legs (call_id, vessel, person, state, muted, joined_at, left_at)
+      VALUES (${callId}, ${l.vessel}, ${l.person}, ${l.state}, ${l.muted ? 1 : 0}, ${l.joinedAt}, ${l.leftAt})
+      ON CONFLICT (call_id, vessel) DO UPDATE SET person = excluded.person, state = excluded.state,
+        muted = excluded.muted, joined_at = excluded.joined_at, left_at = excluded.left_at
+    `.pipe(Effect.orDie, Effect.asVoid);
+  /** The call a vessel is ringing or live in. */
+  const callOn = (vessel: string) =>
+    [...calls.values()].find((c) => {
+      const l = c.legs.get(vessel);
+      return l !== undefined && l.state !== "left";
+    }) ?? null;
+  const bridgeDo = (f: (b: CallBridge["Service"]) => Effect.Effect<void>) =>
+    Effect.flatMap(Effect.serviceOption(CallBridge), (b) =>
+      Option.isNone(b) ? Effect.void : f(b.value),
+    );
+
+  const endCall = Effect.fn("TessayaComms.endCall")(function* (c: LiveCall, reason: string) {
+    if (!calls.delete(c.id)) return;
+    const at = yield* nowIso;
+    for (const l of c.legs.values()) {
+      if (l.state === "left") continue;
+      yield* bridgeDo((b) => b.end(l.vessel));
+      l.state = "left";
+      l.leftAt = at;
+      yield* saveLeg(c.id, l);
+    }
+    yield* sql`UPDATE tessaya_comms_calls SET ended_at = ${at}, end_reason = ${reason} WHERE id = ${c.id}`.pipe(
+      Effect.orDie,
+    );
+    const joined = [...c.legs.values()].filter((l) => !l.caller && l.joinedAt !== null);
+    const first = joined.map((l) => Date.parse(l.joinedAt!)).toSorted((a, b) => a - b)[0];
+    yield* write({
+      actor: c.hostLabel,
+      subject: `call to ${c.to.join(", ")}`,
+      outcome: "ended",
+      ref: c.id,
+      detail: `${c.mode}; ${reason}; ${c.legs.size} vessel(s)${first === undefined ? ", never answered" : `; ${Math.round((Date.parse(at) - first) / 1000)} s live`}`,
+    });
+    // Nobody picked up (not the caller giving up): they hear it where they called from.
+    const caller = [...c.legs.values()].find((l) => l.caller);
+    if (joined.length === 0 && caller !== undefined && UNANSWERED.has(reason)) {
+      const devices = yield* Effect.serviceOption(HomeDevices);
+      const who = [...c.legs.values()].filter((l) => !l.caller).map((l) => l.name);
+      const plain = `${who.join(" or ")} didn't answer.`;
+      if (Option.isSome(devices))
+        yield* devices.value
+          .command(
+            caller.vessel,
+            {
+              op: "say",
+              text:
+                (yield* expressOr("call.missed", { facts: { who: who.join(" or ") }, plain }))
+                  ?.text ?? plain,
+            },
+            { who: "a call nobody answered", surface: "assistant" },
+          )
+          .pipe(Effect.ignore);
+    }
+  });
+
+  /** One leg leaves; a call goes on while two vessels are still in it or ringing. */
+  const leave = Effect.fn("TessayaComms.leave")(function* (
+    c: LiveCall,
+    l: CallLeg,
+    reason: string,
+  ) {
+    if (l.state === "left") return;
+    yield* bridgeDo((b) => b.end(l.vessel));
+    l.state = "left";
+    l.leftAt = yield* nowIso;
+    yield* saveLeg(c.id, l);
+    if ([...c.legs.values()].filter((x) => x.state !== "left").length < 2)
+      yield* endCall(c, reason);
+  });
+
+  /** Someone picked up: their other vessels stop ringing, and the caller goes live now there is someone to hear. */
+  const answered = Effect.fn("TessayaComms.answered")(function* (c: LiveCall, l: CallLeg) {
+    l.state = "live";
+    l.joinedAt ??= yield* nowIso;
+    yield* saveLeg(c.id, l);
+    if (l.person !== null)
+      for (const other of c.legs.values())
+        if (other !== l && !other.caller && other.person === l.person && other.state === "ringing")
+          yield* leave(c, other, "answered elsewhere");
+    const caller = [...c.legs.values()].find((x) => x.caller);
+    if (caller?.state === "ringing")
+      yield* bridgeDo((b) => b.start(c.id, caller.vessel, caller.duplex));
+    yield* write({
+      actor: l.name,
+      subject: `call from ${c.hostLabel}`,
+      outcome: "answered",
+      ref: c.id,
+    });
+  });
+
+  const callEvent = Effect.fn("TessayaComms.callEvent")(function* (e: CallEvent) {
+    const c = e.call === null ? undefined : calls.get(e.call);
+    const l = c?.legs.get(e.vessel);
+    if (c === undefined || l === undefined || l.state === "left") return;
+    switch (e.ev) {
+      case "stats":
+        // Numbers only, never audio (§8.8).
+        if (e.stats !== undefined)
+          yield* sql`INSERT INTO tessaya_comms_quality (call_id, vessel, at, underruns)
+            VALUES (${c.id}, ${e.vessel}, ${yield* Clock.currentTimeMillis}, ${e.stats.underruns})`.pipe(
+            Effect.orDie,
+          );
+        return;
+      case "answer":
+        if (!l.caller && l.state === "ringing") yield* answered(c, l);
+        return;
+      case "live":
+        if (!l.caller && l.state === "ringing") return yield* answered(c, l);
+        l.state = "live";
+        l.joinedAt ??= yield* nowIso;
+        return yield* saveLeg(c.id, l);
+      case "muted":
+      case "unmuted":
+        l.muted = e.ev === "muted";
+        return yield* saveLeg(c.id, l);
+      case "decline":
+        return yield* leave(c, l, "declined");
+      case "timeout":
+        return yield* leave(c, l, "no answer");
+      case "busy":
+        return yield* leave(c, l, "busy");
+      case "cancelled":
+      case "ended":
+        return yield* leave(c, l, e.why === "local" ? "hung up" : (e.why ?? "ended"));
+    }
+  });
+
+  const watchCalls = Effect.fn("TessayaComms.watchCalls")(function* () {
+    const bridge = yield* Effect.serviceOption(CallBridge);
+    if (Option.isNone(bridge)) return;
+    const events = yield* bridge.value.events;
+    yield* Effect.forever(Effect.flatMap(PubSub.take(events), callEvent));
+  }, Effect.scoped);
+
+  /** The vessel a request acts at: the one named, else the one the turn came from. */
+  const vesselAt = Effect.fn("TessayaComms.vesselAt")(function* (at: string | undefined) {
+    const origin = yield* TurnOrigin;
+    return at ?? (origin?.kind === "device" ? origin.id : null);
+  });
+
+  const startCall = Effect.fn("TessayaComms.startCall")(function* (
+    input: Extract<CommsCallInput, { op: "call" }>,
+  ) {
+    const { member, role, name, messagesTo } = yield* who;
+    if (member === null) return refused("I need to know who you are to make a call.");
+    if (role === "guest") return refused("A guest can't make calls here.");
+    if (
+      messagesTo !== null &&
+      !input.to.every((a) => {
+        const t = parseAddress(a);
+        return t?.kind === "person" && messagesTo.includes(t.id);
+      })
+    )
+      return refused("You can call only your guardians right now; they can change that.");
+    if (!(yield* enabled)) return refused(OFF_LINE);
+    const bad = input.to.find((a) => parseAddress(a) === null);
+    if (bad !== undefined) return refused(`I don't know who "${bad}" is.`);
+    const from = yield* vesselAt(input.from);
+    if (from === null)
+      return refused(
+        "Calls start from a Tessel for now: ask me on one, or pick the one you're at.",
+      );
+    const bridge = yield* Effect.serviceOption(CallBridge);
+    const registry = yield* Effect.serviceOption(DeviceRegistry);
+    if (Option.isNone(bridge) || Option.isNone(registry))
+      return refused("Calls need this home's own server, where the Tessels connect.");
+    const devices = yield* registry.value.list;
+    const callable = (d: RegisteredDevice) =>
+      d.online && d.items.some((i) => i.id === CALL_ITEM) && bridge.value.reachable(d.deviceId);
+    const here = devices.find((d) => d.deviceId === from);
+    if (here === undefined || !callable(here))
+      return refused(
+        `${here?.name ?? "That device"} can't make calls yet: it needs the update with calls, and to be online on this server.`,
+      );
+    const mine = personalOf(here);
+    if (mine !== null && mine !== member) return refused("That device is someone else's.");
+    const into = callOn(from);
+    if (
+      into !== null &&
+      into.legs.get(from)?.caller !== true &&
+      into.legs.get(from)?.state === "ringing"
+    )
+      return refused("It's ringing here: answer it first.");
+    const mode = input.mode ?? "knock";
+
+    // Where each address is now: a room's vessels, a device, or a person's (where they are, and their own).
+    const turn = yield* Effect.serviceOption(TessayaTurn);
+    const heard = Option.isNone(turn) ? [] : yield* turn.value.whoIsHome;
+    const people = yield* members;
+    const targets = new Map<
+      string,
+      { readonly device: RegisteredDevice; readonly person: string | null }
+    >();
+    const add = (d: RegisteredDevice, person: string | null) => {
+      if (d.deviceId !== from && callable(d) && !targets.has(d.deviceId))
+        targets.set(d.deviceId, { device: d, person });
+    };
+    const unplaced: Array<string> = [];
+    for (const address of input.to) {
+      const t = parseAddress(address)!;
+      if (t.kind === "vessel") {
+        for (const d of devices) if (d.deviceId.toLowerCase() === t.id) add(d, personalOf(d));
+        continue;
+      }
+      if (t.kind === "room") {
+        for (const d of devices)
+          if (personalOf(d) === null && slugOf(d.deviceId, d.name).includes(t.id)) add(d, null);
+        continue;
+      }
+      const roles = t.kind === "group" ? (GROUP_ROLES[t.id] ?? []) : null;
+      for (const m of people) {
+        const named =
+          t.kind === "person"
+            ? m.id.toLowerCase() === t.id
+            : m.role !== "guest" && (roles === null || roles.includes(m.role));
+        if (!named || m.id === member) continue;
+        const before = targets.size;
+        const near = heard.find((h) => h.member === m.id)?.nearest;
+        const there =
+          near === undefined || near === null || near.confidence < PRESENCE_BARS.present
+            ? undefined
+            : devices.find((d) => d.deviceId === near.vessel && personalOf(d) === null);
+        if (there !== undefined) add(there, m.id);
+        for (const d of devices) if (personalOf(d) === m.id) add(d, m.id);
+        if (targets.size === before) unplaced.push(m.name);
+      }
+    }
+    if (targets.size === 0)
+      return refused(
+        unplaced.length > 0
+          ? `I can't place ${unplaced.join(" or ")} at a device that takes calls right now. I can send a message instead.`
+          : "Nothing there takes calls yet. I can send a message instead.",
+      );
+
+    // Who lets this caller in (§5.2): never anywhere stops it; drop-in needs an allow; knock waits out quiet hours.
+    const consents = yield* sql<{ target: string; state: CommsConsent["state"] }>`
+      SELECT target, state FROM tessaya_comms_consent WHERE caller = ${member}`.pipe(Effect.orDie);
+    const quiet = inQuietHours(yield* Clock.currentTimeMillis, yield* quietHours);
+    const legs: Array<CallLeg> = [];
+    const held: Array<string> = [];
+    for (const { device, person } of targets.values()) {
+      const leg: CallLeg = {
+        vessel: device.deviceId,
+        name: device.name,
+        slug: slugOf(device.deviceId, device.name),
+        shared: personalOf(device) === null,
+        person,
+        caller: false,
+        duplex: commsCaps(device).duplex,
+        state: "ringing",
+        muted: false,
+        joinedAt: null,
+        leftAt: null,
+      };
+      const states = consents.filter((r) => covers(r.target, leg)).map((r) => r.state);
+      if (states.includes("never")) {
+        held.push(`${device.name} doesn't take your calls`);
+        continue;
+      }
+      if (mode === "dropin") {
+        if (!states.includes("allow"))
+          return refused(
+            `I can't drop in on ${device.name} without their OK. I can knock instead.`,
+          );
+      } else if (quiet) {
+        held.push(`it's quiet hours at ${device.name}`);
+        continue;
+      } else if (person !== null && (yield* dndUntil(person)) !== null) {
+        held.push(`${people.find((m) => m.id === person)?.name ?? person} has do not disturb on`);
+        continue;
+      }
+      legs.push(leg);
+    }
+    const names = legs.map((l) => l.name).join(" and ");
+    const heldLine = held.length === 0 ? "" : ` Not ${held.join(", ")}.`;
+    if (legs.length === 0)
+      return refused(`I didn't ring anyone: ${held.join(", ")}. I can leave a message instead.`);
+    if ((yield* TurnOrigin)?.rehearsal === true)
+      return {
+        status: "done",
+        line: `${mode === "dropin" ? "Dropping in on" : "Calling"} ${names}.${heldLine} (A replay: nothing rang.)`,
+      } satisfies Result;
+
+    const at = yield* nowIso;
+    const c: LiveCall = into ?? {
+      id: `call-${(yield* Clock.currentTimeMillis).toString(36)}-${(yield* Random.nextIntBetween(0, 0xffffff)).toString(16)}`,
+      mode,
+      host: member,
+      hostLabel: name ?? member,
+      to: input.to,
+      startedAt: at,
+      legs: new Map(),
+    };
+    if (into === null) {
+      calls.set(c.id, c);
+      yield* sql`INSERT INTO tessaya_comms_calls (id, mode, host, host_label, to_json, started_at)
+        VALUES (${c.id}, ${c.mode}, ${c.host}, ${c.hostLabel}, ${JSON.stringify(c.to)}, ${at})`.pipe(
+        Effect.orDie,
+      );
+      const callerLeg: CallLeg = {
+        vessel: from,
+        name: here.name,
+        slug: slugOf(from, here.name),
+        shared: mine === null,
+        person: member,
+        caller: true,
+        duplex: commsCaps(here).duplex,
+        state: "ringing",
+        muted: false,
+        joinedAt: null,
+        leftAt: null,
+      };
+      c.legs.set(from, callerLeg);
+      yield* saveLeg(c.id, callerLeg);
+      if (mode === "dropin") yield* bridge.value.start(c.id, from, callerLeg.duplex);
+    }
+    for (const l of legs) {
+      c.legs.set(l.vessel, l);
+      yield* saveLeg(c.id, l);
+      if (mode === "dropin") yield* bridge.value.start(c.id, l.vessel, l.duplex);
+      else yield* bridge.value.ring(c.id, l.vessel, c.hostLabel);
+    }
+    // A ring nobody answers stops; a drop-in ends at its cap.
+    yield* Effect.forkIn(
+      Effect.sleep(mode === "dropin" ? DROPIN_MAX_MS : RING_MS).pipe(
+        Effect.andThen(
+          Effect.gen(function* () {
+            if (calls.get(c.id) !== c) return;
+            if (mode === "dropin") {
+              if (legs.some((l) => l.state !== "left")) yield* endCall(c, "30 minutes");
+              return;
+            }
+            for (const l of legs) if (l.state === "ringing") yield* leave(c, l, "no answer");
+          }),
+        ),
+      ),
+      scope,
+    );
+    yield* write({
+      actor: c.hostLabel,
+      subject: `call to ${input.to.join(", ")}`,
+      outcome: mode === "dropin" ? "dropped in" : into === null ? "ringing" : "added",
+      ref: c.id,
+      detail: `from ${here.name} to ${names}${held.length === 0 ? "" : `; held: ${held.join(", ")}`}`,
+    });
+    return {
+      status: "done",
+      line:
+        (mode === "dropin"
+          ? `Dropping in on ${names}: the light is on there.`
+          : into === null
+            ? `Calling ${names}.`
+            : `Adding ${names}.`) + heldLine,
+      call: callView(c),
+    } satisfies Result;
+  });
+
+  const answer = Effect.fn("TessayaComms.answer")(function* (
+    input: Extract<CommsCallInput, { op: "answer" }>,
+  ) {
+    const { member, role } = yield* who;
+    if (member === null || role === "guest")
+      return refused("Only someone who lives here answers calls.");
+    const at = yield* vesselAt(input.at);
+    const c = at === null ? null : callOn(at);
+    const l = at === null ? undefined : c?.legs.get(at);
+    if (c === null || l === undefined || l.caller || l.state !== "ringing")
+      return refused("Nothing is ringing here.");
+    if ((yield* TurnOrigin)?.rehearsal !== true)
+      yield* bridgeDo((b) => b.start(c.id, l.vessel, l.duplex));
+    return {
+      status: "done",
+      line: `Answering ${c.hostLabel}.`,
+      call: callView(c),
+    } satisfies Result;
+  });
+
+  const hangup = Effect.fn("TessayaComms.hangup")(function* (
+    input: Extract<CommsCallInput, { op: "hangup" }>,
+  ) {
+    const { member, role, name } = yield* who;
+    if (member === null) return refused("I need to know who you are to end a call.");
+    const rehearsal = (yield* TurnOrigin)?.rehearsal === true;
+    if (input.call !== undefined) {
+      const c = calls.get(input.call);
+      if (c === undefined) return refused("That call has already ended.");
+      if (c.host !== member && role !== "owner" && role !== "admin")
+        return refused(
+          "Only whoever started it, or the owner, ends the whole call; you can leave it.",
+        );
+      if (!rehearsal) yield* endCall(c, `ended by ${name ?? member}`);
+      return { status: "done", line: "Ended." } satisfies Result;
+    }
+    const at = yield* vesselAt(input.at);
+    const c = at === null ? null : callOn(at);
+    const l = at === null ? undefined : c?.legs.get(at);
+    if (c === null || l === undefined) return refused("There's no call here.");
+    if (!rehearsal) yield* leave(c, l, l.state === "ringing" && !l.caller ? "declined" : "hung up");
+    return { status: "done", line: "Hung up." } satisfies Result;
+  });
+
+  const callsNow = Effect.fn("TessayaComms.callsNow")(function* () {
+    const { member, role } = yield* who;
+    if (member === null) return refused("I need to know who you are to show that.");
+    const shown = [...calls.values()].filter(
+      (c) =>
+        role === "owner" ||
+        role === "admin" ||
+        c.host === member ||
+        [...c.legs.values()].some((l) => l.person === member),
+    );
+    return {
+      status: "done",
+      line:
+        shown.length === 0
+          ? "No calls now."
+          : `${shown.length} call${shown.length === 1 ? "" : "s"} now.`,
+      calls: shown.map((c) => callView(c)),
+    } satisfies Result;
+  });
+
+  /** A consent no longer allows a drop-in: any drop-in it let in ends now (§5.2). */
+  const revokeDropIns = Effect.fn("TessayaComms.revokeDropIns")(function* (
+    target: CommsAddress,
+    caller: string,
+  ) {
+    for (const c of calls.values())
+      if (c.mode === "dropin" && c.host === caller)
+        for (const l of c.legs.values())
+          if (!l.caller && l.state !== "left" && covers(target, l))
+            yield* leave(c, l, "drop-in revoked");
+  });
+
   const call = Effect.fn("TessayaComms.call")(function* (input: CommsCallInput) {
     switch (input.op) {
       case "send":
@@ -1143,6 +1666,14 @@ export const make = Effect.gen(function* () {
         return yield* emergencyAck();
       case "emergencyCancel":
         return yield* emergencyCancel();
+      case "call":
+        return yield* startCall(input);
+      case "answer":
+        return yield* answer(input);
+      case "hangup":
+        return yield* hangup(input);
+      case "calls":
+        return yield* callsNow();
     }
   });
 
@@ -1170,7 +1701,7 @@ export const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return TessayaComms.of({ call, waitingFor });
+  return TessayaComms.of({ call, waitingFor, callEvent, watchCalls: watchCalls() });
 });
 
 export const layer = Layer.effect(TessayaComms, make);

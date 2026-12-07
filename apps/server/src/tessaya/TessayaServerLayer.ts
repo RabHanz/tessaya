@@ -69,6 +69,7 @@ import * as TessayaMargin from "./TessayaMargin.ts";
 import * as R1Device from "../home/R1Device.ts";
 import * as HomeDevices from "../home/HomeDevices.ts";
 import * as R1Hub from "../home/R1Hub.ts";
+import * as CallBridge from "../home/CallBridge.ts";
 import * as R1Pairing from "../home/R1Pairing.ts";
 import * as R1Loop from "../home/R1Loop.ts";
 import * as R1Reach from "../home/R1Reach.ts";
@@ -459,6 +460,8 @@ const servicesInner = Layer.mergeAll(
       reachLayer,
       syncLayer,
       hubLayer,
+      // Live call audio between the vessels on this hub (COMMS-DESIGN §4.3); comms says who is in which call.
+      CallBridge.layer.pipe(Layer.provide(hubLayer)),
       // The household's one front door (TessayaDoor.ts); its names travel in the shared records.
       TessayaDoor.layer.pipe(Layer.provide(syncLayer)),
     ),
@@ -487,6 +490,8 @@ export const workers = Layer.effectDiscard(
     yield* (yield* TessayaJobReactor.TessayaJobReactor).start();
     yield* (yield* TessayaMemoryReactor.TessayaMemoryReactor).start();
     // His fixes to a phone or web dictation, in the message he then sends, teach his one dictionary as the desktop's do.
+    // Calls move on each vessel's word (answered, declined, hung up), with every vessel's adapter in reach.
+    yield* forkParked((yield* TessayaComms.TessayaComms).watchCalls);
     const engine = yield* TessayaEngine.TessayaEngine;
     const vocabulary = yield* TessayaVocabulary.TessayaVocabulary;
     yield* forkParked(
