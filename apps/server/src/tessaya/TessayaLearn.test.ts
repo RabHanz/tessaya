@@ -60,6 +60,6 @@ describe("BatonLearn", () => {
         yield* serveLearnCall({ kind: "act", op: "reset" });
         const after = yield* serveLearnCall({ kind: "read", op: "get" });
         expect(after.value).toMatchObject({ proven: ["wake", "jobs", "dictation"] });
-      }).pipe(Effect.provide(proofsLayer), Effect.provide(config)),
+      }).pipe(Effect.provide(proofsLayer.pipe(Layer.provideMerge(config)))),
   );
 });
