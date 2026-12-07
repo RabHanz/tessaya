@@ -793,7 +793,8 @@ export const phoneCall = Effect.fn("BatonPhoneInbox.call")(function* (
         ...(typeof a["origin"] === "string" && a["origin"].trim() !== ""
           ? { origin: a["origin"].trim() }
           : {}),
-        ...(a["hisVoice"] === true ? { hisVoice: true } : {}),
+        // Only the MCP ask (tessaya_ask) has checked his voice; a client or token naming it would become his verified turn.
+        ...(owner !== null && a["hisVoice"] === true ? { hisVoice: true } : {}),
         ...(typeof a["persona"] === "string" && a["persona"].trim() !== ""
           ? { persona: a["persona"].trim() }
           : {}),
