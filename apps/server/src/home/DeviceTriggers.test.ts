@@ -585,12 +585,14 @@ it.effect(
 it.effect(
   "keeps the stranger he was shown, even when he answers another card while she compares",
   () => {
+    const CART = "woman with a blue cleaning cart";
+    const CAP = "tall man with a red cap";
     const WHO: Record<string, string> = {
-      Monday: "woman with a blue cleaning cart",
-      Tuesday: "woman with a blue cleaning cart",
-      Wednesday: "tall man with a red cap",
+      Monday: CART,
+      Tuesday: CART,
+      Wednesday: CAP,
       Thursday: "girl with a green scooter",
-      Friday: "tall man with a red cap",
+      Friday: CAP,
     };
     const comparing = Deferred.makeUnsafe<void>();
     const answer = Deferred.makeUnsafe<void>();
@@ -616,7 +618,7 @@ it.effect(
       (prompt) => {
         if (!prompt.includes("Seen lately")) return Effect.void;
         const { now, earlier } = compared(prompt);
-        return now === WHO["Friday"] && earlier.length === 3
+        return now === CAP && earlier.length === 3
           ? Deferred.succeed(comparing, undefined).pipe(Effect.andThen(Deferred.await(answer)))
           : Effect.void;
       },
@@ -649,7 +651,7 @@ it.effect(
         yield* PubSub.take(fired);
       }
       const [first] = yield* cards;
-      assert.include(first!.detail, WHO["Monday"]);
+      assert.include(first!.detail, CART);
       // Friday: the man in the red cap again; he keeps Monday's woman while she is still comparing
       yield* PubSub.publish(house, doorPerson(NINE_ISH + 4 * 86_400_000));
       yield* Deferred.await(comparing);
@@ -658,12 +660,12 @@ it.effect(
       yield* Deferred.succeed(answer, undefined);
       yield* PubSub.take(fired);
       const [second] = yield* cards;
-      assert.include(second!.detail, WHO["Friday"]);
+      assert.include(second!.detail, CAP);
       assert.isTrue(yield* inbox.answerPrompt(second!.id, 0));
       yield* TestClock.adjust("15 seconds");
       assert.sameMembers(
         (yield* appearances).map((a) => a.appearance),
-        [WHO["Monday"], WHO["Friday"]],
+        [CART, CAP],
       );
     }).pipe(Effect.provide(layer));
   },
