@@ -17,6 +17,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodePath from "node:path";
 
 import { setClaudeAccountInstances } from "@t3tools/tessaya-contracts";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { ThreadId } from "@t3tools/contracts";
 import * as Layer from "effect/Layer";
@@ -66,6 +67,8 @@ import * as TessayaTurn from "./TessayaTurn.ts";
 import * as TurnPools from "./TurnPools.ts";
 import * as PersonaOps from "./PersonaOps.ts";
 import * as TessayaMargin from "./TessayaMargin.ts";
+import * as TessayaInterview from "./TessayaInterview.ts";
+import * as Connectors from "./Connectors.ts";
 import * as R1Device from "../home/R1Device.ts";
 import * as HomeDevices from "../home/HomeDevices.ts";
 import * as R1Hub from "../home/R1Hub.ts";
@@ -243,6 +246,14 @@ const alarmsLayer = TessayaAlarms.layer.pipe(
   Layer.provide(homeLayer),
 );
 
+// One Connectors service for every outside app she reaches (PRD §29): The Margin and the interview coach.
+const connectorsLayer = Layer.unwrap(
+  Effect.map(
+    Config.String("TESSAYA_MARGIN_URL").pipe(Config.withDefault(TessayaMargin.MARGIN_URL)),
+    (url) => Connectors.layerWith([TessayaMargin.marginManifest(url), TessayaInterview.COACH]),
+  ),
+);
+
 // Her pulse (B-003) beside the intent surface, so every service provided below reaches it.
 const servicesInner = Layer.mergeAll(
   IntentService.layer,
@@ -277,7 +288,8 @@ const servicesInner = Layer.mergeAll(
       PresenceFeeds.layer,
       PersonaOps.layer.pipe(Layer.provide(TessayaPhoneInbox.layer)),
       TessayaMargin.layer.pipe(Layer.provide(TessayaPhoneInbox.layer)),
-    ),
+      TessayaInterview.layer,
+    ).pipe(Layer.provideMerge(connectorsLayer)),
   ),
   Layer.provideMerge(
     Layer.mergeAll(

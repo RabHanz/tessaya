@@ -1,7 +1,7 @@
 // @effect-diagnostics globalJsonInEffect:off
 /**
  * The Margin, his day, lists and reminders (tessaya-ops handoffs/margin-integration-2026-11-28.md), read live over its
- * MCP with the same client as the ops system; nothing is copied here. Writes add and tick only. What The Margin pushes
+ * MCP as one connector (Connectors.ts); nothing is copied here. Writes add and tick only. What The Margin pushes
  * (`announce`) she says on the vessel he is nearest, or leaves as a card on his phone. Every read, write and push is
  * one Record row of kind "margin". Only on the brain, which holds the token.
  */
@@ -18,27 +18,28 @@ import {
   type MarginPriority,
 } from "@t3tools/tessaya-shared/margin";
 import * as Clock from "effect/Clock";
-import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Random from "effect/Random";
 
-import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { HomeDevices } from "../home/HomeDevices.ts";
 import { houseZone, isoIn } from "./houseZone.ts";
-import { PersonaOpsConnection } from "./PersonaOpsMcpClient.ts";
+import {
+  Connectors,
+  connectorSecret,
+  type ConnectorManifest,
+  layerWith as connectorsLayerWith,
+} from "./Connectors.ts";
 import { readDndUntil, readQuietHours } from "./quietHours.ts";
 import { expressOr } from "./TessayaExpression.ts";
-import { TessayaHousehold } from "./TessayaHousehold.ts";
 import { TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
 import { peopleHere, whereToSay } from "./TessayaPresence.ts";
 import { TessayaRecordService } from "./TessayaRecordService.ts";
 
 export const MARGIN_URL = "https://mcp.themarginapp.com/mcp";
 /** The owner's Margin token in the brain's secrets (connector-<id>-<member>). */
-export const MARGIN_TOKEN_SECRET = "connector-margin-owner";
+export const MARGIN_TOKEN_SECRET = connectorSecret("margin", OWNER_MEMBER_ID);
 const NAME = "The Margin";
 /** A read's answer is cut here: one Margin week can be far longer than a voice turn needs. */
 const DATA_MAX_CHARS = 8_000;
@@ -102,18 +103,26 @@ const capped = (data: unknown): unknown => {
     ? data
     : { truncated: true, firstPart: text.slice(0, DATA_MAX_CHARS) };
 };
-const messageOf = (data: unknown): string | null => {
-  if (data === null || typeof data !== "object") return null;
-  const d = data as Record<string, unknown>;
-  const m = d["message"] ?? d["error"];
-  return typeof m === "string" && m !== "" ? m.slice(0, 300) : null;
-};
 
-const make = Effect.fn("TessayaMargin.make")(function* (url: string) {
-  const secrets = yield* ServerSecretStore;
-  const household = yield* Effect.serviceOption(TessayaHousehold);
+/** The Margin as one connector manifest: its reads, and its add-or-tick writes, some keyed (MARGIN_IDEMPOTENT). */
+export const marginManifest = (url: string): ConnectorManifest => ({
+  id: "margin",
+  name: NAME,
+  url,
+  tools: Object.fromEntries([
+    ...MARGIN_READS.map((t) => [t, { tag: "read" as const }]),
+    ...MARGIN_WRITES.map((t) => [
+      t,
+      MARGIN_IDEMPOTENT.has(t)
+        ? { tag: "write" as const, key: "idempotency_key" }
+        : { tag: "write" as const },
+    ]),
+  ]),
+});
+
+const make = Effect.gen(function* () {
+  const connectors = yield* Connectors;
   const record = yield* Effect.serviceOption(TessayaRecordService);
-  let connection: PersonaOpsConnection | null = null;
 
   const log = (entry: {
     readonly actor: string;
@@ -122,23 +131,6 @@ const make = Effect.fn("TessayaMargin.make")(function* (url: string) {
     readonly detail?: string;
     readonly ref?: string;
   }) => (Option.isNone(record) ? Effect.void : record.value.append({ kind: "margin", ...entry }));
-
-  const unavailable = Effect.gen(function* () {
-    const home = Option.isSome(household) ? yield* household.value.homeOn : null;
-    return home === null ? null : `${NAME} is reached from her brain (${home}), not this server.`;
-  });
-
-  const connect = Effect.gen(function* () {
-    if (connection !== null) return connection;
-    const token = yield* secrets.get(MARGIN_TOKEN_SECRET).pipe(
-      Effect.map(Option.map((bytes) => new TextDecoder().decode(bytes).trim())),
-      Effect.map(Option.filter((t) => t !== "")),
-      Effect.orElseSucceed(() => Option.none<string>()),
-    );
-    if (Option.isNone(token)) return null;
-    connection = new PersonaOpsConnection({ url, name: NAME }, null, token.value);
-    return connection;
-  });
 
   const call = Effect.fn("TessayaMargin.call")(function* (
     actor: MarginActor,
@@ -158,51 +150,17 @@ const make = Effect.fn("TessayaMargin.make")(function* (url: string) {
         status: "refused",
         line: `That part of ${NAME} is the owner's own; only he can reach it.`,
       } satisfies MarginResult;
-    const why = yield* unavailable;
-    if (why !== null) return { status: "error", line: why } satisfies MarginResult;
-    if (kind === "write" && actor.rehearsal)
-      return {
-        status: "ok",
-        line: `Done (a replay: nothing reached ${NAME}).`,
-      } satisfies MarginResult;
-    const open = yield* connect;
-    if (open === null)
-      return {
-        status: "error",
-        line: `${NAME} is not connected on this server yet.`,
-      } satisfies MarginResult;
-    const key = `tessaya:${(yield* Clock.currentTimeMillis).toString(36)}-${(yield* Random.nextIntBetween(0, 0xffffff)).toString(16)}`;
     const sent: Record<string, unknown> = { ...args };
-    if (MARGIN_IDEMPOTENT.has(tool)) sent["idempotency_key"] = key;
     if (tool === "add_shopping_item" && reason !== null) sent["reason"] = reason;
     if (tool === "capture") sent["source"] = `Tessaya via ${actor.via}`;
-    const called = yield* Effect.tryPromise({
-      try: () => open.callTool(tool, sent),
-      catch: (e) => (e instanceof Error ? e.message : String(e)),
-    }).pipe(Effect.result);
-    const outcome = called._tag === "Failure" ? "fail" : called.success.isError ? "refused" : "ok";
-    yield* log({
-      actor: `Tessaya via ${actor.via}`,
-      subject: `${kind} ${tool}`,
-      outcome,
-      ref: key,
-      ...(reason === null ? {} : { detail: reason }),
-    });
-    if (called._tag === "Failure") {
-      open.close();
-      connection = null;
-      return { status: "error", line: called.failure } satisfies MarginResult;
-    }
-    if (called.success.isError)
-      return {
-        status: "refused",
-        line: messageOf(called.success.data) ?? `${NAME} refused it.`,
-      } satisfies MarginResult;
-    return {
-      status: "ok",
-      line: kind === "write" ? "Done." : "Read.",
-      data: capped(called.success.data),
-    } satisfies MarginResult;
+    // The home's lists are one, kept under the owner's connection whoever adds to them.
+    const out = yield* connectors.call(
+      { member: OWNER_MEMBER_ID, via: actor.via, rehearsal: actor.rehearsal },
+      { connector: "margin", tool, args: sent, ...(reason === null ? {} : { reason }) },
+    );
+    return out.status === "ok" && kind === "read"
+      ? ({ ...out, data: capped(out.data) } satisfies MarginResult)
+      : ({ status: out.status, line: out.line } satisfies MarginResult);
   });
 
   const announce = Effect.fn("TessayaMargin.announce")(function* (input: MarginAnnounce) {
@@ -277,8 +235,6 @@ const make = Effect.fn("TessayaMargin.make")(function* (url: string) {
         } satisfies MarginAnnounceResult);
   });
 
-  yield* Effect.addFinalizer(() => Effect.sync(() => connection?.close()));
-
   return TessayaMargin.of({
     read: Effect.fn("TessayaMargin.read")((actor: MarginActor, tool: string, args: Args) =>
       call(actor, "read", tool, args, null),
@@ -291,9 +247,9 @@ const make = Effect.fn("TessayaMargin.make")(function* (url: string) {
   });
 });
 
-export const layerWith = (url: string) => Layer.effect(TessayaMargin, make(url));
+/** Needs the Connectors service, which holds The Margin's manifest (marginManifest). */
+export const layer = Layer.effect(TessayaMargin, make);
 
-export const layer = Layer.effect(
-  TessayaMargin,
-  Effect.flatMap(Config.String("TESSAYA_MARGIN_URL").pipe(Config.withDefault(MARGIN_URL)), make),
-);
+/** On its own Connectors, for a test against a mock Margin. */
+export const layerWith = (url: string) =>
+  layer.pipe(Layer.provide(connectorsLayerWith([marginManifest(url)])));

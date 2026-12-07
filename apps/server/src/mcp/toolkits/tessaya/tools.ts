@@ -74,6 +74,7 @@ import { MembersTools } from "../members/tools.ts";
 import { PeopleTools } from "../people/tools.ts";
 import { CommsTools } from "../comms/tools.ts";
 import { MarginTools } from "../margin/tools.ts";
+import { InterviewTools } from "../interview/tools.ts";
 import { PersonaOpsTools } from "../personaOps/tools.ts";
 import { AccountTools } from "../accounts/tools.ts";
 import { SettingsTools } from "../settings/tools.ts";
@@ -1336,6 +1337,7 @@ export const TessayaToolkit = Toolkit.make(
   ...CommsTools,
   ...PersonaOpsTools,
   ...MarginTools,
+  ...InterviewTools,
   ...JobTools,
   ...AccountTools,
   JobsTool,

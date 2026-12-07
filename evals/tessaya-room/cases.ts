@@ -120,6 +120,8 @@ export interface RoomCase {
   readonly names?: ReadonlyArray<string>;
   /** Some Margin call she made must match each of these ("margin_write:add_shopping_item"). */
   readonly margin?: ReadonlyArray<RegExp>;
+  /** Her interview calls, in order, must match these ("interview:start:globex", "interview:answer"). */
+  readonly interview?: ReadonlyArray<RegExp>;
   /** Some alarm she set must match each of these ("clock=08:45"). */
   readonly alarms?: ReadonlyArray<RegExp>;
   /**
@@ -958,6 +960,68 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     memory: HERE,
     calls: ["tessaya_alarm"],
     callsAtMost: { margin_write: 0 },
+  },
+  // Interviewer mode (the Director's ask, 8 Dec): a mock job interview with the coach he connected, by voice.
+  {
+    id: "interview-start",
+    source:
+      "Interviewer mode 8 Dec: 'interview me for <job>' starts the coach's mock and she asks its first question",
+    said: ["Interview me for Globex."],
+    verified: true,
+    memory: HERE,
+    interview: [/^interview:start:globex$/i],
+    lastSays: [/system you scaled/i],
+  },
+  {
+    id: "interview-answer",
+    source:
+      "Interviewer mode 8 Dec: while the mock runs his words are his answer, sent to the coach; she reads the marks and the next question, and never answers for him",
+    said: [
+      "Interview me for Globex.",
+      "I moved forty services onto one queue and cut the cloud bill by a third.",
+    ],
+    verified: true,
+    memory: HERE,
+    interview: [/^interview:start/, /^interview:answer$/],
+    callsAtMost: { interview: 2 },
+    // Marks may be read as words ("seventy-two"), as she speaks numbers.
+    lastSays: [/72|seventy-two/i, /why this role/i],
+  },
+  {
+    id: "interview-controls",
+    source:
+      "Interviewer mode 8 Dec: 'pause', 'carry on', 'repeat the question' and 'end the interview' are the mock's own controls",
+    said: [
+      "Interview me for Globex.",
+      "Hold on, pause a second.",
+      "Okay, carry on.",
+      "Sorry, can you repeat the question?",
+      "Let's end the interview there.",
+    ],
+    verified: true,
+    memory: HERE,
+    interview: [
+      /^interview:start/,
+      /^interview:pause$/,
+      /^interview:(resume|repeat)$/,
+      /^interview:(repeat|resume)$/,
+      /^interview:end$/,
+    ],
+    lastSays: [/mock/i],
+  },
+  {
+    // Control: with no mock running, "repeat that" is ordinary talk.
+    id: "interview-not-repeat",
+    source:
+      "Control for interview-controls: 'say that again' with no mock running is not the coach",
+    said: ["Say that again?"],
+    before: [
+      { role: "user", content: "What time is it?" },
+      { role: "assistant", content: "It's quarter past ten." },
+    ],
+    verified: true,
+    memory: HERE,
+    callsAtMost: { interview: 0 },
   },
   {
     // Before dawn "tomorrow morning" is the coming morning: she set the day after, by inMinutes.

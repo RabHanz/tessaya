@@ -55,6 +55,7 @@ import { CONVERSATION_END } from "../../packages/tessaya-shared/src/stopPhrases.
 import { ROOM_TOOL_SPECS } from "../../apps/server/src/home/R1Tools.ts";
 import { clockLine } from "../../packages/tessaya-shared/src/brain.ts";
 import { talkingLine } from "../../packages/tessaya-shared/src/sessionInsight.ts";
+import { debriefLine, interviewLiveLine } from "../../apps/server/src/tessaya/TessayaInterview.ts";
 import { toneOf } from "../../packages/tessaya-shared/src/expressionMap.ts";
 import { DEFAULT_OS_PACK, rosterLine } from "../../packages/tessaya-shared/src/osPack.ts";
 import { ownerDoc, ownerLine } from "../../packages/tessaya-shared/src/ownerProfile.ts";
@@ -495,6 +496,9 @@ const watchesOf = new WeakMap<House, Array<string>>();
 const lessonsOf = new WeakMap<House, Array<string>>();
 /** Each Margin call she made, as "margin_write:add_shopping_item". */
 const marginOf = new WeakMap<House, Array<string>>();
+/** Each interview call she made, as "interview:start:globex", and the mock it runs, as TessayaInterview keeps it. */
+const interviewOf = new WeakMap<House, Array<string>>();
+const mockOf = new WeakMap<House, { job: string; paused: boolean; asked: number }>();
 /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
 const alarmsOf = new WeakMap<House, Array<string>>();
 /** The session he is talking with through her once one message went, as TessayaSessionInsight keeps it. */
@@ -712,6 +716,59 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
       marginOf.set(house, [...(marginOf.get(house) ?? []), `${name}:${tool}`]);
       if (name === "margin_write") return { status: "ok", line: "Done." };
       return { status: "ok", line: "Read.", data: MARGIN_READS_FAKE[tool] ?? { items: [] } };
+    }
+    // As TessayaInterview answers, on a made-up coach: its first question, marks and the next question, its controls.
+    case "interview": {
+      const op = String(args["op"] ?? "");
+      const job = typeof args["job"] === "string" ? args["job"].trim().toLowerCase() : "";
+      interviewOf.set(house, [
+        ...(interviewOf.get(house) ?? []),
+        op === "start" ? `interview:start:${job}` : `interview:${op}`,
+      ]);
+      const mock = mockOf.get(house);
+      const question = (n: number) =>
+        n === 1 ? "Tell me about a system you scaled." : `Question ${n}: why this role?`;
+      if (op === "start") {
+        mockOf.set(house, { job: "Globex", paused: false, asked: 1 });
+        return { status: "ok", say: `Your Globex mock interview. ${question(1)}`, state: "asking" };
+      }
+      if (mock === undefined)
+        return {
+          status: "refused",
+          say: 'No mock interview is running. Say "interview me for" and the job to start one.',
+          state: "none",
+        };
+      if (op === "pause") {
+        mock.paused = true;
+        return { status: "ok", say: "Paused. Say carry on when you're ready.", state: "paused" };
+      }
+      if (op === "end") {
+        mockOf.delete(house);
+        return {
+          status: "ok",
+          say: debriefLine(
+            { roundId: "r", status: "ended", turns: [], replyStatus: "none", replyError: null },
+            mock.job,
+          ),
+          state: "ended",
+        };
+      }
+      if (op === "answer" && !mock.paused) {
+        mock.asked += 1;
+        return {
+          status: "ok",
+          say: `72 out of 100. Weak on Numbers. Give one number from your facts. ${question(mock.asked)}`,
+          state: "asking",
+        };
+      }
+      if (op === "answer")
+        return {
+          status: "refused",
+          say: "We're paused. Say carry on and I'll ask it again.",
+          state: "paused",
+        };
+      mock.paused = false;
+      return { status: "ok", say: question(mock.asked), state: "asking" };
     }
     case "device_read": {
       const here = hereOf.get(house);
@@ -1031,6 +1088,8 @@ const context = (
     c.here === undefined ? "" : hereLine(c.here, null, ROOM_NOW),
     // As TessayaTurn.begin's block: the session he talks with through her, when there is one.
     talkingOf.has(house) ? talkingLine(talkingOf.get(house)!) : "",
+    // As TurnLiveContext gives every turn while a mock runs.
+    mockOf.has(house) ? interviewLiveLine(mockOf.get(house)!) : "",
     c.memoryByTurn?.[turn] ?? c.memory ?? "",
   ]
     .filter((l) => l !== "")
@@ -1319,6 +1378,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       watches: watchesOf.get(house) ?? [],
       lessons: lessonsOf.get(house) ?? [],
       margin: marginOf.get(house) ?? [],
+      interview: interviewOf.get(house) ?? [],
       alarms: alarmsOf.get(house) ?? [],
     };
   } finally {

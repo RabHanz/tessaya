@@ -179,6 +179,8 @@ const ROOM_TOOLS = [
   // His day, lists and reminders in The Margin: "what's on my Margin today", "add milk to the shopping list".
   "margin_read",
   "margin_write",
+  // His mock job interview with the coach he connected: "interview me for <job>", then his answers and its controls.
+  "interview",
   // Messages and announcements between the people here (COMMS-DESIGN C-1).
   "comms_send",
   "comms_inbox",
