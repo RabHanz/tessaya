@@ -185,4 +185,24 @@ export const CASES: ReadonlyArray<DictationCase> = [
     must: ["collect"],
     never: ["correct"],
   },
+  {
+    id: "counted-list-ran-on",
+    heard:
+      "Two questions will the new hinge scratch the case? And also even though I asked for flat feet, will it slide on the desk? Or will it stay put?",
+    must: ["Two questions:", "\n1. Will the new hinge", "\n2. "],
+    never: [],
+  },
+  {
+    id: "list-without-cue",
+    heard:
+      "So the fallback could be options like use the office printer, use the print shop down the road, or wait for the new toner, or even just email the PDF. Pick whichever is fastest.",
+    must: ["\n- ", "print shop", "PDF"],
+    never: [],
+  },
+  {
+    id: "two-requests-stay-prose",
+    heard: "Can you check the logs and send me the report tonight?",
+    must: ["logs"],
+    never: ["\n- ", "\n1. "],
+  },
 ];

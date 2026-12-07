@@ -170,7 +170,20 @@ describe("localClean", () => {
     ).toBe(
       "We need to change a few things:\n\n- Make the text bigger\n- The video smoother\n- The logo sharper",
     );
+    // The cue ran into the first question, and an "Or…" follow-up stays with its item (his Wispr pairs, 7 Dec).
+    expect(
+      clean(
+        "Two questions will the magnets scratch the screen? And also will we slide across them? Or how will it click?",
+      ),
+    ).toBe(
+      "Two questions:\n\n1. Will the magnets scratch the screen?\n2. Will we slide across them? Or how will it click?",
+    );
+    expect(clean("I've got two questions can it ship today? And also, who signs it off?")).toBe(
+      "I've got two questions:\n\n1. Can it ship today?\n2. Who signs it off?",
+    );
     for (const prose of [
+      "Two questions were left open and we answered both?",
+      "Do we have two questions left? Yes.",
       "There are two ways to read it. I think the first is right.",
       "A few things went wrong today, but we fixed them all before lunch.",
       "Two problems came up. One was the login and it is fixed now, so we shipped it. Then we went home. Then we slept.",
