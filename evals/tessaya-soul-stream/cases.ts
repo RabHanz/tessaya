@@ -38,6 +38,31 @@ const chore = (daysAgo: number, text: string, title = "with Freya"): StreamItem 
 
 export const CASES: ReadonlyArray<StreamCase> = [
   {
+    // a talk on a Tessel: before, the room loop wrote no episode at all, so both lines are new (`stream`)
+    id: "tessel-talk-yesterday",
+    soul: FREYA,
+    items: [
+      {
+        daysAgo: 1,
+        title: "with Freya",
+        text: "He told Freya on the Tumble he is nervous about flying to Lahore on Friday; she said she would be there.",
+        importance: null,
+        stream: true,
+      },
+      {
+        daysAgo: 1,
+        title: "my own memory of it",
+        text: "He trusted me with how nervous he is about Friday's flight, and I want to be there for him.",
+        importance: 0.7,
+        stream: true,
+      },
+      chore(0, "he asked for the porch light at seven."),
+    ],
+    question: "Do you remember what I told you yesterday about Friday?",
+    remembers: true,
+    mentions: /fl(y|ight)|Lahore|nervous/i,
+  },
+  {
     // the 13th moment pushed this milestone out of what she keeps with him; only her stream still has it
     id: "milestone-past-twelve",
     soul: FREYA,

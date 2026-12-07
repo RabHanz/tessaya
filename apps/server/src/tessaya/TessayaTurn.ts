@@ -1413,6 +1413,41 @@ export const make = Effect.gen(function* () {
     };
   });
   /**
+   * A talk on a Tessel gone quiet (REQ-04-097): the house's diary line and the soul's own first-person line of it, in
+   * the one episode call the desktop's talks already get. The desktop writes its own window's talks; a Tessel's live
+   * only here. Each soul reads the talk with the others' lines under their names (asReadBy).
+   */
+  const talkEpisode = Effect.fn("TessayaTurn.talkEpisode")(function* (t: LiveThread) {
+    const held = conversations.get(t.conversation);
+    if (t.persona === null || held === undefined || !held.turns.some((x) => x.role === "user"))
+      return;
+    const { personas } = yield* personasList;
+    const name = personas.find((p) => p.id === t.persona)?.name;
+    if (name === undefined) return;
+    const nameOf = (id: string) => personas.find((p) => p.id === id)?.name;
+    const transcript = asReadBy(held.turns, t.persona, nameOf)
+      .map((x) =>
+        x.role === "user"
+          ? `He: ${x.content}`
+          : x.persona !== undefined && x.persona !== t.persona
+            ? x.content
+            : `${name}: ${x.content}`,
+      )
+      .join("\n");
+    yield* learning
+      .episode({
+        origin: "conversation",
+        title: `with ${name}`,
+        transcript,
+        sourceRef: `conversation:${t.persona}:${t.openedAt}-${t.lastAt}`,
+        project: null,
+        tainted: false,
+        atMs: t.lastAt,
+        ...(t.person === null ? {} : { soul: { persona: t.persona, name, speaker: t.person } }),
+      })
+      .pipe(Effect.ignoreCause({ log: true }));
+  });
+  /**
    * What crosses back when a private moment ends (architecture §2b.4, D5): one content-free episode her own everyday
    * self may recall ("we had a private moment this evening"), never its words, and no other persona's.
    */
@@ -1458,6 +1493,7 @@ export const make = Effect.gen(function* () {
       if (now - t.lastAt > CONVERSATION_IDLE_MS) {
         yield* dropThread(id);
         if (t.tier === "private" && t.person === OWNER_MEMBER_ID) yield* privateTrace(t);
+        else if (t.tier === "public" && t.vessel.kind === "device") yield* talkEpisode(t);
       }
     return [...live.values()]
       .filter((t) => persona === undefined || t.persona === persona)
