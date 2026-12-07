@@ -201,6 +201,18 @@ describe("makeCallBridge", () => {
     ]);
   });
 
+  it("plays the live chime into one leg's audio, even when nobody is talking", () => {
+    const t = setup();
+    for (const v of ["nursery", "office"]) {
+      t.bridge.start("c1", v, "half");
+      t.from(v, "state/call", { call: "c1", ev: "live" });
+    }
+    t.bridge.chime("nursery");
+    for (let i = 0; i < 7; i += 1) t.bridge.tick();
+    // 300 ms of chime to the nursery alone, then silence again
+    expect(t.downs().map((s) => s.topic.split("/")[2])).toEqual(Array(5).fill("nursery"));
+  });
+
   it("ends a leg at once and tells the vessel", () => {
     const t = setup();
     t.bridge.start("c1", "a", "half");

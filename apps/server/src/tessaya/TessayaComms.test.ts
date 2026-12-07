@@ -114,6 +114,7 @@ const callHouse = () => {
     start: (_call, vessel) => Effect.sync(() => void bridged.push(`start ${vessel}`)),
     end: (vessel) => Effect.sync(() => void bridged.push(`end ${vessel}`)),
     floor: (vessel, who) => Effect.sync(() => void bridged.push(`floor ${vessel} ${who}`)),
+    chime: (vessel) => Effect.sync(() => void bridged.push(`chime ${vessel}`)),
     events: Effect.die("not in tests"),
   });
   const inHouse = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -782,6 +783,41 @@ layer("TessayaComms", (it) => {
         state: "knock",
       });
     }),
+  );
+
+  it.effect(
+    "renews a drop-in only by asking again, with the chime there, while the OK still holds",
+    () =>
+      Effect.gen(function* () {
+        yield* on;
+        const h = callHouse();
+        const allow = (state: "allow" | "knock") =>
+          comms("owner", { op: "consentSet", target: "room:nursery", caller: "owner", state }).pipe(
+            h.inHouse,
+          );
+        const dropIn = comms("owner", {
+          op: "call",
+          to: ["room:nursery"],
+          mode: "dropin",
+          from: "office",
+        }).pipe(h.inHouse);
+        yield* allow("allow");
+        yield* dropIn;
+        yield* TestClock.adjust("25 minutes");
+        const renewed = yield* dropIn;
+        assert.strictEqual(renewed.status, "done");
+        assert.match(renewed.line, /30 more minutes/);
+        assert.deepStrictEqual(h.bridged, ["start office", "start nursery", "chime nursery"]);
+        // past the first cap it goes on; at the renewed one it ends
+        yield* TestClock.adjust("29 minutes");
+        assert.notInclude(h.bridged, "end nursery");
+        yield* TestClock.adjust("2 minutes");
+        assert.includeMembers(h.bridged, ["end nursery", "end office"]);
+        // once the OK is set back, asking again is a new drop-in, and it is refused
+        yield* allow("knock");
+        assert.strictEqual((yield* dropIn).status, "refused");
+        assert.strictEqual(h.bridged.filter((b) => b === "chime nursery").length, 1);
+      }),
   );
 
   it.effect("ends a drop-in at its 30-minute cap", () =>

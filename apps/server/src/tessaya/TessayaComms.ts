@@ -177,6 +177,8 @@ interface CallLeg {
   readonly caller: boolean;
   /** Who dropped in here, whatever call it joined: a revoke of their consent ends this leg (§5.2). */
   readonly dropinBy: string | null;
+  /** A drop-in leg ends at this time (ms) unless he renews it, with the chime there, before then (Decision 6). */
+  capUntil: number | null;
   readonly duplex: "half" | "full";
   state: "ringing" | "live" | "left";
   muted: boolean;
@@ -1451,6 +1453,7 @@ export const make = Effect.gen(function* () {
       SELECT target, state FROM tessaya_comms_consent WHERE caller = ${member}`.pipe(Effect.orDie);
     const quiet = inQuietHours(yield* Clock.currentTimeMillis, yield* quietHours);
     const legs: Array<CallLeg> = [];
+    const renew: Array<CallLeg> = [];
     const held: Array<string> = [];
     for (const { device, person } of targets.values()) {
       const leg: CallLeg = {
@@ -1461,12 +1464,22 @@ export const make = Effect.gen(function* () {
         person,
         caller: false,
         dropinBy: mode === "dropin" ? member : null,
+        capUntil: mode === "dropin" ? (yield* Clock.currentTimeMillis) + DROPIN_MAX_MS : null,
         duplex: commsCaps(device).duplex,
         state: "ringing",
         muted: false,
         joinedAt: null,
         leftAt: null,
       };
+      // His own drop-in asked for again ("keep listening"): it renews, on the consent as it stands now (D6).
+      const there = mode === "dropin" ? into?.legs.get(device.deviceId) : undefined;
+      if (there?.dropinBy === member && there.state !== "left") {
+        const now = consents.filter((r) => covers(r.target, there)).map((r) => r.state);
+        if (!now.includes("allow") || now.includes("never"))
+          return refused(`I can't keep listening to ${device.name}: their OK has changed.`);
+        renew.push(there);
+        continue;
+      }
       // A ring would take the place of the call it is in (the bridge holds one call per vessel).
       if (callOn(device.deviceId) !== null) {
         held.push(`${device.name} is on a call`);
@@ -1490,6 +1503,30 @@ export const make = Effect.gen(function* () {
         continue;
       }
       legs.push(leg);
+    }
+    if (renew.length > 0 && into !== null) {
+      const renewed = renew.map((l) => l.name).join(" and ");
+      // Never quietly: the chime plays there before the cap moves.
+      if ((yield* TurnOrigin)?.rehearsal !== true) {
+        const until = (yield* Clock.currentTimeMillis) + DROPIN_MAX_MS;
+        for (const l of renew) {
+          yield* bridge.value.chime(l.vessel);
+          l.capUntil = until;
+        }
+        yield* write({
+          actor: into.hostLabel,
+          subject: `call to ${into.to.join(", ")}`,
+          outcome: "renewed",
+          ref: into.id,
+          detail: `drop-in on ${renewed} for 30 more minutes, chime played there`,
+        });
+      }
+      if (legs.length === 0)
+        return {
+          status: "done",
+          line: `Still with ${renewed} for 30 more minutes; they heard the chime.`,
+          call: callView(into),
+        } satisfies Result;
     }
     const names = legs.map((l) => l.name).join(" and ");
     const heldLine = held.length === 0 ? "" : ` Not ${held.join(", ")}.`;
@@ -1525,6 +1562,7 @@ export const make = Effect.gen(function* () {
         person: member,
         caller: true,
         dropinBy: null,
+        capUntil: null,
         duplex: commsCaps(here).duplex,
         state: "ringing",
         muted: false,
@@ -1541,23 +1579,26 @@ export const make = Effect.gen(function* () {
       if (mode === "dropin") yield* bridge.value.start(c.id, l.vessel, l.duplex);
       else yield* bridge.value.ring(c.id, l.vessel, c.hostLabel);
     }
-    // A ring nobody answers stops; a drop-in ends at its cap.
-    yield* Effect.forkIn(
-      Effect.sleep(mode === "dropin" ? DROPIN_MAX_MS : RING_MS).pipe(
-        Effect.andThen(
-          Effect.gen(function* () {
-            if (calls.get(c.id) !== c) return;
-            // Only the legs this drop-in opened: a call it joined goes on without them.
-            if (mode === "dropin") {
-              for (const l of legs) if (l.state !== "left") yield* leave(c, l, "30 minutes");
-              return;
-            }
-            for (const l of legs) if (l.state === "ringing") yield* leave(c, l, "no answer");
-          }),
-        ),
+    // A ring nobody answers stops. A drop-in's own legs end at their caps, which a renewal moves; a call it joined goes on.
+    const capped = Effect.gen(function* () {
+      for (;;) {
+        const open = legs.filter((l) => l.state !== "left" && l.capUntil !== null);
+        if (open.length === 0 || calls.get(c.id) !== c) return;
+        const now = yield* Clock.currentTimeMillis;
+        for (const l of open) if (l.capUntil! <= now) yield* leave(c, l, "30 minutes");
+        const next = Math.min(...open.filter((l) => l.state !== "left").map((l) => l.capUntil!));
+        if (Number.isFinite(next)) yield* Effect.sleep(next - now);
+      }
+    });
+    const unanswered = Effect.sleep(RING_MS).pipe(
+      Effect.andThen(
+        Effect.gen(function* () {
+          if (calls.get(c.id) !== c) return;
+          for (const l of legs) if (l.state === "ringing") yield* leave(c, l, "no answer");
+        }),
       ),
-      scope,
     );
+    yield* Effect.forkIn(mode === "dropin" ? capped : unanswered, scope);
     yield* write({
       actor: c.hostLabel,
       subject: `call to ${input.to.join(", ")}`,
