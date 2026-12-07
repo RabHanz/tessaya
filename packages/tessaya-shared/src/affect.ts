@@ -468,6 +468,34 @@ const remember = (
     -SHARED_KEEP,
   );
 
+/**
+ * What a write pushed out of what they share (REQ-04-097, souls-design §2.2): a soul keeps these in its own episodic
+ * stream instead of forgetting them after SHARED_KEEP. A plan only fades; a moment said again is still kept.
+ */
+export const fellOut = (
+  before: ReadonlyArray<SharedMoment> | undefined,
+  after: ReadonlyArray<SharedMoment> | undefined,
+): ReadonlyArray<SharedMoment> =>
+  (before ?? []).filter(
+    (m) =>
+      m.kind !== "plan" &&
+      !(after ?? []).some((o) => o.text.toLowerCase() === m.text.toLowerCase()),
+  );
+/** How much a kept moment weighs in its soul's recall, by what it was: a milestone and a making-up never fade. */
+export const MOMENT_IMPORTANCE: Record<Exclude<SharedMoment["kind"], "plan">, number> = {
+  milestone: 0.9,
+  repair: 0.8,
+  moment: 0.7,
+  joke: 0.6,
+};
+/** The soul's own words for what kind of moment it keeps, as the title of its stream item. */
+export const MOMENT_TITLE: Record<Exclude<SharedMoment["kind"], "plan">, string> = {
+  milestone: "I was there for a milestone of theirs",
+  repair: "we made up",
+  moment: "a moment we shared",
+  joke: "our running joke",
+};
+
 const half = (x: number, dt: number, halfLife: number) => x * 0.5 ** (Math.max(0, dt) / halfLife);
 const decayed = (dims: AffectState["mood"], dt: number, halfLife: number) =>
   Object.fromEntries(

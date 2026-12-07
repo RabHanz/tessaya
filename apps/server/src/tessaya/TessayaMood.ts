@@ -16,8 +16,11 @@ import {
   dialsOf,
   CLOSE_REASON,
   faceMemberAt,
+  fellOut,
   freshAffect,
   guiltOfDial,
+  MOMENT_IMPORTANCE,
+  MOMENT_TITLE,
   movePerson,
   personaAffectOf,
   personaRoomView,
@@ -30,7 +33,10 @@ import {
   type AffectView,
   type Dials,
   type PersonaAffect,
+  type SharedMoment,
 } from "@t3tools/tessaya-shared/affect";
+import { HIGH_IMPORTANCE } from "@t3tools/tessaya-shared/memory";
+import { episodeText } from "@t3tools/tessaya-shared/memoryLearning";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
 import { PRESENCE_BARS } from "@t3tools/tessaya-shared/presence";
 import { DEFAULT_OS_PACK } from "@t3tools/tessaya-shared/osPack";
@@ -55,6 +61,7 @@ import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { TessayaPeople } from "./TessayaPeople.ts";
 import { emitAction } from "./turnActions.ts";
 import { AffectCause } from "./AffectCause.ts";
+import { TessayaMemoryService } from "./TessayaMemoryService.ts";
 import * as Random from "effect/Random";
 
 /** One person's row in Settings' inner state: how she feels toward them, why, her opinion and their story. */
@@ -214,6 +221,10 @@ const clockIn = (at: number, timeZone: string) => {
   }
 };
 
+/** A soul writes at most this many stream items per person per stretch of talk (REQ-04-097); a milestone always. */
+const STREAM_CAP = 3;
+const STRETCH_MS = 30 * 60_000;
+
 const decodeState = (json: string | null, at: number): PersonaAffect => {
   try {
     return personaAffectOf(json === null ? null : JSON.parse(json), at, OWNER_MEMBER_ID);
@@ -298,6 +309,53 @@ const make = Effect.gen(function* () {
     yield* appraiseInto(persona, resolved, now, member, current.bondCap, dials.forgiveness, cause);
   });
 
+  /** Stream items written per soul and person in the current stretch of talk. */
+  const streamRun = new Map<string, { readonly since: number; readonly n: number }>();
+  /**
+   * The moments that fell out of what a soul shares with a person go into its own episodic stream (REQ-04-097,
+   * REQ-06-048): walled to that soul and that person, weighted by what they were, so it can still say "I remember".
+   */
+  const keepInStream = Effect.fn("TessayaMood.keepInStream")(function* (
+    persona: string,
+    member: string,
+    moments: ReadonlyArray<SharedMoment>,
+    at: number,
+  ) {
+    const memory = yield* Effect.serviceOption(TessayaMemoryService);
+    if (Option.isNone(memory)) return;
+    const zone = (yield* memory.value.meta("timeZone")) ?? undefined;
+    for (const m of moments) {
+      if (m.kind === "plan") continue;
+      const importance = MOMENT_IMPORTANCE[m.kind];
+      const key = `${persona}|${member}`;
+      const was = streamRun.get(key);
+      const run = was === undefined || at - was.since > STRETCH_MS ? { since: at, n: 0 } : was;
+      if (run.n >= STREAM_CAP && importance < HIGH_IMPORTANCE) continue;
+      const kept = yield* memory.value
+        .add({
+          kind: "episode",
+          text: episodeText(m.at, MOMENT_TITLE[m.kind], m.text, zone),
+          source: "thread",
+          sourceRef: `moment:${persona}:${m.at}`,
+          confidence: 0.5 + 0.4 * importance,
+          persona,
+          visibility: "persona",
+          speaker: member,
+          importance,
+        })
+        .pipe(
+          Effect.as(true),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("mood: a moment not kept in the stream", {
+              persona,
+              why: String(cause),
+            }).pipe(Effect.as(false)),
+          ),
+        );
+      if (kept) streamRun.set(key, { since: run.since, n: run.n + 1 });
+    }
+  });
+
   /** One event into a persona's row at its time (never before the row's own), as her brain heard it. */
   const appraiseInto = (
     persona: string,
@@ -317,6 +375,13 @@ const make = Effect.gen(function* () {
         if (next.reason === null) return null;
         yield* write(persona, next.state, next.reason, when);
         const theirs = member === null ? undefined : next.state.people[member];
+        if (member !== null)
+          yield* keepInStream(
+            persona,
+            member,
+            fellOut(state.people[member]?.shared, theirs?.shared),
+            when,
+          );
         // What it did to them, against its cause, so "that wasn't me" can take it back.
         if (
           cause !== null &&
