@@ -162,6 +162,36 @@ export const matchSkills = (
   return out;
 };
 
+/** Share of the shorter `when`'s words the other also has, at which two skills are for the same kind of request. */
+const TWIN = 0.6;
+
+/**
+ * The maintainer (M-114): the skill already filed for this kind of request, if any (its slug, or the same persona,
+ * project and apps, a tool in common and mostly the same words). A new draft becomes its next version and must beat
+ * it in the replay, never a second skill beside it.
+ */
+export const twinOf = (
+  draft: LearnedSkill,
+  skills: ReadonlyArray<LearnedSkill>,
+): LearnedSkill | undefined => {
+  const mine = words(draft.when);
+  return (
+    skills.find((s) => s.slug === draft.slug) ??
+    skills.find((s) => {
+      const theirs = words(s.when);
+      const shared = [...mine].filter((w) => theirs.has(w)).length;
+      return (
+        s.persona === draft.persona &&
+        s.project === draft.project &&
+        s.apps.join() === draft.apps.join() &&
+        (s.tools.some((t) => draft.tools.includes(t)) ||
+          (s.tools.length === 0 && draft.tools.length === 0)) &&
+        shared >= TWIN * Math.max(1, Math.min(mine.size, theirs.size))
+      );
+    })
+  );
+};
+
 export const skillsBlock = (skills: ReadonlyArray<LearnedSkill>): string =>
   skills.length === 0
     ? ""
