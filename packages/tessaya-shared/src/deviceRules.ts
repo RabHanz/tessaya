@@ -127,7 +127,7 @@ export const houseRulePrompt = (input: HouseRuleInput): string => {
       ? "stranger: null."
       : "stranger: if the picture shows a person none of the described people fits, how they look in a few plain words (clothes, build, hair, what they carry), never a name or a guess at who they are; null when it shows no one, or only people he described.",
     rule.then === null
-      ? `action: what the rule asks for, as one of the action shapes; null if it asks for nothing you can do. Waking him, or anything he must not sleep through, is alarm (say: what to tell him, or null). Telling him something is notify, or say on one of these devices that speak: ${JSON.stringify(input.speakers)}.`
+      ? `action: what the rule asks for, as one of the action shapes; null if it asks for nothing you can do. Waking him, or anything he must not sleep through, is alarm (say: what to tell him, or null). Telling him something is notify (a card on his phone), or say on one of his Tessels, the devices that speak, each by its own name: ${JSON.stringify(input.speakers)}. A rule that says to tell him on the Tessel, or names one of them, is say on it.`
       : "action: null (the rule's action is already fixed).",
   ]
     .filter((line) => line !== "")
