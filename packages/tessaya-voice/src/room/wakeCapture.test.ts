@@ -80,6 +80,55 @@ describe("keeping wake segments for training", () => {
     });
   });
 
+  it("keeps the segment a session cut, marked, and never marks the one before it", async () => {
+    // 3 Dec 07:10: Freya fired 2.1 s into seg 221, her session cut it and no voice/wake/end came: it was never saved.
+    const dir = tmp();
+    let clock = 1_000_000;
+    const capture = createWakeCapture({
+      dir,
+      capBytes: 1e9,
+      now: () => clock,
+      log: () => undefined,
+    });
+    const stream = createWakeStream({
+      words: [{ word: "Tessaya", threshold: 0.99 }],
+      scorer: async (): Promise<WakeScorer> => ({
+        chunkSamples: 1280,
+        reset: () => undefined,
+        score: async (chunk) => [chunk.includes(7) ? 0.995 : 0],
+      }),
+      confirm: async () => ["Hey Tessaya."],
+      onWake: () => undefined,
+      log: () => undefined,
+      capture,
+    });
+    const segment = async (seg: number, v: number, frames: number, end = true) => {
+      for (let i = 0; i < frames; i += 1) {
+        stream.frame("r1", frame(v));
+        clock += 60;
+      }
+      if (end) stream.end("r1", seg, frames);
+      await stream.drained("r1");
+    };
+    await segment(9, 1, 20);
+    clock += 4_000;
+    stream.kws("r1", { seg: 10, score: 0.9, pass: true, name: "tessaya", best: 0.9, early: true });
+    await segment(10, 7, 30, false);
+    stream.session("r1");
+    await stream.drained("r1");
+    // After the session, the next segment: the cut one is closed by it, not joined to it.
+    clock += 30_000;
+    await segment(11, 1, 10);
+    await capture.drained();
+
+    expect(records(dir).map((r) => [r.seg, r.samples, r.session, r.stage2.woke])).toEqual([
+      [9, 20 * 960, false, false],
+      [10, 30 * 960, true, true],
+      [11, 10 * 960, false, false],
+    ]);
+    expect(records(dir)[1].kws).toMatchObject({ seg: 10, pass: true });
+  });
+
   it("never puts a rebooted Tessel's verdict on an older segment with the same number", async () => {
     // 18 Nov: Tumble rebooted at 03:48 and numbered her segments from 1 again; their kws landed on 03:45's files.
     const dir = tmp();
