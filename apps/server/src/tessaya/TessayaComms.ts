@@ -692,30 +692,42 @@ export const make = Effect.gen(function* () {
     if (member === null) return refused("I need to know who you are to change that.");
     const why = consentRefusal(input.target, input.state, member, role);
     if (why !== null) return refused(why);
+    // lookups match the caller's member id exactly, so a name or another case would block nobody
+    const asked = input.caller.toLowerCase();
+    const people = yield* members;
+    const byId = people.filter((m) => m.id.toLowerCase() === asked);
+    const matched = byId.length > 0 ? byId : people.filter((m) => m.name.toLowerCase() === asked);
+    if (matched.length !== 1)
+      return refused(
+        matched.length === 0
+          ? `${input.caller} isn't a member of this home.`
+          : `More than one member is called ${input.caller}.`,
+      );
+    const caller = matched[0]!.id;
     const since = yield* nowIso;
     const target = input.target.toLowerCase() as CommsAddress;
     yield* sql`
       INSERT INTO tessaya_comms_consent (target, caller, state, set_by, since)
-      VALUES (${target}, ${input.caller}, ${input.state}, ${member}, ${since})
+      VALUES (${target}, ${caller}, ${input.state}, ${member}, ${since})
       ON CONFLICT (target, caller) DO UPDATE SET state = excluded.state, set_by = excluded.set_by,
         since = excluded.since
     `.pipe(Effect.orDie);
     yield* write({
       actor: name ?? member,
-      subject: `drop-in on ${target} by ${input.caller}`,
+      subject: `drop-in on ${target} by ${caller}`,
       outcome: input.state,
     });
-    if (input.state !== "allow") yield* revokeDropIns(target, input.caller);
+    if (input.state !== "allow") yield* revokeDropIns(target, caller);
     const line =
       input.state === "allow"
-        ? `${input.caller} may now drop in on ${target}. Set it back to knock any time.`
+        ? `${matched[0]!.name} may now drop in on ${target}. Set it back to knock any time.`
         : input.state === "knock"
-          ? `${input.caller} now knocks first on ${target}.`
-          : `${input.caller} can't reach ${target} by drop-in or knock.`;
+          ? `${matched[0]!.name} now knocks first on ${target}.`
+          : `${matched[0]!.name} can't reach ${target} by drop-in or knock.`;
     return {
       status: "done",
       line,
-      consents: [{ target, caller: input.caller, state: input.state, setBy: member, since }],
+      consents: [{ target, caller, state: input.state, setBy: member, since }],
     } satisfies Result;
   });
 
