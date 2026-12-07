@@ -3,6 +3,7 @@
  * taken by her full body wherever the layer shows one, public or private, else by her desk character as it can.
  * A private moment's move goes nowhere but a private moment's body.
  */
+import { touchSound } from "@t3tools/tessaya-shared/touchReaction";
 import type { MascotAct } from "@t3tools/tessaya-shared/companion";
 import {
   BODY_CAPABILITIES,
@@ -1089,3 +1090,25 @@ export const feel = Effect.fn("TessayaBody.feel")(function* (felt: Felt) {
   });
   return answer;
 });
+
+/** Each soul's last sound for a touch and when, so she never makes the same one twice running. */
+const touchSoundOf = new Map<string, { readonly at: number; readonly sound: string }>();
+/** Her own sound for a touch on any of her bodies, per soul: never the same twice running, at most one per gap. */
+export const touchSoundNow = (
+  soul: string,
+  tone: "pleasant" | "firm" | "hurt" | null,
+  mood: string,
+  now: number,
+  rand: number,
+): string | null => {
+  const before = touchSoundOf.get(soul);
+  const sound = touchSound({
+    tone,
+    mood,
+    last: before?.sound ?? null,
+    sinceSoundMs: before === undefined ? Infinity : now - before.at,
+    rand,
+  });
+  if (sound !== null) touchSoundOf.set(soul, { at: now, sound });
+  return sound;
+};

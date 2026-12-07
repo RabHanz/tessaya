@@ -63,6 +63,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Random from "effect/Random";
 import * as Layer from "effect/Layer";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
@@ -88,7 +89,13 @@ import { DeviceRefusedError, DeviceRegistry, offlineWhy } from "./DeviceRegistry
 import { HomeAssistantService, type R1Device } from "./HomeAssistantService.ts";
 import { connectMqtt } from "@t3tools/tessaya-shared/mqtt";
 import { expressOr } from "../tessaya/TessayaExpression.ts";
-import { type Felt, feel, interruptBody, noteTesselHandled } from "../tessaya/TessayaBody.ts";
+import {
+  type Felt,
+  feel,
+  interruptBody,
+  noteTesselHandled,
+  touchSoundNow,
+} from "../tessaya/TessayaBody.ts";
 import { AffectCause } from "../tessaya/AffectCause.ts";
 import { CurrentPersona } from "../tessaya/CurrentPersona.ts";
 import { type CastWhere, TessayaCast } from "../tessaya/TessayaCast.ts";
@@ -1809,7 +1816,7 @@ const make = Effect.gen(function* () {
       mood._tag === "Some" ? yield* mood.value.atDevice(id, persona ?? undefined, undefined) : null;
     const member =
       face === null || face.faceFor === "room" || face.faceFor === "general" ? null : face.faceFor;
-    yield* feel({
+    const felt = yield* feel({
       vessel: id,
       part: "head",
       kind: TUMBLE_FELT[gesture],
@@ -1819,6 +1826,17 @@ const make = Effect.gen(function* () {
     }).pipe(
       Effect.provideService(AffectCause, { ref: `touch-${id}-${now}`, vessel: id, assumed: true }),
     );
+    // her own sound for it, only into a conversation already open here (a sound never opens one); the room loop says it
+    // only while neither of them is speaking
+    if (motionSeen.get(id)?.live !== true || (yield* quietNow(now))) return;
+    const sound = touchSoundNow(
+      persona ?? "",
+      felt.tone,
+      face?.label ?? "neutral",
+      now,
+      yield* Random.next,
+    );
+    if (sound !== null) yield* publish(id, "voice/say", { text: sound, ifFree: true });
   });
   const moved = Effect.fn("HomeDevices.moved")(function* (
     id: string,
