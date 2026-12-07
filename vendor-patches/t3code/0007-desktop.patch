@@ -4,10 +4,10 @@ One call in DesktopApp after the IPC handlers, one call at the end of preload.ts
 apps/desktop/src/baton/. Baton's bridge is window.batonDesktopBridge, beside upstream's.
 
 diff --git a/apps/desktop/src/app/DesktopApp.ts b/apps/desktop/src/app/DesktopApp.ts
-index e5d95fbaee295f7597cc3947a73feee65dc564df..10c622edfda692ec83b45d64363b22732f9f11e4 100644
+index 14b4ea389969ec03f1133522f97f14868478c8be..db3289f844ebfff2f5fe3516029f372a856e0842 100644
 --- a/apps/desktop/src/app/DesktopApp.ts
 +++ b/apps/desktop/src/app/DesktopApp.ts
-@@ -45,6 +45,8 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
+@@ -46,6 +46,8 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
  import * as HostProcess from "@t3tools/shared/HostProcess";
  import { msg } from "gt-i18n";
  import { m } from "../i18n/messages.ts";
@@ -16,7 +16,7 @@ index e5d95fbaee295f7597cc3947a73feee65dc564df..10c622edfda692ec83b45d64363b2273
  
  const DEFAULT_DESKTOP_BACKEND_PORT = 3773;
  const MAX_TCP_PORT = 65_535;
-@@ -216,6 +218,10 @@ const startLocalBackend = Effect.gen(function* () {
+@@ -217,6 +219,10 @@ const startLocalBackend = Effect.gen(function* () {
      clerkFrontendApiHostname: DesktopClerk.desktopClerkFrontendApiHostname,
    });
    yield* installDesktopIpcHandlers();
@@ -27,7 +27,7 @@ index e5d95fbaee295f7597cc3947a73feee65dc564df..10c622edfda692ec83b45d64363b2273
    yield* logBootstrapInfo("bootstrap ipc handlers registered");
    // Before any window: the preload merges these items before the app reads storage.
    yield* (yield* DesktopLegacyLocalStorage.DesktopLegacyLocalStorage).load(
-@@ -338,7 +344,7 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
+@@ -343,7 +349,7 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
    if (!settings.localEnvironmentEnabled) {
      // The backend config refreshes the launcher when the local environment runs; an update may move the app.
      yield* DesktopCliShim.install;
@@ -36,7 +36,7 @@ index e5d95fbaee295f7597cc3947a73feee65dc564df..10c622edfda692ec83b45d64363b2273
        yield* desktopWindow.createMainIfBackendReady;
      }
      // `t3 <dir>` still reaches the renderer, which opens it on this machine's connected service.
-@@ -351,7 +357,8 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
+@@ -356,7 +362,8 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
    if (
      !environment.isDevelopment &&
      Option.isSome(config) &&
@@ -72,7 +72,7 @@ index 9568e72dde310e0cdecdbb3196a1b4878ec998a7..b95945935871cab75ee4b036e59a1ede
            }
          }).pipe(Effect.withSpan("desktop.lifecycle.windowAllClosed")),
 diff --git a/apps/desktop/src/backend/DesktopBackendConfiguration.ts b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
-index 5c9ea2f78c490e80a74af4f91b9b026ab6006e41..cf6fdc4e5e9b0a3c9fa793fa1d8b4a4884124d87 100644
+index a51540afe3d37694f3dde1cb1f88d0345160c039..4deec7af75ee5ab866137974ca2b2f6358518285 100644
 --- a/apps/desktop/src/backend/DesktopBackendConfiguration.ts
 +++ b/apps/desktop/src/backend/DesktopBackendConfiguration.ts
 @@ -579,6 +579,27 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
@@ -104,10 +104,10 @@ index 5c9ea2f78c490e80a74af4f91b9b026ab6006e41..cf6fdc4e5e9b0a3c9fa793fa1d8b4a48
          [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
        },
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.test.ts b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-index 1c192c4fab41389738e9841dd8fe65c28b654065..013c05add7f9ff1fe3230041175a79cab0cc56ff 100644
+index 569615e2fa243c93dea304f0707dc277eb9facf5..3249f4fdc8404059009532e3c5c74ec3fa4775f3 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.test.ts
 +++ b/apps/desktop/src/backend/DesktopBackendManager.test.ts
-@@ -997,6 +997,57 @@ describe("DesktopBackendManager", () => {
+@@ -975,6 +975,57 @@ describe("DesktopBackendManager", () => {
      }).pipe(Effect.provide(TestClock.layer())),
    );
  
@@ -166,10 +166,10 @@ index 1c192c4fab41389738e9841dd8fe65c28b654065..013c05add7f9ff1fe3230041175a79ca
      Effect.gen(function* () {
        const spawned = yield* Deferred.make<void>();
 diff --git a/apps/desktop/src/backend/DesktopBackendManager.ts b/apps/desktop/src/backend/DesktopBackendManager.ts
-index 91bdd2b33e13b0ce42c7744a23cc45c580ada09d..174faaa2ca0875938d89ba5405cf44502f9eaeb6 100644
+index 5e512cb6ce943514da2a09374f7e9e4b39e33233..8633a46c74fa847c281fc7d22078b74463b90fd4 100644
 --- a/apps/desktop/src/backend/DesktopBackendManager.ts
 +++ b/apps/desktop/src/backend/DesktopBackendManager.ts
-@@ -37,6 +37,7 @@ import * as DesktopObservability from "../app/DesktopObservability.ts";
+@@ -39,6 +39,7 @@ import * as DesktopObservability from "../app/DesktopObservability.ts";
  import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
  import * as DesktopBrowserHost from "../preview/DesktopBrowserHost.ts";
  import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
@@ -177,15 +177,14 @@ index 91bdd2b33e13b0ce42c7744a23cc45c580ada09d..174faaa2ca0875938d89ba5405cf4450
  
  const INITIAL_RESTART_DELAY = Duration.millis(500);
  const MAX_RESTART_DELAY = Duration.seconds(10);
-@@ -666,7 +667,19 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
-     ),
-   );
+@@ -707,9 +708,22 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
+           }).pipe(Scope.provide(hostServeScope));
+         });
  
--  yield* probeReadiness().pipe(Effect.repeat({ while: (ready) => !ready }), Effect.forkScoped);
-+  yield* probeReadiness().pipe(
-+    Effect.repeat({ while: (ready) => !ready }),
-+    // A hung backend never exits, so the restart below this only happens if we end it.
-+    Effect.andThen(awaitBackendUnresponsive(new URL(BACKEND_READINESS_PATH, options.httpBaseUrl))),
++  // A hung backend never exits, so the restart below this only happens if we end it.
++  const endUnresponsiveBackend = awaitBackendUnresponsive(
++    new URL(BACKEND_READINESS_PATH, options.httpBaseUrl),
++  ).pipe(
 +    Effect.andThen(
 +      logBackendProcessWarning("backend stopped answering; ending it so it restarts", {
 +        pid: handle.pid,
@@ -193,16 +192,20 @@ index 91bdd2b33e13b0ce42c7744a23cc45c580ada09d..174faaa2ca0875938d89ba5405cf4450
 +    ),
 +    Effect.andThen(handle.kill()),
 +    Effect.ignore,
-+    Effect.forkScoped,
 +  );
- 
-   const exit = yield* handle.exitCode.pipe(
-     Effect.withSpan("desktop.backendProcess.awaitExit"),
+   const readinessFiber = yield* probeReadiness().pipe(
+     Effect.repeat({ while: (ready) => !ready }),
+-    Effect.andThen(publishHostServe),
++    Effect.andThen(Effect.forkChild(publishHostServe)),
++    Effect.andThen(endUnresponsiveBackend),
+     Effect.forkScoped,
+   );
+   const stopHostServe =
 diff --git a/apps/desktop/src/electron/ElectronWindow.test.ts b/apps/desktop/src/electron/ElectronWindow.test.ts
-index eac944722e73be051e66f8da85d78fb82a052357..038fd90f3d8b247eb34140890f75191723d76240 100644
+index 75d31b1a1d21b6f1629df4b2ac6295f2c2845e81..91ecacd20b69cadb0ea1e098a894917da9c661fe 100644
 --- a/apps/desktop/src/electron/ElectronWindow.test.ts
 +++ b/apps/desktop/src/electron/ElectronWindow.test.ts
-@@ -65,6 +65,7 @@ vi.mock("electron", () => ({
+@@ -63,6 +63,7 @@ vi.mock("electron", () => ({
  }));
  
  import * as ElectronWindow from "./ElectronWindow.ts";
@@ -210,9 +213,9 @@ index eac944722e73be051e66f8da85d78fb82a052357..038fd90f3d8b247eb34140890f751917
  
  const layerTestFor = (platform: NodeJS.Platform) =>
    ElectronWindow.layer.pipe(Layer.provide(Layer.succeed(HostProcess.Platform, platform)));
-@@ -207,6 +208,18 @@ describe("ElectronWindow", () => {
-     }).pipe(Effect.provide(layerTest)),
-   );
+@@ -91,6 +92,18 @@ describe("ElectronWindow", () => {
+     windowsForegroundCloseMock.mockReset();
+   });
  
 +  it.effect(
 +    "never falls back to a Baton companion window, so a reveal cannot land on the pill",
@@ -251,11 +254,11 @@ index b5f89969e66c71efabab65405c63e0378d60d393..1f9e5468540001810e7a64ffd2360f5f
      if (Option.isNone(first) || (yield* isWindowDestroyed(first.value))) {
        return Option.none<Electron.BrowserWindow>();
 diff --git a/apps/desktop/src/electron/WindowsForegroundFocusThread.test.ts b/apps/desktop/src/electron/WindowsForegroundFocusThread.test.ts
-index ac15b145e0c6a9589e347d290ee7ab50ff53b2d7..d347f13a2ec71333ad37c12f2f73202d9cb1be81 100644
+index 4f7207c755253b886fff18450734eb37251d4f76..5f695503ff477e1c1c3e3bd0f726bfaf8e0d5198 100644
 --- a/apps/desktop/src/electron/WindowsForegroundFocusThread.test.ts
 +++ b/apps/desktop/src/electron/WindowsForegroundFocusThread.test.ts
-@@ -68,3 +68,24 @@ it("fails pending focus when the helper exits", async () => {
-   assert.lengthOf(workerConstructorMock.mock.calls, 2);
+@@ -50,3 +50,24 @@ it("queues focus until the helper is ready", async () => {
+   assert.deepEqual(workerConstructorMock.mock.calls, [["focus.cjs"]]);
    thread.close();
  });
 +
@@ -497,7 +500,7 @@ index 69d4f70c15a0ec16cf0596313a8044b799aa1aaf..0ce9fdf0d39e7214870ffce5d9329944
        );
      }),
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index 7f21dfbce094485540d1d3985669b3a20b5ac838..43e16f891628777a52b56d22b2f0700f1f75d0fd 100644
+index b63db39badd18baf447bacb9a0f0c5c709552622..c3bae64670c01553e9de3a8f56d1a1bdfd90e7d1 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
 @@ -13,6 +13,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
@@ -508,11 +511,10 @@ index 7f21dfbce094485540d1d3985669b3a20b5ac838..43e16f891628777a52b56d22b2f0700f
  
  const SNAP_SHOT_EVENT_TYPES = new Set([
    "requested",
-@@ -71,6 +72,11 @@ syncHtmlFullscreen();
+@@ -71,6 +72,10 @@ syncHtmlFullscreen();
  document.addEventListener("fullscreenchange", syncHtmlFullscreen);
  
  let primaryPasteEnabled = true;
-+let localEnvironmentEnabled: boolean | undefined;
 +let bootstrapsRead: {
 +  readonly at: number;
 +  readonly value: ReturnType<DesktopBridge["getLocalEnvironmentBootstraps"]>;
@@ -520,7 +522,7 @@ index 7f21dfbce094485540d1d3985669b3a20b5ac838..43e16f891628777a52b56d22b2f0700f
  try {
    primaryPasteEnabled =
      ipcRenderer.sendSync(IpcChannels.GET_PRIMARY_PASTE_ENABLED_CHANNEL) !== false;
-@@ -150,16 +156,22 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -153,11 +158,15 @@ contextBridge.exposeInMainWorld("desktopBridge", {
      return Array.isArray(result) ? result.filter((tag) => typeof tag === "string") : [];
    },
    getLocalEnvironmentBootstraps: () => {
@@ -540,28 +542,77 @@ index 7f21dfbce094485540d1d3985669b3a20b5ac838..43e16f891628777a52b56d22b2f0700f
    },
    getLocalEnvironmentBearerToken: () =>
      ipcRenderer.invoke(IpcChannels.GET_LOCAL_ENVIRONMENT_BEARER_TOKEN_CHANNEL),
-+  // Changing the setting relaunches the app, so one read holds for this page.
-   getLocalEnvironmentEnabled: () =>
--    ipcRenderer.sendSync(IpcChannels.GET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL) !== false,
-+    (localEnvironmentEnabled ??=
-+      ipcRenderer.sendSync(IpcChannels.GET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL) !== false),
-   setLocalEnvironmentEnabled: (enabled) =>
-     ipcRenderer.invoke(IpcChannels.SET_LOCAL_ENVIRONMENT_ENABLED_CHANNEL, enabled),
-   getHostEnvironmentId: () => ipcRenderer.invoke(IpcChannels.GET_HOST_ENVIRONMENT_ID_CHANNEL),
-@@ -580,3 +592,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -588,3 +597,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
      },
    },
  } satisfies DesktopBridge);
 +
 +exposeTessayaDesktopBridge(); // Baton (vendor-patches/t3code/0007-desktop.patch)
 diff --git a/apps/desktop/src/snapShot/RegionSnapShot.test.ts b/apps/desktop/src/snapShot/RegionSnapShot.test.ts
-index 24b233b465d53958d18c910d28141d130c1a9a8f..22475b41be342dd32670172cb8e84cd238e2c79e 100644
+index 7b4dfa57ac580f3c8b38e3efc62a0956b116e5aa..d98015ebdddfebd3bbae3d970b077ba0a5a39d9f 100644
 --- a/apps/desktop/src/snapShot/RegionSnapShot.test.ts
 +++ b/apps/desktop/src/snapShot/RegionSnapShot.test.ts
-@@ -116,11 +116,25 @@ it("rejects a second capture while one is in flight", async () => {
-   await first;
- });
+@@ -1,6 +1,7 @@
+-import { beforeEach, expect, it, vi } from "vite-plus/test";
++import type * as Electron from "electron";
++import { assert, beforeEach, expect, it, vi } from "vite-plus/test";
  
+-import type { RegionSnapShotChild } from "./RegionSnapShot.ts";
++import type { RegionSnapShotChild, RegionSnapShotProcess } from "./RegionSnapShot.ts";
+ 
+ const { createFromBufferMock, resizeMock } = vi.hoisted(() => ({
+   createFromBufferMock: vi.fn(),
+@@ -11,7 +12,7 @@ vi.mock("electron", () => ({
+   nativeImage: { createFromBuffer: createFromBufferMock },
+ }));
+ 
+-import { startRegionSnapShotProcess } from "./RegionSnapShot.ts";
++import { makeRegionSnapShotPool, startRegionSnapShotProcess } from "./RegionSnapShot.ts";
+ 
+ beforeEach(() => {
+   vi.clearAllMocks();
+@@ -53,3 +54,50 @@ it("rejects when the child exits before replying", async () => {
+ 
+   await expect(capture).rejects.toThrow(/helper exited/);
+ });
++
++function fakeProcess() {
++  const result = Promise.withResolvers<{ width: number; height: number; png: Buffer }>();
++  void result.promise.catch(() => undefined);
++  let alive = true;
++  const close = vi.fn(() => {
++    alive = false;
++    result.reject(new Error("Windows window capture cancelled."));
++  });
++  const capture = vi.fn((_region: Electron.Rectangle) => result.promise);
++  const process: RegionSnapShotProcess = {
++    get alive() {
++      return alive;
++    },
++    capture,
++    close,
++  };
++  return {
++    process,
++    capture,
++    close,
++    resolve: (value: { width: number; height: number; png: Buffer }) => {
++      alive = false;
++      result.resolve(value);
++    },
++  };
++}
++
++function fakePool() {
++  const processes: Array<ReturnType<typeof fakeProcess>> = [];
++  const start = vi.fn(() => {
++    const process = fakeProcess();
++    processes.push(process);
++    return process.process;
++  });
++  return { pool: makeRegionSnapShotPool("worker.cjs", start), processes, start };
++}
++
 +it("starts no standby helper before the first capture, so start-up spawns nothing", () => {
 +  vi.useFakeTimers();
 +  const { pool, processes } = fakePool();
@@ -571,19 +622,6 @@ index 24b233b465d53958d18c910d28141d130c1a9a8f..22475b41be342dd32670172cb8e84cd2
 +  assert.lengthOf(processes, 0);
 +  pool.close();
 +});
-+
- it("closes the standby and the in-flight child", async () => {
-+  vi.useFakeTimers();
-   const { pool, processes } = fakePool();
-   pool.warm();
-+  assert.lengthOf(processes, 0);
-   const capture = pool.capture(region);
-   pool.warm();
-+  vi.runAllTimers();
-+  vi.useRealTimers();
-   assert.lengthOf(processes, 2);
- 
-   pool.close();
 diff --git a/apps/desktop/src/snapShot/RegionSnapShot.ts b/apps/desktop/src/snapShot/RegionSnapShot.ts
 index d354f41acf3f3d2bacbf29335820c5bd7d96285c..ed294b0407a54b1bbb81e9366bf2188e293c995b 100644
 --- a/apps/desktop/src/snapShot/RegionSnapShot.ts
@@ -628,10 +666,10 @@ index d354f41acf3f3d2bacbf29335820c5bd7d96285c..ed294b0407a54b1bbb81e9366bf2188e
        standby = undefined;
        inFlight = current;
 diff --git a/apps/desktop/src/snapShot/SnapShotAccessibilityProcess.test.ts b/apps/desktop/src/snapShot/SnapShotAccessibilityProcess.test.ts
-index e4e80c6c4db647c08bdec136e9cf98e6f189548e..3d67a9590e3c3b00982b90f93eed85888ae9cb35 100644
+index 61f7ae39184addf65854c5092ce96817aadad609..c6afe13c96395243fa6af9b0f8358158c8eca3ec 100644
 --- a/apps/desktop/src/snapShot/SnapShotAccessibilityProcess.test.ts
 +++ b/apps/desktop/src/snapShot/SnapShotAccessibilityProcess.test.ts
-@@ -61,18 +61,37 @@ it("returns immediately when accessibility crashes before the screenshot is read
+@@ -52,18 +52,37 @@ it("keeps T3 alive when Zoom crashes accessibility extraction", async () => {
    assert.isUndefined(await read.result);
  });
  
@@ -672,7 +710,7 @@ index e4e80c6c4db647c08bdec136e9cf98e6f189548e..3d67a9590e3c3b00982b90f93eed8588
    exitedWorker.emit("exit", 1);
    const read = pool.read(request);
    captureWorker.emit("message", "ready");
-@@ -80,7 +99,7 @@ it("replaces a warm helper that exits before capture", async () => {
+@@ -71,7 +90,7 @@ it("replaces a warm helper that exits before capture", async () => {
    captureWorker.emit("message", { type: "result", context: { accessibleText: "Recovered" } });
  
    assert.deepEqual(await read.result, { accessibleText: "Recovered" });
@@ -738,10 +776,10 @@ index 542e3f13c08dc6a5df34de1737130db0b7313c16..bfc84d21276db4636bfe44fab332c3d3
        warm();
        active.add(workerProcess);
 diff --git a/apps/desktop/src/window/DesktopWindow.test.ts b/apps/desktop/src/window/DesktopWindow.test.ts
-index 490591084e1ffd0d75be2a6ab767527fb975d317..05c0dc683aa0046ca07ff3714612111676dc2f70 100644
+index 836560ccc24d4d76bfa6605be3b6a4980946a354..a54ea7fa142d319eb7c5fe9cb12b6005b0a17bc9 100644
 --- a/apps/desktop/src/window/DesktopWindow.test.ts
 +++ b/apps/desktop/src/window/DesktopWindow.test.ts
-@@ -18,6 +18,7 @@ import { vi } from "vite-plus/test";
+@@ -14,6 +14,7 @@ import { vi } from "vite-plus/test";
  
  vi.mock("electron", async (importOriginal) => ({
    ...(await importOriginal<typeof import("electron")>()),
@@ -749,7 +787,7 @@ index 490591084e1ffd0d75be2a6ab767527fb975d317..05c0dc683aa0046ca07ff37146121116
    session: {
      fromPartition: vi.fn(() => ({
        getUserAgent: vi.fn(() => "Mozilla/5.0 Electron/41.5.0 t3code/1.2.3"),
-@@ -522,6 +523,12 @@ describe("DesktopWindow", () => {
+@@ -403,6 +404,12 @@ describe("DesktopWindow", () => {
        DesktopWindow.resolveInitialMainWindowBounds(persistedBounds, [displays[0]!]),
        DesktopAppSettings.DEFAULT_MAIN_WINDOW_SIZE,
      );
@@ -761,26 +799,9 @@ index 490591084e1ffd0d75be2a6ab767527fb975d317..05c0dc683aa0046ca07ff37146121116
 +    );
    });
  
-   it("restores a window saved 1px past a display edge, and nothing further out", () => {
-@@ -535,11 +542,12 @@ describe("DesktopWindow", () => {
-       DesktopWindow.resolveInitialMainWindowBounds(snappedBounds, displays),
-       snappedBounds,
-     );
-+    // Tessaya allows Windows' 16px invisible resize border, so "further out" starts past it.
-     for (const bounds of [
--      { x: 1922, y: 30, width: 1280, height: 945 },
--      { x: 1918, y: 30, width: 1280, height: 945 },
--      { x: 1921, y: -2, width: 1279, height: 945 },
--      { x: 1920, y: 976, width: 1280, height: 946 },
-+      { x: 1937, y: 30, width: 1280, height: 945 },
-+      { x: 1903, y: 30, width: 1280, height: 945 },
-+      { x: 1921, y: -17, width: 1279, height: 945 },
-+      { x: 1920, y: 992, width: 1280, height: 945 },
-     ]) {
-       assert.deepEqual(
-         DesktopWindow.resolveInitialMainWindowBounds(bounds, displays),
+   it("rejects renderer navigations whose origin only serializes as null", () => {
 diff --git a/apps/desktop/src/window/DesktopWindow.ts b/apps/desktop/src/window/DesktopWindow.ts
-index 5ad1515efb487464d4f21d767cd6432cc0fb039c..416fcf4a933d4f20c3d500c7746f2452e23487f1 100644
+index 0ea0c237bbb28a678fa1373a4fe19415007f64d1..ee58ca0b3db416f4a05a0a74904c620387918aad 100644
 --- a/apps/desktop/src/window/DesktopWindow.ts
 +++ b/apps/desktop/src/window/DesktopWindow.ts
 @@ -20,6 +20,9 @@ import {

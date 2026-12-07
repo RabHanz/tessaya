@@ -3,22 +3,34 @@ Overload resilience (laptop incident, 2026-11-11): a Windows backend notices its
 refreshing query does not cancel and re-send a read still in flight on its interval.
 
 diff --git a/apps/server/integration/transferBudgetV2.integration.test.ts b/apps/server/integration/transferBudgetV2.integration.test.ts
-index 53ec588af586704e9472b769742841d3a3f04bda..e7e578fb25203dd5f7cf977fc3a7ebeb19c81a0f 100644
+index 981e171194c9b3e0c785b9ad94f3359c5c542abc..cf0f69271648f932dfb15806aa4733b5825659b4 100644
 --- a/apps/server/integration/transferBudgetV2.integration.test.ts
 +++ b/apps/server/integration/transferBudgetV2.integration.test.ts
-@@ -127,6 +127,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
+@@ -142,6 +142,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
    requestCompletionMarker: true,
    omitIdleSubagents: true,
    omitOlderSettled: true,
 +  omitUnchangedPullRequests: true,
- } satisfies Required<Omit<OrchestrationV2SubscribeShellInput, ShellResumeField>>;
- const query = (optIns: Readonly<Record<string, string>>) => new URLSearchParams(optIns).toString();
- const CLIENT_BOUNDED_QUERY = query(CLIENT_BOUNDED_OPT_INS);
+   compactShell: true,
+   compactIds: true,
+   acceptShellDeltas: true,
+diff --git a/apps/server/integration/wireTransferBenchmark.integration.test.ts b/apps/server/integration/wireTransferBenchmark.integration.test.ts
+index 3838a6b1358bc41ae3de249ae843f3f1561aa929..d941a408a12f00c2ccf0f30e8e5949e71e095e25 100644
+--- a/apps/server/integration/wireTransferBenchmark.integration.test.ts
++++ b/apps/server/integration/wireTransferBenchmark.integration.test.ts
+@@ -292,6 +292,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
+   compactShell: true,
+   compactIds: true,
+   acceptShellDeltas: true,
++  omitUnchangedPullRequests: true,
+ } satisfies Required<
+   Omit<
+     OrchestrationV2SubscribeShellInput,
 diff --git a/apps/server/src/launcherWatch.test.ts b/apps/server/src/launcherWatch.test.ts
-index 87592b2c4d588527202fe319d8e3b2cb5c79e00b..5db99af330df09f7447ce1e685303eb245eb7982 100644
+index 608749f730334244c4b4187abd6043fb18451108..b14e1078a5fa10e9e56d9aa7b8505b4c1fc45863 100644
 --- a/apps/server/src/launcherWatch.test.ts
 +++ b/apps/server/src/launcherWatch.test.ts
-@@ -1,5 +1,6 @@
+@@ -1,11 +1,12 @@
 -import { assert, it } from "@effect/vitest";
 +import { assert, expect, it } from "@effect/vitest";
  import * as Deferred from "effect/Deferred";
@@ -26,7 +38,14 @@ index 87592b2c4d588527202fe319d8e3b2cb5c79e00b..5db99af330df09f7447ce1e685303eb2
  import * as Effect from "effect/Effect";
  import * as Fiber from "effect/Fiber";
  import * as TestClock from "effect/testing/TestClock";
-@@ -46,3 +47,22 @@ it.effect("exits when shutdown after launcher loss outlasts the grace period", (
+ import * as HostProcess from "@t3tools/shared/HostProcess";
+ 
+-import { stopOnLauncherLoss } from "./launcherWatch.ts";
++import { awaitLauncherLoss, stopOnLauncherLoss } from "./launcherWatch.ts";
+ 
+ const launcherPid = 4100;
+ // Orphans are adopted by init or a subreaper, so the new parent is not always 1.
+@@ -33,3 +34,22 @@ it.effect("exits when shutdown after launcher loss outlasts the grace period", (
      yield* Fiber.await(fiber);
    }),
  );
@@ -50,10 +69,10 @@ index 87592b2c4d588527202fe319d8e3b2cb5c79e00b..5db99af330df09f7447ce1e685303eb2
 +  }),
 +);
 diff --git a/apps/server/src/launcherWatch.ts b/apps/server/src/launcherWatch.ts
-index fc2479e2e297abca72d63815250ae1da5dc02f7d..b16a71cebd629d68684084fad6beef8db580fba0 100644
+index 2a08242e94a6c1b7114c63ad513c2b2bedda2ed5..b16a71cebd629d68684084fad6beef8db580fba0 100644
 --- a/apps/server/src/launcherWatch.ts
 +++ b/apps/server/src/launcherWatch.ts
-@@ -6,19 +6,31 @@ const DEFAULT_POLL_INTERVAL = Duration.seconds(2);
+@@ -6,31 +6,45 @@ const DEFAULT_POLL_INTERVAL = Duration.seconds(2);
  // The desktop's SIGTERM grace before it escalates to SIGKILL; a lost launcher cannot escalate.
  const DEFAULT_SHUTDOWN_GRACE = Duration.seconds(5);
  
@@ -84,9 +103,10 @@ index fc2479e2e297abca72d63815250ae1da5dc02f7d..b16a71cebd629d68684084fad6beef8d
 + * Windows keeps the exited parent's id as ppid, so there the launcher's own liveness is polled.
 + * Skip init-launched backends.
   */
- export const awaitLauncherLoss = Effect.fn("launcherWatch.awaitLauncherLoss")(function* (
+-const awaitLauncherLoss = Effect.fn("launcherWatch.awaitLauncherLoss")(function* (
++export const awaitLauncherLoss = Effect.fn("launcherWatch.awaitLauncherLoss")(function* (
    options?: LauncherWatchOptions,
-@@ -26,11 +38,13 @@ export const awaitLauncherLoss = Effect.fn("launcherWatch.awaitLauncherLoss")(fu
+ ): Effect.fn.Return<void> {
    const platform = yield* HostProcess.Platform;
    const launcherPid = options?.launcherPid ?? startupParentPid;
    const getParentPid = options?.getParentPid ?? (() => process.ppid);
@@ -103,18 +123,18 @@ index fc2479e2e297abca72d63815250ae1da5dc02f7d..b16a71cebd629d68684084fad6beef8d
        : Effect.logWarning("desktop launcher is gone; shutting down the backend", {
            launcherPid,
 diff --git a/apps/server/src/orchestration-v2/ShellStream.test.ts b/apps/server/src/orchestration-v2/ShellStream.test.ts
-index e06b7cba1e0f428cef8a0e43bc89cd512d9ca4c8..2993e3af0e3897ffac2fa2f1b7c17fb3a43e083a 100644
+index a9201f70469d509b1f158419b8ef93ba553a1bc0..5b2b292e9c3ff1b6817ac0b3d9fc02df13d8aa63 100644
 --- a/apps/server/src/orchestration-v2/ShellStream.test.ts
 +++ b/apps/server/src/orchestration-v2/ShellStream.test.ts
-@@ -24,6 +24,7 @@ import {
-   dedupeShellEnrichment,
+@@ -31,6 +31,7 @@ import {
+   guardShellChains,
    omitIdleSubagentShells,
    omitOlderSettledShells,
 +  omitUnchangedPullRequests,
    shellStreamItemFromEnrichmentRefresh,
    shellStreamItemFromThreadShell,
    shellStreamItemsFromInitialSnapshot,
-@@ -702,6 +703,94 @@ describe("skipUnchangedThreadShells", () => {
+@@ -747,6 +748,94 @@ describe("skipUnchangedThreadShells", () => {
        Effect.map((items) => Array.from(items, (item) => ("sequence" in item ? item.sequence : -1))),
      );
  
@@ -206,14 +226,14 @@ index e06b7cba1e0f428cef8a0e43bc89cd512d9ca4c8..2993e3af0e3897ffac2fa2f1b7c17fb3
 +    }),
 +  );
 +
-   it.effect("sends the next update after a removal", () =>
+   it.effect("sends the next update after a removal or an authoritative snapshot", () =>
      Effect.gen(function* () {
        const sent = yield* run([
 diff --git a/apps/server/src/orchestration-v2/ShellStream.ts b/apps/server/src/orchestration-v2/ShellStream.ts
-index 2cdf7ce48d02cd2b2a05416a60e2027600e055ba..0e3efa7850757cd1476a4586972054b12c93f703 100644
+index e2a4ad8baa61c035e16782ae99bae586204e23dc..bdff0c138bf0c43ac94829d6310bed066b2b83ba 100644
 --- a/apps/server/src/orchestration-v2/ShellStream.ts
 +++ b/apps/server/src/orchestration-v2/ShellStream.ts
-@@ -817,6 +817,51 @@ export function skipUnchangedThreadShells<A extends OrchestrationV2ShellStreamIt
+@@ -1080,6 +1080,51 @@ export function skipUnchangedThreadShells<E, R>(
    });
  }
  
@@ -280,37 +300,14 @@ index 82b5927087e38218aabd6242c7fa191846671401..2c6a9e1deb88f9303e4e3fa585464ac3
    readonly platform: string;
    readonly mobile: boolean;
 diff --git a/packages/client-runtime/src/state/runtime.test.ts b/packages/client-runtime/src/state/runtime.test.ts
-index 84c6f7aacae944a281f6bcacccb2a324ad831717..cdf62273521c80b3a8700a3e32179096204de82d 100644
+index 806bb18ab6cd7ec54a0714ba56cc7a12ea5b96b3..f10b250944d5137c327c70e8ddd3d8e719ad9c95 100644
 --- a/packages/client-runtime/src/state/runtime.test.ts
 +++ b/packages/client-runtime/src/state/runtime.test.ts
-@@ -115,6 +115,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
-   execute: Effect.Effect<A, E>,
-   {
-     refreshTrigger,
-+    refreshIntervalMs,
-     idleTtlMs,
-     persistence,
-     initialState,
-@@ -123,6 +124,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
-     onAnswer,
-   }: {
-     readonly refreshTrigger?: Atom.Atom<unknown>;
-+    readonly refreshIntervalMs?: number;
-     readonly onAnswer?: QueryAnswerHandler<undefined, A>;
-     readonly isFinal?: (value: A) => boolean;
-     readonly idleTtlMs?: number;
-@@ -170,6 +172,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
-     ...(persistence === undefined ? {} : { persistence }),
-     execute: () => execute,
-     ...(refreshTrigger === undefined ? {} : { refreshTrigger: () => refreshTrigger }),
-+    ...(refreshIntervalMs === undefined ? {} : { refreshIntervalMs }),
-     ...(idleTtlMs === undefined ? {} : { idleTtlMs }),
-     ...(isFinal === undefined ? {} : { isFinal }),
-     ...(onAnswer === undefined ? {} : { onAnswer }),
-@@ -1494,6 +1497,39 @@ describe("environment query lifecycle", () => {
+@@ -2311,6 +2311,39 @@ describe("environment query lifecycle", () => {
+       expect(fetches).toBe(2);
      }),
    );
- 
++
 +  it.effect("waits for a slow read to answer before its interval asks again", () =>
 +    Effect.gen(function* () {
 +      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -343,15 +340,14 @@ index 84c6f7aacae944a281f6bcacccb2a324ad831717..cdf62273521c80b3a8700a3e32179096
 +      }
 +    }),
 +  );
-+
-   it.effect("re-checks thread titles when one of their threads leaves the shell", () =>
-     Effect.gen(function* () {
-       const requests = yield* Queue.unbounded<Deferred.Deferred<Record<string, string>>>();
+ });
+ 
+ describe("runtime command runner", () => {
 diff --git a/packages/client-runtime/src/state/runtime.ts b/packages/client-runtime/src/state/runtime.ts
-index 666e2c970345acf99a8464032676787d0c35a1c6..1ad931395ec1c5f32624f55f31534daaca8a59c1 100644
+index 631e2ea197e4ef76af3fc6594e1fffdf40cfdf34..d160f7352f2da2dc0e35b9991b9a40a52611f02b 100644
 --- a/packages/client-runtime/src/state/runtime.ts
 +++ b/packages/client-runtime/src/state/runtime.ts
-@@ -599,13 +599,17 @@ const refreshOnSignalWhileRead =
+@@ -603,13 +603,17 @@ const refreshOnSignalWhileRead =
    };
  
  const refreshEveryUntilFinal =
@@ -372,92 +368,38 @@ index 666e2c970345acf99a8464032676787d0c35a1c6..1ad931395ec1c5f32624f55f31534daa
            const handle = setTimeout(() => get.refresh(self), intervalMs);
            get.addFinalizer(() => clearTimeout(handle));
 diff --git a/packages/client-runtime/src/state/shell-sync.test.ts b/packages/client-runtime/src/state/shell-sync.test.ts
-index 1fdb4a5b6b0fa51cc82d5d805198f7e771e770ae..ee0d765c549cb3ed973df00c00de5aaf04de4ee3 100644
+index d388b0032187306c40c59000d82a93dbb902ec45..795573ed43d51f65ad93d24bf3f6448c18aa84da 100644
 --- a/packages/client-runtime/src/state/shell-sync.test.ts
 +++ b/packages/client-runtime/src/state/shell-sync.test.ts
-@@ -1673,7 +1673,11 @@ describe("environment shell cold start", () => {
-       yield* Deferred.await(claimed);
-       yield* TestClock.adjust("30 millis");
-       const first = yield* Queue.take(h.subscriptions);
--      expect(first.input).toEqual({ ...FAMILY_FLAGS, requestCompletionMarker: true });
-+      expect(first.input).toEqual({
-+        ...FAMILY_FLAGS,
-+        omitUnchangedPullRequests: true,
-+        requestCompletionMarker: true,
-+      });
-       yield* Queue.offerAll(first.events, [
-         { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: HTTP_SEQUENCE + 1 } },
-         { kind: "synchronized" },
-@@ -1939,7 +1943,11 @@ describe("environment shell cold start", () => {
-         const wrongConfig = yield* Deferred.make<never>();
-         const wrong = yield* makeOpeningHarness(Deferred.await(wrongConfig) as never);
-         const wrongSub = yield* Queue.take(wrong.subscriptions);
--        expect(wrongSub.input).toEqual({ ...FAMILY_FLAGS, requestCompletionMarker: true });
-+        expect(wrongSub.input).toEqual({
-+          ...FAMILY_FLAGS,
-+          omitUnchangedPullRequests: true,
-+          requestCompletionMarker: true,
-+        });
-         yield* Queue.offerAll(wrongSub.events, [
-           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 99 } },
-           { kind: "synchronized" },
-@@ -1976,7 +1984,10 @@ describe("environment shell cold start", () => {
-         yield* TestClock.adjust("1 millis");
-         yield* Deferred.succeed(preMismatch.releaseLoad, undefined);
-         const liveSub = yield* Queue.take(preMismatch.subscriptions);
--        expect(liveSub.input).toEqual({ requestCompletionMarker: true });
-+        expect(liveSub.input).toEqual({
-+          omitUnchangedPullRequests: true,
-+          requestCompletionMarker: true,
-+        });
-         yield* Queue.offerAll(liveSub.events, [
-           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 42 } },
-           { kind: "synchronized" },
-@@ -1994,7 +2005,11 @@ describe("environment shell cold start", () => {
-         const lateMismatchConfig = yield* Deferred.make<never>();
-         const lateMismatch = yield* makeOpeningHarness(Deferred.await(lateMismatchConfig) as never);
-         const firstSub = yield* Queue.take(lateMismatch.subscriptions);
--        expect(firstSub.input).toEqual({ ...FAMILY_FLAGS, requestCompletionMarker: true });
-+        expect(firstSub.input).toEqual({
-+          ...FAMILY_FLAGS,
-+          omitUnchangedPullRequests: true,
-+          requestCompletionMarker: true,
-+        });
-         yield* Queue.offerAll(firstSub.events, [
-           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 55 } },
-           { kind: "synchronized" },
-@@ -2013,7 +2028,10 @@ describe("environment shell cold start", () => {
-           shellOlderSettled: false,
-         } as never);
-         const reloadedSub = yield* Queue.take(lateMismatch.subscriptions);
--        expect(reloadedSub.input).toEqual({ requestCompletionMarker: true });
-+        expect(reloadedSub.input).toEqual({
-+          omitUnchangedPullRequests: true,
-+          requestCompletionMarker: true,
-+        });
-         yield* Queue.offerAll(reloadedSub.events, [
-           { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 56 } },
-           { kind: "synchronized" },
+@@ -609,6 +609,7 @@ describe("environment shell cold start", () => {
+     compactShell: true,
+     compactIds: true,
+     acceptShellDeltas: true,
++    omitUnchangedPullRequests: true,
+   };
+ 
+   const makeColdStart = Effect.fn("test.makeColdStartShell")(function* (
 diff --git a/packages/client-runtime/src/state/shell.ts b/packages/client-runtime/src/state/shell.ts
-index 7bf424b0740ffc0bf1dd344454d08fe53413707d..92671e9680b455f0187144b0e3178bb1e6bc2834 100644
+index 4dd1105a474aecb814b6673603e6f4579d2b1d8d..a6b3716228af08b3532516018ba33afc1c1e1130 100644
 --- a/packages/client-runtime/src/state/shell.ts
 +++ b/packages/client-runtime/src/state/shell.ts
-@@ -935,6 +935,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
-         const omission = {
-           ...(omitIdleSubagents ? { omitIdleSubagents: true as const } : {}),
-           ...(omitOlderSettled ? { omitOlderSettled: true as const } : {}),
+@@ -1146,6 +1146,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
+           compactShell: true as const,
+           compactIds: true as const,
+           acceptShellDeltas: true as const,
 +          omitUnchangedPullRequests: true as const,
          };
-         if (Option.isNone(current.snapshot) || !(resumingHeldRows || loaded?.kind === "snapshot")) {
+         if (attemptId === null) {
            return { ...omission, requestCompletionMarker: true as const };
 diff --git a/packages/client-runtime/src/state/shellReducer.test.ts b/packages/client-runtime/src/state/shellReducer.test.ts
-index f98a14c3ed32d481330474b51a182f40f57b9eb4..0825d4464411562810465b1d350c44532c1d627d 100644
+index 165d53e3dfaeb4dc336d8bf1f82f5834ca7c7345..3aefc30eff67466aac99555cbeb6e514efb8dda3 100644
 --- a/packages/client-runtime/src/state/shellReducer.test.ts
 +++ b/packages/client-runtime/src/state/shellReducer.test.ts
-@@ -330,6 +330,23 @@ describe("reuseUnchangedThreadShells", () => {
-     expect(next.threads[0]?.pullRequests).toBe(linked.pullRequests);
+@@ -152,6 +152,23 @@ describe("reuseUnchangedThreadShells", () => {
+     expect(next.threads[1]).not.toBe(other);
+     expect(next.threads[1]?.title).toBe("Renamed");
    });
- 
++
 +  it("keeps a row's links through thread updates that omit them, one or batched", () => {
 +    const { pullRequests: _links, ...withoutLinks } = linked;
 +    const previous = { ...v2ShellSnapshot, threads: [linked] };
@@ -474,19 +416,17 @@ index f98a14c3ed32d481330474b51a182f40f57b9eb4..0825d4464411562810465b1d350c4453
 +      expect(next.threads[0]?.pullRequests).toBe(linked.pullRequests);
 +    }
 +  });
-+
-   it("keeps an explicit link removal when metadata also changes", () => {
-     const updated = { ...linked, title: "Renamed", pullRequests: [] };
-     const incoming = { ...v2ShellSnapshot, threads: [updated] };
+ });
+ 
+ describe("applyShellStreamEvents", () => {
 diff --git a/packages/client-runtime/src/state/shellReducer.ts b/packages/client-runtime/src/state/shellReducer.ts
-index 2ef7dea533f3cafa276b0992ff6c489591a61d0b..5529473eca41de1ee44bf9ee421765aa8f38d233 100644
+index 68c2c2721e173beb7a8cf25765a67a88662b3e3f..1156492176c8b5b86f49cec20e181fcb218eda2c 100644
 --- a/packages/client-runtime/src/state/shellReducer.ts
 +++ b/packages/client-runtime/src/state/shellReducer.ts
-@@ -9,6 +9,16 @@ import {
- import * as Schema from "effect/Schema";
+@@ -7,6 +7,16 @@ import type {
+ } from "@t3tools/contracts";
+ import { sameData } from "./sameData.ts";
  
- const sameThreadShell = Schema.toEquivalence(OrchestrationV2ThreadShell);
-+
 +/** A `thread.updated` without `pullRequests` keeps the row's links (`omitUnchangedPullRequests`). */
 +function withHeldPullRequests(
 +  previous: OrchestrationV2ThreadShell | undefined,
@@ -496,20 +436,21 @@ index 2ef7dea533f3cafa276b0992ff6c489591a61d0b..5529473eca41de1ee44bf9ee421765aa
 +    ? { ...thread, pullRequests: previous.pullRequests }
 +    : thread;
 +}
- const sameProjectShell = Schema.toEquivalence(OrchestrationProjectShell);
- const sameLinks = Schema.toEquivalence(Schema.UndefinedOr(Schema.Array(ThreadPullRequestLink)));
- const sameRepositoryIdentity = Schema.toEquivalence(
-@@ -160,7 +170,8 @@ export function applyShellStreamEvent(
++
+ export function sameThreadPullRequests(
+   left: OrchestrationV2ThreadShell["pullRequests"],
+   right: OrchestrationV2ThreadShell["pullRequests"],
+@@ -169,7 +179,8 @@ export function applyShellStreamEvent(
          event.location === "active"
            ? snapshot.threads.find((thread) => thread.id === event.thread.id)
            : undefined;
--      if (existing !== undefined && sameThreadShell(existing, event.thread)) {
+-      if (existing !== undefined && sameData(existing, event.thread)) {
 +      const next = withHeldPullRequests(existing, event.thread);
-+      if (existing !== undefined && sameThreadShell(existing, next)) {
++      if (existing !== undefined && sameData(existing, next)) {
          return { ...snapshot, snapshotSequence: event.sequence };
        }
        const withoutThread = (threads: OrchestrationV2ShellSnapshot["threads"]) =>
-@@ -169,7 +180,7 @@ export function applyShellStreamEvent(
+@@ -178,7 +189,7 @@ export function applyShellStreamEvent(
          ...snapshot,
          threads:
            event.location === "active"
@@ -518,23 +459,23 @@ index 2ef7dea533f3cafa276b0992ff6c489591a61d0b..5529473eca41de1ee44bf9ee421765aa
              : withoutThread(snapshot.threads),
          // The archive has its own bounded query/subscription. Older servers may
          // still send archive-located deltas here; remove them from the normal
-@@ -243,8 +254,9 @@ export function applyShellStreamEvents(
+@@ -292,8 +303,9 @@ export function applyShellStreamEventsWithStatus(
          const id = event.thread.id;
          if (event.location === "active") {
            const previous = threads.get(id);
--          if (previous !== undefined && sameThreadShell(previous, event.thread)) break;
+-          if (previous !== undefined && sameData(previous, event.thread)) break;
 -          threads.set(event.thread);
 +          const next = withHeldPullRequests(previous, event.thread);
-+          if (previous !== undefined && sameThreadShell(previous, next)) break;
++          if (previous !== undefined && sameData(previous, next)) break;
 +          threads.set(next);
          } else {
            threads.remove(id);
          }
 diff --git a/packages/client-runtime/src/state/vcs.ts b/packages/client-runtime/src/state/vcs.ts
-index 064fe22310f4a679a1b00a38e119022455d8ec3f..4ec81fc015476724836c494dfd52517410e7ad97 100644
+index d4ba6f003f9e3c13c1a6e161bdb77442b0da0c8d..28ef2a56559241a7ad8e2d715af5443dc21f17df 100644
 --- a/packages/client-runtime/src/state/vcs.ts
 +++ b/packages/client-runtime/src/state/vcs.ts
-@@ -397,6 +397,11 @@ export function createVcsEnvironmentAtoms<R, E>(
+@@ -530,6 +530,11 @@ export function createVcsEnvironmentAtoms<R, E>(
        concurrency: vcsCommandConcurrency,
        ...refreshStatusInvalidation,
      }),

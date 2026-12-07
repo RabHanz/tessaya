@@ -145,18 +145,18 @@ index a19b41f3a0374272a5ba36a4df292d0da2703e4c..c4eb03c7e85f4bec00fa26811197069e
        hideBottomBorder
      />
 diff --git a/apps/mobile/src/features/threads/ThreadRouteScreen.tsx b/apps/mobile/src/features/threads/ThreadRouteScreen.tsx
-index 64b0cf21bd804311e6f60c2a0fd11874c648b9c1..c50cc8e6c112d4ec7f1ad57ba187ad113a97f11e 100644
+index d2598aff9b3b69788a0eba984cd6bb71ac1d52be..b36b31fb7c56a4c639f2bdc3803a4e2af171581a 100644
 --- a/apps/mobile/src/features/threads/ThreadRouteScreen.tsx
 +++ b/apps/mobile/src/features/threads/ThreadRouteScreen.tsx
-@@ -134,6 +134,7 @@ import {
+@@ -135,6 +135,7 @@ import {
    threadUnavailableReason,
    type ThreadUnavailableReason,
  } from "./thread-route-hydration";
 +import { useTessayaThreadHeader } from "./TessayaThreadHeader";
  import { ThreadHeader } from "./ThreadHeader";
- import { resumeThread } from "./resume-thread";
+ import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
  import {
-@@ -590,16 +591,18 @@ function ThreadRouteHeader(
+@@ -660,16 +661,18 @@ function ThreadRouteHeader(
      readonly statusLabel: string | null;
      readonly environmentLabel: string | null;
      readonly originLabel: string | null;
@@ -177,7 +177,7 @@ index 64b0cf21bd804311e6f60c2a0fd11874c648b9c1..c50cc8e6c112d4ec7f1ad57ba187ad11
    return <ThreadHeader {...headerProps} subtitle={subtitle} />;
  }
  
-@@ -802,6 +805,7 @@ function ThreadRouteContent(
+@@ -882,6 +885,7 @@ function ThreadRouteContent(
        : scopeThreadRef(delegatedFrom.environmentId, delegatedFrom.threadId);
    // The title it had at delegation, until this client sees the parent itself.
    const delegatedFromThread = useThreadShell(delegatedFromRef);
@@ -185,7 +185,7 @@ index 64b0cf21bd804311e6f60c2a0fd11874c648b9c1..c50cc8e6c112d4ec7f1ad57ba187ad11
    // A linked environment's delegated task names its parent; other linked work its origin.
    const headerOriginLabel =
      delegatedFrom !== null
-@@ -973,6 +977,7 @@ function ThreadRouteContent(
+@@ -1053,6 +1057,7 @@ function ThreadRouteContent(
        runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
        interactionMode: composer.interactionMode ?? selectedThread.interactionMode,
        modelSelection: composer.modelSelection,
@@ -193,7 +193,7 @@ index 64b0cf21bd804311e6f60c2a0fd11874c648b9c1..c50cc8e6c112d4ec7f1ad57ba187ad11
        messageId: MessageId.make(uuidv4()),
        createdAt: new Date().toISOString(),
        setRuntimeMode: setThreadRuntimeMode,
-@@ -1360,12 +1365,14 @@ function ThreadRouteContent(
+@@ -1440,12 +1445,14 @@ function ThreadRouteContent(
                statusLabel={threadStatusLabel}
                environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
                originLabel={headerOriginLabel}
@@ -209,10 +209,10 @@ index 64b0cf21bd804311e6f60c2a0fd11874c648b9c1..c50cc8e6c112d4ec7f1ad57ba187ad11
            )
          }
 diff --git a/apps/mobile/src/features/threads/ThreadSettingsSheet.tsx b/apps/mobile/src/features/threads/ThreadSettingsSheet.tsx
-index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda349962ffd8d20 100644
+index 8448678660fffd16118b59d0afca092e84e35373..2218286078f0e0d8250df4d54184b7a9cf7849ed 100644
 --- a/apps/mobile/src/features/threads/ThreadSettingsSheet.tsx
 +++ b/apps/mobile/src/features/threads/ThreadSettingsSheet.tsx
-@@ -109,6 +109,10 @@ import {
+@@ -111,6 +111,10 @@ import {
  import { useSearchToolbarInset } from "../../components/ui/useBarInset";
  import type { AppBarSearch } from "../../components/ui/AppBar";
  import { ModelRow, ChoiceRow } from "./ThreadSettingsRows";
@@ -223,7 +223,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
  import {
    compatibleRuntimeModeForChoices,
    runtimeModeChoicesForSupportedModes,
-@@ -291,6 +295,8 @@ type ThreadSettingsSubmenuPage =
+@@ -292,6 +296,8 @@ type ThreadSettingsSubmenuPage =
  
  type ThreadSettingsSessionProps = {
    readonly environmentId: EnvironmentId | null;
@@ -232,7 +232,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
    readonly projectId: ProjectId | null;
    readonly cwd: string | null;
    readonly providerInstanceId?: ProviderInstanceId;
-@@ -317,6 +323,7 @@ export type ExistingThreadSettingsRouteParams = {
+@@ -318,6 +324,7 @@ export type ExistingThreadSettingsRouteParams = {
  
  type ThreadSettingsSessionValue = {
    readonly environmentId: EnvironmentId | null;
@@ -240,7 +240,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
    readonly providerInstanceId?: ProviderInstanceId;
    readonly providerGroups: ReadonlyArray<ProviderGroup>;
    readonly favoriteKeys: ReadonlySet<string>;
-@@ -513,7 +520,9 @@ function ThreadSettingsSessionProvider(
+@@ -508,7 +515,9 @@ function ThreadSettingsSessionProvider(
    };
    const [showLegacyToggle, setShowLegacyToggle] = useState(false);
    const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -251,7 +251,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
    const [searchQuery, setSearchQuery] = useState("");
    const [providerExpansionOverrides, setProviderExpansionOverrides] = useState<ReadonlySet<string>>(
      () => new Set(),
-@@ -654,6 +663,7 @@ function ThreadSettingsSessionProvider(
+@@ -612,6 +621,7 @@ function ThreadSettingsSessionProvider(
  
    const value = {
      environmentId,
@@ -259,7 +259,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
      providerInstanceId: props.providerInstanceId,
      providerGroups,
      manageHidden,
-@@ -836,15 +846,26 @@ function ThreadSettingsProviderListHeader(props: {
+@@ -792,15 +802,26 @@ function ThreadSettingsProviderListHeader(props: {
    const onToggle = () => session.toggleProvider(props.provider.key);
  
    return (
@@ -295,7 +295,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
    );
  }
  
-@@ -942,13 +963,15 @@ function buildThreadSettingsCatalogItems(
+@@ -898,13 +919,15 @@ function buildThreadSettingsCatalogItems(
    resolve: MessageResolver,
    locale: string,
  ): ReadonlyArray<ThreadSettingsCatalogItem> {
@@ -314,7 +314,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
    const favoritesCollapsed = providerSectionIsCollapsed({
      defaultExpanded: true,
      hasExpansionOverride: session.providerExpansionOverrides.has(FAVORITES_SECTION_KEY),
-@@ -972,7 +995,7 @@ function buildThreadSettingsCatalogItems(
+@@ -928,7 +951,7 @@ function buildThreadSettingsCatalogItems(
  
    return [
      ...favoritesItems,
@@ -323,7 +323,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
        if (session.providerFilter !== null && group.providerKey !== session.providerFilter) {
          return [];
        }
-@@ -1434,7 +1457,10 @@ function ThreadSettingsModelsScreen() {
+@@ -1386,7 +1409,10 @@ function ThreadSettingsModelsScreen() {
    const searchToolbarInset = useSearchToolbarInset(search);
    const providerFilters = [
      { id: "all-providers", title: gt`All providers`, value: null },
@@ -335,7 +335,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
        id: `provider:${group.providerKey}`,
        title: group.providerLabel,
        value: group.providerKey,
-@@ -1590,6 +1616,13 @@ export function ExistingThreadSettingsRouteScreen({
+@@ -1536,6 +1562,13 @@ export function ExistingThreadSettingsRouteScreen({
    const draftSettings = useComposerDraftSettings(draftKey);
    const threadDraftSettings = useComposerDraftSettings(threadKey);
    const prompt = useComposerDraft(draftKey).text;
@@ -349,7 +349,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
  
    if (!selectedThread) {
      return <View className="flex-1 bg-sheet" />;
-@@ -1599,7 +1632,12 @@ export function ExistingThreadSettingsRouteScreen({
+@@ -1545,7 +1578,12 @@ export function ExistingThreadSettingsRouteScreen({
      selectedEnvironmentRuntime?.serverConfig ?? null,
      selectedThreadCwd,
    );
@@ -363,7 +363,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
    const lockedProviderInstanceId = threadAllowsProviderSwitch({
      thread: selectedThread,
      projection: structure?.projection,
-@@ -1624,6 +1662,7 @@ export function ExistingThreadSettingsRouteScreen({
+@@ -1570,6 +1608,7 @@ export function ExistingThreadSettingsRouteScreen({
    return (
      <ThreadSettingsPickerScreen
        environmentId={selectedThread.environmentId}
@@ -371,7 +371,7 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
        projectId={selectedThread.projectId}
        cwd={selectedThreadCwd}
        providerInstanceId={modelSelection.instanceId}
-@@ -1638,17 +1677,22 @@ export function ExistingThreadSettingsRouteScreen({
+@@ -1584,17 +1623,22 @@ export function ExistingThreadSettingsRouteScreen({
            option.selection,
            selectedThread.modelSelection,
          );
@@ -403,10 +403,10 @@ index bf31b72d1be7afaf43b3baef98c245a1ca96a224..01fb581957ca60dbc7f8b807dda34996
        runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
        onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399bb615b53 100644
+index e8ca339b39a0f902adc88116e61598cf7505f51b..eb00dd7f6d3e8e557c249ea365bf1d11cbb8e08b 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -162,6 +162,15 @@ import { useDictationShortcut } from "../../speech/useDictationShortcut";
+@@ -169,6 +169,15 @@ import { useDictationShortcut } from "../../speech/useDictationShortcut";
  import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
  import { useEnvironmentSpeechInput } from "../../speech/useEnvironmentSpeechInput";
  import { ComposerSpeechButton, ComposerSpeechRecordingPill } from "./ComposerSpeechButton";
@@ -422,7 +422,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
  import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
  import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
  import {
-@@ -399,6 +408,8 @@ export interface ChatComposerHandle {
+@@ -416,6 +425,8 @@ export interface ChatComposerHandle {
      environmentContexts: EnvironmentContextRecord[];
      selectedPromptEffort: string | null;
      selectedModelSelection: ModelSelection;
@@ -431,7 +431,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
      multipleModelSelections: ReadonlyArray<ModelSelection> | null;
      providerAvailable: boolean;
      selectedProvider: ProviderDriverKind;
-@@ -431,6 +442,8 @@ export interface ChatComposerProps {
+@@ -448,6 +459,8 @@ export interface ChatComposerProps {
    activeThread: Thread | undefined;
    activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
    readPromptHistory: () => ComposerPromptHistory;
@@ -440,7 +440,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
    forceExpandedOnMobile: boolean;
    projectSelectionRequired: boolean;
  
-@@ -466,7 +479,10 @@ export interface ChatComposerProps {
+@@ -483,7 +496,10 @@ export interface ChatComposerProps {
    runtimeMode: RuntimeMode;
    defaultRuntimeMode?: RuntimeMode;
  
@@ -451,7 +451,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
    providerStatuses: ServerProvider[];
    providerCatalogKnown: boolean;
    activeProjectDefaultModelSelection: ModelSelection | null | undefined;
-@@ -587,6 +603,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -630,6 +646,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      activeThread,
      activeThreadRuns,
      readPromptHistory,
@@ -459,7 +459,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
      forceExpandedOnMobile,
      projectSelectionRequired,
      phase,
-@@ -606,6 +623,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -649,6 +666,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      respondingRequestIds,
      runtimeMode,
      lockedProvider,
@@ -467,7 +467,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
      providerStatuses,
      providerCatalogKnown,
      activeProjectDefaultModelSelection,
-@@ -1013,6 +1031,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1056,6 +1074,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      supportsAttachmentUploads,
    ]);
  
@@ -483,7 +483,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
    const {
      providerInstanceEntries,
      selectedProviderEntry,
-@@ -1033,19 +1060,42 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1076,19 +1103,42 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      projectModelSelection: activeProjectDefaultModelSelection,
      promptInjectionState: getComposerPromptInjectionState(prompt),
      threadStarted: threadHasStarted(activeThread),
@@ -528,7 +528,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
    const providerSetupInstanceId = noProviderAvailable
      ? (unavailableProviderInstanceId ??
        (lockedProvider === null
-@@ -1097,7 +1147,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1140,7 +1190,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        ? attachmentBlockReason
        : (attachmentBlockReason ??
          runtimeModeCeilingDenial ??
@@ -539,7 +539,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
    const isSendDisabled = sendDisabledReason !== null;
    const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
    const selectedProviderSkills = selectedProviderStatus
-@@ -2048,6 +2100,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2106,6 +2158,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      isComposerApprovalState ||
      activePendingIsResponding ||
      activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
@@ -567,7 +567,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
    const speechInput = useEnvironmentSpeechInput({
      environmentId,
      projectId: activeProjectId,
-@@ -2077,28 +2150,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2135,28 +2208,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                    params: buildThreadRouteParams(routeThreadRef),
                  })),
          },
@@ -608,7 +608,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
    const { blocksSubmission: voiceInputActive, submitAfterDictation } = speechInput;
    // A compact footer gives the dictation capsule the whole row beside the send button.
    const dictationTakesFooter = isComposerFooterCompact && speechInput.state.phase !== "idle";
-@@ -2185,6 +2249,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2243,6 +2307,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
          }
          return;
        }
@@ -625,7 +625,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
        if (item.command === "clear") {
          const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
            expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
-@@ -2460,6 +2534,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2522,6 +2596,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        });
        return false;
      }
@@ -637,7 +637,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
      if (submissionBlocked || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
        event?.preventDefault();
        return false;
-@@ -2506,6 +2585,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2574,6 +2653,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        onResume();
        return true;
      }
@@ -645,7 +645,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
      const submission = submitComposerDraft({
        prompt: promptRef.current,
        submissionTarget,
-@@ -2529,6 +2609,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2597,6 +2677,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      setComposerSubmissionError(submission.validationMessage);
      if (!submission.didDispatch) return false;
      onTypingGuardSend();
@@ -653,7 +653,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
      if (shouldBlurMobileComposerOnSubmit()) {
        blurMobileComposerAfterSend();
      }
-@@ -2870,6 +2951,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2946,6 +3027,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
          onModelPickerOpenChange={setIsComposerModelPickerOpen}
          modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
          getModelDisabledReason={getModelDisabledReason}
@@ -661,7 +661,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
        />
      </RuntimeModeLimitsTargetContext>
    );
-@@ -3748,6 +3830,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4000,6 +4082,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
          environmentContexts: composerEnvironmentContexts,
          selectedPromptEffort,
          selectedModelSelection,
@@ -671,7 +671,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
          multipleModelSelections:
            routeKind === "draft" && multipleModelSelections !== null
              ? multipleModelSelections.map((selection) =>
-@@ -3823,6 +3908,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4091,6 +4176,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        selectedInstanceId,
        reportedModelSelection,
        selectedModelSelection,
@@ -680,22 +680,16 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
        multipleModelSelections,
        setMultipleModelSelections,
        routeKind,
-@@ -4044,10 +4131,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4313,6 +4400,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                        contextRecords={composerContextRecords}
                        theme={resolvedTheme}
                      />
--                  ) : showProviderUnavailable ? (
--                    gt`Enable a provider in Settings`
-                   ) : (
--                    gt`Ask anything...`
-+                    (threadProviderBlockReason ??
-+                    (showProviderUnavailable
-+                      ? gt`Enable a provider in Settings`
-+                      : gt`Ask anything...`))
-                   )}
-                 </button>
-                 {collapsedComposerImagePreviews}
-@@ -4183,6 +4271,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
++                  ) : threadProviderBlockReason !== null ? (
++                    threadProviderBlockReason
+                   ) : showProviderUnavailable ? (
+                     gt`Enable a provider in Settings`
+                   ) : prompt.length === 0 && offeredPromptSuggestion !== null ? (
+@@ -4454,6 +4543,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                    "relative transition-opacity duration-150",
                    composerSendHeld && "opacity-65",
                  )}
@@ -703,7 +697,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
                >
                  {previewFile ? (
                    <ComposerFilePreviewDialog
-@@ -4229,7 +4318,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4500,7 +4590,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                      onCitationSubmitAndSend={submitCitationAndSendStable}
                      onCitationDraftSave={saveCitationDraftToPromptStable}
                      onPaste={onComposerPasteStable}
@@ -713,7 +707,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
                        isComposerApprovalState
                          ? activePendingApproval?.supportsFeedback
                            ? gt`Send feedback to decline this request`
-@@ -4242,10 +4332,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4513,10 +4604,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                : gt`Type your own answer, or leave this blank to use the selected option`
                            : projectSelectionRequired
                              ? gt`Choose a project above to start a thread`
@@ -729,7 +723,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
                      placeholderSuffix={
                        offeredPromptSuggestion !== null ? (
                          // The placeholder ignores pointer events so clicks reach the editor; only this hint opts back in.
-@@ -4276,6 +4367,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4555,6 +4647,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                      workspaceUnavailable={isChoiceOnlyPendingQuestion}
                    />
                  </ComposerContextActionsContext>
@@ -737,8 +731,8 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
                  {showMobilePendingAnswerActions ? (
                    <div
                      data-chat-composer-mobile-pending-actions="true"
-@@ -4305,24 +4397,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
-               message={providerInputSubmissionError ?? composerSubmissionError}
+@@ -4584,24 +4677,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+               message={providerInputSubmissionError?.message ?? composerSubmissionError}
              />
  
 -            {speechInput.preview ? (
@@ -764,7 +758,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
                    pendingUserInputs.length > 0 && "pt-2",
                    showMobilePendingAnswerActions &&
                      speechInput.state.phase === "idle" &&
-@@ -4332,6 +4412,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4611,6 +4692,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                  {composerAttachButton && !dictationTakesFooter ? (
                    <div className="me-2">{composerAttachButton}</div>
                  ) : null}
@@ -779,7 +773,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
                  <div
                    data-chat-composer-actions="right"
                    data-chat-composer-transition-actions="true"
-@@ -4384,19 +4472,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4663,19 +4752,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                    >
                      {speechInput.available ? (
                        <>
@@ -816,7 +810,7 @@ index cb420b650654c1bd7c701a11629338d4e8d814cb..e4db247aa1937e324f018aaf1b6ad399
                            state={speechInput.state}
                            shortcutLabel={dictationShortcutLabel}
 diff --git a/apps/web/src/components/chat/ComposerModelEffort.tsx b/apps/web/src/components/chat/ComposerModelEffort.tsx
-index 99192d6a23a5f3df8f820b3239d9415f65a220ac..76ec218ba403bb0f39e5b8c0fef6eb36b0c1afc6 100644
+index 0ed67fe3d21566f484629ce396540de91c432e79..17d1077624e083ec956bf017cb718ebb523490a6 100644
 --- a/apps/web/src/components/chat/ComposerModelEffort.tsx
 +++ b/apps/web/src/components/chat/ComposerModelEffort.tsx
 @@ -153,7 +153,7 @@ export function describeComposerEffort(
@@ -828,7 +822,7 @@ index 99192d6a23a5f3df8f820b3239d9415f65a220ac..76ec218ba403bb0f39e5b8c0fef6eb36
            // A word space after the model name: the regular trigger's gap is wider than one.
            size === "sm" && "-ms-0.5",
          )}
-@@ -655,7 +655,8 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
+@@ -669,7 +669,8 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
    if (traits.modelIsUnavailable || !ultracodeToggle) return null;
    const on = ultracodeToggle.currentValue === true;
    return (
@@ -838,7 +832,7 @@ index 99192d6a23a5f3df8f820b3239d9415f65a220ac..76ec218ba403bb0f39e5b8c0fef6eb36
        <button
          type="button"
          aria-pressed={on}
-@@ -744,6 +745,7 @@ export function ComposerPickerFooter(props: {
+@@ -758,6 +759,7 @@ export function ComposerPickerFooter(props: {
    runtimeMode: RuntimeMode;
    runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
    onRuntimeModeChange: (mode: RuntimeMode) => void;
@@ -846,7 +840,7 @@ index 99192d6a23a5f3df8f820b3239d9415f65a220ac..76ec218ba403bb0f39e5b8c0fef6eb36
  }) {
    return (
      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
-@@ -754,6 +756,7 @@ export function ComposerPickerFooter(props: {
+@@ -768,6 +770,7 @@ export function ComposerPickerFooter(props: {
          options={props.runtimeModeOptions}
          onChange={props.onRuntimeModeChange}
        />
@@ -934,7 +928,7 @@ index ad6fd2877e0c0ff41178d6228077ce9e2b4d7057..72640e2a96b8a3c69dbd60b2c75ab45c
          padding="none"
          touchBackdrop
 diff --git a/apps/web/src/components/chat/useComposerMenuItems.ts b/apps/web/src/components/chat/useComposerMenuItems.ts
-index a72791991d13e1005a38fbea09ec5fb320ae9fbf..dbbeac2eba4d3da8f3c7146c63cd9a9ecd6c9fc1 100644
+index da6596e8c2df79955f9ab641f4f87b0599e2e20f..bc7389afa36e77ddbff9eeeb1ccb51e9f12c97cf 100644
 --- a/apps/web/src/components/chat/useComposerMenuItems.ts
 +++ b/apps/web/src/components/chat/useComposerMenuItems.ts
 @@ -273,6 +273,13 @@ export function useComposerMenuItems({
@@ -952,7 +946,7 @@ index a72791991d13e1005a38fbea09ec5fb320ae9fbf..dbbeac2eba4d3da8f3c7146c63cd9a9e
            ? ([
                {
 diff --git a/apps/web/src/composer-logic.ts b/apps/web/src/composer-logic.ts
-index 1b3a16fd3154e71ef42c4a7db89c2f760c4dbbaf..c058398ed70b56f3b5739965881b16974a79e428 100644
+index 5bdbb37df3754967151252efea1ea97d70112ee2..390031cca21f9ba755f3235b14c9bee74eed1c36 100644
 --- a/apps/web/src/composer-logic.ts
 +++ b/apps/web/src/composer-logic.ts
 @@ -26,7 +26,7 @@ import {
@@ -961,11 +955,11 @@ index 1b3a16fd3154e71ef42c4a7db89c2f760c4dbbaf..c058398ed70b56f3b5739965881b1697
  export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
 -export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";
 +export type ComposerSlashCommand = "model" | "side" | "btw" | "clear" | "personas";
- export type ComposerSubmissionIntent = "foreground" | "background" | "alternate";
+ export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
  
  export interface ComposerTrigger {
 diff --git a/vite.config.ts b/vite.config.ts
-index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62db56737b4 100644
+index 0aaef1761b89b15106792bf37ff55ab47b969b7b..7ca5a405bb90fefd7a29bd3d418315014d87d44d 100644
 --- a/vite.config.ts
 +++ b/vite.config.ts
 @@ -4,6 +4,7 @@ import * as NodeURL from "node:url";
@@ -976,7 +970,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
  
  const TEST_EXCLUDE = [
    "**/.repos/**",
-@@ -190,6 +191,10 @@ export default defineConfig({
+@@ -188,6 +189,10 @@ export default defineConfig({
    },
    fmt: {
      ignorePatterns: [
@@ -998,7 +992,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
        ".repos",
        ".repos/**",
        "infra/task-cache/vendor/**",
-@@ -617,6 +626,7 @@ export default defineConfig({
+@@ -622,6 +631,7 @@ export default defineConfig({
            "**/{test-fixtures,*TestFixtures}.ts",
            "apps/mobile/src/features/development/**",
            "packages/client-runtime/src/rpc/**",
@@ -1006,7 +1000,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
          ],
          rules: { "t3code/no-untranslated-copy": "error" },
        },
-@@ -651,6 +661,8 @@ export default defineConfig({
+@@ -656,6 +666,8 @@ export default defineConfig({
            "packages/client-runtime/src/**",
            "packages/contracts/src/**",
            "packages/shared/src/**",
@@ -1015,7 +1009,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
          ],
          excludeFiles: ["**/*.test.ts", "**/*.test.tsx"],
          rules: { "t3code/no-hermes-unsupported-apis": "error" },
-@@ -683,6 +695,7 @@ export default defineConfig({
+@@ -688,6 +700,7 @@ export default defineConfig({
            "apps/mobile/src/features/review/ReviewSheet.tsx",
            "apps/mobile/src/features/review/useNativeReviewDiffBridge.ts",
            "apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx",

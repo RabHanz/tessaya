@@ -14,7 +14,7 @@ const DEFAULT_STAGE_LABEL =
       ? msg({ context: "app release stage badge" })`Dev`
       : appVariant === "preview"
         ? msg({ context: "app release stage badge" })`Preview`
-        : msg({ context: "app release stage badge" })`Beta`;
+        : null;
 
 export function BrandMark(props: {
   readonly compact?: boolean;

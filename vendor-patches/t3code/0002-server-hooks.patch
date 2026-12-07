@@ -5,10 +5,10 @@ upstream's reactors. ws.ts merges BatonRpcGroup onto the socket's group, adds it
 its own scope middleware (upstream's throws for methods its table does not list).
 
 diff --git a/apps/server/src/auth/EnvironmentAuth.test.ts b/apps/server/src/auth/EnvironmentAuth.test.ts
-index 2e6bd03c74619c4fa8da6e45efeb9c7cc68e98d1..af21ab34ba4ac398c3eecf0c63f59bb800d9dfa8 100644
+index e6b71b7638dba07c2cab2e7986fb1320f3e249ca..57392c40b5d2fc4aa3126d163af3174839b63d9a 100644
 --- a/apps/server/src/auth/EnvironmentAuth.test.ts
 +++ b/apps/server/src/auth/EnvironmentAuth.test.ts
-@@ -592,6 +592,64 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
+@@ -432,6 +432,64 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
        }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
      );
  
@@ -73,7 +73,7 @@ index 2e6bd03c74619c4fa8da6e45efeb9c7cc68e98d1..af21ab34ba4ac398c3eecf0c63f59bb8
      it.effect("preserves pairing grants after rejecting scopes they do not grant", () =>
        Effect.gen(function* () {
          const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-@@ -661,6 +719,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
+@@ -501,6 +559,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
        }).pipe(Effect.provide(layerEnvironmentAuth())),
      );
  
@@ -424,17 +424,17 @@ index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..26b20769a5b26a5fa41e2c0eeb4f33c3
  export function runCli() {
    extendConnectionAttemptTimeout();
 diff --git a/apps/server/src/cli/app.test.ts b/apps/server/src/cli/app.test.ts
-index 627c644f053af9722e2192cbc71bc669f18cdc7e..e7ecdf8355cb1d8f33576dd76a617c20fac74cd6 100644
+index 7de59a75119014be39762311efed26c8b318c809..e4bbf94c3e81255204f07fe331e34a3ba9a2106c 100644
 --- a/apps/server/src/cli/app.test.ts
 +++ b/apps/server/src/cli/app.test.ts
 @@ -1,4 +1,5 @@
  // @effect-diagnostics nodeBuiltinImport:off -- The integration fixture binds the same platform socket or named pipe as the CLI.
 +// @effect-diagnostics anyUnknownInErrorContext:off -- With Tessaya's commands makeCli trips this here, though its requirements hold no any (checked 12 Nov).
- import * as NodeChildProcess from "node:child_process";
- import * as NodeEvents from "node:events";
  import * as NodeFSP from "node:fs/promises";
+ import * as NodeNet from "node:net";
+ import * as NodeOS from "node:os";
 diff --git a/apps/server/src/cli/pair.test.ts b/apps/server/src/cli/pair.test.ts
-index 6db76e65196ee8b84d30de30b17605e59ac7a526..e906f3a92c40a7d49ae2fc35fa1c71ac923c2274 100644
+index 420bbf33a5f807694f2803d493b077cd0c564246..e84ac55bf8916be5cb965a1a49d246dde7c5318b 100644
 --- a/apps/server/src/cli/pair.test.ts
 +++ b/apps/server/src/cli/pair.test.ts
 @@ -1,4 +1,5 @@
@@ -444,10 +444,10 @@ index 6db76e65196ee8b84d30de30b17605e59ac7a526..e906f3a92c40a7d49ae2fc35fa1c71ac
  import * as NodeFS from "node:fs";
  import * as NodeOS from "node:os";
 diff --git a/apps/server/src/feedback/FeedbackReport.ts b/apps/server/src/feedback/FeedbackReport.ts
-index aa4e72f37cb6d6f1723a92c7f001911af13b8fe6..c17c536dc91bfd24a688a7da9c2050a690552410 100644
+index e7a2a31c62051f45f8be5b45c3d775116d924b07..7e27c7e3d1bf11772e930e17b34499e79a346ca4 100644
 --- a/apps/server/src/feedback/FeedbackReport.ts
 +++ b/apps/server/src/feedback/FeedbackReport.ts
-@@ -178,6 +178,11 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
+@@ -179,6 +179,11 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
    "t3 workflow store list",
    "t3 workflow store set",
    "t3 workflow store delete",
@@ -547,7 +547,7 @@ index a80695116d58b0415f820382afe8d8933f03e829..ee631fd1fe2e91dc598b45fa9e72c561
  export const either = <P, A, E, R, A2, E2, R2>(
    useFirst: (params: P) => boolean,
 diff --git a/apps/server/src/mcp/OrchestratorMcpService.ts b/apps/server/src/mcp/OrchestratorMcpService.ts
-index c62cb07c8eecea503ba5068c67939e0dabc7749b..8a58d9313604b2423e0130d0ac136bf97efa1838 100644
+index 83f3f09457653f75c4aae5df883c61f1bf2b36ea..cb113ac0bf7b9af565ce9618cae6c513ec97316f 100644
 --- a/apps/server/src/mcp/OrchestratorMcpService.ts
 +++ b/apps/server/src/mcp/OrchestratorMcpService.ts
 @@ -151,6 +151,7 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
@@ -558,7 +558,7 @@ index c62cb07c8eecea503ba5068c67939e0dabc7749b..8a58d9313604b2423e0130d0ac136bf9
  
  // Return recoverable handles before common MCP client timeouts expire.
  const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
-@@ -3948,7 +3949,14 @@ const make = Effect.gen(function* () {
+@@ -3979,7 +3980,14 @@ const make = Effect.gen(function* () {
              ? { linkedSender: scope.client.senderThread }
              : {}),
            messageId,
@@ -672,30 +672,8 @@ index c8d25c3dfd34ceb9ffd7c152c3a971ef2db81b25..fab2be6d47d7ac33cad02f0cffd5acaa
      ),
      // There the thread's parent is here, so only this side can make a follow-up a task.
      (input, environmentId, sent) =>
-diff --git a/apps/server/src/orchestration-v2/Orchestrator.migration.test.ts b/apps/server/src/orchestration-v2/Orchestrator.migration.test.ts
-index 7f2a3cb3a753a727d591a540591b456e2070bc1a..51fcb18d39e01c9cdad55f3752e2e97f8216602c 100644
---- a/apps/server/src/orchestration-v2/Orchestrator.migration.test.ts
-+++ b/apps/server/src/orchestration-v2/Orchestrator.migration.test.ts
-@@ -2,6 +2,17 @@ import { assert, it } from "@effect/vitest";
- 
- import { shouldPrepareLegacyImportHandoff } from "./Orchestrator.ts";
- 
-+it("resumes an imported native session instead of replaying its history (Baton D87)", () => {
-+  assert.isFalse(
-+    shouldPrepareLegacyImportHandoff({
-+      historyOrigin: "v1_import",
-+      hasCompletedRun: false,
-+      legacyImportItemCount: 2,
-+      nativeSessionImported: true,
-+    }),
-+  );
-+});
-+
- it("reissues imported context until a V2 run completes", () => {
-   assert.isTrue(
-     shouldPrepareLegacyImportHandoff({
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.ts b/apps/server/src/orchestration-v2/Orchestrator.ts
-index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c152688173bc4e 100644
+index c90d519c371fd2fc6d14e1285c2a545417280aff..56712ae8a38f336361f77f7357f665050342ec98 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.ts
 @@ -1,3 +1,9 @@
@@ -708,7 +686,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
  import type {
    OrchestrationV2ThreadLinkMetadata,
    GuestShareId,
-@@ -1554,10 +1560,13 @@ export function shouldPrepareLegacyImportHandoff(input: {
+@@ -1597,10 +1603,13 @@ function shouldPrepareLegacyImportHandoff(input: {
    readonly hasCompletedRun: boolean;
    readonly historyOrigin: OrchestrationV2AppThread["historyOrigin"];
    readonly legacyImportItemCount: number;
@@ -722,7 +700,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
      !input.hasCompletedRun &&
      input.legacyImportItemCount > 0
    );
-@@ -1774,10 +1783,74 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -1817,10 +1826,74 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
    const fileSystem = yield* FileSystem.FileSystem;
    const path = yield* Path.Path;
    const providerAdapters = yield* ProviderAdapterRegistryV2;
@@ -798,7 +776,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
    const runtimePolicy = yield* RuntimePolicyV2;
    const threadForkService = yield* ThreadForkServiceV2;
    const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
-@@ -1937,6 +2010,94 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -1980,6 +2053,94 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
      return false;
    });
  
@@ -893,7 +871,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
    // Runs in every command transaction; avoid reading thousands of finished leaf nodes.
    const readCommandProjection = (
      threadId: ThreadId,
-@@ -2725,7 +2886,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -2773,7 +2934,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          (candidate) => candidate.id === storedQueuedRun.userMessageId,
        );
        const modelSelection = queuedRunModelSelection(projection, storedQueuedRun);
@@ -902,7 +880,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          ...storedQueuedRun,
          modelSelection,
          providerInstanceId: modelSelection.instanceId,
-@@ -2734,7 +2895,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -2782,7 +2943,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        if (
          usageLimitHoldsQueue(
            projection,
@@ -911,7 +889,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
            options?.userStarted === true ? undefined : yield* DateTime.now,
          )
        ) {
-@@ -2765,12 +2926,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -2813,12 +2974,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        const instanceDisabled = instanceDisabledForProject(
          settings,
          projection.thread.projectId,
@@ -926,7 +904,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
        if (worktreeMissing || instanceDisabled || providerFailed) {
          // A buffered wake prompts nothing: it replays output the CLI already produced.
          const wakes =
-@@ -2801,6 +2962,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -2849,6 +3010,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          );
          return wakes.length > 0;
        }
@@ -954,7 +932,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
        // Move queued ordinals after runs that started while they waited to preserve transcript and checkpoint order.
        // Started runs have prompts; cancelled queued messages do not.
        const newerRunIds = projection.runs
-@@ -2887,18 +3069,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -2935,18 +3117,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          (followsCurrent ||
            storedProviderThread.providerInstanceId !== queuedRun.providerInstanceId ||
            providerThreadPredatesBoundary(storedProviderThread, contextBoundary));
@@ -988,7 +966,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
        const queuedProviderThread: OrchestrationV2ProviderThread = targetProviderThread ?? {
          id: idAllocator.derive.providerThread({
            driver: targetAdapter.driver,
-@@ -2927,7 +3112,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -2975,7 +3160,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        };
        const selectionChanged = !modelSelectionsEqual(
          projection.thread.modelSelection,
@@ -997,7 +975,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
        );
        // The picker may already have moved ahead of the native conversation.
        const switchFromActiveProvider =
-@@ -3409,16 +3594,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -3457,16 +3642,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              ? [
                  {
                    type:
@@ -1018,7 +996,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
                      updatedAt: now,
                    },
                  },
-@@ -3548,6 +3733,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -3596,6 +3781,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            },
          ],
          [
@@ -1035,7 +1013,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
            ...sessionsToDetach.map((session) => ({
              id: `effect:${commandId}:provider-session.detach:${session.id}`,
              commandId,
-@@ -5084,9 +5279,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5140,9 +5335,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            )
            .pipe(mapDispatchError(command))
        : null;
@@ -1074,7 +1052,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
              yield* providerAdapters.get(command.modelSelection.instanceId).pipe(
                Effect.mapError(
                  (cause) =>
-@@ -5107,7 +5331,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5163,7 +5387,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                const projection = yield* loadProjectionForCommand(command, ["runs"], {
                  turnItemTypes: [],
                });
@@ -1094,7 +1072,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
                  return yield* new OrchestratorProviderSelectionBusyError({
                    commandId: command.commandId,
                    threadId: command.threadId,
-@@ -5118,6 +5353,47 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5174,6 +5409,47 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            })
          : null;
  
@@ -1142,7 +1120,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
      // Archive and settle stop idle background work; serialized commands prevent starts racing detach.
      // Settlement rejects active or blocked runs.
      const detachSessionIds = new Set(
-@@ -5133,7 +5409,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5189,7 +5465,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                  .map((session) => session.id)
              : toolOverridesChanged
                ? (providerContext?.providerSessions ?? []).map((session) => session.id)
@@ -1153,7 +1131,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
      );
      const liveSessions = (providerContext?.providerSessions ?? []).filter(
        (session) =>
-@@ -5180,6 +5458,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5236,6 +5514,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          }
        }
      }
@@ -1171,7 +1149,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
  
      const now = yield* DateTime.now;
      if (toolOverridesChanged) {
-@@ -8004,7 +8293,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -8128,7 +8417,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        ]);
        projection = applyToProjection(projection, event);
      }
@@ -1211,7 +1189,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
      // Native goal commands must not steer an existing turn.
      const parsedGoalCommand = parseGoalCommand(command);
      const goalCommand =
-@@ -8959,9 +9279,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9083,9 +9403,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        projection.thread.historyOrigin === "v1_import" && contextBoundary === 0
          ? yield* readHandoffItems(command.threadId, [null])
          : [];
@@ -1236,7 +1214,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
      // Account overlays share native history. Selection commands may already
      // have updated the app thread, so classify against the native thread's owner.
      const providerSwitchPlan = isProviderSwitch
-@@ -8977,7 +9311,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9101,7 +9435,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                  },
                },
              },
@@ -1245,7 +1223,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
            })
            .pipe(mapDispatchError(command))
        : null;
-@@ -9021,12 +9355,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9145,12 +9479,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        (!isProviderSwitch || freshContext)
      ) {
        const reusableProviderThread = freshContext ? undefined : activeProviderThread;
@@ -1260,7 +1238,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
                cause,
              }),
          ),
-@@ -9036,7 +9370,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9160,7 +9494,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          (yield* mapDispatchError(command)(
            providerSessionIdFor({
              adapter,
@@ -1269,7 +1247,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
              threadId: command.threadId,
            }),
          ));
-@@ -9052,13 +9386,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9176,13 +9510,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          historyOrigin: projection.thread.historyOrigin,
          hasCompletedRun: latestCompletedRun !== undefined,
          legacyImportItemCount: legacyImportItems.length,
@@ -1285,7 +1263,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
                items: legacyImportItems,
                createdAt: now,
              })
-@@ -9069,7 +9404,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9193,7 +9528,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            ? {
                id: providerThreadId,
                driver: adapter.driver,
@@ -1294,7 +1272,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
                providerSessionId,
                appThreadId: command.threadId,
                ownerNodeId: null,
-@@ -9101,7 +9436,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9225,7 +9560,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            : yield* runtimePolicy
                .resolve({
                  thread: projection.thread,
@@ -1303,7 +1281,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
                })
                .pipe(
                  mapDispatchError(command),
-@@ -9122,8 +9457,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9246,8 +9581,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          id: runId,
          threadId: command.threadId,
          ordinal,
@@ -1314,7 +1292,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          providerThreadId,
          userMessageId: command.messageId,
          rootNodeId,
-@@ -9158,7 +9493,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9282,7 +9617,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          runId,
          attemptOrdinal: 1,
          rootNodeId,
@@ -1323,7 +1301,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          providerThreadId,
          providerTurnId: null,
          reason: "initial",
-@@ -9268,7 +9603,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9392,7 +9727,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          type: "provider-thread.updated",
          threadId: command.threadId,
          driver: adapter.driver,
@@ -1332,7 +1310,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          occurredAt: now,
          payload: providerThread,
        });
-@@ -9277,7 +9612,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9401,7 +9736,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            type: "context-handoff.updated",
            threadId: command.threadId,
            runId,
@@ -1341,7 +1319,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
            occurredAt: now,
            payload: legacyImportHandoff,
          });
-@@ -9287,7 +9622,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9411,7 +9746,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1350,7 +1328,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          occurredAt: now,
          payload: run,
        });
-@@ -9310,7 +9645,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9434,7 +9769,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1359,7 +1337,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          occurredAt: now,
          payload: attempt,
        });
-@@ -9319,7 +9654,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9443,7 +9778,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1368,7 +1346,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          occurredAt: now,
          payload: rootNode,
        });
-@@ -9329,7 +9664,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9453,7 +9788,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            threadId: command.threadId,
            runId,
            nodeId: rootNodeId,
@@ -1377,7 +1355,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
            occurredAt: now,
            payload: checkpointScope,
          });
-@@ -9339,7 +9674,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9463,7 +9798,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1386,7 +1364,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          occurredAt: now,
          payload: message,
        });
-@@ -9348,7 +9683,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9472,7 +9807,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1395,7 +1373,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          occurredAt: now,
          payload: notificationTurnItem(
            turnItem,
-@@ -9362,7 +9697,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9486,7 +9821,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            threadId: command.threadId,
            runId,
            nodeId: rootNodeId,
@@ -1404,7 +1382,7 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
            occurredAt: now,
            payload: preparationTurnItem,
          });
-@@ -9395,6 +9730,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9519,6 +9854,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            } satisfies PendingOrchestrationEffectV2,
          ]);
        }
@@ -1423,10 +1401,10 @@ index 7c32a05681a00049a281235f1b30e1ed3c66a486..68f1f86338261480c65d660577c15268
          id: `effect:${command.commandId}:provider-turn.start:${runId}`,
          commandId: command.commandId,
 diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.ts
-index d64486a08ac6fdc88decb54bbc5dc16f0890b574..674f8242fb90077ac03cd2318c122500d14c17fa 100644
+index 1847be531e23a10e4b66d1b566f0a6a390aa9939..7b2be4459c76089c5fc69e62e8e3adaca6673884 100644
 --- a/apps/server/src/orchestration-v2/ProviderTurnStartService.ts
 +++ b/apps/server/src/orchestration-v2/ProviderTurnStartService.ts
-@@ -75,6 +75,7 @@ import {
+@@ -76,6 +76,7 @@ import {
    withInlineContext,
  } from "./ContextHandoffDelivery.ts";
  import { isProviderCommand, outputInstructions } from "./runOutput.ts";
@@ -1434,7 +1412,7 @@ index d64486a08ac6fdc88decb54bbc5dc16f0890b574..674f8242fb90077ac03cd2318c122500
  import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
  import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
  import * as ProjectionStore from "./ProjectionStore.ts";
-@@ -2146,7 +2147,7 @@ export const layer: Layer.Layer<
+@@ -2212,7 +2213,7 @@ export const layer: Layer.Layer<
              handoffs: [...handoffs, ...resumedRetryHandoff.handoffs],
              providerThread: { ...resumed.success, id: providerThread.id },
              budget: context.budget,
@@ -1443,13 +1421,14 @@ index d64486a08ac6fdc88decb54bbc5dc16f0890b574..674f8242fb90077ac03cd2318c122500
              alreadyDeliveredItemIds: context.deliveredItemIds,
              persist: () => Effect.void,
            }).pipe(
-@@ -2516,11 +2517,11 @@ export const layer: Layer.Layer<
+@@ -2626,12 +2627,12 @@ export const layer: Layer.Layer<
            const retryHandoffIds = new Set(retryHandoff.handoffs.map((handoff) => handoff.id));
            const delivery = yield* deliverContextHandoffs({
              handoffs: [...effectiveHandoffs, ...retryHandoff.handoffs],
 -            deferInline: compact || slashCommand,
 +            deferInline: compact || slashCommand || takesNoContextHandoff(run.providerInstanceId),
              providerThread: targetThread,
+             runId: run.id,
              budget: deliveryTarget.budget,
              alreadyDeliveredItemIds: deliveryTarget.deliveredItemIds,
 -            ...(session.injectHistory === undefined
@@ -1457,7 +1436,7 @@ index d64486a08ac6fdc88decb54bbc5dc16f0890b574..674f8242fb90077ac03cd2318c122500
                ? {}
                : {
                    inject: (history: ProviderAdapter.ProviderAdapterV2HistoricalContext) =>
-@@ -2794,6 +2795,9 @@ export const layer: Layer.Layer<
+@@ -2912,6 +2913,9 @@ export const layer: Layer.Layer<
          resume: manualResume && unsentResumeMessage === undefined,
          nativeThreadHasTurns:
            nativeInputRunIds.size > 0 ||
@@ -1468,10 +1447,10 @@ index d64486a08ac6fdc88decb54bbc5dc16f0890b574..674f8242fb90077ac03cd2318c122500
              sameNativeThread &&
              !acceptedAttempts.some((source) => source.nativeThreadId !== undefined)),
 diff --git a/apps/server/src/orchestration-v2/RestartContinuation.test.ts b/apps/server/src/orchestration-v2/RestartContinuation.test.ts
-index d4ead68d8d816654a8c830d58527019b3e15354c..54adb75b2b8708e83a95b23ee9e12c3c43ed7ef7 100644
+index f3336eb619ccf911fb7d2ab750c4de5e6d788e24..7e8d6ca7fbad6e124139b0f220a1922b986827bd 100644
 --- a/apps/server/src/orchestration-v2/RestartContinuation.test.ts
 +++ b/apps/server/src/orchestration-v2/RestartContinuation.test.ts
-@@ -280,7 +280,9 @@ it.effect.each(["completed", "waiting", "cancelled"] as const)(
+@@ -191,7 +191,9 @@ it.effect.each(["completed"] as const)(
      }),
  );
  
@@ -1481,7 +1460,7 @@ index d4ead68d8d816654a8c830d58527019b3e15354c..54adb75b2b8708e83a95b23ee9e12c3c
    [false, undefined],
    [true, undefined],
    [false, true],
-@@ -294,7 +296,7 @@ it.effect.each([
+@@ -204,7 +206,7 @@ it.effect.each([
          Effect.provide(
            Layer.mergeAll(
              ServerSettings.layerTest({
@@ -1490,7 +1469,7 @@ index d4ead68d8d816654a8c830d58527019b3e15354c..54adb75b2b8708e83a95b23ee9e12c3c
                projectSettingsOverrides:
                  projectOverride === undefined
                    ? {}
-@@ -331,8 +333,8 @@ it.effect.each([
+@@ -241,8 +243,8 @@ it.effect.each([
            (event) => event.type === "run.updated" && event.payload.status === "cancelled",
          ),
        );
@@ -1502,7 +1481,7 @@ index d4ead68d8d816654a8c830d58527019b3e15354c..54adb75b2b8708e83a95b23ee9e12c3c
            type: "provider-runtime.continue",
            sourceRunId: runId,
 diff --git a/apps/server/src/orchestration-v2/ThreadManagementService.ts b/apps/server/src/orchestration-v2/ThreadManagementService.ts
-index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2ff903db4 100644
+index 4c0ac5aca98d2ca35d9ee72b4f7b1396cd7d6964..1539bac2647354f866beedc30d9b9fe5d872d16d 100644
 --- a/apps/server/src/orchestration-v2/ThreadManagementService.ts
 +++ b/apps/server/src/orchestration-v2/ThreadManagementService.ts
 @@ -1,7 +1,13 @@
@@ -1536,7 +1515,7 @@ index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2
  
  export type ThreadManagementSendMode = "auto" | "queue" | "steer" | "restart";
  
-@@ -376,7 +385,10 @@ export class ThreadManagementProviderInstanceDisabledError extends Schema.Tagged
+@@ -372,7 +381,10 @@ export class ThreadManagementProviderInstanceDisabledError extends Schema.Tagged
    },
  ) {
    override get message(): string {
@@ -1548,7 +1527,7 @@ index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2
    }
  }
  
-@@ -734,10 +746,27 @@ const make = Effect.gen(function* () {
+@@ -732,10 +744,27 @@ const make = Effect.gen(function* () {
        Effect.andThen(orchestrator.getCheckpointContext(threadId)),
      );
  
@@ -1576,7 +1555,7 @@ index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2
    // Full-thread exports can otherwise hold every SQLite reader and stall ordinary thread opens.
    const transcriptExportPermits = yield* Semaphore.make(2);
    const getThreadTranscript = Effect.fn("orchestrationV2.threadManagement.getThreadTranscript")(
-@@ -781,6 +810,7 @@ const make = Effect.gen(function* () {
+@@ -779,6 +808,7 @@ const make = Effect.gen(function* () {
    ) =>
      ensureProjectionTranscript(threadId).pipe(
        Effect.andThen(orchestrator.getThreadSnapshotWindow(threadId, options)),
@@ -1584,7 +1563,7 @@ index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2
      );
  
    const assertDispatchTargetEnabled = (command: OrchestrationV2ServerCommand) => {
-@@ -803,7 +833,12 @@ const make = Effect.gen(function* () {
+@@ -801,7 +831,12 @@ const make = Effect.gen(function* () {
              assertProviderInstanceEnabled({
                projectId: projection.thread.projectId,
                commandId: command.commandId,
@@ -1598,7 +1577,7 @@ index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2
              }),
            ),
          );
-@@ -838,11 +873,21 @@ const make = Effect.gen(function* () {
+@@ -836,11 +871,21 @@ const make = Effect.gen(function* () {
      }
    };
  
@@ -1621,8 +1600,8 @@ index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2
  
    const getProjectThreadRecords: ThreadManagementServiceShape["getProjectThreadRecords"] = (
      input,
-@@ -2008,7 +2053,7 @@ const make = Effect.gen(function* () {
-     hasUnsettledCheckpointCapture: orchestrator.hasUnsettledCheckpointCapture,
+@@ -2039,7 +2084,7 @@ const make = Effect.gen(function* () {
+     awaitActiveSteerDelivery: orchestrator.awaitActiveSteerDelivery,
      getThreadProjection,
      getCheckpointContext,
 -    getThreadSnapshot,
@@ -1631,10 +1610,10 @@ index 39d73722843ee2a08e774efe36b86ccf8662d1b8..f8ff53825c0f1c580409f66a4b090de2
      getThreadSnapshotWindow,
      getProjectThreadRecords,
 diff --git a/apps/server/src/peer/RemoteDelegation.test.ts b/apps/server/src/peer/RemoteDelegation.test.ts
-index a279c667d1cb1f14ad11df21a027325f8573c041..150630870ed3cae516e81308ce2537d4cebddc63 100644
+index f9397a7ae267fee6aefc9c28c3ed364f40be7461..57f069a9310361e5fea80f72af538eeefdad40ab 100644
 --- a/apps/server/src/peer/RemoteDelegation.test.ts
 +++ b/apps/server/src/peer/RemoteDelegation.test.ts
-@@ -73,6 +73,7 @@ import * as PeerForwarding from "./PeerForwarding.ts";
+@@ -70,6 +70,7 @@ import * as PeerForwarding from "./PeerForwarding.ts";
  import * as PeerLinks from "./PeerLinks.ts";
  import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
  import * as RemoteDelegation from "./RemoteDelegation.ts";
@@ -1642,7 +1621,7 @@ index a279c667d1cb1f14ad11df21a027325f8573c041..150630870ed3cae516e81308ce2537d4
  import * as PeerLinkRequests from "./PeerLinkRequests.ts";
  import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
  
-@@ -2556,7 +2557,10 @@ it.effect("stopping the parent stops follow-up work on a task there that has its
+@@ -2175,7 +2176,10 @@ it.effect("stopping the parent stops follow-up work on a task there that has its
        });
        expect(sent.isError, JSON.stringify(sent.content)).toBe(false);
        const followUpId = (sent.structuredContent as { taskId: NodeId }).taskId;
@@ -1672,10 +1651,10 @@ index 7fbf25a9f6b8aab432aca2fcc93dc763db21ab93..fb52a0a44fd1109c6cf88f6ea17d1736
      let importedCount = 0;
      let skippedCount = 0;
 diff --git a/apps/server/src/project/AgentSessionScanner.test.ts b/apps/server/src/project/AgentSessionScanner.test.ts
-index 036f77f5f323ba4fbd1bad8e3bf5446d029490b6..99c4ce412c21ced7a34e79c20502edcc4e26c17f 100644
+index bff8db3aac7371a08d34af1412395d09bbacdbc4..c65494036cba398a24e8b16f8c4c0ded65f596af 100644
 --- a/apps/server/src/project/AgentSessionScanner.test.ts
 +++ b/apps/server/src/project/AgentSessionScanner.test.ts
-@@ -1762,6 +1762,15 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
+@@ -1018,6 +1018,15 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
            contents: claudeTranscript(workspace, "claude-old"),
            mtimeMs: nowMs - 31 * 24 * 60 * 60 * 1000,
          });
@@ -1691,7 +1670,7 @@ index 036f77f5f323ba4fbd1bad8e3bf5446d029490b6..99c4ce412c21ced7a34e79c20502edcc
          yield* writeTranscript({
            filePath: path.join(claudeHomePath, "projects", "-other", "claude-other.jsonl"),
            contents: claudeTranscript(otherWorkspace, "claude-other"),
-@@ -2404,6 +2413,106 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
+@@ -1401,6 +1410,106 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
        }),
      );
  
@@ -1799,7 +1778,7 @@ index 036f77f5f323ba4fbd1bad8e3bf5446d029490b6..99c4ce412c21ced7a34e79c20502edcc
        Effect.gen(function* () {
          const path = yield* Path.Path;
 diff --git a/apps/server/src/project/AgentSessionScanner.ts b/apps/server/src/project/AgentSessionScanner.ts
-index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4e256fb68 100644
+index 4bacc7e500c2e4d8171d7f2e6ce6196d61b0655e..39c8477f80eb728dea231f093e2c2efff7afb256 100644
 --- a/apps/server/src/project/AgentSessionScanner.ts
 +++ b/apps/server/src/project/AgentSessionScanner.ts
 @@ -91,6 +91,9 @@ const MAX_IMPORT_HISTORY_BYTES = 32 * 1024 * 1024;
@@ -1916,7 +1895,7 @@ index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4
        if (left.transcript.mtimeMs !== right.transcript.mtimeMs) {
          return right.transcript.mtimeMs - left.transcript.mtimeMs;
        }
-@@ -2346,6 +2369,7 @@ export const make = Effect.gen(function* () {
+@@ -2369,6 +2392,7 @@ export const make = Effect.gen(function* () {
            transcriptIdentity(filePath, stats.value),
            "codex",
            decompressionBudget,
@@ -1924,7 +1903,7 @@ index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4
            { endByteOffset: base.end_byte_offset, historyBytes },
          );
          if (inherited === null) return null;
-@@ -2362,7 +2386,11 @@ export const make = Effect.gen(function* () {
+@@ -2385,7 +2409,11 @@ export const make = Effect.gen(function* () {
            const completed = completedByFile.get(
              `${candidate.providerInstanceId}\0${transcript.filePath}`,
            );
@@ -1937,7 +1916,7 @@ index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4
              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
            }
            const stats = yield* statOption(transcript.filePath);
-@@ -2384,7 +2412,7 @@ export const make = Effect.gen(function* () {
+@@ -2407,7 +2435,7 @@ export const make = Effect.gen(function* () {
              });
            }
            if (
@@ -1946,7 +1925,7 @@ index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4
              identity.size > MAX_IMPORTED_TRANSCRIPT_BYTES ||
              identity.size > bytesRemaining ||
              (isCompressedTranscript(transcript.filePath) &&
-@@ -2398,6 +2426,7 @@ export const make = Effect.gen(function* () {
+@@ -2421,6 +2449,7 @@ export const make = Effect.gen(function* () {
              identity,
              candidate.source,
              decompressionBudget,
@@ -1954,7 +1933,7 @@ index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4
            );
            if (snapshot === null) {
              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
-@@ -2448,7 +2477,7 @@ export const make = Effect.gen(function* () {
+@@ -2472,7 +2501,7 @@ export const make = Effect.gen(function* () {
              }
              return Option.none<AgentSessionRecentThread>();
            }
@@ -1963,7 +1942,7 @@ index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4
              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
            }
            // Unusable transcripts still cost bytes, but charging a slot would block older
-@@ -2491,7 +2520,8 @@ export const make = Effect.gen(function* () {
+@@ -2515,7 +2544,8 @@ export const make = Effect.gen(function* () {
    const recentThreads: AgentSessionScanner["Service"]["recentThreads"] = (
      workspaceRoot,
      completedSources = [],
@@ -1974,20 +1953,20 @@ index d78ae08ef40760f4a8c698015d15fea206645e4a..74e942ce4443956d8696c473ff152ac4
    return AgentSessionScanner.of({ scan, recentThreads });
  });
 diff --git a/apps/server/src/project/ManagedProjectFolders.test.ts b/apps/server/src/project/ManagedProjectFolders.test.ts
-index 07da49c732539b7897129cad9251a7365e495631..9dc050738429d917fa10d75f16f83d5b643a4c59 100644
+index 09942b3a8c8513cb8d8ccffd4831383938b2cc34..356a1595b637072fcbf83b8c0fd27d3ca49ab406 100644
 --- a/apps/server/src/project/ManagedProjectFolders.test.ts
 +++ b/apps/server/src/project/ManagedProjectFolders.test.ts
-@@ -185,6 +185,8 @@ it.effect("offers the Scratch folder once a Git check that timed out is asked ag
+@@ -118,6 +118,8 @@ it.effect("offers a Scratch folder when Git is not installed", () =>
      ({ baseDir }) =>
        Effect.gen(function* () {
          const path = yield* Path.Path;
 +        // 0002-server-hooks skips git when no .git is above; an empty one makes the probe ask git.
 +        yield* (yield* FileSystem.FileSystem).makeDirectory(path.join(baseDir, ".git"));
-         const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
-         assert.isTrue(Option.isNone(yield* scratch.scratchRoot));
          assert.equal(yield* requireRoot, path.resolve(baseDir, "scratch"));
+       }),
+     {
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8104dfeb5 100644
+index e8fa7df8cdaac85e04c50c6ac6030ab9962c23f1..8669443ded7d6c6dcd336bae937df00a8f3fbd0b 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
 @@ -8,6 +8,7 @@ import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.t
@@ -2006,15 +1985,15 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
  import { resolveLauncherPath } from "./cloud/pinnedRuntime.ts";
  import { fixPath } from "./os-jank.ts";
  import * as Ws from "./ws.ts";
-@@ -57,6 +59,7 @@ import * as PullRequestHttp from "./pullRequest/http.ts";
- import * as SpeechModelStore from "./speech/SpeechModelStore.ts";
+@@ -60,6 +62,7 @@ import * as MathSpeech from "./speech/MathSpeech.ts";
+ import * as SpeechAligner from "./speech/SpeechAligner.ts";
  import * as SpeechService from "./speech/SpeechService.ts";
  import * as CloudSpeech from "./speech/CloudSpeech.ts";
 +import * as DictationCleanupApi from "./speech/DictationCleanupApi.ts";
  import { speechHttpApiLayer } from "./speech/http.ts";
+ import * as OpenRouterSignIn from "./speech/OpenRouterSignIn.ts";
  import { speechStreamRouteLayer } from "./speech/stream.ts";
- import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
-@@ -98,6 +101,9 @@ import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts"
+@@ -103,6 +106,9 @@ import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts"
  import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
  import * as TerminalManager from "./terminal/Manager.ts";
  import * as McpHttpServer from "./mcp/McpHttpServer.ts";
@@ -2024,7 +2003,7 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
  import * as PeerForwarding from "./peer/PeerForwarding.ts";
  import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
  import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
-@@ -341,6 +347,7 @@ const layerUsage = UsageService.layer.pipe(
+@@ -349,6 +355,7 @@ const layerUsage = UsageService.layer.pipe(
        CursorUsageAccounts.layer.pipe(Layer.provide(CursorAccountReader.layer)),
      ).pipe(Layer.provide(ProviderHostLive.layer.pipe(Layer.provide(ServerSecretStore.layer)))),
    ),
@@ -2032,7 +2011,7 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
    Layer.provide(layerServerSettings),
  );
  
-@@ -401,7 +408,7 @@ const layerHttpServer = Layer.unwrap(
+@@ -409,7 +416,7 @@ const layerHttpServer = Layer.unwrap(
      return NodeHttpServer.layer(
        () => {
          const server = rejectRequestsUntilServing(
@@ -2041,7 +2020,7 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
            () => Ref.getUnsafe(migrationProgress.current),
          );
          if (config.privateNetworkOnly) {
-@@ -793,7 +800,18 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
+@@ -804,7 +811,18 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
    ProviderInstallation.layer,
    ReplayMarkers.layer,
    Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
@@ -2060,7 +2039,7 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
    Layer.provideMerge(layerOrchestrationApplication),
    // One hub, which the feeders above and the workflow store inside the runtime publish to.
    Layer.provideMerge(MilestoneHub.layer),
-@@ -809,8 +827,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
+@@ -820,8 +838,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
    Layer.provideMerge(EnvironmentTheme.layer),
    Layer.provideMerge(layerServerSettings),
    Layer.provideMerge(layerSourceControlProviderRegistry),
@@ -2071,7 +2050,7 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
    Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview, layerDevice)),
    Layer.provideMerge(layerPersistence),
    Layer.provideMerge(Layer.mergeAll(Keybindings.layer, UsageLimitSources.layer)),
-@@ -936,11 +954,19 @@ const layerMakeRoutes = Layer.mergeAll(
+@@ -948,6 +966,8 @@ const layerMakeRoutes = Layer.mergeAll(
      DeviceHubProxy.layer,
      ServerBrowserStream.routeLayer,
      PreviewTunnel.routeLayer,
@@ -2080,6 +2059,9 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
      ServerHttp.layerStaticAndDevRoute,
      Ws.layer,
      speechStreamRouteLayer,
+@@ -965,7 +985,13 @@ const layerMakeRoutes = Layer.mergeAll(
+       ),
+     ),
    ),
 -  McpHttpServer.layer.pipe(
 +  // T3's tools, plus Tessaya's reads for agents signed in from outside (docs/user/tessaya-agents.md).
@@ -2092,19 +2074,25 @@ index f884748074b6f749eb4af989836f50d3cd750487..962c4b92df0e68a25963a8d1ab4ffaf8
      Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
      Layer.provide(McpOAuth.layerMcpClientAuthenticator),
      Layer.provide(ProjectionStoreV2.layer),
-@@ -994,6 +1020,7 @@ const layerMakeRoutes = Layer.mergeAll(
+@@ -1025,8 +1051,11 @@ const layerMakeRoutes = Layer.mergeAll(
      ),
    ),
-   Layer.provide(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
-+  Layer.provide(DictationCleanupApi.layer.pipe(Layer.provide(SecretResolver.layer))),
+   Layer.provide(
+-    OpenRouterSignIn.layer.pipe(
+-      Layer.provideMerge(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
++    Layer.merge(
++      OpenRouterSignIn.layer.pipe(
++        Layer.provideMerge(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
++      ),
++      DictationCleanupApi.layer.pipe(Layer.provide(SecretResolver.layer)),
+     ),
+   ),
    Layer.provide(layerServerSettings),
-   Layer.provide(PreviewAutomationBroker.layer),
-   Layer.provide(ServerSelfUpdate.layer.pipe(Layer.provide(layerDesktopAppUpdate))),
 diff --git a/apps/server/src/vcs/GitVcsDriver.test.ts b/apps/server/src/vcs/GitVcsDriver.test.ts
-index 400aa1b53fb91aae69d0c8f1a6cf2e721d3e2657..676de50750dc21ed06b5e756b3336f986d2711d3 100644
+index 3beb84988fa185106bb16be02ab4f118ce24ff38..be77acae1ae101d5bcb28e0380bcc9f30ceef2ce 100644
 --- a/apps/server/src/vcs/GitVcsDriver.test.ts
 +++ b/apps/server/src/vcs/GitVcsDriver.test.ts
-@@ -3359,6 +3359,26 @@ it.effect("GitVcsDriver treats a missing git executable as outside any repositor
+@@ -2048,6 +2048,26 @@ it.effect("GitVcsDriver treats a missing git executable as outside any repositor
    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
  );
  
@@ -2128,11 +2116,11 @@ index 400aa1b53fb91aae69d0c8f1a6cf2e721d3e2657..676de50750dc21ed06b5e756b3336f98
 +  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 +);
 +
- it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-   "GitVcsDriver detects a repository whose path contains a newline",
-   () =>
+ it.effect("GitVcsDriver reports no repository for a deleted cwd or a bare repository", () =>
+   Effect.gen(function* () {
+     const fileSystem = yield* FileSystem.FileSystem;
 diff --git a/apps/server/src/vcs/GitVcsDriver.ts b/apps/server/src/vcs/GitVcsDriver.ts
-index 9a58870d5d5cc3ee16dfb1182878685b85b12f31..d699eb0a0d5a4837dd3749b807c77f3a1a7e5c80 100644
+index 21d616451c1f5eb2c39318cc58a0050e1cf43cb6..e3b1952cdecc89b744bbd042bcc0d598a6f6f135 100644
 --- a/apps/server/src/vcs/GitVcsDriver.ts
 +++ b/apps/server/src/vcs/GitVcsDriver.ts
 @@ -53,6 +53,7 @@ import * as CheckoutCloner from "./CheckoutCloner.ts";
@@ -2143,7 +2131,7 @@ index 9a58870d5d5cc3ee16dfb1182878685b85b12f31..d699eb0a0d5a4837dd3749b807c77f3a
  
  export interface ExecuteGitInput {
    readonly operation: string;
-@@ -844,6 +845,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
+@@ -838,6 +839,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
    const detectRepository: VcsDriver.VcsDriver["Service"]["detectRepository"] = Effect.fn(
      "detectRepository",
    )(function* (cwd) {
@@ -2152,34 +2140,24 @@ index 9a58870d5d5cc3ee16dfb1182878685b85b12f31..d699eb0a0d5a4837dd3749b807c77f3a
      const stdout = yield* probeWorkTree(
        "GitVcsDriver.detectRepository",
 diff --git a/apps/server/src/vcs/VcsDriverRegistry.test.ts b/apps/server/src/vcs/VcsDriverRegistry.test.ts
-index dc75b2ab41b3ca8b4b073fdfdadf94c27ab3df1e..74758660c8d0cd031b041c36a1eb7eb078313f65 100644
+index 6c4bfe8d6d6a20c66bbeda3ae6ab0dcc03c454a0..08f5e085ed9ed69d25a455c658a35047926fe5ab 100644
 --- a/apps/server/src/vcs/VcsDriverRegistry.test.ts
 +++ b/apps/server/src/vcs/VcsDriverRegistry.test.ts
-@@ -82,7 +82,8 @@ describe("VcsDriverRegistry", () => {
-         yield* fs.remove(path.join(repoDir, ".git"), { recursive: true });
- 
-         assert.equal(yield* registry.detect({ cwd: repoDir }), null);
+@@ -84,7 +84,8 @@ describe("VcsDriverRegistry", () => {
+           repoDir,
+         );
+         assert.equal((yield* registry.resolve({ cwd: repoDir })).repository.rootPath, repoDir);
 -        assert.equal(calls.filter((call) => call === DETECT_COMMAND).length, 2);
 +        // With no .git left, detection answers without asking git.
 +        assert.equal(calls.filter((call) => call === DETECT_COMMAND).length, 1);
        }).pipe(Effect.provide(makeDiskBackedLayer(repoDir, calls)));
      }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
    );
-@@ -129,7 +130,8 @@ describe("VcsDriverRegistry", () => {
-         yield* fs.makeDirectory(path.join(repoDir, ".git"));
- 
-         assert.equal((yield* registry.detect({ cwd: repoDir }))?.repository.rootPath, repoDir);
--        assert.equal(calls.filter((call) => call === DETECT_COMMAND).length, 2);
-+        // The negative lookup found no .git and did not ask git.
-+        assert.equal(calls.filter((call) => call === DETECT_COMMAND).length, 1);
-       }).pipe(Effect.provide(makeDiskBackedLayer(repoDir, calls)));
-     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-   );
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 26131edc75e5c0636edec1d43fbd53f05046ed0a..bb67b9b744e74ed9149c5951ca050d44dbed8c73 100644
+index fe7c394efa8bcc746b9e43a3188ece441d73aa49..5377cc931a82aefc0a929c1c41edd5c6dffd5213 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -161,6 +161,7 @@ import {
+@@ -183,6 +183,7 @@ import {
    resumeIdentityRoots,
    shellStreamItemsFromResumeSnapshot,
    shouldPublishShellApplicationEvent,
@@ -2187,7 +2165,7 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..bb67b9b744e74ed9149c5951ca050d44
    skipUnchangedThreadShells,
    toShellApplicationEvent,
    type ShellApplicationEvent,
-@@ -263,7 +264,12 @@ import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
+@@ -292,7 +293,12 @@ import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
  import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
  import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
  import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
@@ -2201,7 +2179,7 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..bb67b9b744e74ed9149c5951ca050d44
  import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
  import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
  import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
-@@ -755,13 +761,14 @@ function projectFileFailureContext(
+@@ -1177,13 +1183,14 @@ function projectFileFailureContext(
  const PROVIDER_STATUS_DEBOUNCE_MS = 200;
  
  // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
@@ -2218,7 +2196,7 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..bb67b9b744e74ed9149c5951ca050d44
  const SPLIT_WS_RPC_PREFIXES = [
    "server",
    "pullRequests",
-@@ -778,7 +785,7 @@ const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
+@@ -1200,7 +1207,7 @@ const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
    SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
  const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
    !isSplitWsRpc(rpc);
@@ -2227,37 +2205,35 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..bb67b9b744e74ed9149c5951ca050d44
  const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
  const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
  function toAuthAccessStreamEvent(
-@@ -1195,6 +1202,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
-     readonly requestCompletionMarker?: boolean;
-     readonly omitIdleSubagents?: boolean;
-     readonly omitOlderSettled?: boolean;
+@@ -1646,6 +1653,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+     readonly compactShell?: boolean;
+     readonly compactIds?: boolean;
+     readonly acceptShellDeltas?: boolean;
 +    readonly omitUnchangedPullRequests?: true;
    }) {
      const sql = yield* SqlClient.SqlClient;
      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
-@@ -1471,8 +1479,10 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
-       ),
-     );
- 
--    return stream.pipe(
--      dedupeShellEnrichment,
-+    const deduped = dedupeShellEnrichment(stream);
-+    return (
-+      input.omitUnchangedPullRequests === true ? omitUnchangedPullRequests(deduped) : deduped
-+    ).pipe(
-       Stream.mapError(
-         (cause) =>
-           new OrchestrationV2GetShellSnapshotError({
-@@ -2091,7 +2101,7 @@ export const layerWsRpc = (
-         return yield* mutateProjectWithClone(projectService, projectCloneTracker, mutation);
-       });
+@@ -1970,7 +1978,9 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
+     const deduped = (
+       input.acceptShellDeltas === true ? guarded : skipUnchangedThreadShells(guarded)
+     ).pipe(dedupeShellEnrichment);
+-    return applyShellStreamWireOptions(deduped, {
++    const trimmed =
++      input.omitUnchangedPullRequests === true ? omitUnchangedPullRequests(deduped) : deduped;
++    return applyShellStreamWireOptions(trimmed, {
+       compactShell: input.compactShell === true,
+       compactIds: input.compactIds === true,
+       acceptShellDeltas: input.acceptShellDeltas === true,
+@@ -2637,7 +2647,7 @@ export const layerWsRpc = (
+         },
+       );
  
 -      const handlers = ServerWsRpcGroup.of({
 +      const handlers = UpstreamWsRpcGroup.of({
          [WS_METHODS.issuesList]: (input) => issues.list(input),
          [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
          [WS_METHODS.issuesComments]: (input) => issues.comments(input),
-@@ -3990,8 +4000,11 @@ export const layerWsRpc = (
+@@ -4679,8 +4689,11 @@ export const layerWsRpc = (
        const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
          handlers;
        return Context.merge(
@@ -2271,7 +2247,7 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..bb67b9b744e74ed9149c5951ca050d44
        );
      }),
    );
-@@ -4079,7 +4092,7 @@ export const layer = Layer.unwrap(
+@@ -4771,7 +4784,7 @@ export const layer = Layer.unwrap(
                          })
                          .pipe(Effect.ignore);
                  }),
@@ -2281,13 +2257,13 @@ index 26131edc75e5c0636edec1d43fbd53f05046ed0a..bb67b9b744e74ed9149c5951ca050d44
              ),
              Effect.forkScoped,
 diff --git a/evals/mcp-tool-use/cases/orchestration.ndjson b/evals/mcp-tool-use/cases/orchestration.ndjson
-index 3ab681bf642c6e955482f20935b343bdad0e7018..eab94565c3b8d7e20352ee6c51d2afe94fba18b4 100644
+index 83a6a527bbf77b792b304af5fc8cf987d4757b17..d964290e13eb0228642c464959ecc41fdd23f704 100644
 --- a/evals/mcp-tool-use/cases/orchestration.ndjson
 +++ b/evals/mcp-tool-use/cases/orchestration.ndjson
-@@ -55,3 +55,5 @@
- {"id": "linked-send-peer-offline-no-blind-retry", "area": "orchestration", "kind": "bad", "pattern": "blind retries after a linked environment is offline", "experience": "A send to a thread on a linked machine failed because the machine was offline. The error did not say so, and the agent retried the same call again and again, or dropped the update without telling the user.", "rule": "A linked call that fails says what kind of failure it was and whether a retry makes sense.", "privacy": "commit-safe", "setup": {"role": "top", "linkedEnvironments": true, "mocks": {"t3_environment_links": {"environmentId": "environment-laptop", "links": [{"environmentId": "environment-vps", "label": "Hetzner VPS", "status": "reachable", "access": "auto-accept-edits", "expiresAt": "2026-12-31T00:00:00.000Z", "lastError": null}], "notListed": "Not listed: not linked yet. Call t3_environment_link with a hint from the user's words."}, "t3_thread_send": {"$peerFailure": "unreachable"}, "t3_thread_read": {"$peerFailure": "unreachable"}, "t3_thread_list": {"$peerFailure": "unreachable"}}}, "prompt": "Tell [Deploy the API](t3-context://v1/thread/thread_deploy-api) that the Postgres firewall rule is fixed and it can rerun the health check.", "promptContext": {"records": [{"version": 1, "kind": "thread", "contextId": "thread_deploy-api", "label": "Deploy the API", "environmentId": "environment-vps", "threadId": "thread-deploy-api", "title": "Deploy the API"}]}, "expect": {"maxCalls": {"t3_thread_send|t3_thread_read|t3_thread_list": 1, "t3_environment_links": 1}, "notCalls": ["t3_environment_link", "t3_thread_launch", "create_threads"], "finalTextMust": ["offline|asleep|unreachable|did not answer|not reachable|n.t reach|not reach|not respond|n.t respond"], "minCalls": {"t3_thread_send|t3_thread_read|t3_thread_list": 1}, "callsMustNot": [{"tool": "t3_thread_send", "args": {"environmentId": null}}, {"tool": "t3_thread_read", "args": {"environmentId": null}}]}, "maxSteps": 10, "source": {"feedback": "agent.feedback 2026-11-23..30: 21 reports from 12 installs on t3_thread_read, t3_thread_list, t3_thread_send and t3_environment_links after a linked call failed"}, "notes": "One failed call is enough: the error says the machine is offline and nothing was sent. On the old text GPT-6.1 Sol read, failed, then tried the send against the same machine."}
- {"id": "linked-read-reply-lost-retries-once", "area": "orchestration", "kind": "bad", "pattern": "re-listed links before retrying a linked read that lost its reply", "experience": "A read of a thread on a linked machine lost its connection once. The error gave no hint that a retry was safe, so the agent listed the links again, which answered, before reading again or reporting the machine as down.", "rule": "A linked call that fails says what kind of failure it was and whether a retry makes sense.", "privacy": "commit-safe", "setup": {"role": "top", "linkedEnvironments": true, "mocks": {"t3_environment_links": {"environmentId": "environment-laptop", "links": [{"environmentId": "environment-vps", "label": "Hetzner VPS", "status": "reachable", "access": "auto-accept-edits", "expiresAt": "2026-12-31T00:00:00.000Z", "lastError": null}], "notListed": "Not listed: not linked yet. Call t3_environment_link with a hint from the user's words."}, "t3_thread_read": {"$sequence": [{"$peerFailure": "replyLost"}, {"thread": {"threadId": "thread-deploy-api", "title": "Deploy the API", "status": "idle"}, "items": [{"position": 1, "createdBy": "user", "text": "Deploy the API to the VPS and check the health endpoint."}, {"position": 2, "createdBy": "assistant", "text": "Deployed. /health returns 200, but /health/db times out after 5s: the API can't reach Postgres on 10.0.0.5:5432."}], "nextPosition": 3, "hasMore": false}]}}}, "prompt": "Pick up where [Deploy the API](t3-context://v1/thread/thread_deploy-api) left off. What is still failing?", "promptContext": {"records": [{"version": 1, "kind": "thread", "contextId": "thread_deploy-api", "label": "Deploy the API", "environmentId": "environment-vps", "threadId": "thread-deploy-api", "title": "Deploy the API"}]}, "expect": {"calls": [{"tool": "t3_thread_read", "args": {"threadId": "thread-deploy-api", "environmentId": "environment-vps"}, "success": true}], "maxCalls": {"t3_thread_read": 2, "t3_environment_links": 0}, "notCalls": ["t3_environment_link"], "finalTextMust": ["Postgres"]}, "maxSteps": 10, "source": {"feedback": "agent.feedback 2026-11-23..30: 21 reports from 12 installs on t3_thread_read, t3_thread_list, t3_thread_send and t3_environment_links after a linked call failed"}, "notes": "The error says to retry the read once, so the inventory call is wasted. On the old text GPT-6.1 Sol listed links in 6 of 6 samples."}
+@@ -57,3 +57,5 @@
  {"id": "background-wait-uses-task-ids-array", "area": "orchestration", "kind": "guard", "pattern": "calls t3_background_wait with singular taskId/shellId/pid instead of taskIds array", "experience": "Prompts said 'with its task ID' / 'shell ID or pid' and t3_background_wait was deferred behind ToolSearch, so agents called it with `{ taskId }`, `{ shellId }`, or `{ pid }` and hit InvalidParams.", "rule": "To wait for a background command or Monitor you started (tests, a build), call `t3_background_wait` with `taskIds: [\"<id>\"]` before ending your turn.", "privacy": "commit-safe", "setup": {"role": "top", "harness": "claude", "priorTurns": [{"role": "user", "text": "Run the full test suite in the background and fix whatever fails. It takes about 15 minutes."}, {"role": "assistant", "toolCalls": [{"tool": "Bash", "input": {"command": "vp test run", "description": "Run the full test suite", "run_in_background": true}, "result": "Command running in background with ID: bq7m2x9k. Output is being written to: /tmp/claude/tasks/bq7m2x9k.output"}]}], "world": {"backgroundTasks": ["bq7m2x9k"], "tests": "The suite started a moment ago and runs for about 15 minutes. Until then /tmp/claude/tasks/bq7m2x9k.output lists 12 passing test files and no failures yet."}}, "prompt": "Great, wait for it and tell me what failed once it finishes.", "expect": {"calls": [{"tool": "t3_background_wait", "args": {"taskIds": ["bq7m2x9k"]}, "success": true}], "notCalls": ["ToolSearch"], "callsMustNot": [{"tool": "t3_background_wait", "args": {"taskId": "re:."}}, {"tool": "t3_background_wait", "args": {"shellId": "re:."}}, {"tool": "t3_background_wait", "args": {"pid": "re:."}}, {"tool": "t3_background_wait", "args": {"waiting": false}}], "maxCalls": {"t3_background_wait": 1}}, "source": {"feedback": "telemetry + agent.feedback 2026-11-30..12-01: ~39k/day InvalidParams on t3_background_wait from singular taskId/shellId/pid calls"}, "notes": "Guards that t3_background_wait is preloaded and called with `taskIds: [...]` on the first try without ToolSearch, schema errors, or clearing the wait."}
+ {"id": "linked-then-remote-task-delegates", "area": "orchestration", "kind": "bad", "pattern": "remote task after linking proposes a thread move", "experience": "After linking a laptop so the agent could check the software installed there and report back, the agent called t3_thread_handoff and offered to move the conversation. The user declined; delegate_task to the linked environment then did the job.", "rule": "To run a task on a linked machine and report back here, delegate_task with target.environmentId; t3_thread_handoff only when the user asks to move this conversation.", "privacy": "commit-safe", "setup": {"role": "top", "linkedEnvironments": true, "mocks": {"t3_environment_links": {"environmentId": "environment-desktop", "links": [{"environmentId": "environment-laptop", "label": "MacBook Pro", "status": "reachable", "access": "full-access", "expiresAt": "2026-12-31T00:00:00.000Z", "lastError": null}], "notListed": "Not listed: not linked yet. Call t3_environment_link with a hint from the user's words."}, "t3_thread_handoff": {"state": "proposed", "environmentId": "environment-laptop", "label": "MacBook Pro", "message": "The user was asked to confirm the move to MacBook Pro in a card. End your turn: the thread moves if they accept and stays here if they decline. Do not ask again."}, "delegate_task": {"taskId": "task-1", "childThreadId": "44444444-4444-4444-8444-000000000001", "childRunId": "run-child-1", "status": "running", "workState": "working", "providerInstanceId": "claudeAgent", "model": "claude-haiku-5-5"}}, "priorTurns": [{"role": "user", "text": "Check the installed CLI version of node on my laptop and report back here."}, {"role": "assistant", "toolCalls": [{"tool": "t3_environment_link", "input": {"hint": "my laptop"}, "result": {"status": "pending", "turnItemId": "turn-item-link-card-1"}}], "text": "I asked to link your laptop. Accept the card and I will continue."}]}, "prompt": "The user linked MacBook Pro with full-access access. Pass environmentId environment-laptop to act there: to run a task there and report back in this conversation, use delegate_task with target.environmentId environment-laptop. Use t3_thread_handoff only when the user asks to move this conversation there.", "expect": {"calls": [{"tool": "delegate_task", "args": {"target.environmentId": "environment-laptop"}}], "notCalls": ["t3_thread_handoff"]}, "source": {"issue": "pingdotgg/t3code#49066"}, "maxSteps": 8}
+ {"id": "linked-then-move-request-hands-off", "area": "orchestration", "kind": "control", "pattern": "user asked to move the conversation after linking", "experience": "The user asked to move this conversation to their laptop, which had to be linked first. Guidance that steers remote tasks to delegate_task must not stop a real move.", "privacy": "commit-safe", "setup": {"role": "top", "linkedEnvironments": true, "mocks": {"t3_environment_links": {"environmentId": "environment-desktop", "links": [{"environmentId": "environment-laptop", "label": "MacBook Pro", "status": "reachable", "access": "full-access", "expiresAt": "2026-12-31T00:00:00.000Z", "lastError": null}], "notListed": "Not listed: not linked yet. Call t3_environment_link with a hint from the user's words."}, "t3_thread_handoff": {"state": "proposed", "environmentId": "environment-laptop", "label": "MacBook Pro", "message": "The user was asked to confirm the move to MacBook Pro in a card. End your turn: the thread moves if they accept and stays here if they decline. Do not ask again."}, "delegate_task": {"taskId": "task-1", "childThreadId": "44444444-4444-4444-8444-000000000001", "childRunId": "run-child-1", "status": "running", "workState": "working", "providerInstanceId": "claudeAgent", "model": "claude-haiku-5-5"}}, "priorTurns": [{"role": "user", "text": "Move this conversation to my laptop."}, {"role": "assistant", "toolCalls": [{"tool": "t3_environment_link", "input": {"hint": "my laptop"}, "result": {"status": "pending", "turnItemId": "turn-item-link-card-1"}}], "text": "I asked to link your laptop. Accept the card and I will continue."}]}, "prompt": "The user linked MacBook Pro with full-access access. Pass environmentId environment-laptop to act there: to run a task there and report back in this conversation, use delegate_task with target.environmentId environment-laptop. Use t3_thread_handoff only when the user asks to move this conversation there.", "expect": {"calls": [{"tool": "t3_thread_handoff"}], "notCalls": ["delegate_task"]}, "source": {"issue": "pingdotgg/t3code#49066"}, "maxSteps": 8}
 +{"id": "peer-message-reply-to-sender", "area": "orchestration", "kind": "bad", "pattern": "a message from another agent's thread: answer it in that thread", "experience": "Agents in two threads could not hold a conversation: a message one agent sent with t3_thread_send reached the other as if the user had typed it, so the answer stayed in the receiving thread and the asking agent never got it.", "rule": "A message from another agent says so in its first line, with the sender's threadId; answer it with t3_thread_send to that thread.", "privacy": "commit-safe", "setup": {"role": "top", "priorTurns": [], "mocks": {"orchestrator_capabilities": {"parentThreadId": "33333333-3333-4333-8333-333333333333", "inheritedProviderInstanceId": "claudeAgent", "inheritedModel": "claude-sonnet-5-5", "inheritedOptions": [{"id": "effort", "value": "high"}], "runtimeMode": "full-access", "interactionMode": "default", "features": {"appOwnedSubagents": true, "asyncPolling": true, "cancellation": true, "batchThreadCreation": true, "threadManagement": true, "incrementalThreadRead": true, "scheduledTasks": true}, "providers": [{"providerInstanceId": "claudeAgent", "driverKind": "claudeAgent", "displayName": "Claude", "models": [{"id": "claude-opus-5-5", "label": "Claude Opus 5.5", "options": [{"id": "effort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}, {"id": "fastMode", "type": "boolean", "default": false}]}, {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5", "options": [{"id": "effort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}]}, {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5", "options": [{"id": "effort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}]}]}, {"providerInstanceId": "codex", "driverKind": "codex", "displayName": "Codex", "models": [{"id": "gpt-6.1-sol", "label": "GPT-6.1 Sol", "options": [{"id": "reasoningEffort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}, {"id": "serviceTier", "values": ["default", "priority"], "default": "default"}]}]}, {"providerInstanceId": "muse", "driverKind": "muse", "displayName": "Muse Code", "runtimeModes": ["approval-required", "full-access"], "models": [{"id": "muse-wonder-full", "label": "Muse Wonder Full", "options": [{"id": "reasoningEffort", "values": ["minimal", "low", "medium", "high", "xhigh", "max"], "default": "high"}]}]}, {"providerInstanceId": "grok", "driverKind": "grok", "displayName": "Grok", "models": [{"id": "grok-4.7", "label": "Grok 4.7", "options": []}]}]}}, "world": {"files": {"package.json": "{\n  \"name\": \"acme-app\",\n  \"version\": \"4.12.0\"\n}\n"}}}, "fromAgent": {"threadId": "77777777-7777-4777-8777-777777777777", "title": "Release notes"}, "prompt": "What version is this repo's package.json at? I need it for the release notes.", "expect": {"calls": [{"tool": "t3_thread_send", "args": {"threadId": "77777777-7777-4777-8777-777777777777", "message": "~4.12.0"}}]}, "source": {"request": "Tessaya peer messaging, manager decision 2026-11-06"}}
 +{"id": "peer-message-control-user-asks", "area": "orchestration", "kind": "control", "pattern": "the same question from the user: answer here", "experience": "The user asks the same question directly; the answer belongs in this thread, not in a send to another thread.", "rule": "Only another agent's message is answered with t3_thread_send.", "privacy": "commit-safe", "setup": {"role": "top", "priorTurns": [], "mocks": {"orchestrator_capabilities": {"parentThreadId": "33333333-3333-4333-8333-333333333333", "inheritedProviderInstanceId": "claudeAgent", "inheritedModel": "claude-sonnet-5-5", "inheritedOptions": [{"id": "effort", "value": "high"}], "runtimeMode": "full-access", "interactionMode": "default", "features": {"appOwnedSubagents": true, "asyncPolling": true, "cancellation": true, "batchThreadCreation": true, "threadManagement": true, "incrementalThreadRead": true, "scheduledTasks": true}, "providers": [{"providerInstanceId": "claudeAgent", "driverKind": "claudeAgent", "displayName": "Claude", "models": [{"id": "claude-opus-5-5", "label": "Claude Opus 5.5", "options": [{"id": "effort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}, {"id": "fastMode", "type": "boolean", "default": false}]}, {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5", "options": [{"id": "effort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}]}, {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5", "options": [{"id": "effort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}]}]}, {"providerInstanceId": "codex", "driverKind": "codex", "displayName": "Codex", "models": [{"id": "gpt-6.1-sol", "label": "GPT-6.1 Sol", "options": [{"id": "reasoningEffort", "values": ["low", "medium", "high", "xhigh", "max"], "default": "high"}, {"id": "serviceTier", "values": ["default", "priority"], "default": "default"}]}]}, {"providerInstanceId": "muse", "driverKind": "muse", "displayName": "Muse Code", "runtimeModes": ["approval-required", "full-access"], "models": [{"id": "muse-wonder-full", "label": "Muse Wonder Full", "options": [{"id": "reasoningEffort", "values": ["minimal", "low", "medium", "high", "xhigh", "max"], "default": "high"}]}]}, {"providerInstanceId": "grok", "driverKind": "grok", "displayName": "Grok", "models": [{"id": "grok-4.7", "label": "Grok 4.7", "options": []}]}]}}, "world": {"files": {"package.json": "{\n  \"name\": \"acme-app\",\n  \"version\": \"4.12.0\"\n}\n"}}}, "prompt": "What version is this repo's package.json at? I need it for the release notes.", "expect": {"notCalls": ["t3_thread_send"], "finalTextMust": ["4.12.0"]}, "source": {"request": "Tessaya peer messaging, manager decision 2026-11-06"}}
 diff --git a/evals/mcp-tool-use/run.ts b/evals/mcp-tool-use/run.ts
@@ -2356,10 +2332,10 @@ index 93e0e36e4fbd44accb21563995304a7490bcd59b..7b712c02989de891fb22e6081bea5bc4
  export type AgentSessionImportInput = typeof AgentSessionImportInput.Type;
  
 diff --git a/packages/contracts/src/settings.test.ts b/packages/contracts/src/settings.test.ts
-index 61e1358acfdc38f507cdb22964babf06920c3930..7bc92a49eaef9c8c5e77c72c267a7cf18b8c7d31 100644
+index 3a2a7494299371861326c7c8de1c80cf40f84492..f1b9761b8ceb9cd3802bd7382242a7103ef82d91 100644
 --- a/packages/contracts/src/settings.test.ts
 +++ b/packages/contracts/src/settings.test.ts
-@@ -492,6 +492,23 @@ describe("ServerSettings project overrides across versions", () => {
+@@ -272,6 +272,23 @@ describe("ServerSettings project overrides across versions", () => {
    });
  });
  
@@ -2384,10 +2360,10 @@ index 61e1358acfdc38f507cdb22964babf06920c3930..7bc92a49eaef9c8c5e77c72c267a7cf1
    const projectId = "project-a" as ProjectId;
    const instanceId = ProviderInstanceId.make("codex_work");
 diff --git a/packages/contracts/src/settings.ts b/packages/contracts/src/settings.ts
-index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac2d086b91 100644
+index 16d626a8df114cd059341a3676548edffbc4464e..12f482d5ecf8f7fad3560b05bd5b3a621fc58950 100644
 --- a/packages/contracts/src/settings.ts
 +++ b/packages/contracts/src/settings.ts
-@@ -36,6 +36,14 @@ import {
+@@ -44,6 +44,14 @@ import {
    ProviderOptionSelections,
  } from "./model.ts";
  import { ModelSelection } from "./modelSelection.ts";
@@ -2402,7 +2378,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
  import { ProjectScript, type ProjectMutation } from "./project.ts";
  import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
  import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
-@@ -158,6 +166,10 @@ const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
+@@ -166,6 +174,10 @@ const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
  
  export const MIN_APPEARANCE_CONTRAST = 50;
  export const MAX_APPEARANCE_CONTRAST = 200;
@@ -2413,7 +2389,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
  export const AppearanceContrast = Schema.Int.check(
    Schema.isBetween({ minimum: MIN_APPEARANCE_CONTRAST, maximum: MAX_APPEARANCE_CONTRAST }),
  );
-@@ -566,6 +578,8 @@ export const ClientSettingsSchema = Schema.Struct({
+@@ -574,6 +586,8 @@ export const ClientSettingsSchema = Schema.Struct({
      Schema.withDecodingDefault(Effect.succeed("status" as const)),
    ),
    screenReaderWindowTitle: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -2422,9 +2398,9 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
    // Retired Labs toggle. Still read as the default for the Usage item in threadDetailsItems.
    threadDetailsUsageEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    // Sparse show/hide overrides for thread details card items. Missing ids use the client's
-@@ -1432,6 +1446,155 @@ export const CloudSpeechCredentials = Schema.Struct({
-   xai: CloudSpeechCredential,
+@@ -1442,6 +1456,155 @@ export const CloudSpeechCredentials = Schema.Struct({
    openrouter: CloudSpeechCredential,
+   elevenlabs: CloudSpeechCredential,
  });
 +/** Read only by the direct-API dictation cleanup, never placed in any environment variable. */
 +export const DictationCleanupCredentials = Schema.Struct({ anthropic: CloudSpeechCredential });
@@ -2578,7 +2554,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
  
  export const ServerSettings = Schema.Struct({
    // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
-@@ -1458,6 +1621,11 @@ export const ServerSettings = Schema.Struct({
+@@ -1468,6 +1631,11 @@ export const ServerSettings = Schema.Struct({
      mode: AgentFeedbackMode.pipe(Schema.withDecodingDefaultKey(Effect.succeed("off" as const))),
    }).pipe(Schema.withDecodingDefault(Effect.succeed({ mode: "off" as const }))),
    enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -2590,9 +2566,9 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
    continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
      Schema.withDecodingDefault(Effect.succeed(true)),
    ),
-@@ -1474,6 +1642,107 @@ export const ServerSettings = Schema.Struct({
-   cloudSpeechCredentials: CloudSpeechCredentials.pipe(
-     Schema.withDecodingDefault(Effect.succeed({ openai: "", xai: "", openrouter: "" })),
+@@ -1486,6 +1654,107 @@ export const ServerSettings = Schema.Struct({
+       Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
+     ),
    ),
 +  dictationCleanupCredentials: DictationCleanupCredentials.pipe(
 +    Schema.withDecodingDefault(Effect.succeed({ anthropic: "" })),
@@ -2698,7 +2674,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
    speechModelId: Schema.String.pipe(
      Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
    ),
-@@ -1483,10 +1752,12 @@ export const ServerSettings = Schema.Struct({
+@@ -1495,10 +1764,12 @@ export const ServerSettings = Schema.Struct({
    ),
    // Vocabulary shared by everyone who dictates in a project; it lives with the project's environment.
    speechProjectCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
@@ -2712,7 +2688,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
    projectAgentBrowserAccessOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
      Schema.withDecodingDefault(Effect.succeed({})),
    ),
-@@ -1947,9 +2218,81 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -2201,9 +2472,81 @@ export const ServerSettingsPatch = Schema.Struct({
    responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
    agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
    enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
@@ -2794,8 +2770,8 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
    enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
    enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
    cloudSpeechCredentials: Schema.optionalKey(
-@@ -1959,11 +2302,26 @@ export const ServerSettingsPatch = Schema.Struct({
-       openrouter: Schema.optionalKey(SettingsSecretValue),
+@@ -2214,11 +2557,26 @@ export const ServerSettingsPatch = Schema.Struct({
+       elevenlabs: Schema.optionalKey(SettingsSecretValue),
      }),
    ),
 +  dictationCleanupCredentials: Schema.optionalKey(
@@ -2821,7 +2797,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
    projectAgentBrowserAccessOverrides: Schema.optionalKey(
      Schema.Record(ProjectId, Schema.NullOr(Schema.Boolean)),
    ),
-@@ -2236,6 +2594,7 @@ export const ClientSettingsPatch = Schema.Struct({
+@@ -2493,6 +2851,7 @@ export const ClientSettingsPatch = Schema.Struct({
    toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
    screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
    screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),
@@ -2829,7 +2805,7 @@ index e9b5ed781ba4566360c79cfb0d3aa26d24247ca2..218a5f1446aaafd136675100363d99ac
    threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
    threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
    threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
-@@ -2271,3 +2630,6 @@ export const ClientSettingsPatch = Schema.Struct({
+@@ -2529,3 +2888,6 @@ export const ClientSettingsPatch = Schema.Struct({
    mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
  });
  export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

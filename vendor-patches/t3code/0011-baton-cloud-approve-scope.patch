@@ -1,22 +1,21 @@
 Approving a cloud task is its own permission (baton:cloud-approve): not in the standard client scopes, held by the desktop app session and by a client paired for it.
 
 diff --git a/apps/server/src/auth/McpOAuth.test.ts b/apps/server/src/auth/McpOAuth.test.ts
-index ea321bcf0241c669593e8bd73945bf1fe4edb1bb..886a0840914e1d9e987228c9099b5a5514ba315b 100644
+index 508d45f25843ecfdeae080782743db889e32ad78..fe0b90f620c738f6e5cfde882495d7fa09c38387 100644
 --- a/apps/server/src/auth/McpOAuth.test.ts
 +++ b/apps/server/src/auth/McpOAuth.test.ts
-@@ -1,7 +1,10 @@
+@@ -1,6 +1,9 @@
  import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
  import * as NodeServices from "@effect/platform-node/NodeServices";
  import {
 +  AuthAccessTokenType,
 +  AuthEnvironmentBootstrapTokenType,
-   AuthMcpClientAccess,
 +  AuthTokenExchangeGrantType,
    AuthStandardClientScopes,
    type AuthCreatePairingCredentialInput,
    type EnvironmentCloudLinkStateResult,
-@@ -703,6 +706,65 @@ it.live("a code minted with an access level's scopes approves that access", () =
-   ),
+@@ -647,6 +650,65 @@ it.live(
+     ),
  );
  
 +it.live(
@@ -81,7 +80,7 @@ index ea321bcf0241c669593e8bd73945bf1fe4edb1bb..886a0840914e1d9e987228c9099b5a55
  it.live("an app approval code approves only an app sign-in, at its own level", () =>
    withRoutes((handler, auth) =>
      Effect.gen(function* () {
-@@ -970,3 +1032,25 @@ it("matches loopback redirects on everything but the port, and https redirects e
+@@ -914,3 +976,25 @@ it("matches loopback redirects on everything but the port, and https redirects e
    expect(matches("https://bot.example/cb", "https://bot.example/cb?x=1")).toBe(false);
    expect(matches("https://bot.example/cb", "https://evil.example/cb")).toBe(false);
  });
@@ -108,7 +107,7 @@ index ea321bcf0241c669593e8bd73945bf1fe4edb1bb..886a0840914e1d9e987228c9099b5a55
 +  ),
 +);
 diff --git a/apps/server/src/auth/PairingGrantStore.test.ts b/apps/server/src/auth/PairingGrantStore.test.ts
-index 4d70e65caecf88d7baa38a83b87b2c1536f2776a..542c7fe87985a152946df64e609d6e727da59f02 100644
+index 8d6e0b74ea3214276331dad020ac2fd5e10961d8..0c052ecc5ce145685c9a632b0b0779a546d06489 100644
 --- a/apps/server/src/auth/PairingGrantStore.test.ts
 +++ b/apps/server/src/auth/PairingGrantStore.test.ts
 @@ -1,4 +1,4 @@
@@ -125,15 +124,6 @@ index 4d70e65caecf88d7baa38a83b87b2c1536f2776a..542c7fe87985a152946df64e609d6e72
        expect(first.subject).toBe("one-time-token");
        expect(first.label).toBe("Julius iPhone");
        expect(issued.label).toBe("Julius iPhone");
-@@ -156,6 +157,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PairingGrantStor
-       const otherCase = yield* Effect.flip(bootstrapCredentials.consume("ABCDEFGHJKMN"));
- 
-       expect(exact.method).toBe("desktop-bootstrap");
-+      // Only the desktop app's own session may approve cloud tasks; a paired client never does by default.
-+      expect(exact.scopes).toContain(AuthTessayaCloudApproveScope);
-       expect(otherCase._tag).toBe("UnknownBootstrapCredentialError");
-     }).pipe(
-       Effect.provide(
 diff --git a/apps/server/src/auth/PairingGrantStore.ts b/apps/server/src/auth/PairingGrantStore.ts
 index 800486ce8689dd9163239a8968cfa0c91372bb3a..156e377db28934cd33d035e104a949acb884b3e2 100644
 --- a/apps/server/src/auth/PairingGrantStore.ts
@@ -209,13 +199,14 @@ index 9294cc1a12ba7b4f84940632177d42110fc3231c..a2d09c88b5b7c6c0ab8b0d95c04223eb
 +    ),
    );
 diff --git a/packages/client-runtime/src/state/commandPermissions.test.ts b/packages/client-runtime/src/state/commandPermissions.test.ts
-index 12b86b2f8b45974d52167bbfd008b8cde5f068e9..f74157213e8e0c3aea71a9c3a6013ab5e3ec4a5c 100644
+index cc359d08fd25fc30f31facc8e8e330ce496eed58..fb2bf3d2b0a6df88dc9063ddab18bb8d478ecdd4 100644
 --- a/packages/client-runtime/src/state/commandPermissions.test.ts
 +++ b/packages/client-runtime/src/state/commandPermissions.test.ts
-@@ -129,6 +129,53 @@ describe("command permissions", () => {
-     }),
+@@ -208,6 +208,53 @@ describe("command permissions", () => {
+         yield* permissions.authorize(registry, env);
+       }),
    );
- 
++
 +  it.effect(
 +    "lets a read-only grant list an R1 or his words but not rebind buttons or edit words",
 +    () =>
@@ -262,10 +253,9 @@ index 12b86b2f8b45974d52167bbfd008b8cde5f068e9..f74157213e8e0c3aea71a9c3a6013ab5
 +        }),
 +      ),
 +  );
-+
-   it.effect("requires the destination provider grant to remove an incomplete connection", () =>
-     Effect.gen(function* () {
-       const registry = yield* setup;
+ });
+ 
+ it.effect(
 diff --git a/packages/contracts/src/auth.test.ts b/packages/contracts/src/auth.test.ts
 index d18a827c14228c32d19c9fbef9511422fc1e706f..fb1e8105cea2c0cc4c81de34e4ab50053fa3ae74 100644
 --- a/packages/contracts/src/auth.test.ts
@@ -616,7 +606,7 @@ index f995c27fb6a94bcc3fa1b2e9ce9d432006ade0a1..bb0196b2978b2d8a43e7b0fb7b50df44
  
  const MCP_APPROVAL_CODE_PATTERN = new RegExp(
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index f841c5e870fafdca470208662022d0217041b537..6a44d671518aef3b2b2ff6d66a291873c70c864f 100644
+index ad0e49044fe476f89d43681c3ef0ec2d6eb7d7d2..a2cb39b69f186ad31d86f424c6f88385353db264 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
 @@ -1,7 +1,9 @@
@@ -629,7 +619,7 @@ index f841c5e870fafdca470208662022d0217041b537..6a44d671518aef3b2b2ff6d66a291873
    AuthEnvironmentMaintainScope,
    AuthOrchestrationOperateScope,
    AuthOrchestrationReadScope,
-@@ -117,6 +119,27 @@ const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThread
+@@ -120,6 +122,27 @@ const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThread
  const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
  const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
  
@@ -657,7 +647,7 @@ index f841c5e870fafdca470208662022d0217041b537..6a44d671518aef3b2b2ff6d66a291873
  export function clientRpcRequiredScopes(
    method: string,
    input: unknown,
-@@ -146,6 +169,32 @@ export function clientRpcRequiredScopes(
+@@ -149,6 +172,32 @@ export function clientRpcRequiredScopes(
    if (method === WS_METHODS.serverCheckSecretSource) {
      return [AuthSettingsWriteScope, AuthProvidersManageScope];
    }

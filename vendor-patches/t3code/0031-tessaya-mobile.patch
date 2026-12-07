@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.config.test.ts b/apps/mobile/app.config.test.ts
-index 9be2204d5132c981804fa616a26a9c14b0b63fd6..5753b76b5218587694528fe57ed51aa8468c5db6 100644
+index 518875bc2dc384370461328f97910f03a4179fb9..1ccf6f5896d46d546e487fd7426597a0753ce1fe 100644
 --- a/apps/mobile/app.config.test.ts
 +++ b/apps/mobile/app.config.test.ts
 @@ -1,4 +1,5 @@
@@ -10,14 +10,14 @@ index 9be2204d5132c981804fa616a26a9c14b0b63fd6..5753b76b5218587694528fe57ed51aa8
  import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
 @@ -21,7 +22,7 @@ async function loadConfig(variant: string | undefined) {
  
- it.each(["prod", ""])("rejects APP_VARIANT=%j before selecting production IDs", async (value) => {
+ it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", async (value) => {
    await expect(loadConfig(value)).rejects.toThrow(
 -    "APP_VARIANT must be development, preview, or production.",
 +    "APP_VARIANT must be development, preview, production, or tessaya.",
    );
  });
  
-@@ -45,3 +46,34 @@ it.each([
+@@ -43,3 +44,34 @@ it.each([
    ]);
    expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
  });
@@ -230,10 +230,10 @@ index 341b5f1bc2d3b0120813bcff3c61ac254e0fb59d..6c49f0d345517d87d72ffa2ab03af318
        .setShowWhen(false)
  
 diff --git a/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt b/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt
-index c33af77127e64bcb88268d249d4f57a12d6317f2..95bc8115b03a6890b70c7bd3411b7a55fda8f0be 100644
+index 4ce486d103b317699751204c4cd4b3c5d0c31b21..884b21e0249f7d82e1e7a498b15b9d581ea7fc46 100644
 --- a/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt
 +++ b/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt
-@@ -135,7 +135,7 @@ private fun saveToMediaLibrary(context: Context, source: Uri, mimeType: String,
+@@ -181,7 +181,7 @@ private fun saveToMediaLibrary(context: Context, source: Uri, mimeType: String,
      put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
      put(
        MediaStore.MediaColumns.RELATIVE_PATH,
@@ -277,10 +277,10 @@ index 617915efa668cb375b9ea650dd8494ba6649081b..4a447be5c2441080c08332cd848958ae
        "issues" -> R.drawable.t3_issues
        "workflows" -> R.drawable.t3_workflows
 diff --git a/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift b/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift
-index 64ff2d88c11295391f0bb4c6eb75a4ec39397dd2..6778cfa001953ec07140bd53a00203a701f79e9a 100644
+index ff1a14014fefa6ca7750926cba0f1d2e88a7ef64..fb88fefdf62dd243eb37cc0b029bb5d5c7641447 100644
 --- a/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift
 +++ b/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift
-@@ -349,7 +349,7 @@ public final class T3NativeControlsModule: Module {
+@@ -361,7 +361,7 @@ public final class T3NativeControlsModule: Module {
          promise.reject(NSError(
            domain: "T3NativePhotos",
            code: 1,
@@ -341,35 +341,6 @@ index 8a1076752575338a657cfbd1551aa41200bafee6..8804b90d0364183aa0fa3c217b922303
    }
  `;
  
-diff --git a/apps/mobile/plugins/withAndroidTabletOrientation.test.ts b/apps/mobile/plugins/withAndroidTabletOrientation.test.ts
-index 00ae53e76539e8c5fe57de5b1e6012b0fb69fd70..1e6ca9b29fb3d305915d179e1ffb7c5a49e8265f 100644
---- a/apps/mobile/plugins/withAndroidTabletOrientation.test.ts
-+++ b/apps/mobile/plugins/withAndroidTabletOrientation.test.ts
-@@ -90,6 +90,10 @@ describe("withAndroidTabletOrientation", () => {
-     expect(once.mainActivity).toMatch(
-       /private fun applyTabletOrientation\(\)\s*\{\s*requestedOrientation = if \(resources\.configuration\.smallestScreenWidthDp >= 600\)\s*\{\s*ActivityInfo\.SCREEN_ORIENTATION_FULL_USER\s*\} else \{\s*ActivityInfo\.SCREEN_ORIENTATION_PORTRAIT\s*\}/,
-     );
-+    // a turn on the same screen keeps the orientation the app asked for; only a new screen size re-decides
-+    expect(once.mainActivity).toMatch(
-+      /if \(newConfig\.smallestScreenWidthDp != orientedFor\) applyTabletOrientation\(\)/,
-+    );
-     expect(await prebuildAndroid(once)).toEqual(once);
-     const existingActivity = once.mainActivity
-       .replace(
-diff --git a/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs b/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs
-index 2e15911c03ed6ff0476ce875b1b4e47fb013c23e..8cdd9c16119e6653dc62b046feb59c59d96cf580 100644
---- a/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs
-+++ b/apps/mobile/plugins/withAndroidWindowDisplayMetrics.test.mjs
-@@ -64,7 +64,8 @@ describe("withAndroidWindowDisplayMetrics", () => {
-       /^super\.setContentView\(view\)\s+bindWindowDisplayMetrics\(\)\s+\/\/ After a rotation, ReactRootView's global layout listener resets metrics to the\s+\/\/ display's\. Pre-draw runs after every global layout listener in that traversal\.\s+window\.decorView\.viewTreeObserver\.addOnPreDrawListener \{\s+if \(DisplayMetricsHolder\.getScreenDisplayMetrics\(\)\.densityDpi != resources\.displayMetrics\.densityDpi\) \{\s+bindWindowDisplayMetrics\(\)\s+\}\s+true\s+\}$/,
-     );
-     expect(methodBody(result, "onConfigurationChanged")).toMatch(
--      /^super\.onConfigurationChanged\(newConfig\)\s+bindWindowDisplayMetrics\(\)\s+applyTabletOrientation\(\)$/,
-+      // Tessaya re-decides only on a fold or unfold, so a Sleeve's own turn to landscape stays.
-+      /^super\.onConfigurationChanged\(newConfig\)\s+bindWindowDisplayMetrics\(\)\s+if \(newConfig\.smallestScreenWidthDp != orientedFor\) applyTabletOrientation\(\)$/,
-     );
-     const onCreate = methodBody(result, "onCreate");
-     expect(onCreate).toContain("applyTabletOrientation()");
 diff --git a/apps/mobile/plugins/withWidgetLogoAsset.cjs b/apps/mobile/plugins/withWidgetLogoAsset.cjs
 index d20d199119b051799bf36797e0898787d2faf02f..95cb0e9f71064a98bca794e241c5cd5690232b24 100644
 --- a/apps/mobile/plugins/withWidgetLogoAsset.cjs
@@ -397,7 +368,7 @@ index 76f3d262dfa90983c9cfcf5a9ed10a76de03426f..8b1293da58e8eeae5e613384c6b382e6
 +// Tessaya: her estate in the Sleeve, the desk mascot's own rig and page script (apps/web/public/companion).
 +export const generateStageStreamScript = () => generateWebViewScript("tessaya/sleeve", "Stage");
 diff --git a/apps/mobile/src/App.tsx b/apps/mobile/src/App.tsx
-index 7193fcb9b7af8312261575b1ec999b63fbef72b4..e10728959886457f824ec2fcd612b301a57a3e35 100644
+index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b6541623d524aa 100644
 --- a/apps/mobile/src/App.tsx
 +++ b/apps/mobile/src/App.tsx
 @@ -1,4 +1,5 @@
@@ -414,15 +385,15 @@ index 7193fcb9b7af8312261575b1ec999b63fbef72b4..e10728959886457f824ec2fcd612b301
  import * as Dialog from "./components/ui/Dialog";
  import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
  import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
-@@ -52,6 +54,7 @@ import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./
- import { I18nProvider } from "./i18n/I18nProvider";
- import { DEFAULT_LOCALE } from "./i18n/locales";
+@@ -54,6 +56,7 @@ import { DEFAULT_LOCALE } from "./i18n/locales";
  import { appAtomRegistry } from "./state/atom-registry";
+ import { environmentCatalog } from "./connection/catalog";
+ import { prewarmDpopProofKeyPair } from "./features/cloud/dpop";
 +import { usePresenceHere } from "./state/presenceHere";
  import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
- import { environmentThreadShells, threadEnvironment } from "./state/threads";
+ import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
  import { environmentShell, shellCachesReadAtom } from "./state/shell";
-@@ -110,6 +113,14 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
+@@ -114,6 +117,14 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
  import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
  import { installAppUpdateChecks } from "./features/updates/app-updates";
  import { perfProbe } from "./features/development/perf-probe-hooks";
@@ -437,7 +408,7 @@ index 7193fcb9b7af8312261575b1ec999b63fbef72b4..e10728959886457f824ec2fcd612b301
  
  import "../global.css";
  
-@@ -211,6 +222,7 @@ const appServiceDisposers = [
+@@ -243,6 +254,7 @@ const appServiceDisposers = [
    installAppearanceRuntime(),
    installSubscriptionUsageRefresh(),
    installPermissionUpdateNotice(),
@@ -445,7 +416,7 @@ index 7193fcb9b7af8312261575b1ec999b63fbef72b4..e10728959886457f824ec2fcd612b301
    installThreadOutboxDelivery(),
    installComposerAttachmentUploads(),
    startIncomingShareInbox(),
-@@ -254,6 +266,7 @@ function SplashScreenCoordinator() {
+@@ -286,6 +298,7 @@ function SplashScreenCoordinator() {
      hidden.current = true;
      settleLaunchSplashHomeRows();
      void SplashScreen.hide();
@@ -453,7 +424,7 @@ index 7193fcb9b7af8312261575b1ec999b63fbef72b4..e10728959886457f824ec2fcd612b301
    }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
  
    return null;
-@@ -289,6 +302,7 @@ export default function App() {
+@@ -321,6 +334,7 @@ export default function App() {
  function AppContent() {
    const { themeAppearance } = useAppearancePreferences();
    const navigationTheme = useMobileNavigationTheme();
@@ -461,7 +432,7 @@ index 7193fcb9b7af8312261575b1ec999b63fbef72b4..e10728959886457f824ec2fcd612b301
  
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
    useEffect(() => {
-@@ -325,13 +339,19 @@ function AppContent() {
+@@ -357,13 +371,19 @@ function AppContent() {
                  />
                  <Dialog.Host />
                  <ThreadArrangementHost />
@@ -482,10 +453,10 @@ index 7193fcb9b7af8312261575b1ec999b63fbef72b4..e10728959886457f824ec2fcd612b301
    );
  }
 diff --git a/apps/mobile/src/components/BrandMark.tsx b/apps/mobile/src/components/BrandMark.tsx
-index 94817e9fe4c760f41307c4f7adbef4c3ff565a82..6d97729309cd691439bfd47a074f39bf1a804843 100644
+index d1257538085f5adec9b0d550b2e756153aae8138..a95ec25f26fcda98c955c7f8a65c3b9d2357bb77 100644
 --- a/apps/mobile/src/components/BrandMark.tsx
 +++ b/apps/mobile/src/components/BrandMark.tsx
-@@ -8,17 +8,22 @@ import { T3_CODE_BRAND_MARK_SOURCE } from "./brandAssets";
+@@ -8,13 +8,18 @@ import { T3_CODE_BRAND_MARK_SOURCE } from "./brandAssets";
  
  const appVariant = Constants.expoConfig?.extra?.appVariant;
  const DEFAULT_STAGE_LABEL =
@@ -493,14 +464,14 @@ index 94817e9fe4c760f41307c4f7adbef4c3ff565a82..6d97729309cd691439bfd47a074f39bf
 -    ? msg({ context: "app release stage badge" })`Dev`
 -    : appVariant === "preview"
 -      ? msg({ context: "app release stage badge" })`Preview`
--      : msg({ context: "app release stage badge" })`Beta`;
+-      : null;
 +  appVariant === "tessaya"
 +    ? null
 +    : appVariant === "development"
 +      ? msg({ context: "app release stage badge" })`Dev`
 +      : appVariant === "preview"
 +        ? msg({ context: "app release stage badge" })`Preview`
-+        : msg({ context: "app release stage badge" })`Beta`;
++        : null;
  
 -export function BrandMark(props: { readonly compact?: boolean; readonly stageLabel?: string }) {
 +export function BrandMark(props: {
@@ -510,32 +481,8 @@ index 94817e9fe4c760f41307c4f7adbef4c3ff565a82..6d97729309cd691439bfd47a074f39bf
    const m = useMessages();
    const compact = props.compact ?? false;
    const iconSize = compact ? 32 : 44;
--  const stageLabel = props.stageLabel ?? m(DEFAULT_STAGE_LABEL);
-+  const stageLabel = props.stageLabel ?? (DEFAULT_STAGE_LABEL ? m(DEFAULT_STAGE_LABEL) : null);
- 
-   return (
-     <View className="flex-row items-center gap-3">
-@@ -34,11 +39,13 @@ export function BrandMark(props: { readonly compact?: boolean; readonly stageLab
-       <View className="gap-1">
-         <View className="flex-row items-center gap-2">
-           <Text className="text-lg font-t3-bold tracking-[-0.4px] text-foreground">T3 Code</Text>
--          <View className="rounded-full bg-subtle px-2 py-1">
--            <Text className="text-3xs font-t3-bold tracking-[1.1px] uppercase text-foreground-muted">
--              {stageLabel}
--            </Text>
--          </View>
-+          {stageLabel ? (
-+            <View className="rounded-full bg-subtle px-2 py-1">
-+              <Text className="text-3xs font-t3-bold tracking-[1.1px] uppercase text-foreground-muted">
-+                {stageLabel}
-+              </Text>
-+            </View>
-+          ) : null}
-         </View>
-         {!compact ? (
-           <Text className="text-xs font-medium text-foreground-muted">
 diff --git a/apps/mobile/src/components/CompactBrandTitle.tsx b/apps/mobile/src/components/CompactBrandTitle.tsx
-index ceebd294cab18183542fcf8c9a1c492ec6a6dbef..4e55b6c54c6e7099531eb9cf88eaaca30e1452b8 100644
+index 5a5b28e6b5b262170e58730d8e33ee238b913f27..fa79fb688c5e104b9c0e81d3f3e8325b9d5bd7d4 100644
 --- a/apps/mobile/src/components/CompactBrandTitle.tsx
 +++ b/apps/mobile/src/components/CompactBrandTitle.tsx
 @@ -8,6 +8,7 @@ import { AppText as Text } from "./ui/AppText";
@@ -546,17 +493,15 @@ index ceebd294cab18183542fcf8c9a1c492ec6a6dbef..4e55b6c54c6e7099531eb9cf88eaaca3
  import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
  
  const BRAND_MAX_FONT_SCALE = 1.4;
-@@ -34,7 +35,8 @@ export function CompactBrandTitle(
+@@ -34,6 +35,7 @@ export function CompactBrandTitle(
    // Measured only while the badge shows, so hiding it does not make it look like it fits.
    const [fullWidth, setFullWidth] = useState<number | null>(null);
    const showStage =
--    !props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth;
 +    !IS_TESSAYA_APP &&
-+    (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
+     stageLabel !== null &&
+     (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
  
-   const title = (
-     <View
-@@ -60,7 +62,8 @@ export function CompactBrandTitle(
+@@ -61,7 +63,8 @@ export function CompactBrandTitle(
          className="font-t3-medium text-foreground-muted"
          style={{ fontSize: 21 * scale, letterSpacing: -0.5 * scale }}
        >
@@ -589,7 +534,7 @@ index d7cac80d8f58f9db2ba62e49d99051c46dca6b98..380dabd7d01f4d948240962b4da73491
    return (
      <Svg
 diff --git a/apps/mobile/src/components/brandAssets.ts b/apps/mobile/src/components/brandAssets.ts
-index dbf7ab552aa8c72bf7d9c095d7de5849c7b23f0a..50d532a19e2f78e53d593a31d467590faaeaf9ca 100644
+index 98febbc2bf9cd13f453b3ce5aa05ed8397f29cb2..b4f890f399974f74943ec3494012d5bd8e0c93d5 100644
 --- a/apps/mobile/src/components/brandAssets.ts
 +++ b/apps/mobile/src/components/brandAssets.ts
 @@ -3,8 +3,10 @@ import Constants from "expo-constants";
@@ -597,29 +542,30 @@ index dbf7ab552aa8c72bf7d9c095d7de5849c7b23f0a..50d532a19e2f78e53d593a31d467590f
  
  export const T3_CODE_BRAND_MARK_SOURCE =
 -  appVariant === "development"
--    ? require("../../../../assets/dev/blueprint-ios-1024.png")
+-    ? require("../../../../assets/dev/blueprint-web-apple-touch-180.png")
 -    : appVariant === "preview"
--      ? require("../../../../assets/nightly/nightly-ios-1024.png")
--      : require("../../../../assets/prod/black-ios-1024.png");
+-      ? require("../../../../assets/nightly/nightly-web-apple-touch-180.png")
+-      : require("../../../../assets/prod/t3-black-web-apple-touch-180.png");
 +  appVariant === "tessaya"
 +    ? require("../../../../assets/baton/tessaya-ios-1024.png")
 +    : appVariant === "development"
-+      ? require("../../../../assets/dev/blueprint-ios-1024.png")
++      ? require("../../../../assets/dev/blueprint-web-apple-touch-180.png")
 +      : appVariant === "preview"
-+        ? require("../../../../assets/nightly/nightly-ios-1024.png")
-+        : require("../../../../assets/prod/black-ios-1024.png");
++        ? require("../../../../assets/nightly/nightly-web-apple-touch-180.png")
++        : require("../../../../assets/prod/t3-black-web-apple-touch-180.png");
 diff --git a/apps/mobile/src/features/agent-awareness/notificationNavigation.ts b/apps/mobile/src/features/agent-awareness/notificationNavigation.ts
-index 7d2317e58baaee56540c942ee4dd65cdbd91f47e..389494b8bd4b8e91c484e6999830a8386731f7fe 100644
+index cf97fa58b829adf7d3c735281c8ae00e8f9f8588..52f1200922258e8a05a7139b156edb09f5130895 100644
 --- a/apps/mobile/src/features/agent-awareness/notificationNavigation.ts
 +++ b/apps/mobile/src/features/agent-awareness/notificationNavigation.ts
-@@ -1,5 +1,6 @@
- import * as Notifications from "expo-notifications";
+@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
  
+ import { whenRootNavigationReady } from "../../lib/rootNavigation";
+ import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
 +import { sleeveQuietBehavior } from "../tessaya/sleeve/sleeveSettings";
  import { setAndroidThreadOnScreen } from "./androidNotifications";
  import { foregroundNotificationBehavior } from "./foregroundNotificationBehavior";
  import { routeAgentNotificationResponseOnce, threadDeepLinkOnScreen } from "./notificationPayload";
-@@ -22,7 +23,9 @@ export function installAgentNotificationNavigation(navigate: (href: string) => v
+@@ -25,7 +26,9 @@ export function installAgentNotificationNavigation(navigate: (href: string) => v
    const handledResponseIds = new Set<string>();
    Notifications.setNotificationHandler({
      handleNotification: (notification) =>
@@ -650,7 +596,7 @@ index a86d1c5c14ba4eb17384716e555f52952fa3e2d5..ebb2f0363686ed850834629c1f82d02b
      const normalizedDeepLink = normalizeThreadDeepLink(deepLink);
      if (normalizedDeepLink) {
 diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
-index 86a4f002529b476eacdd4315c82fbc37b69de4a8..5b58108f530e7d20caf6297857f517e0d8ab3df1 100644
+index 8c61f84761fec241b8440714e382d8c5d1f59115..6fb2d3ff84fbfaac1b621cc6ffe6aab531d6a3a1 100644
 --- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
 +++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
 @@ -18,6 +18,8 @@ const { Children, harness } = vi.hoisted(() => ({
@@ -685,8 +631,8 @@ index 86a4f002529b476eacdd4315c82fbc37b69de4a8..5b58108f530e7d20caf6297857f517e0
  vi.mock("../../state/use-remote-environment-registry", () => ({
    setPendingConnectionError: (message: string | null) => {
      harness.pendingConnectionError = message;
-@@ -251,3 +258,28 @@ it("keeps a reopened or unfocused form open when an earlier pairing succeeds", a
-     second?.unmount();
+@@ -166,3 +173,28 @@ it("splits a pasted pairing link and preserves the code during address edits", (
+     act(() => root.unmount());
    }
  });
 +
@@ -884,7 +830,7 @@ index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..26fd6860af38ece6f7c50faad0770ae9
        </View>
      </Pressable>
 diff --git a/apps/mobile/src/features/connection/pairing.test.ts b/apps/mobile/src/features/connection/pairing.test.ts
-index a3f2fab4861f575d2f11ee8b6d2459767564d7d8..593b3a846a1ec47c5a0dc1454cb624c6b95c8f82 100644
+index 822d76844d87cb9cdd7ee7315ab7c7c51daab26f..c69a99537349bca45cf6e477cf3ff92a5ce28346 100644
 --- a/apps/mobile/src/features/connection/pairing.test.ts
 +++ b/apps/mobile/src/features/connection/pairing.test.ts
 @@ -1,7 +1,9 @@
@@ -898,7 +844,7 @@ index a3f2fab4861f575d2f11ee8b6d2459767564d7d8..593b3a846a1ec47c5a0dc1454cb624c6
  
  describe("buildPairingUrl", () => {
    it("uses HTTP for a schemeless IP address", () => {
-@@ -37,13 +39,34 @@ describe("buildPairingUrl", () => {
+@@ -31,13 +33,34 @@ describe("buildPairingUrl", () => {
    });
  });
  
@@ -1067,10 +1013,10 @@ index 8c290a836ac638c46110cea4f999c14500c8ca14..7b9bc3f271cdebde7676897d5849de06
        ? m(TAB_TITLES[state.selectedTab])
        : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`;
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx
-index f2be6014788a9c814f51bb74016d1f0f1f6520fa..db5af7af2e3453c65357823d3ecfdf8e2f628608 100644
+index 924eb100c3e652c034d415ff38195036a75f1e0d..f764cd5e1449884bdd351d4051d52083a8596d24 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceTabsContext.tsx
-@@ -89,6 +89,9 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
+@@ -86,6 +86,9 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
      issues: 0,
      workflows: 0,
      usage: 0,
@@ -1081,7 +1027,7 @@ index f2be6014788a9c814f51bb74016d1f0f1f6520fa..db5af7af2e3453c65357823d3ecfdf8e
    };
    return {
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx
-index 5c645fccb1c994c85d6280ac963182f1f7d7ba24..ef213968867c0e3e5ed71bebf6fb8f213d69bd79 100644
+index faf97ef61c37ce6433ea534329b60c8112de8dec..0c2c2eb51e9db33b625a0a843c3475b7d7183149 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx
 @@ -18,7 +18,7 @@ import {
@@ -1093,7 +1039,7 @@ index 5c645fccb1c994c85d6280ac963182f1f7d7ba24..ef213968867c0e3e5ed71bebf6fb8f21
  import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
  import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
  import { useWorkspaceCompose } from "./useWorkspaceCompose";
-@@ -56,9 +56,7 @@ export function WorkspaceToolbar(props: {
+@@ -57,9 +57,7 @@ export function WorkspaceToolbar(props: {
    // The Settings list takes the selected tab's place, so search follows it.
    const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
    const tab = workspace.state.tabs[selectedTab];
@@ -1104,79 +1050,8 @@ index 5c645fccb1c994c85d6280ac963182f1f7d7ba24..ef213968867c0e3e5ed71bebf6fb8f21
    const { isTabActive: isListTabActive } = workspace;
    // A retained tab slot stays mounted while another is shown.
    const isTabActive = (tab: typeof selectedTab) =>
-diff --git a/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts b/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts
-index 6b82d9b15fd0b2e6745f1a5c25ea947104533c66..f8768c100c69937081a56a1e3865dc9611194455 100644
---- a/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts
-+++ b/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts
-@@ -15,7 +15,8 @@ import {
- 
- describe("navigation tab order", () => {
-   it("enables customization only above four registered sections, excluding Settings", () => {
--    expect(navigationCustomizationAvailable()).toBe(false);
-+    // Tessaya registers six sections (D-038), so its bar is customizable and the last two sit under More
-+    expect(navigationCustomizationAvailable()).toBe(true);
-     expect(navigationCustomizationAvailable(3)).toBe(false);
-     expect(navigationCustomizationAvailable(4)).toBe(false);
-     expect(navigationCustomizationAvailable(5)).toBe(true);
-@@ -25,7 +26,7 @@ describe("navigation tab order", () => {
-   it("fills missing sections and drops removed placeholders, duplicates, and Settings", () => {
-     expect(
-       resolveNavigationTabOrder(["usage", "home", "inbox", "settings", "usage", null]),
--    ).toEqual(["usage", "threads", "pullRequests", "issues"]);
-+    ).toEqual(["usage", "talk", "threads", "personas", "devices", "pullRequests", "issues"]);
-     expect(resolveNavigationTabOrder()).toEqual(NAVIGATION_TAB_ORDER);
-   });
- 
-@@ -51,28 +52,39 @@ describe("navigation tab order", () => {
-   it("shows every real section without overflow and keeps Settings selected during editing", () => {
-     // Pull requests and issues share a place, so the bar is always given one of them as hidden.
-     const absent = ["issues"];
--    expect(visibleNavigationTabs(undefined, absent)).toEqual(
--      NAVIGATION_TAB_ORDER.filter((tab) => tab !== "issues"),
--    );
--    expect(overflowNavigationTabs(undefined, absent)).toEqual([]);
-+    expect(visibleNavigationTabs(undefined, absent)).toEqual([
-+      "talk",
-+      "threads",
-+      "personas",
-+      "devices",
-+    ]);
-+    expect(overflowNavigationTabs(undefined, absent)).toEqual(["pullRequests", "usage"]);
-     expect(selectedNavigationTab(undefined, "threads", true)).toBe("settings");
--    expect(selectedNavigationTab(undefined, "usage", false, absent)).toBe("usage");
-+    expect(selectedNavigationTab(undefined, "threads", false, absent)).toBe("threads");
-+    expect(selectedNavigationTab(undefined, "usage", false, absent)).toBe("settings");
-     expect(selectedNavigationTab(undefined, "usage", false, absent, 2)).toBe("settings");
-   });
- 
-   it("removes hidden sections from navigation and restores their saved positions", () => {
-     const order = moveNavigationTab(undefined, "usage", 0);
-     const hidden = toggleNavigationTabVisibility([], "usage");
--    expect(enabledNavigationTabs(order, hidden)).toEqual(["threads", "pullRequests", "issues"]);
-+    expect(enabledNavigationTabs(order, hidden)).toEqual([
-+      "talk",
-+      "threads",
-+      "personas",
-+      "devices",
-+      "pullRequests",
-+      "issues",
-+    ]);
-     expect(toggleNavigationTabVisibility(hidden, "usage")).toEqual([]);
--    expect(visibleNavigationTabs(order, [], 5)).toEqual(order);
-+    expect(visibleNavigationTabs(order, [], 7)).toEqual(order);
-     expect(enabledNavigationTabs(undefined, ["home", "inbox", "settings"])).toEqual(
-       NAVIGATION_TAB_ORDER,
-     );
-   });
- 
-   it("falls back when the selected section is hidden, including when all are hidden", () => {
--    expect(resolveSelectedNavigationTab(undefined, ["threads"], "threads")).toBe("pullRequests");
-+    expect(resolveSelectedNavigationTab(undefined, ["threads"], "threads")).toBe("talk");
-     expect(resolveSelectedNavigationTab(undefined, ["threads"], "usage")).toBe("usage");
-     expect(
-       resolveSelectedNavigationTab(undefined, NAVIGATION_TAB_ORDER, "threads"),
 diff --git a/apps/mobile/src/features/layout/workspace/navigation-tab-order.ts b/apps/mobile/src/features/layout/workspace/navigation-tab-order.ts
-index ad64cac11daac248c21f93c265dcd293df42d807..ad38dfd12117dd7a5045312e1e7860c9352f4ddd 100644
+index 955b398413fc22b3b7ce8673eed0c51977091d68..657e19db10cbf700619a41526f555541dde2afd3 100644
 --- a/apps/mobile/src/features/layout/workspace/navigation-tab-order.ts
 +++ b/apps/mobile/src/features/layout/workspace/navigation-tab-order.ts
 @@ -1,6 +1,15 @@
@@ -1196,7 +1071,7 @@ index ad64cac11daac248c21f93c265dcd293df42d807..ad38dfd12117dd7a5045312e1e7860c9
  /** Built, but left out of the tab bar while workflows are a soft launch on web. */
  type UnlistedTab = "workflows";
  export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
-@@ -28,7 +37,10 @@ export function navigationCustomizationAvailable(
+@@ -42,7 +51,10 @@ export function navigationCustomizationAvailable(
  }
  
  export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
@@ -1209,10 +1084,10 @@ index ad64cac11daac248c21f93c265dcd293df42d807..ad38dfd12117dd7a5045312e1e7860c9
    issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
    workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
 diff --git a/apps/mobile/src/features/layout/workspace/navigation-tabs.ts b/apps/mobile/src/features/layout/workspace/navigation-tabs.ts
-index 3806909588beaa76e4ec2359fa9bf4dddc2e793a..e9fcc01b92c8a9b2f7d4b6ad51db3a3f1051208f 100644
+index 13a107435ef27a4e40ae1e72718e72cde066a0ee..f9ec00dcd50caa77bcf9ee226ebbbda5a20456b4 100644
 --- a/apps/mobile/src/features/layout/workspace/navigation-tabs.ts
 +++ b/apps/mobile/src/features/layout/workspace/navigation-tabs.ts
-@@ -18,16 +18,17 @@ import { resolveWorkspaceTabOrder } from "./workspace-tabs-state";
+@@ -16,16 +16,17 @@ import { resolveWorkspaceTabOrder } from "./workspace-tabs-state";
  
  export const WORKSPACE_TAB_LABELS = {
    ...NAVIGATION_TAB_LABELS,
@@ -1235,41 +1110,6 @@ index 3806909588beaa76e4ec2359fa9bf4dddc2e793a..e9fcc01b92c8a9b2f7d4b6ad51db3a3f
    pullRequests: PullRequestGlyph.pullRequest,
    issues: "git.issue",
    workflows: "point.3.connected.trianglepath.dotted",
-diff --git a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts b/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
-index 483e70edb543641887d30a5e1e03b23c0de1e117..eb716cb6452447f59b9e4d8a519d4ac7f51d6ee7 100644
---- a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
-+++ b/apps/mobile/src/features/layout/workspace/workspace-tabs-state.test.ts
-@@ -60,21 +60,26 @@ describe("workspace root navigation", () => {
-   it("pairs Settings, chats and pull requests with a detail column, and keeps Usage one page", () => {
-     expect(workspaceUsesColumns("usage")).toBe(false);
-     expect(workspaceUsesColumns("workflows")).toBe(false);
-+    expect(workspaceUsesColumns("talk")).toBe(false);
-     expect(workspaceUsesColumns("usage", true)).toBe(true);
-     expect(workspaceUsesColumns("threads")).toBe(true);
-     expect(workspaceUsesColumns("pullRequests")).toBe(true);
-   });
- 
--  it("keeps the registered defaults while customization is unavailable", () => {
-+  it("starts on Tessaya's order and keeps a saved order, now that her sections make it customizable", () => {
-     expect(resolveWorkspaceTabOrder(undefined)).toEqual([
-+      "talk",
-       "threads",
-+      "personas",
-+      "devices",
-       "pullRequests",
-       "issues",
-       "usage",
-     ]);
--    expect(resolveWorkspaceTabOrder(["home", "usage", "issues", "threads"])).toEqual(
--      resolveWorkspaceTabOrder(undefined),
--    );
-+    expect(resolveWorkspaceTabOrder(["usage", "threads"]).slice(0, 2)).toEqual([
-+      "usage",
-+      "threads",
-+    ]);
-   });
- 
-   it("retains separate queries and positions across tabs, and cancels only the current search", () => {
 diff --git a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.ts b/apps/mobile/src/features/layout/workspace/workspace-tabs-state.ts
 index e6d071a70259529f0800b500226af81ea7ab1e33..9ceb07b7e5e7c12d3a3c36a154814f32ab3b5ca3 100644
 --- a/apps/mobile/src/features/layout/workspace/workspace-tabs-state.ts
@@ -1385,40 +1225,6 @@ index 716385dd5873e44c98a00550f1f95582efa62d0e..856286e48f09474b08bc82db667c6d7e
  export function registerHiddenUpdateTap(count: number): {
    readonly nextCount: number;
    readonly shouldCheck: boolean;
-diff --git a/apps/mobile/src/features/voice-input/useVoiceInputController.test.tsx b/apps/mobile/src/features/voice-input/useVoiceInputController.test.tsx
-index f6e5ae62836c3c67f7187aa957940b78d1ab295e..a744edbf8867f5373186d56f9126f6d383009641 100644
---- a/apps/mobile/src/features/voice-input/useVoiceInputController.test.tsx
-+++ b/apps/mobile/src/features/voice-input/useVoiceInputController.test.tsx
-@@ -1,4 +1,4 @@
--import { act, useEffect, useSyncExternalStore } from "react";
-+import { act, createContext, useSyncExternalStore } from "react";
- import { createRoot } from "react-dom/client";
- import { expect, it, vi } from "vite-plus/test";
- 
-@@ -6,8 +6,14 @@ const harness = vi.hoisted(() => ({
-   session: null as import("./voiceInputSession").VoiceInputSession | null,
- }));
- 
-+// As in react-navigation: the context is empty, and useFocusEffect throws, with no navigator above.
- vi.mock("@react-navigation/native", () => ({
--  useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
-+  NavigationContext: createContext(undefined),
-+  useFocusEffect: () => {
-+    throw new Error(
-+      "Couldn't find a navigation object. Is your component inside NavigationContainer?",
-+    );
-+  },
- }));
- vi.mock("./VoiceInputProvider", () => ({
-   useGlobalVoiceInput: () => {
-@@ -64,6 +70,7 @@ function setup() {
-   };
- }
- 
-+// Rendered with no navigator above it, as the Sleeve draws Talk over the whole app.
- // GlobalVoiceInputControl hides its dictation pill while the recording owner is focused, so a
- // composer that stays mounted under display: none (e.g. behind an agent question) must unfocus.
- it("unfocuses a hidden composer so the global dictation controls can show", () => {
 diff --git a/apps/mobile/src/features/voice-input/useVoiceInputController.ts b/apps/mobile/src/features/voice-input/useVoiceInputController.ts
 index 98188b0becdc8d3772b1dd0d58344aa04560aae4..c52967cae15343da50df58bb144c85e47dcbb4ac 100644
 --- a/apps/mobile/src/features/voice-input/useVoiceInputController.ts
@@ -1496,37 +1302,32 @@ index 98188b0becdc8d3772b1dd0d58344aa04560aae4..c52967cae15343da50df58bb144c85e4
      isBusy,
      freezesEditor: isBusy,
 diff --git a/apps/mobile/src/lib/audioSession.ts b/apps/mobile/src/lib/audioSession.ts
-index 5bbb4e3eb7ecc3b6b1c1ebe5bb6ddbc0ae862666..ff70e0c19d438c81e1a7d72dc927b731567d8d43 100644
+index 3944ad9000901ff92b506a4bc980abd2f65ea987..433fb0a3aa801eefc651a568e87c70606b22df98 100644
 --- a/apps/mobile/src/lib/audioSession.ts
 +++ b/apps/mobile/src/lib/audioSession.ts
-@@ -62,7 +62,12 @@ export function isAudioSessionOwner(token: AudioSessionToken): boolean {
- 
- export function activateAudioSession(
-   token: AudioSessionToken,
--  options: { readonly nativePlayback?: boolean; readonly allowBluetoothRecording?: boolean } = {},
-+  options: {
-+    readonly nativePlayback?: boolean;
-+    readonly allowBluetoothRecording?: boolean;
+@@ -66,6 +66,8 @@ export function activateAudioSession(
+     readonly nativePlayback?: boolean;
+     readonly allowBluetoothRecording?: boolean;
+     readonly backgroundPlayback?: boolean;
 +    /** Sound only with the ringer on (iOS's silent switch mutes it), as a reply he did not ask for out loud. */
 +    readonly followSilentSwitch?: boolean;
-+  } = {},
+   } = {},
  ): Promise<boolean> {
    return enqueue(async () => {
-     if (!isAudioSessionOwner(token)) return false;
-@@ -74,7 +79,7 @@ export function activateAudioSession(
+@@ -78,7 +80,7 @@ export function activateAudioSession(
          ? { allowBluetoothRecording: false }
          : {}),
        interruptionMode: "doNotMix",
 -      playsInSilentMode: true,
 +      playsInSilentMode: options.followSilentSwitch !== true,
-       shouldPlayInBackground: false,
+       shouldPlayInBackground: options.backgroundPlayback ?? false,
      });
      if (!isAudioSessionOwner(token)) return false;
 diff --git a/apps/mobile/src/state/use-remote-environment-registry.ts b/apps/mobile/src/state/use-remote-environment-registry.ts
-index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..a1861c77cf4b1da455f71892eb0b36acdcf1cd49 100644
+index 5a55087e887beec1bc7f9c22936bfca58d1f03e7..02d64ed7fd2707eee99ac0a4430fb94e2fc49fa6 100644
 --- a/apps/mobile/src/state/use-remote-environment-registry.ts
 +++ b/apps/mobile/src/state/use-remote-environment-registry.ts
-@@ -24,6 +24,7 @@ import { createRemoteEnvironmentProjectionAtoms } from "./remote-environment-pro
+@@ -27,6 +27,7 @@ import {
  import { serverEnvironment } from "./server";
  import { relayEnvironmentDiscovery } from "./relay";
  import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onboarding";
@@ -1534,7 +1335,7 @@ index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..a1861c77cf4b1da455f71892eb0b36ac
  
  const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
    registered: msg`It stays on your ${{ connect: "T3 Connect" }} account and keeps its host space. Deregister it under ${{ account: "T3 Account" }} → ${{ connect: "T3 Connect" }} to free it.`,
-@@ -49,6 +50,8 @@ export interface PairingOutcome {
+@@ -52,6 +53,8 @@ export interface PairingOutcome {
    readonly ok: boolean;
    /** Shown beside the pairing form; null when the failure got its own dialog. */
    readonly error: string | null;
@@ -1543,7 +1344,7 @@ index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..a1861c77cf4b1da455f71892eb0b36ac
  }
  
  /** Pairs with the environment behind a pairing link and saves it. */
-@@ -64,7 +67,7 @@ export async function pairEnvironment(
+@@ -67,7 +70,7 @@ export async function pairEnvironment(
    );
    if (AsyncResult.isSuccess(result)) {
      appAtomRegistry.set(connectionPairingUrlAtom, "");
@@ -1552,7 +1353,7 @@ index 1a551505dcc7d453b45fc80f995a1088ec53bfdc..a1861c77cf4b1da455f71892eb0b36ac
    }
    const error = Cause.squash(result.cause);
    const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
-@@ -211,6 +214,27 @@ export function useRemoteConnections() {
+@@ -224,6 +227,27 @@ export function useRemoteConnections() {
        );
        return;
      }
@@ -1693,7 +1494,7 @@ index 4752f41c96391f5bdc21fbc724ab215c969c60ab..ab41bcbb5ba833e1cd505e8a49ab61cd
      banner: (
        <VStack
 diff --git a/packages/client-runtime/src/state/environmentHttpAuth.test.ts b/packages/client-runtime/src/state/environmentHttpAuth.test.ts
-index 414837d75a0672dee261bad98f8cb2f356506411..f0f292b55e533849a7b48e94043bc51dc23938be 100644
+index e22ec593fbecf03cc8c9bd5c5ca7f76d24ed4b63..be9d82b849d547a577524623e210f66fb5bca37f 100644
 --- a/packages/client-runtime/src/state/environmentHttpAuth.test.ts
 +++ b/packages/client-runtime/src/state/environmentHttpAuth.test.ts
 @@ -46,6 +46,7 @@ import {
@@ -1704,7 +1505,7 @@ index 414837d75a0672dee261bad98f8cb2f356506411..f0f292b55e533849a7b48e94043bc51d
  import { resolveDeviceHubAccess } from "./deviceHubAccess.ts";
  import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
  import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";
-@@ -918,3 +919,69 @@ describe("authenticated environment HTTP requests", () => {
+@@ -815,3 +816,69 @@ describe("authenticated environment HTTP requests", () => {
        }).pipe(Effect.provide(TestClock.layer())),
    );
  });

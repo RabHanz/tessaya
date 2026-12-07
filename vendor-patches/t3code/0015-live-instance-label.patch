@@ -44,18 +44,18 @@ index 76b1512e6e86a42dbcff195d6e67417492a6602b..cf6ba01c5908bf28458b69abec40fd1c
  }
  
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-index 5bc6305a61758c377514d9b5ffa188c097cf8da2..e51c4d8cdaf25a6a676dfc53b00e1f921f6bf012 100644
+index 1515a844cb39857ac8974418c2c06ee3b1183b38..e61fb7a1ca32a07e47aaadcd69ee23918ff931c5 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-@@ -91,6 +91,7 @@ import {
+@@ -93,6 +93,7 @@ import {
  import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
  import * as ProjectionStore from "./ProjectionStore.ts";
  import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 +import { instanceLabel } from "@t3tools/tessaya-shared/liveThread";
  
  const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
- // Without native resume, a released session comes back as a summary of the thread, so it stays longer.
-@@ -193,7 +194,7 @@ export class ProviderSessionOpenError extends Schema.TaggedError<ProviderSession
+ // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
+@@ -195,7 +196,7 @@ export class ProviderSessionOpenError extends Schema.TaggedError<ProviderSession
    },
  ) {
    override get message(): string {
@@ -64,7 +64,7 @@ index 5bc6305a61758c377514d9b5ffa188c097cf8da2..e51c4d8cdaf25a6a676dfc53b00e1f92
    }
  }
  
-@@ -284,6 +285,11 @@ export interface ProviderSessionManagerV2Shape {
+@@ -286,6 +287,11 @@ export interface ProviderSessionManagerV2Shape {
      ProviderSessionManagerV2Error
    >;
    readonly isLive: (providerSessionId: ProviderSessionId) => Effect.Effect<boolean>;
@@ -76,7 +76,7 @@ index 5bc6305a61758c377514d9b5ffa188c097cf8da2..e51c4d8cdaf25a6a676dfc53b00e1f92
    readonly close: (
      providerSessionId: ProviderSessionId,
    ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
-@@ -3762,6 +3768,13 @@ export const layerWithOptions = (
+@@ -3891,6 +3897,13 @@ export const layerWithOptions = (
            Ref.get(sessions).pipe(
              Effect.map((current) => current.has(sessionKey(providerSessionId))),
            ),
@@ -90,7 +90,7 @@ index 5bc6305a61758c377514d9b5ffa188c097cf8da2..e51c4d8cdaf25a6a676dfc53b00e1f92
          get: Effect.fn("ProviderSessionManager.get")(
            function* (providerSessionId) {
              const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
-@@ -3803,7 +3816,7 @@ export const layerWithOptions = (
+@@ -3932,7 +3945,7 @@ export const layerWithOptions = (
                  releaseEntry({
                    providerSessionId: entry.runtime.providerSessionId,
                    reason: "manual_shutdown",

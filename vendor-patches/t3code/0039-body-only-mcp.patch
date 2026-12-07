@@ -61,10 +61,10 @@ index c9ffde0ecda999c1e5da327d9762d9587dc169c4..2d0f43909f214c3fdf1b68ce1b130a96
                  }),
            };
 diff --git a/apps/server/src/mcp/McpHttpServer.test.ts b/apps/server/src/mcp/McpHttpServer.test.ts
-index cbe40318060ff4397b8bd3ba4933ea0e0116d369..ce4bb4c4b927f1dcedbfb9463970937c0d057108 100644
+index b3b6a8e15e66acd0dc6e40021b324eca2300a35c..829fd78ee59576357477e1d9344d7f1c833aaf4f 100644
 --- a/apps/server/src/mcp/McpHttpServer.test.ts
 +++ b/apps/server/src/mcp/McpHttpServer.test.ts
-@@ -643,6 +643,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
+@@ -443,6 +443,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
    }).pipe(Effect.provide(layerTest)),
  );
  
@@ -105,7 +105,7 @@ index cbe40318060ff4397b8bd3ba4933ea0e0116d369..ce4bb4c4b927f1dcedbfb9463970937c
    Effect.gen(function* () {
      const server = yield* McpServer.McpServer;
 diff --git a/apps/server/src/mcp/McpInvocationContext.ts b/apps/server/src/mcp/McpInvocationContext.ts
-index d5f3b24f5c0577f1ce6d32a39d091d6a644e53d3..328bd1fc24b9b8718b995af2ae2e7db431c3fcc1 100644
+index 92db33593ae7e2138d71be4f4091f9eec99b3c36..f8232ad0772353258fc1ae871e38b5456c8fcfe3 100644
 --- a/apps/server/src/mcp/McpInvocationContext.ts
 +++ b/apps/server/src/mcp/McpInvocationContext.ts
 @@ -1,6 +1,7 @@
@@ -116,7 +116,7 @@ index d5f3b24f5c0577f1ce6d32a39d091d6a644e53d3..328bd1fc24b9b8718b995af2ae2e7db4
    type EnvironmentId,
    McpCapabilityUnavailableError,
    OrchestratorMcpFailure,
-@@ -94,15 +95,15 @@ const runtimeModeRank: Record<RuntimeMode, number> = {
+@@ -101,15 +102,15 @@ const runtimeModeRank: Record<RuntimeMode, number> = {
  const interactionModeRank: Record<ProviderInteractionMode, number> = { plan: 0, default: 1 };
  
  /**
@@ -138,10 +138,10 @@ index d5f3b24f5c0577f1ce6d32a39d091d6a644e53d3..328bd1fc24b9b8718b995af2ae2e7db4
    };
    const asked = client?.narrowedTo;
 diff --git a/apps/server/src/peer/PeerForwarding.ts b/apps/server/src/peer/PeerForwarding.ts
-index 17ef4f233f82156170558e1e0e88d4992c14a3b8..af52b5ddb756c423d308e74a18b7663d98c06ed2 100644
+index 611c5a0b920699daf4fdd75e16e9306ffb49af7f..37c3aa6e4f31c7fa349f6eafafe0d7479983aa5e 100644
 --- a/apps/server/src/peer/PeerForwarding.ts
 +++ b/apps/server/src/peer/PeerForwarding.ts
-@@ -157,7 +157,9 @@ const make = Effect.gen(function* () {
+@@ -155,7 +155,9 @@ const make = Effect.gen(function* () {
      if (Option.isNone(link)) return;
      if (DateTime.isLessThanOrEqualTo(link.value.expiresAt, yield* DateTime.now)) return;
      const { label, access } = link.value;
@@ -153,10 +153,10 @@ index 17ef4f233f82156170558e1e0e88d4992c14a3b8..af52b5ddb756c423d308e74a18b7663d
        code: "runtime_mode_escalation_denied",
        message: `Linked environment "${label}" was linked with ${access} access, so work there cannot run in ${requested}. Omit runtimeMode to run it at a mode up to ${access}, or link it again with broader access.`,
 diff --git a/apps/server/src/peer/handoff/ThreadHandoff.ts b/apps/server/src/peer/handoff/ThreadHandoff.ts
-index 2c2fcca79b3b7301a5d1694d17461cc177ae610c..caa780d797eb76403f2e75935fc5aee1fc613c9a 100644
+index 996e2b8431639f87ca1116137d2587661ce9d62f..a04dc582cde2edab74a33f7a43d8b7d3586aa53e 100644
 --- a/apps/server/src/peer/handoff/ThreadHandoff.ts
 +++ b/apps/server/src/peer/handoff/ThreadHandoff.ts
-@@ -187,6 +187,7 @@ const make = Effect.gen(function* () {
+@@ -192,6 +192,7 @@ const make = Effect.gen(function* () {
        Effect.map((link) =>
          link === undefined ||
          link.access === "read-only" ||
@@ -165,15 +165,15 @@ index 2c2fcca79b3b7301a5d1694d17461cc177ae610c..caa780d797eb76403f2e75935fc5aee1
            ? mode
            : link.access,
 diff --git a/apps/server/src/provider/agentContextBudget.json b/apps/server/src/provider/agentContextBudget.json
-index 911390ec3b13039814ae204624e0b02ed90a3da5..a63054597e0005b92211edfd8da3f4d302e7e3ba 100644
+index fed3d6df84963a15714f64526f0100871f791176..a15d29bbf7f7af4abbdc62a3be784affa6c3b2c6 100644
 --- a/apps/server/src/provider/agentContextBudget.json
 +++ b/apps/server/src/provider/agentContextBudget.json
 @@ -1,5 +1,5 @@
  {
    "claudeSystemAppendBytes": 6348,
    "codexAdditionalContextBytes": 7936,
--  "mcpToolListJsonBytes": 63544
-+  "mcpToolListJsonBytes": 63556
+-  "mcpToolListJsonBytes": 63244
++  "mcpToolListJsonBytes": 63256
  }
 diff --git a/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts b/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts
 index a7a0a05602d4cd70b8c9fada0b7d440eb7c4fee2..eb3a1258b246a10a6618889d0a68329299a8e7b2 100644

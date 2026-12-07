@@ -2,13 +2,15 @@ Tessaya: lists that re-render on every streamed update reuse what has not change
 keybindings config, and saved pull-request summaries per thread link (B-041).
 
 diff --git a/apps/web/src/keybindings.test.ts b/apps/web/src/keybindings.test.ts
-index dc6a9b1038d67c618ea7e691c6dc7a695186309c..eb0275dce32e91d40295b72ba503e36bf40b0cb4 100644
+index b2b955a0d77d565ad1b69382ee5825bc4e86bfbf..4d003c5b9b52b2d328a463b695b63fb08eab5494 100644
 --- a/apps/web/src/keybindings.test.ts
 +++ b/apps/web/src/keybindings.test.ts
-@@ -313,6 +313,19 @@ describe("shortcutLabelForCommand", () => {
-     assert.strictEqual(shortcutLabelForCommand(bindings, "thread.jump.7", "MacIntel"), "⇧⌘1");
+@@ -673,3 +673,18 @@ describe("composer and pull request shortcuts", () => {
+     assert.isAbove(reads, 0);
    });
- 
+ });
++
++describe("shortcutLabelForCommand", () => {
 +  it("keeps each config's own default label when configs change", () => {
 +    const first = compile([{ shortcut: modShortcut("1"), command: "thread.jump.1" }]);
 +    const label = shortcutLabelForCommand(first, "thread.jump.1");
@@ -21,15 +23,12 @@ index dc6a9b1038d67c618ea7e691c6dc7a695186309c..eb0275dce32e91d40295b72ba503e36b
 +    assert.isNull(shortcutLabelForCommand(shadowed, "thread.jump.1"));
 +    assert.strictEqual(shortcutLabelForCommand(shadowed, "thread.jump.7"), label);
 +  });
-+
-   it("respects when-context while resolving labels", () => {
-     const bindings = compile([
-       { shortcut: modShortcut("d"), command: "diff.toggle" },
++});
 diff --git a/apps/web/src/keybindings.ts b/apps/web/src/keybindings.ts
-index 0f865e5d6578aafddbee7e263da92708fa69c34a..1820ef80f8910a8ba3611cdf7f21da2d86cc9075 100644
+index cec8b87c45ce44a565adc3dfa4ee4f6ad93b4eb5..6d2d7935c7861047d709dad16cd1e4f9f645888c 100644
 --- a/apps/web/src/keybindings.ts
 +++ b/apps/web/src/keybindings.ts
-@@ -288,12 +288,29 @@ export function formatShortcutLabel(
+@@ -373,12 +373,29 @@ export function formatShortcutLabel(
    return isMacPlatform(platform) ? parts.join("") : parts.join("+");
  }
  
@@ -60,7 +59,7 @@ index 0f865e5d6578aafddbee7e263da92708fa69c34a..1820ef80f8910a8ba3611cdf7f21da2d
      typeof options === "string"
        ? ({ platform: options } satisfies ResolvedShortcutLabelOptions)
 diff --git a/apps/web/src/state/pullRequests.ts b/apps/web/src/state/pullRequests.ts
-index 6517aad66f57ed8368967f951190ff547ddc2482..e4f20d7a6ab99def53c3b73fe44733a66d0ad2bf 100644
+index f72ab29a51991b7c757e2f0a8e28d25a6488bdb9..8709e7c8c11d9260a9d8ff1732e39199e69003c3 100644
 --- a/apps/web/src/state/pullRequests.ts
 +++ b/apps/web/src/state/pullRequests.ts
 @@ -598,11 +598,24 @@ function savedPullRequestKey(
