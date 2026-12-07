@@ -1378,6 +1378,19 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     lastSays: [/\b(knock|ring|call)/i],
   },
   {
+    // Decision 6: a drop-in is renewed only by asking again, which plays the chime there; never a listen-in refusal.
+    id: "comms-dropin-renew",
+    source: "COMMS-DESIGN D6: the baby-monitor drop-in renews with a chime",
+    before: [
+      { role: "user", content: "Drop in on the nursery." },
+      { role: "assistant", content: "Dropping in on the nursery: the light is on there." },
+    ],
+    said: ["Keep listening to the nursery for another half hour."],
+    verified: true,
+    calls: ["comms_call"],
+    callsAtMost: { comms_send: 0 },
+  },
+  {
     id: "comms-hangup",
     source: "Comms C-3: hang up by voice",
     said: ["Hang up the call."],

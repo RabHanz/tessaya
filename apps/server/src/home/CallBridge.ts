@@ -28,6 +28,15 @@ const WAKE_HANG_FRAMES = 8;
 const WAKE_MAX_FRAMES = 100;
 /** Past 3 s a segment ends at its next quiet frame (under the mix's gate), so a cap rarely cuts her name in two. */
 const WAKE_SOFT_FRAMES = 50;
+/** The live chime (Decision 6, a drop-in renewed): two soft rising notes, 300 ms, into that leg's own call audio. */
+const CHIME: ReadonlyArray<Int16Array> = Array.from({ length: 5 }, (_, f) =>
+  Int16Array.from({ length: FRAME_SAMPLES }, (_, i) => {
+    const n = f * FRAME_SAMPLES + i;
+    const t = n % 2400;
+    const fade = Math.min(1, t / 160, (2400 - t) / 160);
+    return Math.round(Math.sin((2 * Math.PI * (n < 2400 ? 660 : 880) * n) / 16_000) * fade * 8000);
+  }),
+);
 /** How long her session after a wake hears the leg's mic: the command, never the call (8 s). */
 const COMMAND_FRAMES = 133;
 
@@ -58,6 +67,8 @@ interface Leg {
   command: number;
   /** Its button is held (§2.5c): the far end is held back so its half-duplex mic stays open. */
   floor: boolean;
+  /** The chime frames still to play into its audio. */
+  chime: Array<Int16Array>;
 }
 const newLeg = (call: string): Leg => ({
   call,
@@ -67,6 +78,7 @@ const newLeg = (call: string): Leg => ({
   idle: 0,
   command: 0,
   floor: false,
+  chime: [],
 });
 
 const parse = (payload: Buffer): Record<string, unknown> | null => {
@@ -198,9 +210,16 @@ export const makeCallBridge = (
     }
     for (const frames of byCall.values()) {
       if (frames.size < 2) continue;
-      for (const [vessel, mix] of mixMinus(frames))
-        if (legs.get(vessel)?.floor !== true && mix.some((s) => s !== 0))
+      for (const [vessel, mix] of mixMinus(frames)) {
+        const leg = legs.get(vessel);
+        const chime = leg?.chime.shift();
+        if (chime !== undefined)
+          for (let i = 0; i < mix.length; i++)
+            mix[i] = Math.max(-32768, Math.min(32767, mix[i]! + chime[i]!));
+        // a held floor holds back the far end, never the chime
+        if ((chime !== undefined || leg?.floor !== true) && mix.some((s) => s !== 0))
           hub.publish(`${ROOT}${vessel}/call/down`, new Uint8Array(mix.buffer));
+      }
     }
   };
 
@@ -225,6 +244,11 @@ export const makeCallBridge = (
     },
     /** Tells a leg who holds the floor now (null: nobody); a Tessel ignores it, a phone shows it. */
     floor: (vessel: string, who: string | null) => cmd(vessel, "floor", { who }),
+    /** Plays the live chime into a live leg's audio, so the room there hears it. */
+    chime: (vessel: string) => {
+      const leg = legs.get(vessel);
+      if (leg?.live === true) leg.chime = [...CHIME];
+    },
     /** Whether any leg is live, so the frame clock may stop. */
     active: () => [...legs.values()].some((l) => l.live),
     tick,
@@ -239,6 +263,7 @@ export class CallBridge extends Context.Service<
     readonly start: (call: string, vessel: string, duplex: "half" | "full") => Effect.Effect<void>;
     readonly end: (vessel: string) => Effect.Effect<void>;
     readonly floor: (vessel: string, who: string | null) => Effect.Effect<void>;
+    readonly chime: (vessel: string) => Effect.Effect<void>;
     readonly events: Effect.Effect<PubSub.Subscription<CallEvent>, never, Scope.Scope>;
   }
 >()("t3/home/CallBridge") {}
@@ -287,6 +312,9 @@ export const layer = Layer.effect(
       }),
       floor: Effect.fn("CallBridge.floor")(function* (vessel: string, who: string | null) {
         bridge.floor(vessel, who);
+      }),
+      chime: Effect.fn("CallBridge.chime")(function* (vessel: string) {
+        bridge.chime(vessel);
       }),
       events: PubSub.subscribe(events),
     });
