@@ -14,7 +14,7 @@ import { File, Paths } from "expo-file-system";
 import * as Network from "expo-network";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Vibration } from "react-native";
 
 import { Haptics } from "../../../modules/t3-haptics";
 import { PhoneAudio, type PhoneAudioRoute } from "../../../modules/t3-phone-audio";
@@ -91,7 +91,9 @@ const installId =
 const phoneName = Device.deviceName ?? Device.modelName ?? "Phone";
 
 /** The server's words only; anything else is ignored. */
-const parse = (text: string): { t?: string; on?: boolean; r?: HapticRendering } => {
+const parse = (
+  text: string,
+): { t?: string; on?: boolean; r?: HapticRendering; ev?: string; call?: string; from?: string } => {
   try {
     return JSON.parse(text) as { t?: string };
   } catch {
@@ -118,6 +120,53 @@ export const phoneSend = (m: object): boolean => {
   if (sendNow === null) return false;
   sendNow(m);
   return true;
+};
+
+/**
+ * A call on this phone as a leg of the home's call bridge (PhoneLink's call contract). `live` is drawn by PhoneCallBar,
+ * and only its drawn live bar opens the mic for the call (COMMS-DESIGN §5.4).
+ */
+export interface PhoneCall {
+  readonly id: string;
+  readonly from: string | null;
+  readonly state: "ringing" | "live";
+}
+let call: PhoneCall | null = null;
+/** The live bar is on screen: the mic is the call's. */
+let callMicOn = false;
+let onCallMic: (() => void) | null = null;
+const callListeners = new Set<() => void>();
+const setCall = (next: PhoneCall | null) => {
+  if (next?.state !== "live") callMicOn = false;
+  // It rings until answered, declined or ended, as a Tessel knocks.
+  if (next?.state === "ringing" && call?.state !== "ringing") Vibration.vibrate([0, 500, 700], true);
+  if (next?.state !== "ringing") Vibration.cancel();
+  call = next;
+  onCallMic?.();
+  for (const l of callListeners) l();
+};
+export const usePhoneCall = () =>
+  useSyncExternalStore(
+    (l) => (callListeners.add(l), () => void callListeners.delete(l)),
+    () => call,
+  );
+/** His answer on the call screen; the call goes live once its bar is drawn. */
+export const answerPhoneCall = () => {
+  if (call?.state !== "ringing" || !phoneSend({ t: "call", op: "answer" })) return;
+  setCall({ ...call, state: "live" });
+};
+/** Declines a ring, or hangs up a live call. */
+export const endPhoneCall = () => {
+  if (call === null) return;
+  phoneSend({ t: "call", op: call.state === "ringing" ? "decline" : "hangup" });
+  setCall(null);
+};
+/** The live bar was laid out on screen: only now does the mic open for the call, and the bridge hear it. */
+export const phoneCallShown = () => {
+  if (call?.state !== "live" || callMicOn) return;
+  callMicOn = true;
+  onCallMic?.();
+  phoneSend({ t: "call", op: "live" });
 };
 
 export const usePhoneVesselReady = () =>
@@ -207,8 +256,9 @@ function PhoneRouteLink({
     let sleeveWake: SleeveWake | null = null;
     let wakeOn = false;
     const syncMic = () => {
-      if (started) void audio.setMic(listening || wakeOn).catch(() => undefined);
+      if (started) void audio.setMic(listening || wakeOn || callMicOn).catch(() => undefined);
     };
+    onCallMic = syncMic;
     const appSub = AppState.addEventListener("change", (state) => {
       wakeOn = sleeveWake !== null && state === "active";
       sleeveWake?.reset();
@@ -244,7 +294,7 @@ function PhoneRouteLink({
       audio.addListener("onMic", (e) => {
         const pcm = decode(e.pcm);
         if (ws.readyState !== WebSocket.OPEN) return;
-        if (listening || !wakeOn) ws.send(pcm.buffer);
+        if (listening || callMicOn || !wakeOn) ws.send(pcm.buffer);
         else if (sleeveWake?.heard(new Int16Array(pcm.buffer)) === true)
           ws.send(JSON.stringify({ t: "talk" }));
       }),
@@ -276,12 +326,20 @@ function PhoneRouteLink({
       // She was interrupted: what the player still holds goes now.
       else if (m.t === "flush") audio.flush();
       else if (m.t === "haptic" && m.r !== undefined) Haptics?.play(m.r);
+      else if (m.t === "call" && typeof m.call === "string") {
+        if (m.ev === "ring") setCall({ id: m.call, from: m.from ?? null, state: "ringing" });
+        // a drop-in or his own call answered: live at once, its bar drawn before the mic opens
+        else if (m.ev === "start") setCall({ id: m.call, from: call?.from ?? null, state: "live" });
+        else if (m.ev === "end" && call?.id === m.call) setCall(null);
+      }
     };
     // A dropped link comes back with a fresh ticket; the server routes to her speaker meanwhile.
     // A server that cannot serve it (no room loop yet) refuses each try: waits grow to a minute.
     ws.onclose = () => {
       setLinked(false);
       sendNow = null;
+      // the server ended the leg with the link
+      setCall(null);
       const wait = Math.min(60_000, 3_000 * 2 ** refused.current++);
       retry = setTimeout(() => setAttempt((n) => n + 1), wait);
     };
@@ -289,6 +347,8 @@ function PhoneRouteLink({
       ws.onclose = null;
       appSub.remove();
       closed = true;
+      onCallMic = null;
+      setCall(null);
       sleeveWake = null;
       wakeOn = false;
       setLinked(false);

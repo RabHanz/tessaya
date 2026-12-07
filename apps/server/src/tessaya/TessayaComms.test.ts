@@ -617,6 +617,23 @@ layer("TessayaComms", (it) => {
       }),
   );
 
+  it.effect("never rings a vessel that is already in a call, so that call goes on", () =>
+    Effect.gen(function* () {
+      yield* on;
+      const h = callHouse();
+      yield* comms("owner", { op: "call", to: ["room:kitchen"], from: "office" }).pipe(h.inHouse);
+      const second = yield* comms("sara", {
+        op: "call",
+        to: ["room:kitchen"],
+        from: "nursery",
+      }).pipe(h.inHouse);
+      assert.strictEqual(second.status, "refused");
+      assert.match(second.line, /kitchen is on a call/);
+      assert.deepStrictEqual(h.bridged, ["ring kitchen"]);
+      yield* comms("owner", { op: "hangup", at: "office" }).pipe(h.inHouse);
+    }),
+  );
+
   it.effect("stops a ring nobody answers after 30 s and says so where he called from", () =>
     Effect.gen(function* () {
       yield* on;

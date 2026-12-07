@@ -1,4 +1,4 @@
-import { assert, it } from "@effect/vitest";
+import { assert, expect, it } from "@effect/vitest";
 import { phoneDeviceId } from "@t3tools/tessaya-shared/phoneDevice";
 import * as Effect from "effect/Effect";
 import * as Socket from "effect/socket/Socket";
@@ -10,6 +10,8 @@ import {
   parsePhoneText,
   runPhoneSocket,
 } from "./PhoneLink.ts";
+import { makeCallBridge } from "./CallBridge.ts";
+import { makeHub } from "./R1Hub.ts";
 
 it("is near only on the R1's own network", () => {
   const cases: Array<[string | null, string | null, string | null, boolean]> = [
@@ -100,6 +102,7 @@ it("is a vessel of its own with no Tessel near: a talk opens a session, its mic 
     play: (pcm) => phone.push(`play:${pcm.length}`),
     flush: () => phone.push("flush"),
     listen: (on) => phone.push(`listen:${on}`),
+    call: () => undefined,
   });
   // Not bound (a Tessel near): its button is the Tessel's, and its mic goes nowhere.
   assert.isFalse(v.talk());
@@ -166,3 +169,55 @@ it.effect("binds the phone as the body its manifest registers, however its link 
     assert.deepStrictEqual(bound, ["phone-iphone13iphone"]);
   }),
 );
+
+it("is a call leg on the hub's bridge: rings, answers, goes live only on its bar, and its mic is the call's", () => {
+  const hub = makeHub(() => Effect.succeed(null));
+  const events: Array<string> = [];
+  const bridge = makeCallBridge(hub, (e) => void events.push(`${e.vessel}:${e.ev}`));
+  const phone = (id: string) => {
+    const seen: Array<string> = [];
+    const v = makePhoneVessel({
+      bind: (deliver) => hub.vessel(id, deliver),
+      play: (pcm) => seen.push(`play:${pcm.length}`),
+      flush: () => seen.push("flush"),
+      listen: (on) => seen.push(`listen:${on}`),
+      call: (m) => seen.push(`${m.ev}${m.from === undefined ? "" : `:${m.from}`}`),
+    });
+    v.set(true);
+    return { v, seen };
+  };
+  const a = phone("phone-a");
+  const b = phone("phone-b");
+  // a phone bound to the hub is reachable as a leg, though it has no socket of its own there
+  expect(bridge.reachable("phone-b")).toBe(true);
+  expect(bridge.reachable("phone-c")).toBe(false);
+  bridge.start("call-1", "phone-a", "full");
+  bridge.ring("call-1", "phone-b", "Rabee");
+  // nothing of the caller's goes anywhere before its bar is up
+  a.v.mic(new Uint8Array(1920).fill(7));
+  a.v.callOp("live");
+  b.v.callOp("answer");
+  b.v.callOp("live");
+  const voice = Int16Array.from({ length: 960 }, (_, i) => Math.round(Math.sin(i / 3) * 8000));
+  a.v.mic(new Uint8Array(voice.buffer));
+  bridge.tick();
+  // a ring is busy on a phone already in a call
+  const before = events.length;
+  hub.publish("freya/r1/phone-b/cmd/call/ring", JSON.stringify({ call: "call-2", from: "Sara" }));
+  expect(events.slice(before)).toEqual(["phone-b:busy"]);
+  b.v.callOp("hangup");
+  bridge.tick();
+  a.v.set(false);
+  expect(events).toEqual([
+    "phone-b:ringing",
+    "phone-a:live",
+    "phone-b:answer",
+    "phone-b:live",
+    "phone-b:busy",
+    "phone-b:ended",
+    "phone-a:ended",
+  ]);
+  // b heard a's voice once (the mix of everyone but itself); a heard nothing (b was silent)
+  expect(b.seen).toEqual(["ring:Rabee", "play:1920", "end"]);
+  expect(a.seen).toEqual(["start", "end"]);
+});

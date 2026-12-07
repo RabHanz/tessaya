@@ -1,7 +1,8 @@
 /**
  * The phone route (`/api/tessel/phone?device=&phone=&name=`): PCM 16 kHz mono s16le both ways, the mic only after
  * `{"t":"listen","on":true}`; text up is `route` and `talk`, down `listen`, `flush`, `haptic`. Near its Tessel the
- * phone lends it ears and voice; otherwise it is a vessel of its own on the hub (`phone-<phone>`), same room loop.
+ * phone lends it ears and voice; otherwise it is a vessel of its own on the hub (`phone-<phone>`), and a call leg:
+ * `{"t":"call","ev":"ring"|"start"|"end"}` down, `{"t":"call","op":"answer"|"decline"|"live"|"hangup"}` up.
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -93,11 +94,20 @@ const MOTION_KINDS: ReadonlyArray<unknown> = ["lift", "shake", "shake_long", "dr
 // face_down: a Sleeve turned over (she has gone to another body); handheld: raised to him
 const PLACEMENTS: ReadonlyArray<unknown> = ["desk", "dock", "handheld", "carried", "face_down"];
 
-/** A message from the phone: its route, its headset's button or a moment of its body; null for anything else. */
-export const parsePhoneText = (text: string): PhoneRoute | PhoneMoment | "talk" | null => {
+const CALL_OPS = ["answer", "decline", "live", "hangup"] as const;
+export type PhoneCallOp = (typeof CALL_OPS)[number];
+
+/** A message from the phone: its route, its headset's button, a moment of its body or a call op; null for anything else. */
+export const parsePhoneText = (
+  text: string,
+): PhoneRoute | PhoneMoment | "talk" | { readonly call: PhoneCallOp } | null => {
   try {
     const v = JSON.parse(text) as Record<string, unknown>;
     if (v["t"] === "talk") return "talk";
+    if (v["t"] === "call")
+      return (CALL_OPS as ReadonlyArray<unknown>).includes(v["op"])
+        ? { call: v["op"] as PhoneCallOp }
+        : null;
     if (v["t"] === "motion")
       return MOTION_KINDS.includes(v["kind"])
         ? {
@@ -139,27 +149,74 @@ export interface VesselBinding {
 }
 
 /**
- * The phone as a vessel of its own, on the same contract as a Tessel: its mic goes up as `voice/up` while a session is
- * open (`cmd/voice/start` to `cmd/voice/stop`), `voice/down` plays on it, a `voice/ctl` flush stops it, and its
- * button publishes `cmd/voice/start`. Pure but for the hub binding and the phone it is given.
+ * The phone as a vessel of its own, on a Tessel's contract: its mic is `voice/up` while a session is open, or `call/up`
+ * while a call is live; `voice/down` and `call/down` play on it; `cmd/call/*` in, `event/call` and `state/call` out
+ * (firmware call mode, CallBridge). Pure but for the hub binding and the phone it is given.
  */
 export const makePhoneVessel = (io: {
   readonly bind: (deliver: (tail: string, payload: Buffer) => void) => VesselBinding;
   readonly play: (pcm: Uint8Array) => void;
   readonly flush: () => void;
   readonly listen: (on: boolean) => void;
+  /** Tells the phone's call screen: a ring (and from whom), go live, or the call is over. */
+  readonly call: (msg: {
+    readonly ev: "ring" | "start" | "end";
+    readonly call: string;
+    readonly from?: string;
+  }) => void;
 }) => {
   let binding: VesselBinding | null = null;
   let listening = false;
   let held = Buffer.alloc(0);
+  /** The call this phone is in: ringing, asked to go live (its bar not yet up), or live (its mic is the call's). */
+  let call: { readonly id: string; state: "ringing" | "starting" | "live" } | null = null;
   const listen = (on: boolean) => {
     if (on === listening) return;
     listening = on;
     held = Buffer.alloc(0);
     io.listen(on);
   };
+  const callSay = (tail: "event/call" | "state/call", ev: string, why?: string) =>
+    binding?.publish(tail, JSON.stringify({ call: call?.id ?? "", ev, ...(why ? { why } : {}) }));
+  /** The call ends here: the vessel says so (as a Tessel does), the phone's screen closes it. */
+  const endCall = (why: string) => {
+    if (call === null) return;
+    if (call.state === "ringing") callSay("event/call", "cancelled", why);
+    else callSay("state/call", "ended", why);
+    io.call({ ev: "end", call: call.id });
+    call = null;
+    held = Buffer.alloc(0);
+  };
+  const str = (payload: Buffer, key: string) => {
+    try {
+      const v = (JSON.parse(payload.toString("utf8")) as Record<string, unknown>)[key];
+      return typeof v === "string" ? v.slice(0, 80) : "";
+    } catch {
+      return "";
+    }
+  };
+  const callCommand = (op: string, payload: Buffer) => {
+    if (op === "ring") {
+      // One call at a time, and never over a talk with her: as the firmware does.
+      if (call !== null || listening)
+        return binding?.publish(
+          "event/call",
+          JSON.stringify({ call: str(payload, "call"), ev: "busy" }),
+        );
+      call = { id: str(payload, "call"), state: "ringing" };
+      callSay("event/call", "ringing");
+      io.call({ ev: "ring", call: call.id, from: str(payload, "from") });
+    } else if (op === "start") {
+      if (call?.state === "live" || call?.state === "starting") return;
+      call = { id: call?.id ?? str(payload, "call"), state: "starting" };
+      io.call({ ev: "start", call: call.id });
+    } else if (op === "end") endCall("server");
+  };
   const deliver = (tail: string, payload: Buffer) => {
-    if (tail === "voice/down") io.play(payload);
+    if (tail.startsWith("cmd/call/")) callCommand(tail.slice(9), payload);
+    else if (tail === "call/down") {
+      if (call?.state === "live") io.play(payload);
+    } else if (tail === "voice/down") io.play(payload);
     else if (tail === "voice/ctl" && isFlush(payload)) io.flush();
     // The loop opens a session itself to say something (a job notice, an answer later): he may answer it.
     else if (tail === "cmd/voice/start") listen(true);
@@ -168,6 +225,8 @@ export const makePhoneVessel = (io: {
   const set = (on: boolean) => {
     if (on && binding === null) binding = io.bind(deliver);
     else if (!on && binding !== null) {
+      // A call here ends with its link, as a Tessel's does when its broker drops.
+      endCall("link");
       binding.close();
       binding = null;
       listen(false);
@@ -184,15 +243,31 @@ export const makePhoneVessel = (io: {
       binding.publish("cmd/voice/start", "{}");
       return true;
     },
-    /** His mic while a session is open, in whole frames. */
+    /** His word on the call screen. The mic is the call's only once the phone says its live bar is up (§5.4). */
+    callOp: (op: PhoneCallOp) => {
+      if (binding === null || call === null) return;
+      if (op === "answer" && call.state === "ringing") {
+        callSay("event/call", "answer");
+        call.state = "starting";
+      } else if (call.state === "ringing" && (op === "decline" || op === "hangup")) {
+        callSay("event/call", "decline");
+        call = null;
+      } else if (op === "live" && call.state === "starting") {
+        call.state = "live";
+        held = Buffer.alloc(0);
+        callSay("state/call", "live");
+      } else if (op === "hangup") endCall("local");
+    },
+    /** His mic while a session is open, or while a call is live, in whole frames. */
     mic: (pcm: Uint8Array) => {
-      if (binding === null || !listening) return;
+      const tail = call?.state === "live" ? "call/up" : listening ? "voice/up" : null;
+      if (binding === null || tail === null) return;
       held = Buffer.concat([held, pcm]);
       // The same bound as the Tessel route's jitter buffer: a backlog is dropped, never heard late.
       if (held.length > MIC_KEEP_MS * BYTES_PER_MS)
         held = held.subarray(held.length - MIC_KEEP_MS * BYTES_PER_MS);
       while (held.length >= VESSEL_FRAME_BYTES) {
-        binding.publish("voice/up", held.subarray(0, VESSEL_FRAME_BYTES));
+        binding.publish(tail, held.subarray(0, VESSEL_FRAME_BYTES));
         held = held.subarray(VESSEL_FRAME_BYTES);
       }
     },
@@ -243,6 +318,7 @@ export const runPhoneSocket = Effect.fn("PhoneLink.runSocket")(function* (
     play: (pcm) => void Queue.offerUnsafe(out, new Uint8Array(pcm)),
     flush: () => say({ t: "flush" }),
     listen: (on) => say({ t: "listen", on }),
+    call: (msg) => say({ t: "call", ...msg }),
   });
   const linkOf = (route: PhoneRoute): PhoneLink => ({
     id: `${PHONE}${input.phoneId}`,
@@ -287,6 +363,10 @@ export const runPhoneSocket = Effect.fn("PhoneLink.runSocket")(function* (
             yield* input.vesselTalk(vesselId, link);
             vessel.talk();
           } else yield* input.talk(link);
+          continue;
+        }
+        if ("call" in next) {
+          vessel.callOp(next.call);
           continue;
         }
         if ("tail" in next) {

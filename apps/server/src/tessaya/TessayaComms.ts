@@ -1367,7 +1367,7 @@ export const make = Effect.gen(function* () {
     const from = yield* vesselAt(input.from);
     if (from === null)
       return refused(
-        "Calls start from a Tessel for now: ask me on one, or pick the one you're at.",
+        "Calls start from a Tessel or a phone: ask me on one, or pick the one you're at.",
       );
     const bridge = yield* Effect.serviceOption(CallBridge);
     const registry = yield* Effect.serviceOption(DeviceRegistry);
@@ -1462,6 +1462,11 @@ export const make = Effect.gen(function* () {
         joinedAt: null,
         leftAt: null,
       };
+      // A ring would take the place of the call it is in (the bridge holds one call per vessel).
+      if (callOn(device.deviceId) !== null) {
+        held.push(`${device.name} is on a call`);
+        continue;
+      }
       const states = consents.filter((r) => covers(r.target, leg)).map((r) => r.state);
       if (states.includes("never")) {
         held.push(`${device.name} doesn't take your calls`);

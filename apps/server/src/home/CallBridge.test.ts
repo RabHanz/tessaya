@@ -22,6 +22,7 @@ const fakeHub = () => {
       publish: (topic: string, payload: string | Uint8Array) =>
         void sent.push({ topic, payload: Buffer.from(payload) }),
       connected: () => true,
+      vessels: () => [],
     },
     from: (vessel: string, tail: string, body: object | Int16Array) =>
       deliver(

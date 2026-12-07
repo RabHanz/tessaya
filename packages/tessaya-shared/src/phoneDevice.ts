@@ -219,6 +219,17 @@ export const phoneManifest = (facts: PhoneFacts): DeviceManifest => ({
       group: "body",
       description: "the body tag the phone was last seated on, read by its own NFC",
     },
+    // a call leg on the home's call bridge (PhoneLink's call contract), as a Tessel in call mode
+    {
+      id: "call.state",
+      label: "Call",
+      type: "enum",
+      values: ["idle", "ringing", "live"],
+      access: "read",
+      safety: "free",
+      group: "comms",
+      description: "whether a call is ringing or live on this phone",
+    },
     ...(facts.sleeve === true ? SLEEVE_SETTINGS : []),
     ...(facts.sleeve === true ? SLEEVE_ITEMS : []),
     ...(facts.sleeve === true && facts.private === true ? [PRIVATE_ITEM] : []),
