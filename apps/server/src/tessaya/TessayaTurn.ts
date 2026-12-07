@@ -293,7 +293,8 @@ export const originOf = (turn: TurnEnvelope) => {
     tainted: turn.tainted === true,
     persona: turn.persona ?? null,
     rehearsal: turn.rehearsal === true,
-    said:
+    ...(turn.private === true ? {} : { said: turn.text }),
+    saidKey:
       turn.private === true
         ? NodeCrypto.createHmac("sha256", PRIVATE_SAID_KEY).update(turn.text).digest("hex")
         : turn.text,
@@ -2469,11 +2470,11 @@ export const make = Effect.gen(function* () {
     const yes =
       confirmed &&
       asked?.id === id &&
-      origin.said !== undefined &&
-      origin.said !== asked.said &&
+      origin.saidKey !== undefined &&
+      origin.saidKey !== asked.said &&
       now - asked.at < FORGET_YES_MS;
     if (!yes) {
-      forgetAsked.set(vessel, { id, said: origin.said, at: now });
+      forgetAsked.set(vessel, { id, said: origin.saidKey, at: now });
       return `Forget this memory: "${item.text.replace(/\s+/g, " ")}"? It can be put back for ${days} days. Say it back to him and ask whether it is what he meant; only when he answers yes, call again with confirmed. If it is not what he named, nothing is forgotten.`;
     }
     forgetAsked.delete(vessel);
