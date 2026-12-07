@@ -89,6 +89,35 @@ describe("waking her by name with no session open", () => {
     expect(heard).toEqual([["r1", 3 * 960]]);
   });
 
+  it("scores a call's audio and keeps none of it: no ambient, no capture (CallBridge)", async () => {
+    const heard: Array<string> = [];
+    const t = createWakeStream({
+      words: [{ word: "Tessaya", threshold: 0.99 }],
+      scorer: async (): Promise<WakeScorer> => ({
+        chunkSamples: 1280,
+        reset: () => undefined,
+        score: async () => [0],
+      }),
+      confirm: async () => [],
+      onWake: () => undefined,
+      ambient: (id) => heard.push(`ambient ${id}`),
+      capture: {
+        segment: (id: string) => heard.push(`capture ${id}`),
+        kws: () => undefined,
+      } as never,
+      log: () => undefined,
+    });
+    for (let i = 0; i < 3; i += 1) t.frame("r1", frame(1));
+    t.end("r1", undefined, undefined, false);
+    await t.drained("r1");
+    expect(heard).toEqual([]);
+    // the same Tessel's ordinary segment afterwards is heard as before
+    t.frame("r1", frame(1));
+    t.end("r1");
+    await t.drained("r1");
+    expect(heard).toEqual(["capture r1", "ambient r1"]);
+  });
+
   it("wakes on a confirmed name once per segment, and hears nothing else of it", async () => {
     // The clip ends where the model fired, just after the name.
     const t = rig("Hey Tessaya.");

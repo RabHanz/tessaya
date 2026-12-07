@@ -497,7 +497,8 @@ export interface RoomDeps {
   /** Her name with no session open (`voice/wake`): voiced segments only, never recognised beyond the wake check. */
   readonly wake?: {
     readonly frame: (deviceId: string, pcm: Uint8Array) => void;
-    readonly end: (deviceId: string, seg?: number, sent?: number) => void;
+    /** `keep` false: a call's audio (CallBridge), scored and then forgotten, never captured or learned from. */
+    readonly end: (deviceId: string, seg?: number, sent?: number, keep?: boolean) => void;
     readonly kws?: (deviceId: string, event: KwsEvent) => void;
   };
 }
@@ -4098,11 +4099,12 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
             s.restarted();
           });
       } else if (tail === "voice/wake/end") {
-        const { seg, sent } = json();
+        const { seg, sent, call } = json();
         deps.wake?.end(
           id,
           typeof seg === "number" ? seg : undefined,
           typeof sent === "number" ? sent : undefined,
+          call !== true,
         );
       } else if (tail === "event/wake/kws") {
         deps.wake?.kws?.(id, json() as KwsEvent);

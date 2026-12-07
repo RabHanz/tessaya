@@ -44,6 +44,10 @@ const setup = () => {
   };
 };
 
+/** The room loop's word on a vessel's topic, as the hub delivers it to the bridge. */
+const hubSays = (t: ReturnType<typeof setup>, vessel: string, tail: string) =>
+  t.from(vessel, tail, {});
+
 describe("makeCallBridge", () => {
   it("forwards nothing from a leg until it says it is live, and stops within the frame it ends", () => {
     const t = setup();
@@ -114,6 +118,57 @@ describe("makeCallBridge", () => {
       ["c2", "busy"],
     ]);
     expect(t.sent[0]?.payload.toString()).toBe('{"call":"c2","from":"Sara"}');
+  });
+
+  it("lets her wake scorer hear a live leg, then gives her name's session the command and no more", () => {
+    const t = setup();
+    const toHer = () =>
+      t.sent
+        .filter((x) => /\/voice\/(wake|wake\/end|up)$/.test(x.topic))
+        .map(
+          (x) =>
+            `${x.topic.split("/").slice(3).join("/")}${x.topic.endsWith("end") ? ` ${x.payload}` : ""}`,
+        );
+    t.bridge.start("c1", "kitchen", "half");
+    t.bridge.start("c1", "office", "half");
+    // before its light: nothing to her either
+    t.from("kitchen", "call/up", tone(300));
+    expect(toHer()).toEqual([]);
+    t.from("kitchen", "state/call", { call: "c1", ev: "live" });
+    t.from("office", "state/call", { call: "c1", ev: "live" });
+    t.from("kitchen", "call/up", tone(300));
+    t.from("kitchen", "call/up", tone(300));
+    // 8 frames of nothing from the kitchen end its segment, marked as a call's so the loop keeps none of it
+    for (let i = 0; i < 8; i += 1) t.bridge.tick();
+    expect(toHer()).toEqual(["voice/wake", "voice/wake", 'voice/wake/end {"call":true}']);
+    // her name was heard: the loop opens a session there, and the next frames are its mic
+    t.from("kitchen", "call/up", tone(300));
+    hubSays(t, "kitchen", "cmd/voice/start");
+    t.from("kitchen", "call/up", tone(300));
+    expect(toHer().slice(3)).toEqual(["voice/wake", 'voice/wake/end {"call":true}', "voice/up"]);
+    // at most 8 s of it: then the call's alone, back to the wake scorer
+    for (let i = 0; i < 140; i += 1) t.bridge.tick();
+    t.from("kitchen", "call/up", tone(300));
+    expect(toHer().slice(6)).toEqual(["voice/wake"]);
+    // the call ends mid-segment: the segment ends with it
+    t.bridge.end("kitchen");
+    expect(toHer().slice(7)).toEqual(['voice/wake/end {"call":true}']);
+  });
+
+  it("cuts a long wake segment at a quiet frame after 3 s, and always by 6 s", () => {
+    const t = setup();
+    for (const v of ["a", "b"]) {
+      t.bridge.start("c1", v, "half");
+      t.from(v, "state/call", { call: "c1", ev: "live" });
+    }
+    const ends = () => t.sent.filter((x) => x.topic.endsWith("voice/wake/end")).length;
+    for (let i = 0; i < 48; i += 1) t.from("a", "call/up", tone(300));
+    t.from("a", "call/up", new Int16Array(FRAME_SAMPLES));
+    expect(ends()).toBe(0);
+    t.from("a", "call/up", new Int16Array(FRAME_SAMPLES));
+    expect(ends()).toBe(1);
+    for (let i = 0; i < 100; i += 1) t.from("a", "call/up", tone(300));
+    expect(ends()).toBe(2);
   });
 
   it("ends a leg at once and tells the vessel", () => {

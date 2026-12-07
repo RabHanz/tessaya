@@ -573,9 +573,9 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
     },
     /**
      * The segment ended (`seg`: the R1's number for it, `sent`: its frame count): forget it, and listen afresh on the
-     * next one.
+     * next one. `keep` false (a call's audio): nothing of it is captured or heard for presence.
      */
-    end: (id: string, seg?: number, sent?: number) => {
+    end: (id: string, seg?: number, sent?: number, keep = true) => {
       const d = devices.get(id);
       if (d === undefined) return;
       const endedAt = now();
@@ -599,7 +599,7 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
           d.outcome !== ""
             ? d.outcome
             : `no fire, best ${d.words.map((w, i) => `${w.word} ${(d.best[i] ?? 0).toFixed(3)}`).join(", ")}`;
-        if (deps.capture !== undefined && d.seg.length > 0)
+        if (keep && deps.capture !== undefined && d.seg.length > 0)
           deps.capture.segment(
             id,
             seg,
@@ -621,7 +621,7 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
           }
         }
         if (seg !== undefined) pair(id, seg, { ours });
-        if (d.seg.length > 0) deps.ambient?.(id, d.seg);
+        if (keep && d.seg.length > 0) deps.ambient?.(id, d.seg);
         restart(d, scorer);
       });
     },
