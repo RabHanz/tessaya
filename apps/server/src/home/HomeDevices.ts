@@ -63,6 +63,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Random from "effect/Random";
 import * as Layer from "effect/Layer";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
@@ -1828,7 +1829,13 @@ const make = Effect.gen(function* () {
     // her own sound for it, only into a conversation already open here (a sound never opens one); the room loop says it
     // only while neither of them is speaking
     if (motionSeen.get(id)?.live !== true || (yield* quietNow(now))) return;
-    const sound = touchSoundNow(persona ?? "", felt.tone, face?.label ?? "neutral", now);
+    const sound = touchSoundNow(
+      persona ?? "",
+      felt.tone,
+      face?.label ?? "neutral",
+      now,
+      yield* Random.next,
+    );
     if (sound !== null) yield* publish(id, "voice/say", { text: sound, ifFree: true });
   });
   const moved = Effect.fn("HomeDevices.moved")(function* (

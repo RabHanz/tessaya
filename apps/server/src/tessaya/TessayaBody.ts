@@ -1099,6 +1099,7 @@ export const touchSoundNow = (
   tone: "pleasant" | "firm" | "hurt" | null,
   mood: string,
   now: number,
+  rand: number,
 ): string | null => {
   const before = touchSoundOf.get(soul);
   const sound = touchSound({
@@ -1106,7 +1107,7 @@ export const touchSoundNow = (
     mood,
     last: before?.sound ?? null,
     sinceSoundMs: before === undefined ? Infinity : now - before.at,
-    rand: Math.random(),
+    rand,
   });
   if (sound !== null) touchSoundOf.set(soul, { at: now, sound });
   return sound;

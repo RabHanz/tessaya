@@ -53,6 +53,7 @@ import {
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Random from "effect/Random";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
@@ -1266,7 +1267,9 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
       if (said !== null && said.text !== "") touchWordsAt.set(key, now);
       // no words: her own sound, which the body's vessel says in her voice only while neither of them is speaking
       const sound =
-        said !== null && said.text !== "" ? null : touchSoundNow(key, felt.tone, view.label, now);
+        said !== null && said.text !== ""
+          ? null
+          : touchSoundNow(key, felt.tone, view.label, now, yield* Random.next);
       return {
         ok: true,
         value: {
