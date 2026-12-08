@@ -294,6 +294,10 @@ describe("TessayaInterview", () => {
           assert.include(last.say, "3 answers, averaging 72, best 72");
           assert.include(last.say, "numbers");
           assert.isFalse(i.running("owner"));
+          // The turn that ended it is still the mock's (its debrief carries the marks); the next is ordinary talk.
+          assert.isTrue(i.inMock("owner", "I'd start in a month."));
+          assert.isFalse(i.inMock("owner", "what's the weather like?"));
+          assert.isFalse(i.inMock(null, "I'd start in a month."));
           assert.strictEqual(t.calls.at(-1)?.name, "interview_mock_end");
 
           // Her Record has that a mock happened and each call, never his answers or the marks.

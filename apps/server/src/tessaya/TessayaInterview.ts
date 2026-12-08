@@ -61,6 +61,8 @@ export class TessayaInterview extends Context.Service<
     ) => Effect.Effect<InterviewResult>;
     /** A mock runs for this member: her turns with them keep no transcript and teach her memory nothing. */
     readonly running: (member: string | null) => boolean;
+    /** This turn is part of a mock: one runs, or these words ended it (the debrief carries the marks). */
+    readonly inMock: (member: string | null, said: string) => boolean;
   }
 >()("t3/tessaya/TessayaInterview") {}
 
@@ -211,6 +213,8 @@ export const make = Effect.gen(function* () {
   const liveStore = yield* Effect.serviceOption(TurnLiveContext);
   // shortcut: in this server's memory; a restart forgets the session, and the round stays open on the coach.
   const sessions = new Map<string, Session>();
+  // The words of the turn that ended each member's last mock, so that turn stays private too.
+  const endedBy = new Map<string, string>();
 
   const as = (actor: InterviewActor) => ({
     member: actor.member,
@@ -283,6 +287,7 @@ export const make = Effect.gen(function* () {
     const round = out.status === "ok" ? roundOf(out.data) : null;
     if (round === null) return failed(out);
     sessions.delete(member);
+    endedBy.set(member, actor.said);
     yield* live(null);
     yield* note("mock ended", "ok", s.job);
     return {
@@ -363,6 +368,7 @@ export const make = Effect.gen(function* () {
       const line = str(lastOf(round, "interviewer")?.text);
       const next: Session = { roundId: round.roundId, job, line, paused: false };
       sessions.set(member, next);
+      endedBy.delete(member);
       yield* live(next);
       yield* note("mock started", "ok", job);
       return {
@@ -459,6 +465,8 @@ export const make = Effect.gen(function* () {
   return TessayaInterview.of({
     act,
     running: (member) => member !== null && sessions.has(member),
+    inMock: (member, said) =>
+      member !== null && (sessions.has(member) || endedBy.get(member) === said),
   });
 });
 
