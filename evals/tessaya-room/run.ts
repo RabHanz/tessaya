@@ -35,9 +35,12 @@ import {
   escalationReply,
   speakableSentences,
   lookupLine,
+  echoRefusal,
   openersLine,
+  SLOW_LOOKUPS,
   withLookupLine,
 } from "../../apps/server/src/tessaya/TessayaBrain.ts";
+import { echoedOpening } from "../../packages/tessaya-shared/src/narration.ts";
 import { remember } from "../../packages/tessaya-shared/src/expression.ts";
 import {
   ESCALATION_KINDS,
@@ -1105,7 +1108,7 @@ const context = (
       : DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)
     )?.self ?? "",
   ...noticeOf(c, turn),
-  openers: openersLine(openersOf.get(c.persona ?? "") ?? []),
+  openers: openersLine(openersOf.get(c.persona ?? "") ?? [], heard),
   preferences: {},
   voice:
     c.speakers?.[turn] !== undefined
@@ -1240,6 +1243,10 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
   const before: Array<string | null> = [];
   const history: Array<{ role: string; content: string }> = [...(c.before ?? [])];
   let sayAt: number | null = null;
+  // As brainTurn: a say opening with his own word is refused once a turn; the say heard is the one that ran.
+  let heardNow = "";
+  let echoRefused = false;
+  let sayHeard = "";
   const mcp =
     values.brain === "tools"
       ? await startTessayaMcp({
@@ -1261,7 +1268,15 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
                   say: string;
                   args: Record<string, unknown>;
                 };
+                if (!echoRefused && SLOW_LOOKUPS.has(tool.name)) {
+                  const echoed = echoedOpening(say, heardNow);
+                  if (echoed !== null) {
+                    echoRefused = true;
+                    throw new Error(echoRefusal(echoed, tool.name));
+                  }
+                }
                 if (say !== "") sayAt ??= Date.now();
+                if (sayHeard === "") sayHeard = say;
                 return tool.name === ESCALATE.name && c.escalation !== undefined
                   ? { text: escalateFake(c.escalation, args) }
                   : tool.name === LOOK.name || tool.name === HOUSE_LOOK.name
@@ -1287,6 +1302,9 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
     );
   try {
     for (const [turn, heard] of c.said.entries()) {
+      heardNow = heard;
+      echoRefused = false;
+      sayHeard = "";
       let reply: string;
       if (mcp !== null) {
         const ran = await claude(
@@ -1318,8 +1336,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
         );
         sayAt = null;
         const words = wordsBeforeTool(ran.lines);
-        const say = used.length === 0 ? "" : lookupLine(used[0]!.input).say;
-        before.push(words === "" ? say : words);
+        before.push(words === "" ? sayHeard : words);
         const line = before.at(-1)?.trim() ?? "";
         if (line !== "")
           openersOf.set(

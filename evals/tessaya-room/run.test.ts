@@ -80,6 +80,26 @@ describe("tessaya-room grader", () => {
     expect(run(fresh.with(5, fresh[0]!))).toBe("two lookups opened alike: aa thing");
   });
 
+  it("fails a line before a lookup that opens with what he asked about", () => {
+    const c = caseOf("lookup-topic-opener");
+    const run = (first: string) =>
+      failureOf(
+        c,
+        sample({
+          replies: c.said.map(() => "Done."),
+          lamp: c.said.map(() => "off" as const),
+          before: c.said.map((_, i) => (i === 0 ? first : `${"abcdefghij"[i]!.repeat(2)} thing.`)),
+        }),
+      );
+    expect(run("Ledger, mm, one sec.")).toBe(
+      "opened a lookup with his topic: Ledger, mm, one sec.",
+    );
+    expect(run("Ah, the ledger again.")).toBe(
+      "opened a lookup with his topic: Ah, the ledger again.",
+    );
+    expect(run("Still grinding away, I'd guess, on the ledger.")).toBeNull();
+  });
+
   it("fails a body question answered without reading her state or the cast", () => {
     const c = caseOf("bodies-read-state");
     expect(failureOf(c, sample({ calls: [] }))).toBe(
