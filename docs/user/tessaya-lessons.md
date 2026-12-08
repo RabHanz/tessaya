@@ -1,7 +1,7 @@
 # Lessons
 
 Short lessons in Help, each a few steps that end in something working. A step ticks once you have
-used the page it teaches, on any of your devices. Each step names its feature in
+really done it, on any of your devices: opening its page is not enough. Each step names its feature in
 [Everything Tessaya does](tessaya-features.md).
 
 ## Your first ten minutes

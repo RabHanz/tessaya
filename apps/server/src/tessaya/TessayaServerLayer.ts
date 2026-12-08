@@ -62,6 +62,7 @@ import * as TurnLiveContext from "./TurnLiveContext.ts";
 import * as TessayaPulse from "./TessayaPulse.ts";
 import * as TessayaBody from "./TessayaBody.ts";
 import * as ProblemReports from "./ProblemReports.ts";
+import * as TessayaLearn from "./TessayaLearn.ts";
 import * as StepUps from "../home/StepUps.ts";
 import * as TessayaTurn from "./TessayaTurn.ts";
 import * as TurnPools from "./TurnPools.ts";
@@ -267,6 +268,8 @@ const servicesInner = Layer.mergeAll(
   TessayaPulse.layer,
   TessayaBody.wishLayer,
   FindingsReactor.layer,
+  // Lesson steps tick when the log shows he used the feature (D-036).
+  TessayaLearn.proofsLayer,
 ).pipe(
   // The intent surface consumes the reactor, the rule service and the same narrow effects a
   // rule uses, rather than reaching the engine on its own: one sentence and one rule cause work

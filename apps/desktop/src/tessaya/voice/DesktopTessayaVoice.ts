@@ -253,7 +253,7 @@ import {
   styleControls,
 } from "../writing/styleRows.ts";
 import { createJsonStore, writeJsonFile } from "../writing/jsonStore.ts";
-import { settingsSaved } from "../deskAction.ts";
+import { deskAction, settingsSaved } from "../deskAction.ts";
 import { createTransformStore } from "../writing/transformStore.ts";
 import { transformAction, transformControls } from "../writing/transformRows.ts";
 import { createSnippetStore } from "../writing/snippetStore.ts";
@@ -2360,6 +2360,9 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
   const snippets = createSnippetStore(input.stateDir);
   const transforms = createTransformStore(input.stateDir);
   const styles = createStyleStore(input.stateDir);
+  /** A feature he used here, for Help's lesson ticks (D-036): its name only. */
+  const used = (feature: "wake" | "dictation" | "style" | "snippets") =>
+    deskAction(input.direct, { kind: "desk.use", subject: feature });
   // His Scratchpad is her brain's, through this machine's server; the file is its cache.
   const scratch = createScratchStore(
     input.stateDir,
@@ -2430,7 +2433,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         expiresMs: 120_000,
       }) ?? Promise.resolve(GUIDE_BUTTONS.length - 1));
       const style = guideAnswer(index);
-      if (style !== null) styles.set(c, style);
+      if (style !== null) {
+        styles.set(c, style);
+        used("style");
+      }
       render();
     }
   };
@@ -2552,6 +2558,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         ? out.text
         : applyStyle(out.text, styles.read()[categoryForApp(app)]);
     let text = expandSnippets(styled, snippets.list(), app.exe);
+    if (text !== styled) used("snippets");
     // Transforms: one chosen rewrite after every dictation, if he asked. A failure inserts the cleaned text.
     const tcfg = transforms.read();
     const auto = tcfg.enabled ? transforms.all().find((t) => t.id === tcfg.autoApply) : undefined;
@@ -3216,7 +3223,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       ghost.stop();
       composer.cancel();
     }
-    if (result.status === "pasted") dictationTimer?.pasted();
+    if (result.status === "pasted") {
+      dictationTimer?.pasted();
+      used("dictation");
+    }
     if (result.status === "empty") return showDictation(null);
     landed(result.text);
     // A secret that came in a later chunk, or only in the cleaned words, is offered to the vault like one at the start.
@@ -5820,10 +5830,12 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     return target === null ? null : { type: "target", name: `to ${target}` };
   };
   let voiceDictated = "";
+  let woke = false;
   const onCoreEvent = (event: VoiceCoreEvent) => {
     const turn = ((): TurnEvent | null => {
       switch (event.type) {
         case "wake":
+          woke = true;
           // Read before anything of ours shows: what he had in front of him when he said the name.
           if (!dictatingByVoice && sidecar !== null)
             dictationHold.setTarget(noteWork(sidecar.foreground().catch(() => null)));
@@ -5840,6 +5852,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         case "nothing":
           return { type: "failed", message: "Didn't catch that" };
         case "dropped":
+          woke = false;
           // Set aside over her voice: the pill keeps saying she is speaking.
           if (OVER_HER_VOICE.has(event.reason)) return null;
           // A wake nothing showed was him (no words, and not the name to the recogniser): gone without a sound.
@@ -5896,6 +5909,9 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
             keepText("Not pasted", voiceDictated);
           voiceDictated = "";
           const said = "reply" in event.outcome ? event.outcome.reply : "";
+          // Called by name and answered: the first lesson's "say hello" (D-036).
+          if (woke && said.length > 0) used("wake");
+          woke = false;
           if (said.length > 0 && !dictatingByVoice) {
             lastReply = said;
             if (spokenTurnId !== null) history?.update(spokenTurnId, { cleaned: said });
@@ -9193,6 +9209,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       const act = snippetAction(id, value);
       if (act?.kind === "put") {
         snippetNote = snippets.put(act.snippet) ? "" : "The list is full (500).";
+        if (snippetNote === "") used("snippets");
       } else if (act?.kind === "bad") {
         snippetNote = "That is not a snippet. Write it as cue = the text it expands to.";
       } else if (act?.kind === "remove") snippets.remove(act.cue);
@@ -9287,8 +9304,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       }
     } else if (id.startsWith("st.")) {
       const act = styleAction(id, value);
-      if (act?.kind === "style") styles.set(act.category, act.style);
-      else if (act?.kind === "level") {
+      if (act?.kind === "style") {
+        styles.set(act.category, act.style);
+        used("style");
+      } else if (act?.kind === "level") {
         save({ dictationCleanupChosen: true, dictationCleanup: cleanupSettingOf(act.level) });
         syncCleanupSession();
       } else if (act?.kind === "guide") void runStyleGuide();

@@ -186,6 +186,8 @@ export type TipMode = "daily" | "all" | "off";
 export interface LearnProgress {
   /** Places opened: a tip about one is done. */
   readonly used: ReadonlyArray<string>;
+  /** Help features he has really used, from the action log (docs.ts FEATURE_PROOFS); only the server adds to it. */
+  readonly proven: ReadonlyArray<string>;
   /** Times each tip was shown. */
   readonly seen: Readonly<Record<string, number>>;
   readonly dismissed: ReadonlyArray<string>;
@@ -199,6 +201,7 @@ export interface LearnProgress {
 
 export const EMPTY_PROGRESS: LearnProgress = {
   used: [],
+  proven: [],
   seen: {},
   dismissed: [],
   days: [],
@@ -278,6 +281,7 @@ export function applyLearnOp(progress: LearnProgress, change: LearnOp): LearnPro
   if (change.op === "reset")
     return {
       used: [],
+      proven: progress.proven,
       seen: {},
       dismissed: [],
       days: progress.days,
@@ -300,6 +304,7 @@ export function readLearnProgress(value: unknown): LearnProgress {
   const mode = v["mode"];
   return {
     used: strings(v["used"]),
+    proven: strings(v["proven"]),
     seen,
     dismissed: strings(v["dismissed"]),
     days: strings(v["days"]).slice(-60),

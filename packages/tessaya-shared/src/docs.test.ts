@@ -7,6 +7,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   DOC_FEATURES,
   DOC_LESSONS,
+  FEATURE_PROOFS,
+  featuresProvenBy,
   helpAnswer,
   lessonDone,
   parseFeatures,
@@ -40,8 +42,39 @@ describe("Help docs", () => {
       expect(ids.has(step.feature), step.feature).toBe(true);
       expect(step.say.length).toBeGreaterThan(0);
     }
-    // the first lesson: wake (Settings, voice), dictation, jobs, approvals
-    expect(lessonDone(DOC_LESSONS[0]!, ["voice", "jobs"])).toEqual([true, false, true, false]);
+    // the first lesson: wake, dictation, jobs, approvals; ticked by use, never by an opened page
+    expect(lessonDone(DOC_LESSONS[0]!, ["wake", "jobs", "voice"])).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("ticks a lesson step only when he used its feature, by any vessel", () => {
+    for (const step of DOC_LESSONS.flatMap((l) => l.steps))
+      expect(FEATURE_PROOFS[step.feature]?.length ?? 0, step.feature).toBeGreaterThan(0);
+    const act = (over: Partial<Parameters<typeof featuresProvenBy>[0]>) =>
+      featuresProvenBy({
+        kind: "tool.call",
+        subject: "job_start",
+        outcome: "ok",
+        actor: { kind: "owner", certainty: 1 },
+        evidence: [],
+        data: null,
+        ...over,
+      });
+    expect(act({})).toEqual(["jobs"]);
+    // an agent's call, a failed one or a rehearsal's pretend desktop is not him
+    expect(act({ actor: { kind: "agent", certainty: 1 } })).toEqual([]);
+    expect(act({ outcome: "fail" })).toEqual([]);
+    expect(act({ evidence: [{ kind: "device", ref: "replay-desktop" }] })).toEqual([]);
+    // a one-method RPC proves only by the op it carried
+    const household = { kind: "rpc.call", subject: "baton.household.call" };
+    expect(act({ ...household, data: { op: "invite" } })).toEqual(["household"]);
+    expect(act({ ...household, data: { op: "list" } })).toEqual([]);
+    expect(act({ kind: "device.online", subject: "r1-1", outcome: "offline" })).toEqual([]);
+    expect(act({ kind: "desk.use", subject: "dictation", outcome: "" })).toEqual(["dictation"]);
   });
 
   it("keeps the old hardware name out of what people read", () => {
