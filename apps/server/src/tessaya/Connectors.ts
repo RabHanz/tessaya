@@ -1,7 +1,8 @@
 /**
- * One Connectors service on the brain (PRD §29): each outside app is a manifest of tools tagged read, write or
- * destructive (anything else fails closed), one secret per member `connector-<id>-<member>`, and one MCP connection per
- * app and member. Writes carry a key and a reason; a replay's write never leaves; every call is a Record row.
+ * One Connectors service on the brain (PRD §29): manifests of tools tagged read, write or destructive (else fail closed),
+ * one secret per member `connector-<id>-<member>`, one MCP connection per app and member. Writes carry a key and a
+ * reason; a replay's write never leaves; every call is a Record row, except a poll (REQ-29-025): a read repeating the
+ * last one on that connection within a minute, with the same outcome.
  */
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -43,6 +44,9 @@ type Credential = typeof Credential.Type;
 const decodeCredential = Schema.decodeUnknownOption(Schema.fromJsonString(Credential), {
   onExcessProperty: "error",
 });
+
+const POLL_WINDOW_MS = 60_000;
+const encodeArgs = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** The secret holding a member's credential for an app. */
 export const connectorSecret = (id: string, member: string) => `connector-${id}-${member}`;
@@ -107,6 +111,7 @@ export const make = Effect.fn("Connectors.make")(function* (
   const record = yield* Effect.serviceOption(TessayaRecordService);
   const byId = new Map(manifests.map((m) => [m.id, m]));
   const open = new Map<string, PersonaOpsConnection>();
+  const lastRead = new Map<string, { readonly read: string; readonly at: number }>();
 
   const credential = (id: string, member: string) =>
     secrets.get(connectorSecret(id, member)).pipe(
@@ -190,13 +195,23 @@ export const make = Effect.fn("Connectors.make")(function* (
       catch: (e) => (e instanceof Error ? e.message : String(e)),
     }).pipe(Effect.result);
     const outcome = called._tag === "Failure" ? "fail" : called.success.isError ? "refused" : "ok";
-    yield* log(manifest, {
-      actor: `Tessaya via ${actor.via}`,
-      subject: `${tool.tag} ${input.tool}`,
-      outcome,
-      ref: key,
-      ...(input.reason === undefined ? {} : { detail: input.reason }),
-    });
+    const read =
+      tool.tag === "read"
+        ? Option.getOrNull(Option.map(encodeArgs(sent), (a) => `${input.tool}|${a}|${outcome}`))
+        : null;
+    const now = yield* Clock.currentTimeMillis;
+    const last = lastRead.get(slot);
+    const poll = read !== null && last?.read === read && now - last.at < POLL_WINDOW_MS;
+    if (read === null) lastRead.delete(slot);
+    else if (!poll) lastRead.set(slot, { read, at: now });
+    if (!poll)
+      yield* log(manifest, {
+        actor: `Tessaya via ${actor.via}`,
+        subject: `${tool.tag} ${input.tool}`,
+        outcome,
+        ref: key,
+        ...(input.reason === undefined ? {} : { detail: input.reason }),
+      });
     if (called._tag === "Failure") {
       live.close();
       open.delete(slot);
