@@ -255,6 +255,13 @@ export const turnIdentity = (
             : 0,
       };
 
+/** A mock interview's turn: her Record keeps that a mock happened (TessayaInterview), never his answers or the marks. */
+export const inMockTurn = (turn: TurnEnvelope) =>
+  Effect.map(
+    Effect.serviceOption(TessayaInterview),
+    (i) => Option.isSome(i) && i.value.inMock(turnIdentity(turn).member, turn.text),
+  );
+
 /**
  * The member a turn shows and moves her relationship with (EMOTION-SYSTEM §4, Director 16 Nov): their verified voice or
  * their own device, said to her, alone, never a replay. Null (a guest, an unsure voice, a shared room) is the general
@@ -2172,7 +2179,7 @@ export const make = Effect.gen(function* () {
     const member = yield* withMember(raw);
     // A mock interview's answers and marks stay in the coach's debrief: no transcript here, and nothing learned.
     const coached =
-      Option.isSome(interview) && interview.value.running(turnIdentity(member).member);
+      Option.isSome(interview) && interview.value.inMock(turnIdentity(member).member, raw.text);
     const turn = coached ? { ...member, private: true } : member;
     if (turn.addressed !== false && turn.rehearsal !== true) {
       yield* addExchange(turn, done.reply);

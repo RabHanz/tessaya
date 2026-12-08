@@ -82,7 +82,7 @@ import { houseZone } from "../tessaya/houseZone.ts";
 import { personasList, readPack } from "../tessaya/OperatingSystemPack.ts";
 import { ordinaryHere } from "../tessaya/stylePairsStore.ts";
 import { TessayaVocabulary } from "../tessaya/TessayaVocabulary.ts";
-import { TessayaTurn, moodMember, type TurnEnvelope } from "../tessaya/TessayaTurn.ts";
+import { TessayaTurn, inMockTurn, moodMember, type TurnEnvelope } from "../tessaya/TessayaTurn.ts";
 import { TessayaVoiceLibrary } from "../tessaya/TessayaVoiceLibrary.ts";
 import { TessayaMood } from "../tessaya/TessayaMood.ts";
 import { CurrentPersona } from "../tessaya/CurrentPersona.ts";
@@ -1603,7 +1603,7 @@ const r1Commit = Effect.fn("R1Device.commit")(function* (
   const face = turnFace(outcomes, felt);
   yield* eyes(device, face.mood, 4000, face.reason);
   const record = yield* Effect.serviceOption(TessayaRecordService);
-  if (record._tag === "Some")
+  if (record._tag === "Some" && !(yield* inMockTurn(turn)))
     yield* record.value.append({
       kind: "device",
       actor: isReplay(input)

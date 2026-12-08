@@ -36,6 +36,7 @@ import { TurnLiveContext, layer as liveLayer } from "./TurnLiveContext.ts";
 import { TessayaUnderstanding } from "./TessayaUnderstanding.ts";
 import { TessayaCast } from "./TessayaCast.ts";
 import { TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
+import { TessayaInterview } from "./TessayaInterview.ts";
 import type { PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import {
@@ -43,6 +44,7 @@ import {
   boardLine,
   hereLine,
   PRIVATE_LINE,
+  inMockTurn,
   SessionMember,
   TessayaTurn,
   TurnOrigin,
@@ -144,8 +146,16 @@ const inbox = Layer.mock(TessayaPhoneInbox)({
   cardLife: Effect.succeed(600_000),
 });
 
+/** The words of turns that belong to a mock interview (TessayaInterview's own test runs the mock). */
+const mockWords = new Set<string>();
+const interview = Layer.mock(TessayaInterview)({
+  running: () => false,
+  inMock: (member, said) => member === "owner" && mockWords.has(said),
+});
+
 const layer = it.layer(
   turnLayer.pipe(
+    Layer.provideMerge(interview),
     Layer.provideMerge(cast),
     Layer.provideMerge(inbox),
     Layer.provideMerge(MemberPreferencesLayer),
@@ -1215,6 +1225,41 @@ layer("TessayaTurn", (it) => {
       );
       assert.strictEqual(lines[0]!.text, "remember the boiler code is in the drawer");
     }),
+  );
+
+  it.effect(
+    "the turn that ends a mock interview keeps its debrief out of the transcript and memory",
+    () =>
+      Effect.gen(function* () {
+        setup();
+        const turn = yield* TessayaTurn;
+        const before = (yield* turn.transcript(0, Number.MAX_SAFE_INTEGER)).length;
+        mockWords.add("end the interview");
+        const learnt = yield* turn.end(
+          { vessel: device, text: "end the interview", speaker: owner() },
+          { reply: "That's the Globex mock done: 1 answer, averaging 58, best 58." },
+        );
+        mockWords.clear();
+        assert.isNull(learnt);
+        assert.lengthOf(learned, 0);
+        const lines = (yield* turn.transcript(0, Number.MAX_SAFE_INTEGER)).slice(before);
+        assert.deepStrictEqual(
+          lines.map((l) => [l.text, l.private]),
+          [
+            [PRIVATE_LINE, 1],
+            [PRIVATE_LINE, 1],
+          ],
+        );
+        // The vessels' Record rows ask the same: his words in a mock are not kept there either.
+        const ended = { vessel: device, text: "end the interview", speaker: owner() };
+        assert.isFalse(yield* inMockTurn(ended));
+        mockWords.add("end the interview");
+        assert.isTrue(yield* inMockTurn(ended));
+        assert.isFalse(
+          yield* inMockTurn({ ...ended, speaker: owner({ kind: "guest", personId: null }) }),
+        );
+        mockWords.clear();
+      }),
   );
 
   it.effect(
