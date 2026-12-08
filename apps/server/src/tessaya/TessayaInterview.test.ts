@@ -327,6 +327,9 @@ describe("TessayaInterview", () => {
           "a2",
         );
         yield* i.act(him("Twelve years of backend work."), { op: "answer" });
+        // A poll is not an action: waiting for the interviewer's line reads the round several times, one Record row.
+        assert.isAbove(t.calls.filter((c) => c.name === "interview_mock_get").length, 1);
+        assert.strictEqual(t.rows.filter((r) => r.subject === "read interview_mock_get").length, 1);
         const end = yield* i.act(him("end the interview"), { op: "end" });
         assert.strictEqual(end.state, "ended");
         assert.include(end.say, "1 answer, averaging 72");
