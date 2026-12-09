@@ -171,6 +171,8 @@ const cswap = ChildProcessSpawner.make(() =>
   ),
 );
 
+const withCswap = Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, cswap);
+
 describe("a setup-token instance's limits", () => {
   const unsupported = {
     checkedAt: "2026-12-09T07:40:00.000Z",
@@ -210,11 +212,11 @@ describe("a setup-token instance's limits", () => {
           streamSettings: Stream.empty,
           haveSettingsChanged: () => false,
           initialSnapshot: () => Effect.succeed({ ...checked, status: "warning" as const }),
-          checkProvider: withProbeLimits("claudeAgent_optima", checked),
+          checkProvider: withProbeLimits("claudeAgent_optima", checked).pipe(withCswap),
           checkUsageLimits: withProbeUsage(
             "claudeAgent_optima",
             Effect.succeed({ usageLimits: unsupported, auth: {} }),
-          ),
+          ).pipe(withCswap),
           refreshOnInterval: false,
         });
         yield* Stream.take(provider.streamChanges, 1).pipe(Stream.runDrain);
@@ -225,7 +227,7 @@ describe("a setup-token instance's limits", () => {
           ["Weekly", 57],
           ["Weekly · Fable", 100],
         ]);
-      }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, cswap)),
+      }),
     ).pipe(Effect.provide(TestProviderHost.layer().pipe(Layer.provideMerge(NodeServices.layer)))),
   );
 });
