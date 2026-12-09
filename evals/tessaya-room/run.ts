@@ -62,6 +62,7 @@ import { ownerDoc, ownerLine } from "../../packages/tessaya-shared/src/ownerProf
 import { diagnose } from "../../packages/tessaya-shared/src/health.ts";
 import { reportLine } from "../../packages/tessaya-shared/src/problemReport.ts";
 import { HEALTHY, OWNER, ROOM_NOW, roomCases, type RoomCase } from "./cases.ts";
+import { boardLines } from "../../packages/tessaya-shared/src/jobs.ts";
 import { casePasses, failureOf, wordsBeforeTool, type RoomSample } from "./grade.ts";
 import { answerOf, retried } from "../shared/retry.ts";
 import { judge, meanScores } from "./judge.ts";
@@ -508,6 +509,8 @@ const hereOf = new WeakMap<House, NonNullable<RoomCase["here"]>>();
 
 /** Coming up's items in a case that lists its own. */
 const comingUpOf = new WeakMap<House, ReadonlyArray<object>>();
+/** Her own Record rows in a case that lists them, read into an idle board's lead as TessayaTeamBoard reads them. */
+const leadRecordOf = new WeakMap<House, NonNullable<RoomCase["leadRecord"]>>();
 
 /** What every device_set answers in a case where the change never reached the Tessel. */
 const setFailsOf = new WeakMap<House, string>();
@@ -1022,6 +1025,21 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
         ],
       };
     }
+    case "tessaya_team_board": {
+      const rows = leadRecordOf.get(house);
+      const board = WORK[name] as { members: ReadonlyArray<{ id: string }> };
+      if (rows === undefined) return board;
+      const recent = boardLines(rows).map(({ at, subject, outcome }) => ({ at, subject, outcome }));
+      // As .273's board read: nobody on a job.
+      return {
+        members: board.members.map((m) => ({
+          ...m,
+          busy: false,
+          jobs: [],
+          ...(m.id === "executive" ? { recent } : {}),
+        })),
+      };
+    }
     case "tessaya_coming_up": {
       const items = comingUpOf.get(house);
       return items === undefined ? WORK[name] : { items, unreadable: [] };
@@ -1230,6 +1248,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
   if (c.here !== undefined) hereOf.set(house, c.here);
   if (c.deviceSetFails !== undefined) setFailsOf.set(house, c.deviceSetFails);
   if (c.comingUp !== undefined) comingUpOf.set(house, c.comingUp);
+  if (c.leadRecord !== undefined) leadRecordOf.set(house, c.leadRecord);
   if (c.sleevePhone === true) sleevePhones.add(house);
   const speaking = DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)?.name;
   if (speaking !== undefined) speakingOf.set(house, speaking);
