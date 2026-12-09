@@ -965,7 +965,7 @@ index 1b3a16fd3154e71ef42c4a7db89c2f760c4dbbaf..c058398ed70b56f3b5739965881b1697
  
  export interface ComposerTrigger {
 diff --git a/vite.config.ts b/vite.config.ts
-index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62db56737b4 100644
+index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..d00b11f72906992a06e67b2ae3b61eafee786e59 100644
 --- a/vite.config.ts
 +++ b/vite.config.ts
 @@ -4,6 +4,7 @@ import * as NodeURL from "node:url";
@@ -976,7 +976,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
  
  const TEST_EXCLUDE = [
    "**/.repos/**",
-@@ -190,6 +191,10 @@ export default defineConfig({
+@@ -190,10 +191,16 @@ export default defineConfig({
    },
    fmt: {
      ignorePatterns: [
@@ -987,7 +987,13 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
        ".repos/**",
        "infra/task-cache/vendor/**",
        // Macroscope requires one glob per line; Markdown formatting corrupts it.
-@@ -225,6 +230,10 @@ export default defineConfig({
+       ".macroscope/ignore.md",
++      // A hash-checked copy of VentureOS docs/source/ROS.md; formatting would break the hash.
++      "docs/ROS.md",
+       ".alchemy",
+       "dist",
+       "dist-electron",
+@@ -225,6 +232,10 @@ export default defineConfig({
    },
    lint: {
      ignorePatterns: [
@@ -998,7 +1004,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
        ".repos",
        ".repos/**",
        "infra/task-cache/vendor/**",
-@@ -617,6 +626,7 @@ export default defineConfig({
+@@ -617,6 +628,7 @@ export default defineConfig({
            "**/{test-fixtures,*TestFixtures}.ts",
            "apps/mobile/src/features/development/**",
            "packages/client-runtime/src/rpc/**",
@@ -1006,7 +1012,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
          ],
          rules: { "t3code/no-untranslated-copy": "error" },
        },
-@@ -651,6 +661,8 @@ export default defineConfig({
+@@ -651,6 +663,8 @@ export default defineConfig({
            "packages/client-runtime/src/**",
            "packages/contracts/src/**",
            "packages/shared/src/**",
@@ -1015,7 +1021,7 @@ index 0fdcbe703d3eca14ee72488201fa8bc7fbe3a6be..752a5c88a73f96ac4ac756fe16deb62d
          ],
          excludeFiles: ["**/*.test.ts", "**/*.test.tsx"],
          rules: { "t3code/no-hermes-unsupported-apis": "error" },
-@@ -683,6 +695,7 @@ export default defineConfig({
+@@ -683,6 +697,7 @@ export default defineConfig({
            "apps/mobile/src/features/review/ReviewSheet.tsx",
            "apps/mobile/src/features/review/useNativeReviewDiffBridge.ts",
            "apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx",

@@ -2,10 +2,10 @@ Tessaya: one spine. A fork-owned section at the end of AGENTS.md, after the upst
 service rather than building a second one, and name what was reused in the PR body.
 
 diff --git a/AGENTS.md b/AGENTS.md
-index a257e1a84a4f0b6ff6f63307b5be35669eb0f800..6e77b6f3767dc2ad39b0bf01464c5dc67ed52c6c 100644
+index a257e1a84a4f0b6ff6f63307b5be35669eb0f800..2f5adad1f63c38b57397ffcb45e224669b2958ed 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -155,3 +155,12 @@ Read the matching doc before changing code in that area; code review enforces th
+@@ -155,3 +155,14 @@ Read the matching doc before changing code in that area; code review enforces th
  - No continuously repainting animations; they peg the GPU on high-refresh displays.
  - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
  - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
@@ -13,6 +13,8 @@ index a257e1a84a4f0b6ff6f63307b5be35669eb0f800..6e77b6f3767dc2ad39b0bf01464c5dc6
 +## Tessaya: one spine
 +
 +This section is the fork's own. Tessaya is one agent with one brain, spine and memory; every surface and vessel (desktop, web, phone, Tessel and the room loop) is a thin adapter onto it.
++
++The Director's operating doctrine is docs/ROS.md (v2, a hash-checked copy of VentureOS docs/source/ROS.md). Read its one-page summary (section 12.2) before strategy or product work. This project's own rules win where they are stricter.
 +
 +- Before you build, find the shared service that already does the job and extend it. Grep `apps/server/src/tessaya`, `apps/server/src/home`, `packages/tessaya-shared` and `packages/tessaya-voice` first. A vessel brings its own I/O and nothing else: no brain, memory, tool table, ear or gate of its own.
 +- A second implementation of an existing capability is a defect, even when it works: a separate recogniser, vocabulary, voice ID, consent store, TTS path, persona list or settings store drifts from the first, and users hear the difference.
