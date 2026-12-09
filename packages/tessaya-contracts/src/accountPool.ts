@@ -86,6 +86,8 @@ export const TessayaAccount = Schema.Struct({
    */
   headroomPercent: Schema.NullOr(Schema.Number),
   windows: Schema.Array(TessayaAccountWindow),
+  /** Weekly limits on one model only, such as Fable: shown, never counted in headroom, since the account still runs the others. */
+  modelWindows: Schema.optional(Schema.Array(TessayaAccountWindow)),
   usageCheckedAt: Schema.NullOr(IsoDateTime),
 });
 export type TessayaAccount = typeof TessayaAccount.Type;

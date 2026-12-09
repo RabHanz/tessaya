@@ -1,12 +1,12 @@
 diff --git a/apps/server/src/provider/Drivers/ClaudeDriver.ts b/apps/server/src/provider/Drivers/ClaudeDriver.ts
-index ddbdfa46546e81f3481f6e64ee6996f73cf3e4a6..1c02d53417d08f8889b53393ee10cc7af9eeff4b 100644
+index ddbdfa46546e81f3481f6e64ee6996f73cf3e4a6..a144c9a8ff7b81682f0944b8efb57d2438432542 100644
 --- a/apps/server/src/provider/Drivers/ClaudeDriver.ts
 +++ b/apps/server/src/provider/Drivers/ClaudeDriver.ts
 @@ -54,6 +54,7 @@ import {
    type ProviderDriver,
    type ProviderInstance,
  } from "@t3tools/provider-core/server/driver";
-+import { withProbeLimits } from "../../tessaya/ClaudeProbeLimits.ts";
++import { withProbeLimits, withProbeUsage } from "../../tessaya/ClaudeProbeLimits.ts";
  import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
  import { enrichProviderSnapshotWithVersionAdvisory } from "@t3tools/provider-core/server/maintenanceResolver";
  import {
@@ -18,6 +18,27 @@ index ddbdfa46546e81f3481f6e64ee6996f73cf3e4a6..1c02d53417d08f8889b53393ee10cc7a
            Effect.map(stampIdentity),
          ),
        ),
+@@ -393,6 +395,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
+         ...(auth ? { auth } : {}),
+       };
+     }).pipe(
++      (check) => withProbeUsage(instanceId, check),
+       Effect.provideService(HttpClient.HttpClient, httpClient),
+       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+       Effect.provideService(FileSystem.FileSystem, fileSystem),
+diff --git a/apps/server/src/provider/claudeUsageLimits.ts b/apps/server/src/provider/claudeUsageLimits.ts
+index ba1263ef704bbc22a5e9b079bd5552b87a388869..d6bc45cd1b18ab6617547dbd7daca5f2642e2cf3 100644
+--- a/apps/server/src/provider/claudeUsageLimits.ts
++++ b/apps/server/src/provider/claudeUsageLimits.ts
+@@ -63,7 +63,7 @@ export function windowLimitsModel(
+   return model !== null && scopeToken(model).includes(window.id.slice(SCOPED_WINDOW_PREFIX.length));
+ }
+ 
+-function scopedWindow(
++export function scopedWindow(
+   displayName: string,
+   usedPercent: number,
+   resetsAt: string | undefined,
 diff --git a/apps/web/src/components/chat/ComposerUsageLimits.tsx b/apps/web/src/components/chat/ComposerUsageLimits.tsx
 index 2513d3e8484ebc7ef04075115f3c6c0df989a635..321fd5923aa9a925fbb4c6578a5e3333d1fa941f 100644
 --- a/apps/web/src/components/chat/ComposerUsageLimits.tsx

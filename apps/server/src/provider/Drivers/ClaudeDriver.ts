@@ -54,7 +54,7 @@ import {
   type ProviderDriver,
   type ProviderInstance,
 } from "@t3tools/provider-core/server/driver";
-import { withProbeLimits } from "../../tessaya/ClaudeProbeLimits.ts";
+import { withProbeLimits, withProbeUsage } from "../../tessaya/ClaudeProbeLimits.ts";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { enrichProviderSnapshotWithVersionAdvisory } from "@t3tools/provider-core/server/maintenanceResolver";
 import {
@@ -395,6 +395,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ...(auth ? { auth } : {}),
       };
     }).pipe(
+      (check) => withProbeUsage(instanceId, check),
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
