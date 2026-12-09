@@ -114,7 +114,7 @@ layer("the team board (P4)", (it) => {
         for (const [subject, outcome] of [
           ["A job has failed 783 times in a row. Shall I look into why?", "ask"],
           ["nothing worth raising", "nothing"],
-        ])
+        ] as const)
           yield* record.append({ kind: "pulse", actor: "Tessaya", subject, outcome });
 
         // Onyx took the shop job and gave it back; later he kept Alfred on it over Freya.
