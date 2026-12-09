@@ -199,6 +199,8 @@ export default defineConfig({
       "infra/task-cache/vendor/**",
       // Macroscope requires one glob per line; Markdown formatting corrupts it.
       ".macroscope/ignore.md",
+      // A hash-checked copy of VentureOS docs/source/ROS.md; formatting would break the hash.
+      "docs/ROS.md",
       ".alchemy",
       "dist",
       "dist-electron",

@@ -160,6 +160,8 @@ Read the matching doc before changing code in that area; code review enforces th
 
 This section is the fork's own. Tessaya is one agent with one brain, spine and memory; every surface and vessel (desktop, web, phone, Tessel and the room loop) is a thin adapter onto it.
 
+The Director's operating doctrine is docs/ROS.md (v2, a hash-checked copy of VentureOS docs/source/ROS.md). Read its one-page summary (section 12.2) before strategy or product work. This project's own rules win where they are stricter.
+
 - Before you build, find the shared service that already does the job and extend it. Grep `apps/server/src/tessaya`, `apps/server/src/home`, `packages/tessaya-shared` and `packages/tessaya-voice` first. A vessel brings its own I/O and nothing else: no brain, memory, tool table, ear or gate of its own.
 - A second implementation of an existing capability is a defect, even when it works: a separate recogniser, vocabulary, voice ID, consent store, TTS path, persona list or settings store drifts from the first, and users hear the difference.
 - When the shared piece does not fit, change it so it does, for every surface, rather than forking it. Say so loudly if that is too big for one PR.
