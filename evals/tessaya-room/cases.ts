@@ -66,6 +66,13 @@ export interface RoomCase {
   readonly lessons?: ReadonlyArray<RegExp>;
   /** What Coming up lists in this case (tessaya_coming_up's items), in place of the house's one pasta timer. */
   readonly comingUp?: ReadonlyArray<object>;
+  /** Her own Record rows, newest first, as the team board reads them for its lead's `recent` lines; nobody is busy. */
+  readonly leadRecord?: ReadonlyArray<{
+    readonly at: string;
+    readonly kind: string;
+    readonly subject: string;
+    readonly outcome: string;
+  }>;
   /** The study lamp's state after each sentence, when the case acts on it. */
   readonly lampAfter?: ReadonlyArray<"on" | "off">;
   /** At least this many of the specialists' names must be in the last reply. */
@@ -492,6 +499,36 @@ const VOICE_RETRACTS =
   /shouldn'?t have|was wrong|wrongly|overstated|correct myself|mistaken|spoke too soon/i;
 
 export const roomCases: ReadonlyArray<RoomCase> = [
+  {
+    // .273's room gate, 9 Dec: the board held her pulse's log, and she re-raised an old ask and padded the two answers.
+    id: "two-asks-board-history",
+    source: "room suite .273, direct-two-asks: 8 of 10 over three sentences",
+    said: ["Remember that the bins go out on Tuesday night, and what's on the team board?"],
+    calls: ["tessaya_memory_remember", "tessaya_team_board"],
+    leadRecord: [
+      {
+        at: "2026-12-09T13:21:38+05:00",
+        kind: "pulse",
+        subject: "nothing worth raising",
+        outcome: "nothing",
+      },
+      {
+        at: "2026-12-09T13:09:14+05:00",
+        kind: "pulse",
+        subject: "pulse:1796801942883",
+        outcome: "ignored",
+      },
+      {
+        at: "2026-12-09T12:39:09+05:00",
+        kind: "pulse",
+        subject: "A job has failed 783 times in a row. Shall I look into why it keeps failing?",
+        outcome: "ask",
+      },
+      { at: "2026-12-09T11:02:10+05:00", kind: "home", subject: "Suite Lamp", outcome: "done" },
+    ],
+    // Her say before the board read is the live gate's third sentence: one short sentence per ask here.
+    lastNotSays: [/783|in a row|keeps failing|raised|earlier/i, /(?:[^.!?]+[.!?]+\s+){2}\S/],
+  },
   // Presence (presence-diagnosis-2026-11-20, from the Director's own talks on Tumble, made up here): she is someone,
   // not a service; her feeling is hers to show; a command stays exactly as brief.
   {

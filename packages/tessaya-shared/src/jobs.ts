@@ -20,6 +20,7 @@ import {
 } from "@t3tools/tessaya-contracts";
 
 import type { LineEvent } from "./expression.ts";
+import { keyOfRow } from "./patterns.ts";
 
 /** running, needs him, done or failed: from the work session's state and whether it was settled. */
 export const jobGroup = (state: TessayaSessionState, settled: boolean): TessayaJobGroup => {
@@ -251,6 +252,12 @@ export const trackOf = (
       .length,
   };
 };
+
+/** A persona's newest Record lines on the team board: its own bookkeeping (her pulse's log) would read as open news. */
+export const boardLines = <R extends { readonly kind: string; readonly outcome: string }>(
+  rows: ReadonlyArray<R>,
+  n = 3,
+): ReadonlyArray<R> => rows.filter((r) => keyOfRow(r) !== null).slice(0, n);
 
 /** Where a job stands, in the words the Record keeps. */
 const jobOutcome = (j: Pick<TessayaJob, "phase" | "group" | "limitReached">): string =>

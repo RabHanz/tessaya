@@ -104,6 +104,18 @@ layer("the team board (P4)", (it) => {
           subject: "Rotate the vault keys",
           outcome: "started",
         });
+        // Her pulse's own log is not news: an old ask on the board was raised again in a two-ask answer (.273 gate).
+        yield* record.append({
+          kind: "home",
+          actor: "Tessaya",
+          subject: "Suite Lamp",
+          outcome: "done",
+        });
+        for (const [subject, outcome] of [
+          ["A job has failed 783 times in a row. Shall I look into why?", "ask"],
+          ["nothing worth raising", "nothing"],
+        ])
+          yield* record.append({ kind: "pulse", actor: "Tessaya", subject, outcome });
 
         // Onyx took the shop job and gave it back; later he kept Alfred on it over Freya.
         const move = (at: string, from: string, to: string, declined?: string) =>
@@ -132,6 +144,10 @@ layer("the team board (P4)", (it) => {
         assert.deepEqual(
           alfred.recent.map((r) => r.subject),
           ["Ship the shop"],
+        );
+        assert.deepEqual(
+          outside.members.find((m) => m.id === "executive")!.recent.map((r) => r.subject),
+          ["Suite Lamp"],
         );
         assert.strictEqual(
           alfred.role,
