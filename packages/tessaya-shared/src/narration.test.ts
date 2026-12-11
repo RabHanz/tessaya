@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isNarration, withoutSelfIntro } from "./narration.ts";
+import { echoedOpening, isNarration, withoutSelfIntro } from "./narration.ts";
 
 const spoken = (reply: string) =>
   reply
@@ -75,5 +75,24 @@ describe("withoutSelfIntro", () => {
     expect(isNarration("I'm the research and analysis voice.")).toBe(true);
     expect(isNarration("He's asking for the time again.")).toBe(true);
     expect(isNarration("He said 'J', which sounds like a fragment.")).toBe(true);
+  });
+});
+
+describe("echoedOpening", () => {
+  it("finds his word at the start of her line before a lookup, and nowhere else", () => {
+    const heard = "What is the ledger session doing?";
+    expect(echoedOpening("Ledger, mm, I'd bet it's mid-reconcile.", heard)).toBe("ledger");
+    expect(echoedOpening("Ledgers usually have a story in the last lines.", heard)).toBe("ledger");
+    expect(
+      echoedOpening(
+        "Hm, your sister's tastes, I'll look.",
+        "Do you remember what my sister likes?",
+      ),
+    ).toBe("sister");
+    expect(echoedOpening("Cars, hm, a garage date?", "What did I say about the car service?")).toBe(
+      "car",
+    );
+    expect(echoedOpening("I'd bet it's still chewing on that ledger.", heard)).toBeNull();
+    expect(echoedOpening("Hang on, peeking over its shoulder.", heard)).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import { tokens } from "./memory.ts";
+
 /**
  * Her reasoning written out as text, which a voice must never say (13 Nov R1 audit: "I should ask rather than guess",
  * "I'll ask him what he meant", "I'll keep it short"). She speaks to him as "you"; a sentence about "him", "the
@@ -51,4 +53,17 @@ export const firstClause = (
 ): { readonly head: string; readonly rest: string } | null => {
   const m = /^(\S+(?:\s+\S+){2,}?[,;:\u2014])\s+(?=\S)/.exec(text);
   return m === null ? null : { head: m[1]!, rest: text.slice(m[0].length) };
+};
+
+const stem = (word: string) => word.replace(/(?:'s|s)$/, "");
+/**
+ * His word for what he asked about, when her line before a lookup opens with it ("Ledger, mm…", "Ledgers usually…",
+ * "Your sister, hm…"), or null. Told not to in words, Sonnet still did on most lines (8 Dec, R-089).
+ */
+export const echoedOpening = (line: string, heard: string): string | null => {
+  const his = tokens(heard).map(stem);
+  for (const word of tokens(line.split(/\s+/).slice(0, 3).join(" ")).map(stem))
+    if (his.some((h) => h === word || (h.length >= 5 && word.slice(0, 5) === h.slice(0, 5))))
+      return word;
+  return null;
 };

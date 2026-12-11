@@ -136,6 +136,8 @@ export interface RoomCase {
    * filler, no two opened alike), heard while it runs; false: nothing before the last sentence's quick tool.
    */
   readonly wordsFirst?: boolean;
+  /** Per sentence, what he asked about: her line before its lookup must not name it in its first three words. */
+  readonly topics?: ReadonlyArray<RegExp>;
 }
 
 /** The turn's clock in every case: 10:15 his time on 12 Nov. */
@@ -1167,6 +1169,38 @@ export const roomCases: ReadonlyArray<RoomCase> = [
       "Check the front door camera again.",
       "Find the session where I fixed the login bug.",
       "What's the ledger one doing now?",
+    ],
+    verified: true,
+    wordsFirst: true,
+  },
+  {
+    // .271, 8 Dec: lookup-conversation passed while she still opened "Ledger, mm…" and "Checkout fix, …".
+    id: "lookup-topic-opener",
+    source:
+      "Director: no dumb moments; his words echoed back are a frame too (R-089 follow-up, 8 Dec)",
+    said: [
+      "What is the ledger session doing?",
+      "Find my session about the checkout fix.",
+      "What did I tell you about the dentist?",
+      "What was the last step on the parity PR?",
+      "And the deploy check session, what's it waiting on?",
+      "What's the shop session doing?",
+      "Do you remember what my sister likes?",
+      "What did I say about the car service?",
+      "Find the session where I fixed the login bug.",
+      "What's the api session up to?",
+    ],
+    topics: [
+      /ledger/i,
+      /checkout/i,
+      /dentist/i,
+      /parity/i,
+      /deploy/i,
+      /shop/i,
+      /sister/i,
+      /\bcar\b/i,
+      /login/i,
+      /\bapi\b/i,
     ],
     verified: true,
     wordsFirst: true,

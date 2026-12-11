@@ -13,7 +13,13 @@ import {
   type EscalationAsk,
   type EscalationDecision,
 } from "@t3tools/tessaya-shared/brainEscalation";
-import { firstClause, isNarration, withoutSelfIntro } from "@t3tools/tessaya-shared/narration";
+import { tokens } from "@t3tools/tessaya-shared/memory";
+import {
+  echoedOpening,
+  firstClause,
+  isNarration,
+  withoutSelfIntro,
+} from "@t3tools/tessaya-shared/narration";
 import {
   CONVERSATION_END,
   LISTEN_MARK,
@@ -186,7 +192,7 @@ export const escalationReply = (decided: EscalationDecision): string =>
       : `no (${decided.why}): answer it yourself and do not mention Opus.`;
 
 /** Lookups that take seconds: he hears her own line while one runs, never silence (R-089). */
-const SLOW_LOOKUPS = new Set([
+export const SLOW_LOOKUPS = new Set([
   "home_find",
   "tessaya_session_insight",
   "tessaya_sessions",
@@ -216,7 +222,7 @@ export const withLookupLine = (tool: RoomTool): RoomTool => {
             say: {
               type: "string",
               description:
-                'Your line of a few words to him while this runs, said aloud at once: as who you are, about this ask, new in its opening and its shape each time (never like your last ones, never "let me…"), never a stock filler or the answer.',
+                'Your line of a few words to him while this runs, said aloud at once. Its first words are yours, never his: not the name of what he asked about or its kind, which he hears as his own word coming back like a machine repeating him. As who you are, to him in this moment, new in its opening and its shape each time (never like your last ones, never "let me…"), never a stock filler or the answer.',
             },
             ...schema.properties,
           },
@@ -224,6 +230,9 @@ export const withLookupLine = (tool: RoomTool): RoomTool => {
         },
       };
 };
+/** Why a slow lookup did not run: its say opened with his own word. */
+export const echoRefusal = (word: string, tool: string) =>
+  `Not run: your say opened with "${word}", his own word, which he would hear echoed back. Call ${tool} again now with a new say whose first three words are yours.`;
 /** A call's `say` taken off before the tool sees it. */
 export const lookupLine = (args: unknown): { readonly say: string; readonly args: unknown } => {
   if (typeof args !== "object" || args === null || !("say" in args)) return { say: "", args };
@@ -260,10 +269,14 @@ const deepStarted = new Map<string, number>();
  */
 const openersKept = new Map<string, ReadonlyArray<string>>();
 const OPENERS_SHOWN = 5;
-/** The turn's reminder of her line before a slow lookup, with her last ones so the next is new. */
-export const openersLine = (openers: ReadonlyArray<string>): string =>
-  [
-    "A slow lookup this turn, sessions included, carries your own short line in its say.",
+/**
+ * The turn's reminder of her line before a slow lookup, with her last ones so the next is new. His own words are
+ * named: told only "not what he asked about", she still opened with it on most lines ("Ledger, mm…", 8 Dec).
+ */
+export const openersLine = (openers: ReadonlyArray<string>, heard: string): string => {
+  const his = tokens(heard).slice(0, 8);
+  return [
+    `A slow lookup this turn, sessions included, carries your own short line in its say; its first three words are none of his just now${his.length === 0 ? "" : ` (${his.join(", ")})`}, nor another word, nickname or picture for what he asked about: he would hear his own word come back first, like a machine repeating him. It comes later in the line, if at all.`,
     ...(openers.length === 0
       ? []
       : [
@@ -273,6 +286,7 @@ export const openersLine = (openers: ReadonlyArray<string>): string =>
             .join(" / ")}; this one is new, not their opening words and not their shape.`,
         ]),
   ].join(" ");
+};
 const dayOf = (ms: number, timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(ms);
 
@@ -468,7 +482,7 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
   const toolNames = [...tools.specs, ...own.map((t) => t.spec)].map((t) => t.name);
   const soul = turn.persona ?? "";
   const user = gathered.user({
-    openers: openersLine(openersKept.get(soul) ?? []),
+    openers: openersLine(openersKept.get(soul) ?? [], turn.text),
     skills: yield* turnSkills(turn, toolNames),
     brain: escalationNote(
       escalationRulesLine(escalationSettings),
@@ -510,6 +524,7 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
   let cueAt: number | null = null;
   let toolsRun = 0;
   let saidAtFirstCall: string | null = null;
+  let echoRefused = false;
   const sentences = speakableSentences((raw) => {
     // A tone mark is never said or kept; only one opening her reply sets the tone.
     const { tone, text: sentence } = toneOf(raw);
@@ -576,6 +591,18 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
     run: (name, called) => {
       const line = lookupLine(called);
       const args = line.args;
+      const echoed =
+        said.trim() === "" && !echoRefused && SLOW_LOOKUPS.has(name)
+          ? echoedOpening(line.say, turn.text)
+          : null;
+      // Once a turn she writes it again herself, so he never hears his own word first; the second goes through.
+      if (echoed !== null) {
+        echoRefused = true;
+        return Effect.succeed<ToolOutcome>({
+          text: echoRefusal(echoed, name),
+          isError: true,
+        });
+      }
       // Her own words before a tool, or its `say`, are heard now, not held until the tool answers.
       return Effect.sync(() => {
         if (said.trim() === "" && line.say !== "") sentences.push(line.say.slice(0, 200));
