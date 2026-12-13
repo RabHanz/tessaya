@@ -268,7 +268,7 @@ layer("TessayaTurn", (it) => {
         const stranger = yield* voice({ kind: "guest", personId: null, verified: false });
         assert.isUndefined(stranger.preferences.name);
         assert.include(stranger.notice ?? "", NOT_OWNER_LINE);
-        // A daughter enrolled is not the owner either, verified or not.
+        // Another member enrolled is not the owner either, verified or not.
         assert.include(voiceLine(owner({ kind: "saved", personId: "sara" })), NOT_OWNER_LINE);
         assert.strictEqual(
           voiceLine(owner({ kind: "unverified", personId: null, voiceIdOff: true })),
