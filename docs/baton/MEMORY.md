@@ -216,3 +216,35 @@ An `operating-system` folder (his private pack) is never read. Everything passes
 5. Sync between servers.
 6. The learnings importer.
 7. The Memory tab in the window.
+
+## 9. The row contract: what is still to build
+
+VentureOS's memory contract (SDTS V5, chapter 31) asks every memory row for a validity interval, a provenance chain,
+tiers, one write door, no deletion by a ranking timer, and a forget that reaches every route. The door (section 3),
+rank-lower-never-delete (section 2), reinforcement only on new evidence (section 2) and the forget test
+(`TessayaMemoryService.test.ts`) are in. Three pieces are designed here and built in this order, each additive, in the
+same store and the same sync; none is a second store.
+
+1. **Validity and the evidence list.** Three nullable columns on `fabric_memory_items`, carried by sync, backup,
+   export and import like `surface`, `speaker` and `persona`:
+   - `valid_from` and `valid_to`: when it was true in the world. `created_at` and `updated_at` stay the recorded
+     times. A supersede sets the older item's `valid_to` to the newer's `valid_from` (or now), beside `superseded_by`.
+     An expiry (an episode's 90 days, "until Friday") sets `valid_to` instead of deleting: the item leaves recall and
+     stays on the Memory page as ended. Deletion is left to a forget and to a retention rule, never to a timer.
+   - `evidence_json`: a list of `{kind, ref}` (turn, thread, job, file, message), appended at the door. Reinforcement
+     counts distinct entries instead of comparing one `sourceRef`, which ends the "A, B, A" shortcut in `reinforced`.
+   - `read_json`: what the writing turn read beyond the speaker's own words, as `{kind, ref}` (`outside-web`,
+     `outside-file`, `outside-message`, `outside-agent`, `import`, `other-persona`). The turn already knows this when it
+     sets `tainted`; it records the list instead of the yes or no, and the door holds any model-written row whose list
+     is non-empty or unknown (null). An item learned from such a row inherits its list.
+2. **Tiers in the block.** `memoryBlock` writes four sections in a fixed order, each with its own header: the
+   owner's corrections, the owner's own words (`source: user`), what was learned (model-written, with kind and
+   confidence), and episodes. The model then tells a statement from a proposal by position as well as by the label
+   it has today. Tiers map to SDTS's A to E: the owner's words A, an import B, a model's reading E; a synced item keeps
+   its writer's tier. This changes model-facing text, so it lands with a before-and-after run of the
+   `tessaya-assistant` and `tessaya-memory-voice` evals and the memory gate.
+3. **A fence for walled areas.** Walls are a read filter in one store (section 5). That is enough for one owner. When
+   the Household or People areas hold another adult's data on the same server, a walled area moves to its own SQLite
+   file, attached only for a reader whose grant names it, so a query that forgets the filter finds nothing rather than
+   everything. Same tables, same door and sync; the fence is which file is attached. Not built until that need is
+   real.
