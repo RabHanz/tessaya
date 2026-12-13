@@ -14,7 +14,7 @@ import { formOf, knownForm } from "@t3tools/tessaya-shared/cast";
 import { formsOf, isOwnFormFile } from "@t3tools/tessaya-shared/formMorph";
 import { OWN_OUTFIT } from "@t3tools/tessaya-shared/wardrobe";
 import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
-import { lineCues } from "@t3tools/tessaya-shared/bodyCues";
+import { GESTURES, lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
 import { touchOpKind } from "@t3tools/tessaya-shared/touchReaction";
 import type { OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
@@ -76,6 +76,7 @@ import { phoneSoulIs, usePrivateShown } from "../private/privateLayer";
 import { useBottomClearance } from "../layout/screenInsets";
 import { phoneTalk, usePhoneVesselReady } from "../../tessel/phoneRoute";
 import { setSleeveListen } from "../sleeve/sleeveListen";
+import { onHerVoice } from "./herVoice";
 import { setSleeveStage } from "../sleeve/sleeveStage";
 import { thisPhoneManifest } from "../devices/thisPhone";
 import { useSleeveCovering } from "../sleeve/useSleeve";
@@ -879,6 +880,37 @@ export function TalkView(props: {
     return () => setSleeveStage(null);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- post writes to the current page
   }, [cartoon, drawing]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- her voice on the phone route (outside React) moves her mouth and face here
+  useEffect(() => {
+    if (!drawing) return;
+    let speaking = false;
+    return onHerVoice((e) => {
+      if ("mood" in e) {
+        // the loop gives a Tessel's eyes this face: her body shows its nearest own
+        const mood = renderFor(VESSELS.body, e.mood, 0.6).face ?? e.mood;
+        return post({ type: "cue", cue: { kind: "mood", mood, intensity: 0.6 } });
+      }
+      if ("gesture" in e) {
+        if (Object.hasOwn(GESTURES, e.gesture))
+          post({ type: "cue", cue: { kind: "gesture", gesture: e.gesture } });
+        return;
+      }
+      if (e.level === null) {
+        speaking = false;
+        post(cartoon ? { type: "speak", on: false } : { type: "cue", cue: { kind: "silent" } });
+        // what the room loop heard and said is in her one transcript: the latest exchange shows under her
+        return void readHistory();
+      }
+      if (!speaking && cartoon) post({ type: "speak", on: true });
+      speaking = true;
+      post(
+        cartoon
+          ? { type: "level", v: e.level }
+          : { type: "cue", cue: { kind: "level", value: e.level } },
+      );
+    });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- post and readHistory reach the current page and environment
+  }, [drawing, cartoon]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the island (outside this screen) that she is listening
   useEffect(() => {
     if (listening) setHerPhase("listening");

@@ -11,12 +11,12 @@ import * as Electron from "electron";
 
 import type { SoundAnchor } from "@t3tools/tessaya-shared/speechEffects";
 import { createVisemeTrack } from "@t3tools/tessaya-shared/visemes";
+import { pcmLevel } from "@t3tools/tessaya-shared/voiceLevel";
 
 import { findWanted } from "./audioDeviceSelection.ts";
 import {
   FRAME_MS,
   heardAtMs,
-  pcmLevel,
   pcmShape,
   speechFrames,
   wavFormat,

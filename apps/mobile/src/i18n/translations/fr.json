@@ -12770,11 +12770,26 @@
   "2ad8a9bf737243da": "Demande Face ID ou votre code PIN",
   "351233fe571c7a2e": "Votre téléphone",
   "31a679ce2bab9745": "stable",
-  "74d8785aa74f3de6": "Rester avec elle",
-  "a0e4d83e4f972986": "Ce téléphone est son Sleeve",
+  "13b366a156863e50": ["Rester avec ", ["name"]],
+  "c5b006d9fc102633": ["Ce téléphone est le Sleeve de ", ["name"]],
   "0f0dc139f5981686": "Reprenez-le, ou ouvrez les réglages pendant cinq minutes. D’abord Face ID ou votre code PIN. Vous pouvez aussi dire « rends-moi mon téléphone » sur n’importe lequel de vos appareils.",
   "2ea6982007be2e4d": "Rends-moi mon téléphone",
   "88d66dd95ac3e9e9": "Juste les réglages, pendant cinq minutes",
+  "204583d4a69635a3": [
+    ["name"],
+    " est avec toi sur tes autres appareils. Retourne-moi ou prends-moi en main pour faire revenir ",
+    ["name"],
+    "."
+  ],
+  "c7e528838d95e298": [
+    ["name"],
+    " est maintenant sur ",
+    ["elsewhere"],
+    ". Demande à ",
+    ["name"],
+    " de venir sur ton téléphone."
+  ],
+  "c2ce15c6b7685aeb": ["Face ID ou ton code PIN. ", ["name"], " reste sur tes autres appareils."],
   "7ff599ce2f4147af": "Branches et worktrees",
   "bd6c96d9e7947515": "Nouvelle branche",
   "7b43c9e41d7bb5eb": "Nom de la nouvelle branche",

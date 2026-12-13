@@ -143,6 +143,29 @@ it("is a vessel of its own with no Tessel near: a talk opens a session, its mic 
   ]);
 });
 
+it("shows her face as the room loop sets it: her mood and gestures reach the phone's body", () => {
+  const phone: Array<unknown> = [];
+  let deliver: (tail: string, payload: Buffer) => void = () => undefined;
+  const v = makePhoneVessel({
+    bind: (d) => {
+      deliver = d;
+      return { publish: () => undefined, close: () => undefined };
+    },
+    play: () => undefined,
+    flush: () => undefined,
+    listen: () => undefined,
+    call: () => undefined,
+    face: (m) => phone.push(m),
+  });
+  v.set(true);
+  deliver("cmd/eye/set", Buffer.from('{"mood":"happy"}'));
+  deliver("cmd/eye/gesture", Buffer.from('{"name":"nod"}'));
+  // a look the phone can't show, or none at all, is nothing
+  deliver("cmd/eye/set", Buffer.from("{}"));
+  deliver("cmd/eye/persona", Buffer.from('{"name":"tessaya"}'));
+  assert.deepStrictEqual(phone, [{ mood: "happy" }, { gesture: "nod" }]);
+});
+
 it.effect("binds the phone as the body its manifest registers, however its link spells it", () =>
   Effect.gen(function* () {
     const bound: Array<string> = [];

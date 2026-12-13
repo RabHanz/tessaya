@@ -1,8 +1,7 @@
 /**
- * The phone route (`/api/tessel/phone?device=&phone=&name=`): PCM 16 kHz mono s16le both ways, the mic only after
- * `{"t":"listen","on":true}`; text up is `route` and `talk`, down `listen`, `flush`, `haptic`. Near its Tessel the
- * phone lends it ears and voice; otherwise it is a vessel of its own on the hub (`phone-<phone>`), and a call leg:
- * `{"t":"call","ev":"ring"|"start"|"end"}` down, `{"t":"call","op":"answer"|"decline"|"live"|"hangup"}` up.
+ * The phone route (`/api/tessel/phone`): PCM 16 kHz mono s16le both ways, the mic only after `listen` on. Near its
+ * Tessel the phone lends it ears and voice; otherwise it is a vessel of its own on the hub (`phone-<phone>`), a call
+ * leg (`call` down and up), and shows her face as the loop sets a Tessel's eyes (`face` down: a mood or a gesture).
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -164,6 +163,8 @@ export const makePhoneVessel = (io: {
     readonly call: string;
     readonly from?: string;
   }) => void;
+  /** Her face as the loop sets a Tessel's eyes: her mood or a gesture, for the phone's body to show. */
+  readonly face?: (msg: { readonly mood: string } | { readonly gesture: string }) => void;
 }) => {
   let binding: VesselBinding | null = null;
   let listening = false;
@@ -223,6 +224,10 @@ export const makePhoneVessel = (io: {
     // The loop opens a session itself to say something (a job notice, an answer later): he may answer it.
     else if (tail === "cmd/voice/start") listen(true);
     else if (tail === "cmd/voice/stop") listen(false);
+    else if (tail === "cmd/eye/set" && str(payload, "mood") !== "")
+      io.face?.({ mood: str(payload, "mood") });
+    else if (tail === "cmd/eye/gesture" && str(payload, "name") !== "")
+      io.face?.({ gesture: str(payload, "name") });
   };
   const set = (on: boolean) => {
     if (on && binding === null) binding = io.bind(deliver);
@@ -321,6 +326,7 @@ export const runPhoneSocket = Effect.fn("PhoneLink.runSocket")(function* (
     flush: () => say({ t: "flush" }),
     listen: (on) => say({ t: "listen", on }),
     call: (msg) => say({ t: "call", ...msg }),
+    face: (msg) => say({ t: "face", ...msg }),
   });
   const linkOf = (route: PhoneRoute): PhoneLink => ({
     id: `${PHONE}${input.phoneId}`,

@@ -12762,11 +12762,26 @@
   "2ad8a9bf737243da": "Fragt nach Face ID oder PIN",
   "351233fe571c7a2e": "Dein Telefon",
   "31a679ce2bab9745": "stabil",
-  "74d8785aa74f3de6": "Bei ihr bleiben",
-  "a0e4d83e4f972986": "Dieses Telefon ist ihr Sleeve",
+  "13b366a156863e50": ["Bei ", ["name"], " bleiben"],
+  "c5b006d9fc102633": ["Dieses Telefon ist der Sleeve von ", ["name"]],
   "0f0dc139f5981686": "Nimm es zurück oder öffne fünf Minuten lang die Einstellungen. Zuerst Face ID oder PIN. Du kannst auch auf jedem deiner Geräte „Gib mir mein Telefon zurück“ sagen.",
   "2ea6982007be2e4d": "Gib mir mein Telefon zurück",
   "88d66dd95ac3e9e9": "Nur Einstellungen, fünf Minuten lang",
+  "204583d4a69635a3": [
+    ["name"],
+    " ist auf deinen anderen Geräten bei dir. Dreh mich um oder heb mich hoch, um ",
+    ["name"],
+    " zurückzuholen."
+  ],
+  "c7e528838d95e298": [
+    ["name"],
+    " ist jetzt auf ",
+    ["elsewhere"],
+    ". Bitte ",
+    ["name"],
+    ", auf dein Telefon zu kommen."
+  ],
+  "c2ce15c6b7685aeb": ["Face ID oder deine PIN. ", ["name"], " bleibt auf deinen anderen Geräten."],
   "7ff599ce2f4147af": "Branches & Worktrees",
   "bd6c96d9e7947515": "Neuer Branch",
   "7b43c9e41d7bb5eb": "Name des neuen Branches",

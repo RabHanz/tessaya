@@ -2426,3 +2426,11 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+it("names whose motion sensor felt a handling: a phone's is the phone's, not a Tessel's", () => {
+  assert.deepStrictEqual(HomeDevices.motionSensorOf("phone-iphone13iphone"), {
+    who: "the phone's motion sensor",
+    answered: "her body answered",
+  });
+  assert.strictEqual(HomeDevices.motionSensorOf("r1-3d57b3").who, "the Tessel's motion sensor");
+});

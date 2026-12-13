@@ -12,6 +12,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Accelerometer } from "expo-sensors";
 import { useEffect, useRef, useState } from "react";
+import { useGT } from "gt-react-native";
 import { AppState, StatusBar, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -48,13 +49,18 @@ export function SleeveHost() {
   // her brain's asks of this body (open a call or a text, share, a note), and who the Cast has here: called to this
   // phone from any of her bodies, she comes in front of him, as that persona
   const [wearing, setWearing] = useState<string | null>(null);
+  // and that persona's name, for the words around the Sleeve
+  const [shownName, setName] = useState<string | null>(null);
+  const name = shownName ?? "Tessaya";
+  const gt = useGT();
   // the form the Cast has her in here, heard live: her body here changes into it
   const [form, setForm] = useState<TessayaBodyForm | undefined>(undefined);
   const cameAt = useRef<number | undefined>(undefined);
   const read = useRef(false);
   const arrive = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useSleeveActs(covering && active, (body) => {
+  useSleeveActs(covering && active, (body, personas) => {
     setWearing(body?.wearing ?? null);
+    setName((personas.find((p) => p.id === body?.wearing) ?? personas[0])?.name ?? null);
     setForm(knownForm(body?.form));
     setElsewhere(body?.away ?? null);
     // the first read is where she already is, not a move
@@ -173,8 +179,8 @@ export function SleeveHost() {
         >
           <Text style={{ color: "rgba(238,237,228,0.55)", fontSize: 14, textAlign: "center" }}>
             {elsewhere === null
-              ? "She is with you on your other devices. Turn me over or pick me up to bring her back."
-              : `She is on ${elsewhere} now. Ask her to come to your phone to bring her back.`}
+              ? gt`${{ name }} is with you on your other devices. Turn me over or pick me up to bring ${{ name }} back.`
+              : gt`${{ name }} is on ${{ elsewhere }} now. Ask ${{ name }} to come to your phone.`}
           </Text>
         </View>
       ) : null}
@@ -198,6 +204,7 @@ export function SleeveHost() {
           onBack={() => setAsking("back")}
           onSettings={() => setAsking("settings")}
           onCancel={() => setAsking(null)}
+          name={name}
         />
       ) : null}
       {asking === "back" || asking === "settings" ? (
@@ -206,7 +213,7 @@ export function SleeveHost() {
           title={asking === "back" ? "Give your phone back to you?" : "Settings are locked"}
           detail={
             asking === "back"
-              ? "Face ID, or your PIN. She stays on your other devices."
+              ? gt`Face ID, or your PIN. ${{ name }} stays on your other devices.`
               : "Use Face ID or your PIN to change this Sleeve."
           }
           onUnlocked={() => {

@@ -26,6 +26,7 @@ import { environmentSession } from "../../state/session";
 import { tessayaEnvironmentIdAtom } from "../../state/tessayaHousehold";
 import { useIsSleeve } from "../tessaya/sleeve/useSleeve";
 import type { WakeChoices } from "@t3tools/tessaya-shared/wakeWords";
+import { herVoice } from "../tessaya/talk/herVoice";
 import { loadSleeveWake, type SleeveWake } from "./sleeveWake";
 
 export interface PhoneRouteChoice {
@@ -93,7 +94,16 @@ const phoneName = Device.deviceName ?? Device.modelName ?? "Phone";
 /** The server's words only; anything else is ignored. */
 const parse = (
   text: string,
-): { t?: string; on?: boolean; r?: HapticRendering; ev?: string; call?: string; from?: string } => {
+): {
+  t?: string;
+  on?: boolean;
+  r?: HapticRendering;
+  ev?: string;
+  call?: string;
+  from?: string;
+  mood?: string;
+  gesture?: string;
+} => {
   try {
     return JSON.parse(text) as { t?: string };
   } catch {
@@ -319,15 +329,26 @@ function PhoneRouteLink({
         .catch(() => ws.close());
     };
     ws.onmessage = (e) => {
-      if (typeof e.data !== "string") return audio.play(new Uint8Array(e.data as ArrayBuffer));
+      if (typeof e.data !== "string") {
+        const pcm = new Uint8Array(e.data as ArrayBuffer);
+        // her voice moves her mouth; a call's other end does not
+        if (call === null) herVoice.played(pcm);
+        return audio.play(pcm);
+      }
       const m = parse(e.data);
       if (m.t === "listen") {
         listening = m.on === true;
         if (!listening) sleeveWake?.reset();
         syncMic();
+        herVoice.listening(listening);
       }
       // She was interrupted: what the player still holds goes now.
-      else if (m.t === "flush") audio.flush();
+      else if (m.t === "flush") {
+        audio.flush();
+        herVoice.flushed();
+      } else if (m.t === "face" && typeof m.mood === "string") herVoice.face({ mood: m.mood });
+      else if (m.t === "face" && typeof m.gesture === "string")
+        herVoice.face({ gesture: m.gesture });
       else if (m.t === "haptic" && m.r !== undefined) Haptics?.play(m.r);
       else if (m.t === "call" && typeof m.call === "string") {
         if (m.ev === "ring") setCall({ id: m.call, from: m.from ?? null, state: "ringing" });
