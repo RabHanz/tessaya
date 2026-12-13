@@ -135,6 +135,23 @@ describe("enrol once, recognised everywhere: shared profiles and this R1's refin
     r.done();
   });
 
+  it("never learns from a turn the enrolled profile alone would not verify", () => {
+    // 13 Dec 18:03-18:20 UTC, a phone: turns at 0.43-0.45 to the enrolled profile verified only through a room profile
+    // the same voice had just built, and taught it further.
+    const r = rig();
+    r.sync.shared(parseShared(shared(1, vec(1, 0, 0)))!);
+    for (let i = 0; i < 30; i += 1)
+      r.sync.learn("member-1", vec(0.45, 0.89, 0), {
+        at: i,
+        how: "verified",
+        score: 0.6,
+        ms: 3_000,
+      });
+    expect(r.sync.room("member-1")).toBeUndefined();
+    expect(r.sync.learning().find((l) => l.id === "member-1")?.roomSamples ?? 0).toBe(0);
+    r.done();
+  });
+
   it("keeps a far voice near the shared base, measured against that base and not this R1's moved copy", () => {
     const r = rig();
     r.sync.shared(parseShared(shared(1, vec(1, 0, 0)))!);

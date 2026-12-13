@@ -300,6 +300,18 @@ layer("TessayaTurn", (it) => {
         // A voice Voice ID judged someone else's is never placed as him.
         const guest = { ...unsure, kind: "guest" as const };
         assert.deepStrictEqual((yield* turn.place({ ...room, speaker: guest })).speaker, guest);
+        // 13 Dec 18:03 UTC, the owner's phone: "turn off the bedroom fan" at 0.18 was placed as the owner and acted.
+        // A second of speech under CHANGED_VOICE is clearly not him; his own quietest turns score 0.21 and up.
+        const other = { ...unsure, own: { score: 0.18, ms: 2_500 } };
+        assert.deepStrictEqual((yield* turn.place({ ...room, speaker: other })).speaker, other);
+        const soft = { ...unsure, own: { score: 0.21, ms: 1_200 } };
+        assert.deepInclude((yield* turn.place({ ...room, speaker: soft })).speaker, {
+          kind: "owner",
+        });
+        const brief = { ...unsure, own: { score: 0.05, ms: 600 } };
+        assert.deepInclude((yield* turn.place({ ...room, speaker: brief })).speaker, {
+          kind: "owner",
+        });
       }),
   );
 
