@@ -147,6 +147,22 @@ describe("the gap detector", () => {
     expect(found.map((f) => [f.rule, f.key])).toEqual([["double_turn", "double_turn|t1"]]);
     expect(findGaps([verdict("t1", 0), verdict("t1", 20_000)])).toEqual([]);
   });
+
+  it("does not flag one loop's next turn cutting in as two loops (13 Dec: barge-ins on the phone)", () => {
+    const verdict = (host: string, turn: number, at: number) =>
+      ev({
+        kind: "room.voice_id",
+        actor: { kind: "guest", certainty: 0.18 },
+        outcome: "unverified",
+        data: { vessel: "phone-a", host, turn },
+        at,
+      });
+    expect(findGaps([verdict("box", 11, 0), verdict("box", 12, 900)])).toEqual([]);
+    // Two loops still are: another host, or the same host on a turn count of its own.
+    expect(findGaps([verdict("box", 11, 0), verdict("hub", 4, 900)]).map((f) => f.rule)).toEqual([
+      "double_turn",
+    ]);
+  });
 });
 
 describe("why", () => {
