@@ -1285,7 +1285,12 @@ export const make = Effect.gen(function* () {
           ? turn.member
           : null;
     if (persona !== null && Option.isSome(current)) yield* current.value.set(conversation, persona);
-    if (Option.isSome(cast)) yield* cast.value.touch(turn.vessel.id);
+    // a group's speakers and a private moment never change who the body wears
+    if (Option.isSome(cast))
+      yield* cast.value.touch(
+        turn.vessel.id,
+        turn.group === undefined && turn.private !== true ? persona : null,
+      );
     const fresh = held === undefined || now - held.lastAt > CONVERSATION_IDLE_MS;
     yield* keepThread(id, {
       persona,
@@ -1409,7 +1414,10 @@ export const make = Effect.gen(function* () {
     }
     // On a Tessel the persona must be worn there too, or "Alfred has it from here" is not what he hears (18 Nov).
     const body =
-      origin.kind !== "device" || Option.isNone(cast) || origin.persona === target.id
+      // a phone ask names its body; the web bar's (id "phone") has none to switch
+      !(origin.kind === "device" || (origin.kind === "phone" && origin.id !== "phone")) ||
+      Option.isNone(cast) ||
+      origin.persona === target.id
         ? null
         : yield* cast.value
             .call(
