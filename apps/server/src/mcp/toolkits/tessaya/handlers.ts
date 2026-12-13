@@ -747,9 +747,12 @@ export const layer = McpToolAccess.toLayer(
       tessaya_preference_set: McpToolAccess.writes((input) =>
         call(
           withTurn((turn) =>
-            Effect.map(turn.setPreference(input.key, input.value ?? null), (set) => ({
-              line: set.line,
-            })),
+            Effect.map(
+              turn.setPreference(input.key, input.value ?? null, input.persona),
+              (set) => ({
+                line: set.line,
+              }),
+            ),
           ),
         ),
       ),

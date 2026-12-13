@@ -45,7 +45,12 @@ import {
   escalationRulesLine,
 } from "../../packages/tessaya-shared/src/brainEscalation.ts";
 import type { BrainEscalation } from "../../packages/contracts/src/brainRoutes.ts";
-import { handOffLine, hereLine, voiceLine } from "../../apps/server/src/tessaya/TessayaTurn.ts";
+import {
+  addressLine,
+  handOffLine,
+  hereLine,
+  voiceLine,
+} from "../../apps/server/src/tessaya/TessayaTurn.ts";
 import { TurnOrigin } from "../../apps/server/src/tessaya/TurnOrigin.ts";
 import { offlineWhy } from "../../apps/server/src/home/DeviceRegistry.ts";
 import { volumeAfter, volumeLine } from "../../packages/tessaya-shared/src/speakingVolume.ts";
@@ -496,6 +501,8 @@ const setsOf = new WeakMap<House, Array<string>>();
 const watchesOf = new WeakMap<House, Array<string>>();
 /** Each tessaya_lessons call she made, its arguments as JSON. */
 const lessonsOf = new WeakMap<House, Array<string>>();
+/** Each tessaya_preference_set call she made, its arguments as JSON. */
+const prefsOf = new WeakMap<House, Array<string>>();
 /** Each Margin call she made, as "margin_write:add_shopping_item". */
 const marginOf = new WeakMap<House, Array<string>>();
 /** Each interview call she made, as "interview:start:globex", and the mock it runs, as TessayaInterview keeps it. */
@@ -1054,6 +1061,16 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
         })),
       };
     }
+    // As TessayaTurn.setPreference answers: one persona's address, or the name every persona uses.
+    case "tessaya_preference_set": {
+      prefsOf.set(house, [...(prefsOf.get(house) ?? []), JSON.stringify(args)]);
+      return {
+        line:
+          typeof args["persona"] === "string"
+            ? `${args["persona"]} will call you that; the others keep your name.`
+            : "Kept.",
+      };
+    }
     case "tessaya_coming_up": {
       const items = comingUpOf.get(house);
       return items === undefined ? WORK[name] : { items, unreadable: [] };
@@ -1063,11 +1080,31 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
   }
 };
 
-/** The turn's notice as TessayaTurn.begin gives it: the case's own, then Voice ID's line for this sentence. */
+/**
+ * The turn's notice as TessayaTurn.begin gives it: the case's own, Voice ID's line for this sentence, and the answering
+ * persona's address for the owner on a verified turn.
+ */
 const noticeOf = (c: RoomCase, turn: number) => {
-  const notice = [c.notice ?? "", voiceLine(c.speakers?.[turn])].filter((l) => l !== "").join(" ");
+  const speaker = c.speakers?.[turn];
+  const verified =
+    speaker === undefined ? c.verified === true : speaker.kind === "owner" && speaker.verified;
+  const persona =
+    c.persona === undefined
+      ? DEFAULT_OS_PACK.personas.find((p) => p.lead)
+      : DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona);
+  const notice = [
+    c.notice ?? "",
+    voiceLine(speaker ?? (c.guest === true ? GUEST : undefined)),
+    addressLine(
+      persona && c.address !== undefined ? { ...persona, address: c.address } : undefined,
+      verified,
+    ),
+  ]
+    .filter((l) => l !== "")
+    .join(" ");
   return notice === "" ? {} : { notice };
 };
+const GUEST = { kind: "guest", personId: null, verified: false, inherited: false } as const;
 
 /** brain_escalate as TessayaBrain answers it, on a fresh conversation (no open offer, nothing Opus did yet). */
 const escalateFake = (settings: BrainEscalation, args: Record<string, unknown>) => {
@@ -1138,7 +1175,7 @@ const context = (
     )?.self ?? "",
   ...noticeOf(c, turn),
   openers: openersLine(openersOf.get(c.persona ?? "") ?? []),
-  preferences: {},
+  preferences: c.preferences ?? {},
   voice:
     c.speakers?.[turn] !== undefined
       ? { speaker: c.speakers[turn] }
@@ -1410,6 +1447,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       sets: setsOf.get(house) ?? [],
       watches: watchesOf.get(house) ?? [],
       lessons: lessonsOf.get(house) ?? [],
+      prefs: prefsOf.get(house) ?? [],
       margin: marginOf.get(house) ?? [],
       interview: interviewOf.get(house) ?? [],
       alarms: alarmsOf.get(house) ?? [],

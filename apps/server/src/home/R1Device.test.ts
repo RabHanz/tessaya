@@ -618,7 +618,7 @@ effectIt.effect(
         Effect.provide(Layer.mergeAll(home, record, Layer.mock(TessayaOneShot)({}))),
       );
       expect(sent).toMatch(
-        /In the house matching his words, live as of this turn: .*light\.desk_lamp.*"on"/,
+        /In the house matching the words, live as of this turn: .*light\.desk_lamp.*"on"/,
       );
       expect(sent).toMatch(
         /What needs him \(tessaya_watch\), live as of this turn: \{"findings":\[\]\}/,

@@ -77,6 +77,8 @@ export interface Persona {
   readonly self?: string;
   /** Its own pronouns (`pronouns: he/him`), so every line about it says "he" or "she" or "they" as it should. */
   readonly pronouns?: string;
+  /** What the owner asked this persona alone to call them (`address: sir`); said only to the owner's verified voice. */
+  readonly address?: string;
   readonly lead: boolean;
   /** Its own tool list (`tools:`, comma separated), which only narrows the gate; null when it has none. */
   readonly tools: ReadonlyArray<string> | null;
@@ -262,6 +264,7 @@ const face = (
     ...(greetingsOf(fields["greetings"]).length === 0
       ? {}
       : { greetings: greetingsOf(fields["greetings"]) }),
+    ...(fields["address"]?.trim() ? { address: fields["address"].trim().slice(0, 40) } : {}),
   };
 };
 
