@@ -659,6 +659,19 @@ Check the battery. On battery she stays quiet, and tells you once when it is low
 
 Try saying: "how's your battery?"
 
+## Turn a Tessel off and on
+
+<!-- id: tessel-power | task: turn the Tessel off or on | status: beta | area: devices | place: hardware | on: desktop, web, tessel, voice | for: home -->
+
+Turn a Tessel fully off, so it neither listens nor lights up, and back on.
+
+Try saying: "turn the Tumble off"
+
+1. To turn it off, hold its right button for 8 seconds (it sleeps at 3 seconds; keep holding), ask her from another device, or use **Turn off** under Tessels → your Tessel.
+2. To turn it on, hold its middle button for 3 seconds, or plug in its charger.
+
+Good to know: On the charger, off is a sleep that still hears her name. When it cannot reach home it says so once, then stays quiet; hold the left button for 3 seconds to mute it.
+
 ## Tessel room
 
 <!-- id: tessel-room | task: tell her which room a device is in | status: live | area: devices | place: hardware | on: desktop, phone, tessel, voice | for: home -->

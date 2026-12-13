@@ -151,7 +151,7 @@ export function R1SetupSection({
     try {
       setCode(await claim());
       setLine(
-        `Join the ${DEVICE}'s own Wi-Fi (the QR on its left eye), open any page, and paste this into “From the Tessaya app” with your Wi-Fi.`,
+        `Hold the ${DEVICE}'s left and right buttons together for 5 seconds until it says “Setup mode”. Join its own Wi-Fi with the QR on its left eye, open any page, and paste this into “From the Tessaya app” with your Wi-Fi.`,
       );
       finish(true);
     } catch (cause) {
@@ -175,7 +175,7 @@ export function R1SetupSection({
     <SettingsSection title={`Add a ${DEVICE}`}>
       <SettingsRow
         title="Pairing code"
-        description="Scan the QR on the R1's right eye with your phone's camera and paste the text here (T3R1:…), or use the Tessaya phone app."
+        description={`In setup mode (hold its left and right buttons 5 s; a new ${DEVICE} starts in it), tap the middle button for the pairing QR on its left eye. Paste its text (T3R1:…) here.`}
       >
         <div className="flex flex-col gap-2 pt-2">
           <Input

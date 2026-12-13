@@ -64,8 +64,10 @@ fill it in only for a Tessel on a separate MQTT broker. **Forget** removes all o
 
 ### Set up a Tessel
 
-1. A new Tessel shows a pairing QR on its right eye. On your phone, Settings → **Add a Tessel** scans it. On the web or
-   desktop, Settings → Hardware → **Add a Tessel** takes the QR's text (`T3R1:…`).
+1. A new Tessel starts in setup mode and says so; any other one does when you hold its left and right buttons together
+   for 5 seconds. Its left eye shows the Wi-Fi QR; a tap on the middle button swaps it for the pairing QR. On your
+   phone, Settings → **Add a Tessel** scans it. On the web or desktop, Settings → Hardware → **Add a Tessel** takes the
+   QR's text (`T3R1:…`).
 2. Give your Wi-Fi name and password, then **Set up over Bluetooth** (phone, desktop, Chrome) and type the six digits
    the Tessel's eyes show. Without Bluetooth, **Get a setup code**, join the Tessel's own Wi-Fi (the QR on its left eye) and
    paste the code into its page.
