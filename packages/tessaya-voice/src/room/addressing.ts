@@ -53,6 +53,16 @@ export const calledName = (text: string, names: ReadonlyArray<string>): string |
     .trim();
   if ((TESSAYA_ALONE.test(plain) || TESSAYA_LEAD.test(text.trim())) && names[0] !== undefined)
     return names[0];
+  // A later sentence that is her name alone or opens with it and a comma is a call too: "Any news? Freya. Turn
+  // on the lamp." kept the persona already answering (13 Dec).
+  for (const sentence of text.split(/(?<=[.!?])\s+/).slice(1)) {
+    const said = sentence.split(/\s+/).filter(Boolean);
+    const name = names.find((n) => {
+      const lead = wakeWordLead(said, [n]);
+      return lead > 0 && (lead === said.length || /,$/.test(said[lead - 1]!));
+    });
+    if (name !== undefined) return name;
+  }
   // A name closing the sentence is her only as a call ("thanks, Freya"), never as a thing named in it: "decrease your
   // screen brightness on the Tesla?" switched him from Freya to Tessaya (20 Nov, 07:29 GMT+5).
   return mentionedOnly(words) ? null : (names.find((n) => wakeWordHeard(text, n)) ?? null);
