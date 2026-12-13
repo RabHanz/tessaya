@@ -529,8 +529,8 @@ describe("the speaker identity", () => {
     expect(holdVoice(start.hold, played, 10_000).identity.kind).toBe("guest");
   });
 
-  it("never makes a guest or an enrolled daughter him, inside his verified session or not (the owner, 14 Dec)", () => {
-    // "make sure even if my daughters have voice prints registered, random people and guests are not treated as me"
+  it("never makes a guest or another enrolled member him, inside his verified session or not (the owner, 14 Dec)", () => {
+    // Others in the house may be enrolled; random people and guests are still never the owner.
     const judged = (vector: Float32Array, ms: number): SpeakerIdentity => {
       const listen = decideSpeaker({
         clips: [{ vector, ms }],
@@ -552,8 +552,8 @@ describe("the speaker identity", () => {
     const apart = (c: number) => v(c, 0, Math.sqrt(1 - c * c));
     const his = holdVoice(NO_HOLD, judged(apart(0.7), 3_000), 0);
     expect(his.identity).toMatchObject({ kind: "owner", verified: true });
-    const daughter = holdVoice(his.hold, judged(v(0.3, 0.95, 0), 2_500), 1_000).identity;
-    expect(daughter).toMatchObject({ kind: "saved", personId: "sarah" });
+    const member = holdVoice(his.hold, judged(v(0.3, 0.95, 0), 2_500), 1_000).identity;
+    expect(member).toMatchObject({ kind: "saved", personId: "sarah" });
     // A stranger matching no one: under the listen bar, in the overlap with his quiet turns (0.20-0.35) or under it.
     for (const c of [0.34, 0.25, 0.05]) {
       const stranger = holdVoice(his.hold, judged(apart(c), 2_000), 2_000).identity;

@@ -212,8 +212,7 @@ it.effect("a turn's tools know which vessel heard it", () =>
     assert.isFalse(said({ inherited: true }));
     assert.isFalse(said({ verified: false }));
     assert.isFalse(said({ kind: "guest" }));
-    // The owner's own desktop or phone never makes a voice theirs: only their voice does (the owner, 14 Dec: "make sure
-    // even if my daughters have voice prints registered, random people and guests are not treated as me").
+    // The owner's own desktop or phone never makes a voice theirs: only their voice does (the owner, 14 Dec).
     const heard = (vessel: TurnEnvelope["vessel"], s: Partial<SpeakerLike>) => {
       const o = originOf({ vessel, text: "hi", speaker: owner({ verified: false, ...s }) });
       return [o.member, o.assurance, o.hisVoice] as const;
@@ -231,7 +230,7 @@ it.effect("a turn's tools know which vessel heard it", () =>
       heard(desktop, { kind: "unverified", personId: null, voiceIdOff: true }),
       ["owner", 2, false],
     );
-    // A daughter enrolled: her voice is hers on his devices, verified or only near her print, never his.
+    // Another member enrolled: her voice is hers on his devices, verified or only near her print, never his.
     assert.deepStrictEqual(heard(desktop, { kind: "saved", personId: "sara", verified: true }), [
       "sara",
       2,

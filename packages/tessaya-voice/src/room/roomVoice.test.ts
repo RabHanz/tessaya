@@ -516,7 +516,7 @@ describe("the room voice loop", () => {
       await t.feed(false, 30);
     }
     // Every turn is answered, never "a guest voice"; a soft turn matching no one at the listen bar is answered
-    // unverified, never as his, so it grants nothing (the owner, 14 Dec: their daughters' turns were carried as theirs).
+    // unverified, never as his, so it grants nothing (the owner, 14 Dec: other voices were carried as theirs).
     expect(t.brainCalls.map((c) => c.tessaya.speaker?.kind)).toEqual([
       "owner",
       "unverified",

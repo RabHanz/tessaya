@@ -2074,7 +2074,7 @@ export const make = Effect.gen(function* () {
       return turn;
     if (!(s.kind === "unverified" || (s.kind === "owner" && !s.verified))) return turn;
     // A second or more that matches no one at the listen bar is nobody's: the owner's phone nearby never makes it
-    // theirs (the owner, 14 Dec, after their daughters' turns on it were answered as the owner's).
+    // theirs (the owner, 14 Dec, after other voices on it were answered as the owner's).
     if (
       s.own !== undefined &&
       s.own.ms >= CHANGE_MIN_MS &&
