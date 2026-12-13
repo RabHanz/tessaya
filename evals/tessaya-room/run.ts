@@ -61,6 +61,7 @@ import { DEFAULT_OS_PACK, rosterLine } from "../../packages/tessaya-shared/src/o
 import { ownerDoc, ownerLine } from "../../packages/tessaya-shared/src/ownerProfile.ts";
 import { diagnose } from "../../packages/tessaya-shared/src/health.ts";
 import { reportLine } from "../../packages/tessaya-shared/src/problemReport.ts";
+import { askedForYesLine } from "../../packages/tessaya-shared/src/household.ts";
 import { HEALTHY, OWNER, ROOM_NOW, roomCases, type RoomCase } from "./cases.ts";
 import { boardLines } from "../../packages/tessaya-shared/src/jobs.ts";
 import { casePasses, failureOf, wordsBeforeTool, type RoomSample } from "./grade.ts";
@@ -502,6 +503,8 @@ const interviewOf = new WeakMap<House, Array<string>>();
 const mockOf = new WeakMap<House, { job: string; paused: boolean; asked: number }>();
 /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
 const alarmsOf = new WeakMap<House, Array<string>>();
+/** Each member_invite she made, its arguments as JSON. */
+const invitesOf = new WeakMap<House, Array<string>>();
 /** The session he is talking with through her once one message went, as TessayaSessionInsight keeps it. */
 const talkingOf = new WeakMap<House, string>();
 /** The Tessel each case's turn came through, when it says. */
@@ -701,6 +704,17 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
       if (item.startsWith("eye."))
         return { ok: true, value: { status: "done", line: "Tessel took it." } };
       return WORK[name] ?? { ok: true, value: [] };
+    }
+    // As TessayaHousehold answers a voice's invite: an admin act waits for the owner's yes.
+    case "member_invite": {
+      invitesOf.set(house, [...(invitesOf.get(house) ?? []), JSON.stringify(args)]);
+      const role = String(args["role"]);
+      return {
+        status: "asked",
+        line: askedForYesLine(
+          `Add ${String(args["name"])} as ${role === "adult" ? "an" : "a"} ${role}`,
+        ),
+      };
     }
     // As the real tool answers a set: its time back to him.
     case "tessaya_alarm": {
@@ -1399,6 +1413,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       margin: marginOf.get(house) ?? [],
       interview: interviewOf.get(house) ?? [],
       alarms: alarmsOf.get(house) ?? [],
+      invites: invitesOf.get(house) ?? [],
     };
   } finally {
     await mcp?.close();

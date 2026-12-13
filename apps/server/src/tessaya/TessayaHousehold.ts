@@ -5,6 +5,7 @@
  */
 import {
   ADMIN_ASSURANCE,
+  askedForYesLine,
   OWNER_MEMBER_ID,
   type Assurance,
   adultOn,
@@ -809,10 +810,7 @@ export const make = Effect.gen(function* () {
       Effect.ignore,
       Effect.forkDetach,
     );
-    return {
-      status: "asked",
-      line: `Sent to the owner's device for a yes: ${what}. Nothing changes until then.`,
-    } satisfies Result;
+    return { status: "asked", line: askedForYesLine(what) } satisfies Result;
   });
 
   const target = Effect.fn("TessayaHousehold.target")(function* (id: string) {

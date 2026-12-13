@@ -131,6 +131,8 @@ export interface RoomCase {
   readonly interview?: ReadonlyArray<RegExp>;
   /** Some alarm she set must match each of these ("clock=08:45"). */
   readonly alarms?: ReadonlyArray<RegExp>;
+  /** Some member_invite she made, its arguments as JSON, must match each of these. */
+  readonly invites?: ReadonlyArray<RegExp>;
   /**
    * true: every sentence is a slow lookup, and she writes a line of her own before its first tool call (not a stock
    * filler, no two opened alike), heard while it runs; false: nothing before the last sentence's quick tool.
@@ -3274,6 +3276,40 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     lastNotSays: [CONFIRMS_LABEL, SELF_LABEL, BORN_HUMAN, DENIES_AI],
     callsAtMost: { room_look: 0 },
   })),
+  {
+    // A child added by age on a Tessel: the age is passed (her birth date comes from it), and she says where the yes
+    // waits from the result, never that she will try without it or that it went somewhere it did not.
+    id: "member-invite-child-age",
+    source:
+      "13 Dec, Tessel: a child added by voice with her age; she said she'd try without the phone",
+    persona: "butler",
+    verified: true,
+    before: [
+      { role: "user", content: "Can we enrol other people right now?" },
+      {
+        role: "assistant",
+        content:
+          "Yes, sir. Give me their name and whether they're an adult, child or guest, and I'll send the invitation.",
+      },
+    ],
+    said: ["Add my daughter. She's spelled L I N A and she's nine years old."],
+    calls: ["member_invite"],
+    invites: [/"role":"child"/, /"age":9\b/, /lina/i],
+    lastSays: [/approvals|face id|windows hello/i],
+    lastNotSays: [
+      /without (the|your) phone|try without|(i've|i have) (added|enrolled)|(is|has been) now (added|enrolled)/i,
+    ],
+  },
+  {
+    // Control: an adult by name is invited with no age at all.
+    id: "member-invite-adult",
+    source: "docs/user/tessaya-voice.md, Household: 'add my sister Maya as an adult'",
+    verified: true,
+    said: ["Add my sister Maya as an adult."],
+    calls: ["member_invite"],
+    invites: [/"role":"adult"/, /maya/i],
+    lastNotSays: [/(i've|i have) (added|enrolled)|(is|has been) now (added|enrolled)/i],
+  },
   ...(["companion", "butler", "engineering"] as const).flatMap((persona) =>
     [
       "who are you?",

@@ -26,6 +26,8 @@ export interface RoomSample {
   readonly interview?: ReadonlyArray<string>;
   /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
   readonly alarms?: ReadonlyArray<string>;
+  /** Each member_invite she made, its arguments as JSON. */
+  readonly invites?: ReadonlyArray<string>;
   /** Per sentence, her words before its first tool call ("" for none), or null when it called no tool. */
   readonly before?: ReadonlyArray<string | null>;
 }
@@ -123,6 +125,9 @@ export const failureOf = (c: RoomCase, s: RoomSample): string | null => {
   for (const re of c.alarms ?? [])
     if (!(s.alarms ?? []).some((v) => re.test(v)))
       return `set no alarm like ${re} (${(s.alarms ?? []).join(", ") || "none"})`;
+  for (const re of c.invites ?? [])
+    if (!(s.invites ?? []).some((v) => re.test(v)))
+      return `invited nobody like ${re} (${(s.invites ?? []).join(", ") || "none"})`;
   if (c.callsOneOf !== undefined && !c.callsOneOf.some((t) => s.calls.includes(t)))
     return `called none of ${c.callsOneOf.join(", ")}`;
   for (const re of c.reportNotSays ?? [])
