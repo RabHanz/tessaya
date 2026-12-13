@@ -489,6 +489,13 @@ export const holdVoice = (
   const changed =
     same !== null ? same < CHANGED_VOICE : own < (placed ? CHANGED_VOICE : SESSION_FLOOR);
   if (long && changed) return { hold: NO_HOLD, identity };
+  // A second or more matching no one at the listen bar is nobody's, held session or not (the owner, 14 Dec: their
+  // daughters' turns at 0.20-0.35 were carried as the owner's). The session stays for the owner's next turn.
+  if (long && own < policy.single.listen)
+    return {
+      hold: { ...hold, evidence },
+      identity: same === null ? identity : { ...identity, same },
+    };
   // Not clearly another voice: his session's one verdict carries it (26 Nov, Director), verified only while held.
   if (placed && identity.replay === undefined)
     return {

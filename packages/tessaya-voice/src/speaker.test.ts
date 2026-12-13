@@ -361,12 +361,15 @@ describe("the speaker identity", () => {
       scored("owner", 0.8, 3_000),
       1,
     ).hold;
-    for (const score of [0.39, 0.34])
-      expect(holdVoice(strong, scored("unverified", score, 1_500), 2).identity).toMatchObject({
-        kind: "owner",
-        verified: false,
-        carried: true,
-      });
+    expect(holdVoice(strong, scored("unverified", 0.39, 1_500), 2).identity).toMatchObject({
+      kind: "owner",
+      verified: false,
+      carried: true,
+    });
+    // Under the listen bar for a second or more it matches no one: never carried as his (the owner, 14 Dec).
+    expect(holdVoice(strong, scored("unverified", 0.34, 1_500), 2).identity.kind).toBe(
+      "unverified",
+    );
     expect(holdVoice(strong, scored("unverified", 0.1, 1_500), 2).hold).toEqual(NO_HOLD);
     expect(holdVoice(strong, scored("unverified", 0.38, 1_500), HOLD_MS + 2).identity.kind).toBe(
       "unverified",
@@ -501,10 +504,10 @@ describe("the speaker identity", () => {
     const ownTurn = holdVoice(start.hold, turn("owner", 0.6, 4_000, v(0.6, 0.8, 0)), 5_000);
     expect(ownTurn.identity.same).toBeCloseTo(0.6);
     expect(start.identity.same).toBeUndefined();
-    // Neither like him nor clearly not (0.3): his session's verdict carries it, without moving the session on, and
-    // too unsure to teach his room profile.
+    // Neither like him nor clearly not (0.3), and under the listen bar: nobody's, never carried as his (the owner,
+    // 14 Dec), while his session stays for his next turn.
     const unsure = holdVoice(reply.hold, turn("guest", 0.2, 1_800, v(0.3, 0.954, 0)), 20_000);
-    expect(unsure.identity).toMatchObject({ kind: "owner", verified: true, session: true });
+    expect(unsure.identity).toMatchObject({ kind: "guest", verified: false });
     expect(teaches(unsure.identity)).toBeNull();
     expect(unsure.hold.verifiedAt).toBe(10_000);
     // Another voice (0.1 to his pieces) ends it, so nothing of his reaches the turns after it.
@@ -513,18 +516,50 @@ describe("the speaker identity", () => {
     expect(holdVoice(other.hold, turn("guest", 0.2, 1_800, v(1, 0, 0)), 40_000).identity.kind).toBe(
       "guest",
     );
-    // A session only placed (never verified) carries his path but never a verification, and a loudspeaker is a guest
+    // A session only placed (never verified) carries nobody under the listen bar, and a loudspeaker is a guest
     // however like him it sounds.
     const unheld = holdVoice(NO_HOLD, turn("owner", 0.46, 2_000, v(1, 0, 0)), 0);
-    expect(holdVoice(unheld.hold, turn("guest", 0.2, 1_800, v(1, 0, 0)), 1).identity).toMatchObject(
-      {
-        kind: "owner",
-        verified: false,
-        carried: true,
-      },
+    expect(holdVoice(unheld.hold, turn("guest", 0.2, 1_800, v(1, 0, 0)), 1).identity.kind).toBe(
+      "guest",
     );
+    expect(
+      holdVoice(unheld.hold, turn("unverified", 0.4, 1_800, v(1, 0, 0)), 1).identity,
+    ).toMatchObject({ kind: "owner", verified: false });
     const played = replayChecked(turn("guest", 0.2, 1_800, v(1, 0, 0)), 2, REPLAY_CUT);
     expect(holdVoice(start.hold, played, 10_000).identity.kind).toBe("guest");
+  });
+
+  it("never makes a guest or an enrolled daughter him, inside his verified session or not (the owner, 14 Dec)", () => {
+    // "make sure even if my daughters have voice prints registered, random people and guests are not treated as me"
+    const judged = (vector: Float32Array, ms: number): SpeakerIdentity => {
+      const listen = decideSpeaker({
+        clips: [{ vector, ms }],
+        model: "m",
+        profiles: [owner, sarah],
+        policy,
+        use: "listen",
+      });
+      const act = decideSpeaker({
+        clips: [{ vector, ms }],
+        model: "m",
+        profiles: [owner, sarah],
+        policy,
+        use: "act",
+      });
+      return { ...identityOf(listen, act, 0), own: { score: cosine(vector, owner.centroid), ms } };
+    };
+    /** At this cosine to him and nowhere near her. */
+    const apart = (c: number) => v(c, 0, Math.sqrt(1 - c * c));
+    const his = holdVoice(NO_HOLD, judged(apart(0.7), 3_000), 0);
+    expect(his.identity).toMatchObject({ kind: "owner", verified: true });
+    const daughter = holdVoice(his.hold, judged(v(0.3, 0.95, 0), 2_500), 1_000).identity;
+    expect(daughter).toMatchObject({ kind: "saved", personId: "sarah" });
+    // A stranger matching no one: under the listen bar, in the overlap with his quiet turns (0.20-0.35) or under it.
+    for (const c of [0.34, 0.25, 0.05]) {
+      const stranger = holdVoice(his.hold, judged(apart(c), 2_000), 2_000).identity;
+      expect(stranger.kind).not.toBe("owner");
+      expect(stranger.verified).toBe(false);
+    }
   });
 
   it("holds one verdict through his session's low turns, and ends it only on a clearly other voice (26 Nov)", () => {
@@ -550,7 +585,9 @@ describe("the speaker identity", () => {
       hold = out.hold;
       return `${out.identity.kind}:${String(out.identity.verified)}`;
     });
-    expect(seen).toEqual(Array(5).fill("owner:true"));
+    // His 0.29 and 0.23 turns match no one at the listen bar: since 14 Dec they are nobody's, never carried as his
+    // (the owner: "random people and guests are not treated as me"), and the session holds for the turns after.
+    expect(seen).toEqual(["guest:false", "owner:true", "owner:true", "owner:true", "guest:false"]);
     // A clearly other voice ends it, and the turn after it is judged on its own again.
     const other = holdVoice(hold, turn("guest", 0.12, 2_000), 100_000);
     expect(other.hold).toEqual(NO_HOLD);

@@ -212,26 +212,33 @@ it.effect("a turn's tools know which vessel heard it", () =>
     assert.isFalse(said({ inherited: true }));
     assert.isFalse(said({ verified: false }));
     assert.isFalse(said({ kind: "guest" }));
-    // His own signed-in desktop (28 Nov): a mic that misses his voice never makes him a guest there; a Tessel does.
+    // The owner's own desktop or phone never makes a voice theirs: only their voice does (the owner, 14 Dec: "make sure
+    // even if my daughters have voice prints registered, random people and guests are not treated as me").
     const heard = (vessel: TurnEnvelope["vessel"], s: Partial<SpeakerLike>) => {
       const o = originOf({ vessel, text: "hi", speaker: owner({ verified: false, ...s }) });
       return [o.member, o.assurance, o.hisVoice] as const;
     };
     const guest = { kind: "guest", personId: null } as const;
-    assert.deepStrictEqual(heard(desktop, guest), ["owner", 2, false]);
-    assert.deepStrictEqual(heard(desktop, { kind: "unverified", personId: null }), [
-      "owner",
-      2,
-      false,
-    ]);
+    const phone = { kind: "phone", id: "his-phone" } as const;
+    for (const on of [desktop, phone, device]) {
+      assert.deepStrictEqual(heard(on, guest), [null, 0, false]);
+      assert.deepStrictEqual(heard(on, { kind: "unverified", personId: null }), [null, 0, false]);
+    }
+    // His own voice short of verified stays his there (a listen-level match), never verified.
     assert.deepStrictEqual(heard(desktop, { lifted: true }), ["owner", 2, false]);
+    // Where Voice ID cannot run at all, the device is still his.
+    assert.deepStrictEqual(
+      heard(desktop, { kind: "unverified", personId: null, voiceIdOff: true }),
+      ["owner", 2, false],
+    );
+    // A daughter enrolled: her voice is hers on his devices, verified or only near her print, never his.
     assert.deepStrictEqual(heard(desktop, { kind: "saved", personId: "sara", verified: true }), [
       "sara",
       2,
       false,
     ]);
-    assert.deepStrictEqual(heard(device, guest), [null, 0, false]);
-    assert.include(
+    assert.deepStrictEqual(heard(phone, { kind: "saved", personId: "sara" }), ["sara", 1, false]);
+    assert.notInclude(
       voiceLine(
         originOf({ vessel: desktop, text: "hi", speaker: owner({ ...guest, verified: false }) })
           .speaker,
@@ -301,11 +308,16 @@ layer("TessayaTurn", (it) => {
         const guest = { ...unsure, kind: "guest" as const };
         assert.deepStrictEqual((yield* turn.place({ ...room, speaker: guest })).speaker, guest);
         // 13 Dec 18:03 UTC, the owner's phone: "turn off the bedroom fan" at 0.18 was placed as the owner and acted.
-        // A second of speech under CHANGED_VOICE is clearly not him; his own quietest turns score 0.21 and up.
+        // A second of speech matching no one at the listen bar is nobody's, his device nearby or not.
         const other = { ...unsure, own: { score: 0.18, ms: 2_500 } };
         assert.deepStrictEqual((yield* turn.place({ ...room, speaker: other })).speaker, other);
-        const soft = { ...unsure, own: { score: 0.21, ms: 1_200 } };
-        assert.deepInclude((yield* turn.place({ ...room, speaker: soft })).speaker, {
+        // His own quietest turn too (0.212 over 1.2 s, 13 Dec 18:28 UTC): answered as someone, an owner-only act asks.
+        for (const score of [0.21, 0.35]) {
+          const low = { ...unsure, own: { score, ms: 1_200 } };
+          assert.deepStrictEqual((yield* turn.place({ ...room, speaker: low })).speaker, low);
+        }
+        const near = { ...unsure, own: { score: 0.4, ms: 1_200 } };
+        assert.deepInclude((yield* turn.place({ ...room, speaker: near })).speaker, {
           kind: "owner",
         });
         const brief = { ...unsure, own: { score: 0.05, ms: 600 } };
