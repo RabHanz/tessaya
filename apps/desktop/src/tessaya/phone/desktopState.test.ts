@@ -2,7 +2,7 @@ import { TessayaDesktopState } from "@t3tools/tessaya-contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { desktopState, type DesktopStateInput } from "./desktopState.ts";
+import { createStatePublisher, desktopState, type DesktopStateInput } from "./desktopState.ts";
 
 const decodeState = Schema.decodeUnknownOption(TessayaDesktopState);
 const secrets = [
@@ -78,5 +78,55 @@ describe("the desktop's account of itself", () => {
     expect(state.personas[0]!.role).toHaveLength(200);
     expect(state.skills).toHaveLength(100);
     expect(decodeState(state)._tag).toBe("Some");
+  });
+});
+
+describe("sending the account to its server", () => {
+  const setup = (windowUp: boolean) => {
+    const sent: Array<TessayaDesktopState> = [];
+    let listed = 0;
+    let now = 0;
+    const up = { value: windowUp };
+    const publisher = createStatePublisher({
+      own: () => input,
+      windowUp: async () => up.value,
+      environments: async () => {
+        listed += 1;
+        return [{ label: "Laptop", state: "connected" }];
+      },
+      send: async (state) => void sent.push(state),
+      now: () => now,
+      refreshMs: 1_000,
+    });
+    return { publisher, sent, up, listed: () => listed, tick: (ms: number) => void (now += ms) };
+  };
+
+  it("sends it with T3's window closed, never asking the window (13 Dec: tray-only read as not connected)", async () => {
+    const t = setup(false);
+    await t.publisher.publish();
+    expect(t.sent).toHaveLength(1);
+    expect(t.listed()).toBe(0);
+  });
+
+  it("keeps the environments the window last listed once it closes", async () => {
+    const t = setup(true);
+    await t.publisher.publish();
+    t.up.value = false;
+    t.tick(1_000);
+    await t.publisher.publish();
+    expect(t.sent.at(-1)?.diagnostics.environments).toEqual([
+      { label: "Laptop", state: "connected" },
+    ]);
+    expect(t.listed()).toBe(1);
+  });
+
+  it("sends an unchanged account only after the refresh, or at once after forget", async () => {
+    const t = setup(false);
+    await t.publisher.publish();
+    await t.publisher.publish();
+    expect(t.sent).toHaveLength(1);
+    t.publisher.forget();
+    await t.publisher.publish();
+    expect(t.sent).toHaveLength(2);
   });
 });
