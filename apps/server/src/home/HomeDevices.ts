@@ -567,6 +567,11 @@ const outputItem = (out: string | null) => (out === "onboard" ? "speaker" : out)
 export const PHONE = "phone:";
 /** A phone with no Tessel near is a vessel of its own on the hub under this id prefix (PhoneLink.ts). */
 export const PHONE_VESSEL = "phone-";
+/** Whose motion sensor felt a handling, as the Record says it: a phone's is the phone's, never a Tessel's (13 Dec). */
+export const motionSensorOf = (id: string) =>
+  id.startsWith(PHONE_VESSEL)
+    ? { who: "the phone's motion sensor", answered: "her body answered" }
+    : { who: `the ${DEVICE}'s motion sensor`, answered: "her eyes answered" };
 /** Tumble's pad gestures in every body's touch words: a tap a pat, a long touch a hand resting, a slide across pads a stroke. */
 const TUMBLE_FELT = { tap: "pat", long: "rest", stroke: "stroke" } as const;
 /** Handled whole, as a phone's or Tumble's motion sensor says: set down and turned over are where she is, not a touch. */
@@ -1920,11 +1925,12 @@ const make = Effect.gen(function* () {
       busy: m.busy,
       said: said?.text ?? null,
     });
+    const sensor = motionSensorOf(id);
     yield* audit(
-      { who: `the ${DEVICE}'s motion sensor`, surface: "agent" },
+      { who: sensor.who, surface: "agent" },
       id,
       m.forMin === undefined ? `moved: ${m.how}` : `moved: ${m.how} for ${m.forMin} min`,
-      said === null ? "her eyes answered" : `she said "${said.text}"`,
+      said === null ? sensor.answered : `she said "${said.text}"`,
     );
   });
 

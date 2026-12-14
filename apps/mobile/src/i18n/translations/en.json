@@ -12517,11 +12517,26 @@
   "2ad8a9bf737243da": "Asks for Face ID or your PIN",
   "351233fe571c7a2e": "Your phone",
   "31a679ce2bab9745": "steady",
-  "74d8785aa74f3de6": "Stay with her",
-  "a0e4d83e4f972986": "This phone is her Sleeve",
+  "13b366a156863e50": ["Stay with ", ["name"]],
+  "c5b006d9fc102633": ["This phone is ", ["name"], "'s Sleeve"],
   "0f0dc139f5981686": "Take it back, or open settings for five minutes. Face ID or your PIN first. You can also say “give me my phone back” on any of your devices.",
   "2ea6982007be2e4d": "Give me my phone back",
   "88d66dd95ac3e9e9": "Just settings, for five minutes",
+  "204583d4a69635a3": [
+    ["name"],
+    " is with you on your other devices. Turn me over or pick me up to bring ",
+    ["name"],
+    " back."
+  ],
+  "c7e528838d95e298": [
+    ["name"],
+    " is on ",
+    ["elsewhere"],
+    " now. Ask ",
+    ["name"],
+    " to come to your phone."
+  ],
+  "c2ce15c6b7685aeb": ["Face ID, or your PIN. ", ["name"], " stays on your other devices."],
   "7ff599ce2f4147af": "Branches & worktrees",
   "bd6c96d9e7947515": "New branch",
   "7b43c9e41d7bb5eb": "New branch name",

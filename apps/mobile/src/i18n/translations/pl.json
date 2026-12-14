@@ -13757,11 +13757,26 @@
   "2ad8a9bf737243da": "Poprosi o Face ID lub PIN",
   "351233fe571c7a2e": "Twój telefon",
   "31a679ce2bab9745": "stabilnie",
-  "74d8785aa74f3de6": "Zostań z nią",
-  "a0e4d83e4f972986": "Ten telefon jest jej Sleeve",
+  "13b366a156863e50": ["Zostań z: ", ["name"]],
+  "c5b006d9fc102633": ["Ten telefon to Sleeve: ", ["name"]],
   "0f0dc139f5981686": "Odbierz go z powrotem albo otwórz ustawienia na pięć minut. Najpierw Face ID lub PIN. Na dowolnym ze swoich urządzeń możesz też powiedzieć „oddaj mi mój telefon”.",
   "2ea6982007be2e4d": "Oddaj mi mój telefon",
   "88d66dd95ac3e9e9": "Tylko ustawienia, na pięć minut",
+  "204583d4a69635a3": [
+    ["name"],
+    " jest z tobą na innych urządzeniach. Odwróć mnie lub podnieś, aby wróciła postać: ",
+    ["name"],
+    "."
+  ],
+  "c7e528838d95e298": [
+    ["name"],
+    " jest teraz na: ",
+    ["elsewhere"],
+    ". Poproś, aby ",
+    ["name"],
+    " przyszła na twój telefon."
+  ],
+  "c2ce15c6b7685aeb": ["Face ID lub twój PIN. ", ["name"], " zostaje na innych urządzeniach."],
   "7ff599ce2f4147af": "Gałęzie i worktree",
   "bd6c96d9e7947515": "Nowa gałąź",
   "7b43c9e41d7bb5eb": "Nazwa nowej gałęzi",

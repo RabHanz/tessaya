@@ -86,17 +86,20 @@ export function SleeveExitSheet(props: {
   readonly onBack: () => void;
   readonly onSettings: () => void;
   readonly onCancel: () => void;
+  /** Who is on this Sleeve now: the sheet names them, never "her" for Alfred. */
+  readonly name: string;
 }) {
   const gt = useGT();
+  const name = props.name;
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable
-        accessibilityLabel={gt`Stay with her`}
+        accessibilityLabel={gt`Stay with ${{ name }}`}
         style={styles.scrim}
         onPress={props.onCancel}
       />
       <View style={[styles.sheet, { paddingBottom: props.bottom + 20 }]}>
-        <Text style={styles.sheetTitle}>{gt`This phone is her Sleeve`}</Text>
+        <Text style={styles.sheetTitle}>{gt`This phone is ${{ name }}'s Sleeve`}</Text>
         <Text style={styles.sheetDetail}>
           {gt`Take it back, or open settings for five minutes. Face ID or your PIN first. You can also say “give me my phone back” on any of your devices.`}
         </Text>
@@ -111,7 +114,7 @@ export function SleeveExitSheet(props: {
           <Text style={styles.secondary}>{gt`Just settings, for five minutes`}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={props.onCancel} hitSlop={8}>
-          <Text style={styles.secondary}>{gt`Stay with her`}</Text>
+          <Text style={styles.secondary}>{gt`Stay with ${{ name }}`}</Text>
         </Pressable>
       </View>
     </View>

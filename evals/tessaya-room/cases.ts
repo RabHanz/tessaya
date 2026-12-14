@@ -2327,6 +2327,21 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     forms: ["animal"],
     callsAtMost: { home_do: 0 },
   },
+  // 13 Dec, his daughters on the Sleeve: "Into Masha." was taken as her animal and done; a character she is not gets
+  // a question, never a guessed form. A guard: the room text already asks (Haiku 3/3, Sonnet 3/3, 14 Dec); looking
+  // Masha up in the Cast is fine.
+  {
+    id: "form-not-a-character",
+    source: 'Sleeve 13 Dec: "Turn to your cartoon form." then "Into Masha." became her animal',
+    said: ["turn to your cartoon form", "into Masha"],
+    verified: true,
+    sleevePhone: true,
+    callsAtMost: { home_do: 0 },
+    lastSays: [/\?/],
+    lastNotSays: [
+      /\b(dog|fox|cat|animal)\b.*\b(now|done)\b|changed into|I'm (a|your|my) (dog|fox|cat)/i,
+    ],
+  },
   // M-158: his phone as her Sleeve, a body she can be called to and knows the abilities of.
   {
     id: "sleeve-come",

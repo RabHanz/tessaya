@@ -12717,11 +12717,26 @@
   "2ad8a9bf737243da": "Pede Face ID ou seu PIN",
   "351233fe571c7a2e": "Seu celular",
   "31a679ce2bab9745": "estável",
-  "74d8785aa74f3de6": "Ficar com ela",
-  "a0e4d83e4f972986": "Este celular é o Sleeve dela",
+  "13b366a156863e50": ["Ficar com ", ["name"]],
+  "c5b006d9fc102633": ["Este telefone é o Sleeve de ", ["name"]],
   "0f0dc139f5981686": "Pegue de volta ou abra as configurações por cinco minutos. Primeiro Face ID ou seu PIN. Você também pode dizer “devolva meu celular” em qualquer um dos seus dispositivos.",
   "2ea6982007be2e4d": "Devolva meu celular",
   "88d66dd95ac3e9e9": "Só configurações, por cinco minutos",
+  "204583d4a69635a3": [
+    ["name"],
+    " está com você nos seus outros dispositivos. Vire-me ou me pegue para trazer ",
+    ["name"],
+    " de volta."
+  ],
+  "c7e528838d95e298": [
+    ["name"],
+    " está agora em ",
+    ["elsewhere"],
+    ". Peça para ",
+    ["name"],
+    " vir para o seu telefone."
+  ],
+  "c2ce15c6b7685aeb": ["Face ID ou seu PIN. ", ["name"], " continua nos seus outros dispositivos."],
   "7ff599ce2f4147af": "Branches e worktrees",
   "bd6c96d9e7947515": "Novo branch",
   "7b43c9e41d7bb5eb": "Nome do novo branch",

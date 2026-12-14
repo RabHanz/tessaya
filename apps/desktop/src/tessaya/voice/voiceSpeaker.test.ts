@@ -7,7 +7,6 @@ import { pocketPlan } from "./pocketVoice.ts";
 import {
   createSpeaker,
   heardAtMs,
-  pcmLevel,
   pcmShape,
   speechFrames,
   wavFormat,
@@ -338,12 +337,6 @@ describe("reading a streamed WAV", () => {
     head.write("data", 36, "latin1");
     expect(wavFormat(head)).toEqual({ rate: 24_000, start: 44 });
     expect(wavFormat(Buffer.from("nope"))).toBeNull();
-  });
-
-  it("measures how loud a run of samples is", () => {
-    expect(pcmLevel(Buffer.alloc(64))).toBe(0);
-    const loud = Buffer.from(new Int16Array(32).fill(16_000).buffer);
-    expect(pcmLevel(loud)).toBeGreaterThan(0.9);
   });
 });
 

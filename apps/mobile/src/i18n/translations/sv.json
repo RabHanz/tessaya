@@ -12590,11 +12590,26 @@
   "2ad8a9bf737243da": "Frågar efter Face ID eller din PIN-kod",
   "351233fe571c7a2e": "Din telefon",
   "31a679ce2bab9745": "stabil",
-  "74d8785aa74f3de6": "Stanna hos henne",
-  "a0e4d83e4f972986": "Den här telefonen är hennes Sleeve",
+  "13b366a156863e50": ["Stanna hos ", ["name"]],
+  "c5b006d9fc102633": ["Den här telefonen är ", ["name"], "s Sleeve"],
   "0f0dc139f5981686": "Ta tillbaka den, eller öppna inställningarna i fem minuter. Först Face ID eller din PIN-kod. Du kan också säga ”ge mig tillbaka min telefon” på vilken som helst av dina enheter.",
   "2ea6982007be2e4d": "Ge mig tillbaka min telefon",
   "88d66dd95ac3e9e9": "Bara inställningar, i fem minuter",
+  "204583d4a69635a3": [
+    ["name"],
+    " är med dig på dina andra enheter. Vänd på mig eller lyft upp mig för att få tillbaka ",
+    ["name"],
+    "."
+  ],
+  "c7e528838d95e298": [
+    ["name"],
+    " är på ",
+    ["elsewhere"],
+    " nu. Be ",
+    ["name"],
+    " att komma till din telefon."
+  ],
+  "c2ce15c6b7685aeb": ["Face ID eller din PIN-kod. ", ["name"], " stannar på dina andra enheter."],
   "7ff599ce2f4147af": "Grenar och worktrees",
   "bd6c96d9e7947515": "Ny gren",
   "7b43c9e41d7bb5eb": "Namn på ny gren",

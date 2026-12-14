@@ -12725,11 +12725,26 @@
   "2ad8a9bf737243da": "Pide Face ID o tu PIN",
   "351233fe571c7a2e": "Tu teléfono",
   "31a679ce2bab9745": "estable",
-  "74d8785aa74f3de6": "Quedarte con ella",
-  "a0e4d83e4f972986": "Este teléfono es su Sleeve",
+  "13b366a156863e50": ["Quedarme con ", ["name"]],
+  "c5b006d9fc102633": ["Este teléfono es el Sleeve de ", ["name"]],
   "0f0dc139f5981686": "Recupéralo o abre los ajustes durante cinco minutos. Primero Face ID o tu PIN. También puedes decir «devuélveme mi teléfono» en cualquiera de tus dispositivos.",
   "2ea6982007be2e4d": "Devuélveme mi teléfono",
   "88d66dd95ac3e9e9": "Solo ajustes, durante cinco minutos",
+  "204583d4a69635a3": [
+    ["name"],
+    " está contigo en tus otros dispositivos. Dame la vuelta o levántame para traer a ",
+    ["name"],
+    " de vuelta."
+  ],
+  "c7e528838d95e298": [
+    ["name"],
+    " está ahora en ",
+    ["elsewhere"],
+    ". Pide a ",
+    ["name"],
+    " que venga a tu teléfono."
+  ],
+  "c2ce15c6b7685aeb": ["Face ID o tu PIN. ", ["name"], " se queda en tus otros dispositivos."],
   "7ff599ce2f4147af": "Ramas y worktrees",
   "bd6c96d9e7947515": "Nueva rama",
   "7b43c9e41d7bb5eb": "Nombre de la nueva rama",
