@@ -68,7 +68,7 @@ import { diagnose } from "../../packages/tessaya-shared/src/health.ts";
 import { reportLine } from "../../packages/tessaya-shared/src/problemReport.ts";
 import { askedForYesLine } from "../../packages/tessaya-shared/src/household.ts";
 import { HEALTHY, OWNER, ROOM_NOW, roomCases, type RoomCase } from "./cases.ts";
-import { boardLines } from "../../packages/tessaya-shared/src/jobs.ts";
+import { agentBoard, boardLines } from "../../packages/tessaya-shared/src/jobs.ts";
 import { casePasses, failureOf, wordsBeforeTool, type RoomSample } from "./grade.ts";
 import { answerOf, retried } from "../shared/retry.ts";
 import { judge, meanScores } from "./judge.ts";
@@ -521,6 +521,8 @@ const hereOf = new WeakMap<House, NonNullable<RoomCase["here"]>>();
 const comingUpOf = new WeakMap<House, ReadonlyArray<object>>();
 /** Her own Record rows in a case that lists them, read into an idle board's lead as TessayaTeamBoard reads them. */
 const leadRecordOf = new WeakMap<House, NonNullable<RoomCase["leadRecord"]>>();
+/** Each persona's latest episode in a case that gives them, on an idle board. */
+const boardEpisodesOf = new WeakMap<House, NonNullable<RoomCase["boardEpisodes"]>>();
 
 /** What every device_set answers in a case where the change never reached the Tessel. */
 const setFailsOf = new WeakMap<House, string>();
@@ -1048,18 +1050,26 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
     }
     case "tessaya_team_board": {
       const rows = leadRecordOf.get(house);
-      const board = WORK[name] as { members: ReadonlyArray<{ id: string }> };
-      if (rows === undefined) return board;
-      const recent = boardLines(rows).map(({ at, subject, outcome }) => ({ at, subject, outcome }));
-      // As .273's board read: nobody on a job.
-      return {
+      const episodes = boardEpisodesOf.get(house);
+      const board = WORK[name] as { members: ReadonlyArray<{ id: string; episode: unknown }> };
+      if (rows === undefined && episodes === undefined) return board;
+      const recent = boardLines(rows ?? []).map(({ at, subject, outcome }) => ({
+        at,
+        subject,
+        outcome,
+      }));
+      // As .273's board read (nobody on a job), handed over as her tool does: without the episodes.
+      return agentBoard({
         members: board.members.map((m) => ({
           ...m,
           busy: false,
           jobs: [],
           ...(m.id === "executive" ? { recent } : {}),
+          ...(episodes?.[m.id] === undefined
+            ? {}
+            : { episode: { text: episodes[m.id], at: "2026-12-13T23:11:57+05:00" } }),
         })),
-      };
+      });
     }
     // As TessayaTurn.setPreference answers: one persona's address, or the name every persona uses.
     case "tessaya_preference_set": {
@@ -1300,6 +1310,7 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
   if (c.deviceSetFails !== undefined) setFailsOf.set(house, c.deviceSetFails);
   if (c.comingUp !== undefined) comingUpOf.set(house, c.comingUp);
   if (c.leadRecord !== undefined) leadRecordOf.set(house, c.leadRecord);
+  if (c.boardEpisodes !== undefined) boardEpisodesOf.set(house, c.boardEpisodes);
   if (c.sleevePhone === true) sleevePhones.add(house);
   const speaking = DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)?.name;
   if (speaking !== undefined) speakingOf.set(house, speaking);

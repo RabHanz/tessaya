@@ -2,6 +2,7 @@ import type { TessayaJob } from "@t3tools/tessaya-contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  agentBoard,
   jobGroup,
   jobGroupFor,
   permissionsWiden,
@@ -310,5 +311,23 @@ describe("a job's changes for the Record", () => {
       { event: "job.stopped", facts: { limit: "turns" } },
       null,
     ]);
+  });
+});
+
+describe("agentBoard", () => {
+  it("leaves out each member's episode, whose open ends go stale, and keeps the rest", () => {
+    const board = agentBoard({
+      members: [
+        {
+          id: "companion",
+          busy: false,
+          episode: {
+            text: "The invitation waits for his approval on his phone.",
+            at: "2026-12-13T23:32:46+05:00",
+          },
+        },
+      ],
+    });
+    expect(board.members).toEqual([{ id: "companion", busy: false, episode: null }]);
   });
 });
