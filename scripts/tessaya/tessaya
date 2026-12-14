@@ -188,13 +188,17 @@ elif ((${#agent[@]} > 0)); then
   cmd="$(printf '%q ' "${agent[@]}")"
   # The pane's shell starts from Herdr's environment, so a thread's login goes in the command itself.
   [[ -n "${TESSAYA_RESUME_CONFIG_DIR:-}" ]] && cmd="CLAUDE_CONFIG_DIR=$(printf '%q' "$TESSAYA_RESUME_CONFIG_DIR") $cmd"
+  panes() { herdr --session "$name" pane list | grep -o '"pane_id":"[^"]*"' | cut -d'"' -f4; }
+  before="$(panes)"
   if herdr --session "$name" workspace list 2>/dev/null | grep -q '"workspace_id"'; then
     herdr --session "$name" tab create --cwd "$dir" --label "${agent[0]#tessaya-}" --focus >/dev/null
   else
     herdr --session "$name" workspace create --cwd "$dir" --label "$(basename "$dir")" --focus >/dev/null
   fi
-  # The newest pane is the one just created.
-  pane="$(herdr --session "$name" pane list | grep -o '"pane_id":"[^"]*"' | tail -1 | cut -d'"' -f4)"
+  # The pane that was not there before. The list's last pane can be another workspace's (12 Dec: a resume ran in
+  # cloud-pilot's /home/dev pane, which asked to trust that folder instead of resuming).
+  pane="$(grep -vxF -f <(printf '%s\n' "$before") <<< "$(panes)" | head -1)"
+  [[ -n "$pane" ]] || { echo "tessaya: Herdr made no new pane in $name" >&2; exit 1; }
   herdr --session "$name" pane run "$pane" "$cmd" >/dev/null
   echo "tessaya: ${agent[0]#tessaya-} running in $name pane $pane"
   [[ "${agent[1]:-}" == "--resume" ]] && { wait_holder "${agent[2]}" || true; }
