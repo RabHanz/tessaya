@@ -73,8 +73,11 @@ export class TessayaCast extends Context.Service<
       verified: boolean,
       visitOk?: boolean,
     ) => Effect.Effect<CastView, string>;
-    /** A turn on this body: a visit there lasts while the conversation does. */
-    readonly touch: (body: string) => Effect.Effect<void>;
+    /**
+     * A turn on this body, answered by `persona`: a visit there lasts while the conversation does, and the persona
+     * answering on a Tessel or phone is the one it wears for that conversation, so what is seen is who is heard.
+     */
+    readonly touch: (body: string, persona?: string | null) => Effect.Effect<void>;
     readonly told: (body: string) => Effect.Effect<
       | ({
           readonly persona: string | null;
@@ -640,13 +643,25 @@ const make = Effect.gen(function* () {
           } | null)
         : yield* told(body);
     }),
-    touch: Effect.fn("TessayaCast.touch")(function* (body: string) {
+    touch: Effect.fn("TessayaCast.touch")(function* (body: string, persona?: string | null) {
       if (!(yield* brain.isBrain) && !(yield* isDesk(body))) {
-        yield* brain.send("cast", { a: "touch", body });
+        yield* brain.send("cast", { a: "touch", body, ...(persona ? { persona } : {}) });
         return;
       }
+      const now = yield* Clock.currentTimeMillis;
       const v = visits.get(body);
-      if (v !== undefined) visits.set(body, { ...v, at: yield* Clock.currentTimeMillis });
+      if (v !== undefined) visits.set(body, { ...v, at: now });
+      // 13 Dec: Alfred answered on the Sleeve while it still showed Tessaya. The desktop keeps its own sandbox crew.
+      const seen = persona ? (yield* bodies).bodies.find((b) => b.id === body) : undefined;
+      if (seen !== undefined && seen.kind !== "desktop" && seen.wearing !== persona) {
+        const who = personaIn((yield* bodies).personas, persona);
+        if (who !== null) {
+          visits.set(body, { persona: who, at: now, stay: false });
+          const there = at.get(who);
+          if (there !== undefined && there.body !== body) return yield* moveTo(who, body);
+          return yield* tell(body);
+        }
+      }
       // spoken to on a body she left, she comes back to it (the body he is engaged with, REQ-07-138)
       if (at.size === 0) return;
       const worn = (yield* bodies).bodies.find((b) => b.id === body)?.wearing ?? null;

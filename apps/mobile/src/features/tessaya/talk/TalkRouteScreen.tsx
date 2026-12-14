@@ -190,8 +190,8 @@ export function TalkView(props: {
   };
   // she shows as her face at once, until her body has loaded and drawn
   const [bodyShown, setBodyShown] = useState(false);
-  // his computer offered no body of his: her face stays, and says so rather than "on her way"
-  const [bodyless, setBodyless] = useState(false);
+  // his computer offered this persona no body (its id): her face stays, and says so rather than "on her way"
+  const [bodylessFor, setBodylessFor] = useState<string | null>(null);
   // the form she takes on this phone (the Cast, set anywhere or by voice); null until read
   const [readForm, setForm] = useState<TessayaBodyForm | null>(null);
   const form = props.form ?? readForm;
@@ -227,6 +227,7 @@ export function TalkView(props: {
   const phoneCall = useAtomCommand(tessayaWorkSessions.phoneCall, { reportFailure: false });
   const voiceCall = useAtomCommand(tessayaWorkSessions.voiceCall, { reportFailure: false });
   const persona = talkPersona(personas, picked ?? props.wearing ?? castWearing);
+  const bodyless = persona !== null && bodylessFor === persona.id;
   // the private layer opens for the soul he is talking to here
   phoneSoulIs(persona?.id ?? null);
   const drawing = focused && active;
@@ -475,7 +476,7 @@ export function TalkView(props: {
         postForms(files);
         return;
       }
-      if (!cancelled) setBodyless(true);
+      if (!cancelled) setBodylessFor(persona.id);
     })();
     return () => {
       cancelled = true;
@@ -892,7 +893,8 @@ export function TalkView(props: {
       {drawing ? (
         <WebView<object>
           ref={webView}
-          key={cartoon ? "stage" : "body"}
+          // her stage takes its persona once, as it loads: another persona is another stage
+          key={cartoon ? `stage:${persona?.id ?? ""}` : "body"}
           source={{ html: cartoon ? STAGE : PAGE }}
           injectedJavaScriptBeforeContentLoaded={TIER_SCRIPT}
           originWhitelist={["*"]}

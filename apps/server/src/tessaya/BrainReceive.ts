@@ -129,7 +129,11 @@ const MoodAsk = Schema.Struct({
 const decodeMoodAsk = Schema.decodeUnknownOption(MoodAsk);
 const CastAct = Schema.Union([
   Schema.Struct({ a: Schema.Literal("view") }),
-  Schema.Struct({ a: Schema.Literal("touch"), body: Schema.String.check(Schema.isMaxLength(120)) }),
+  Schema.Struct({
+    a: Schema.Literal("touch"),
+    body: Schema.String.check(Schema.isMaxLength(120)),
+    persona: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(60))),
+  }),
   Schema.Struct({ a: Schema.Literal("told"), body: Schema.String.check(Schema.isMaxLength(120)) }),
   // a worker's own rules from before the brain kept them: added for bodies the brain has none for
   Schema.Struct({ a: Schema.Literal("merge"), rules: TessayaCastRules }),
@@ -359,7 +363,7 @@ const applyAtBrain = Effect.fn("BrainHost.apply")(function* (op: BrainOp, payloa
         case "view":
           return done(yield* cast.value.view);
         case "touch":
-          yield* cast.value.touch(a.body);
+          yield* cast.value.touch(a.body, a.persona);
           return done();
         case "told":
           return done(yield* cast.value.told(a.body));
