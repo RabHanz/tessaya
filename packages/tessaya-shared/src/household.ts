@@ -4,6 +4,7 @@
  * credential names its member in its subject when it is paired, so a session never changes whose it is, and every
  * subject paired before members existed (the desktop, his phone and browsers, tokens, agents, vessels) is the owner's.
  */
+import * as DateTime from "effect/DateTime";
 import {
   AuthAccessReadScope,
   AuthStandardClientScopes,
@@ -257,6 +258,21 @@ export const adultOn = (born: string | null, age: number): string | null => {
   const m = born === null ? null : /^(\d{4})-(\d{2})-(\d{2})$/.exec(born);
   return m === null ? null : `${String(Number(m[1]) + age).padStart(4, "0")}-${m[2]}-${m[3]}`;
 };
+
+/**
+ * A birth date (YYYY-MM-DD) from an age said aloud ("she's nine"), on today's date that many years back.
+ * shortcut: the day is today's, so growing up lands within a year of the real birthday; ask the date when it matters.
+ */
+export const bornFromAge = (age: number, now: number): string => {
+  const today = DateTime.formatIso(DateTime.makeUnsafe(now));
+  const year = String(Number(today.slice(0, 4)) - age).padStart(4, "0");
+  const day = today.slice(5, 10);
+  return `${year}-${day === "02-29" ? "02-28" : day}`;
+};
+
+/** What an admin act sent for the owner's yes says back: where the card is, and that nothing changed yet. */
+export const askedForYesLine = (what: string): string =>
+  `Waiting for the owner's yes: ${what}. It is a card in Approvals in the Tessaya phone app, which asks for Face ID or the phone's PIN; on Windows, the owner can instead confirm with Windows Hello or the PIN in Household and ask again there. Nothing changes until then, and no voice, however sure, stands in for that yes.`;
 
 /** A child's limits a guardian set (identity I-5); each is lifted by setting it to null. */
 export interface ChildLimits {

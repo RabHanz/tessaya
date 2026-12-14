@@ -36,7 +36,7 @@ const ListTool = Tool.make("members_list", {
 const InviteTool = Tool.make("member_invite", {
   ...shared,
   description:
-    "Add someone to the household with a role. Comes back `asked` when the owner's yes is needed on their device: say it waits for that and nothing is added yet. When done, read out the pairing code for their phone, then offer to enrol their voice.",
+    "Add someone to the household with a role. Comes back `asked` when the owner's yes is needed: say where it waits, in the result's words, and that nothing is added yet; never that it went anywhere else, or that you will try without it. When done, read out the pairing code for their phone, then offer to enrol their voice.",
   parameters: Schema.Struct({
     name: Schema.String.check(Schema.isMaxLength(120)).annotate({
       description:
@@ -46,6 +46,12 @@ const InviteTool = Tool.make("member_invite", {
     born: Schema.optionalKey(
       Schema.String.check(Schema.isMaxLength(10)).annotate({
         description: "A child's birth date, YYYY-MM-DD, if given.",
+      }),
+    ),
+    age: Schema.optionalKey(
+      Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 25 })).annotate({
+        description:
+          "A child's age in whole years when an age is said instead of a date (\"she's nine\"): pass the number; her birth date is worked out from it.",
       }),
     ),
     until: Schema.optionalKey(

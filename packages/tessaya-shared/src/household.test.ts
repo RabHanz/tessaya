@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  bornFromAge,
   inQuiet,
   memberOfSpeaker,
   memberOfSubject,
@@ -71,5 +72,12 @@ describe("a spoken turn's member and assurance", () => {
   ] as const)("%o is %s at A%i", (speaker, member, level) => {
     expect(memberOfSpeaker(speaker)).toBe(member);
     expect(voiceAssurance(speaker)).toBe(level);
+  });
+});
+
+describe("bornFromAge", () => {
+  it("puts a child said to be nine on today's date nine years back, and never on 29 February", () => {
+    expect(bornFromAge(9, Date.UTC(2026, 11, 13))).toBe("2017-12-13");
+    expect(bornFromAge(1, Date.UTC(2028, 1, 29))).toBe("2027-02-28");
   });
 });
