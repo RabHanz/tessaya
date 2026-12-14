@@ -125,7 +125,7 @@ const deskData = (input: {
     input.conversation.length === 0
       ? ""
       : `The conversation so far: ${JSON.stringify(input.conversation.slice(-12))}`,
-    `He just said: ${JSON.stringify(input.body.text)}`,
+    `Said to you just now: ${JSON.stringify(input.body.text)}`,
   ]
     .filter((line) => line !== "")
     .join("\n");

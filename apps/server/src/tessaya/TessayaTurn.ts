@@ -93,7 +93,7 @@ import { understandingLine } from "@t3tools/tessaya-shared/understanding";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { SpeechService } from "../speech/SpeechService.ts";
 import { CAMPLUS_POLICY, CHANGE_MIN_MS } from "@t3tools/tessaya-voice/speaker";
-import { ownerLineFor, personasList } from "./OperatingSystemPack.ts";
+import { ownerLineFor, personasList, setPersonaAddress } from "./OperatingSystemPack.ts";
 import { TessayaJobService } from "./TessayaJobService.ts";
 import { WorkSessionService } from "./WorkSessionService.ts";
 import { leadFitLine } from "@t3tools/tessaya-shared/jobs";
@@ -397,18 +397,43 @@ export const UNSURE_LINE =
 const VOICE_FRESH =
   "Voice ID judges every turn afresh, so a turn it verifies and the next it does not are both right: if you speak of whether it is him, say only what this line says of this turn, never that an earlier turn was wrong, never that it is settled from now on, and never its score as a percentage or a chance.";
 
+/**
+ * Anyone but the owner (Tumble, 13 Dec 19:33-19:39 UTC): she called a child "sir" after the child said "I'm a girl",
+ * because earlier replies in the conversation had. What a speaker says of themselves holds; the owner's forms do not.
+ * Speaking of the owner to them in character stays (the owner liked "I had taken the voice for the master of the house").
+ */
+export const NOT_OWNER_LINE =
+  "The person speaking now is not the owner, or not verified as the owner. Never call them by the owner's name or by a form of address the owner asked for (sir, Master or the like), even where earlier replies in this conversation did; speaking of the owner to them in your own character is fine. Call them by the name they gave you in this conversation, or by none. What they told you about themselves in this conversation (that they are a girl or a boy, a child, their name, their age) holds for every reply until a clearly different voice speaks. When their words reach you as fragments that make no sense, ask kindly, in plain words a child would follow, what they meant, and never take a fragment as an ask to do something in the house or to hand you to someone else.";
+
+/** The owner's forms of address belong to their verified voice only (the owner, 14 Dec). */
+const NO_FORMS_YET =
+  "Until Voice ID verifies the owner, use no form of address the owner asked for (sir, Master or the like) and not their name; say nothing about why.";
+
 /** What Voice ID says of this turn, in her words: the only ground she has for saying whether it is him. */
 export const voiceLine = (speaker: SpeakerLike | null | undefined): string => {
-  if (speaker?.kind !== "owner" || speaker.voiceIdOff === true) return "";
+  if (speaker == null || speaker.voiceIdOff === true) return "";
+  if (speaker.kind !== "owner") return NOT_OWNER_LINE;
   if (!speaker.verified && speaker.placed !== undefined)
-    return `Voice ID could not tell this voice, but ${speaker.placed}: answer him as him, and never say you don't recognise him or ask him to say more. An owner-only act still waits for his quiet yes. ${VOICE_FRESH}`;
-  if (!speaker.verified) return `${UNSURE_LINE} ${VOICE_FRESH}`;
+    return `Voice ID could not tell this voice, but ${speaker.placed}: answer him as him, and never say you don't recognise him or ask him to say more. An owner-only act still waits for his quiet yes. ${NO_FORMS_YET} ${VOICE_FRESH}`;
+  if (!speaker.verified) return `${UNSURE_LINE} ${NO_FORMS_YET} ${VOICE_FRESH}`;
   const how =
     speaker.session === true
       ? "Voice ID holds this voice verified as him on this turn, by his session's recent turns."
       : "Voice ID verified this voice as him on this turn's own audio.";
   return `${how} ${VOICE_FRESH}`;
 };
+
+/**
+ * How the answering persona addresses the owner (its file's `address:`), told only on the owner's verified turn: it
+ * outranks their household name for this persona alone, and it is a touch, not an opener ("Alfred always begins with sir").
+ */
+export const addressLine = (
+  persona: { readonly name: string; readonly address?: string } | undefined,
+  verifiedOwner: boolean,
+): string =>
+  !verifiedOwner || persona?.address === undefined
+    ? ""
+    : `The owner asked you, ${persona.name}, and only you, to call them "${persona.address}": use it instead of their name, in about one reply in three and never to open one.`;
 
 /** The line the brain gets when a vessel first recognises who it is talking to this session. */
 export const nameOnceLine = (name: string | undefined): string =>
@@ -815,10 +840,11 @@ export class TessayaTurn extends Context.Service<
       subject: string,
       limit?: number,
     ) => Effect.Effect<ReadonlyArray<{ readonly id: string; readonly line: string }>>;
-    /** The speaking member's own preference (TurnOrigin's member), set or cleared with null. */
+    /** The speaking member's own preference (TurnOrigin's member), set or cleared with null; `persona` for its address alone. */
     readonly setPreference: (
       key: string,
       value: string | null,
+      persona?: string,
     ) => Effect.Effect<
       {
         readonly member: string;
@@ -956,6 +982,7 @@ export const make = Effect.gen(function* () {
   const setPreference = Effect.fn("TessayaTurn.setPreference")(function* (
     key: string,
     value: string | null,
+    persona?: string,
   ) {
     const origin = yield* TurnOrigin;
     if (!isPreferenceKey(key))
@@ -963,6 +990,29 @@ export const make = Effect.gen(function* () {
         reason: `There is no preference called ${key}.`,
       });
     const member = origin === null ? OWNER_MEMBER_ID : origin.member;
+    // "Alfred, call me sir" is Alfred's alone: his file's address, never the name every persona uses (13 Dec 18:28 UTC).
+    if (persona !== undefined && key === "name") {
+      if (member !== OWNER_MEMBER_ID || (origin !== null && (origin.assurance ?? 0) < 2))
+        return yield* new BatonMemoryRefusedError({
+          reason: "Only the owner's own verified voice can set how one persona addresses them.",
+        });
+      if (origin?.rehearsal === true)
+        return { member, key, value, line: value === null ? "Cleared." : "Kept." };
+      const set = yield* setPersonaAddress(persona, value);
+      if (set === null)
+        return yield* new BatonMemoryRefusedError({
+          reason: `There is no persona called ${persona}.`,
+        });
+      return {
+        member,
+        key,
+        value: set.address,
+        line:
+          set.address === null
+            ? `${set.name} will use your name again.`
+            : `${set.name} will call you ${set.address}; the others keep your name.`,
+      };
+    }
     if (member === null || member === undefined)
       return yield* new BatonMemoryRefusedError({
         reason: "I can keep preferences only for people in this household.",
@@ -1702,6 +1752,13 @@ export const make = Effect.gen(function* () {
         ? null
         : yield* household.value.grantsOf(member);
     const child = grants?.role === "child" ? childModeLine(preferences.name ?? grants.name) : "";
+    // The owner's name and forms of address go to their verified voice only (the owner, 14 Dec).
+    const verifiedOwner = member === OWNER_MEMBER_ID && turnIdentity(turn).assurance >= 2;
+    const { name: _ownerName, ...unnamed } = preferences;
+    const pack = yield* personasList;
+    const answering = pack.personas.find((p) =>
+      turn.persona === undefined ? p.lead : p.id === turn.persona,
+    );
     return {
       // An instruction, not remembered data: the brain reads `notice` as hers to act on, the block as his data.
       notice: [
@@ -1709,6 +1766,7 @@ export const make = Effect.gen(function* () {
         inputLine(turn.input),
         waiting,
         voiceLine(turn.speaker),
+        addressLine(answering, verifiedOwner),
         child,
       ]
         .filter((l) => l !== "")
@@ -1732,7 +1790,7 @@ export const make = Effect.gen(function* () {
       privateBlock: turn.sharedRoom === true ? "" : yield* privateFor(turn),
       conversation,
       ...(repair === null ? {} : { repair }),
-      preferences,
+      preferences: member === OWNER_MEMBER_ID && !verifiedOwner ? unnamed : preferences,
       who: {
         member,
         name: preferences.name ?? (yield* memberName(member)) ?? person?.name ?? null,

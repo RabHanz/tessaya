@@ -31,7 +31,7 @@ import type {
   DeviceItem,
   RegisteredDevice,
 } from "@t3tools/tessaya-contracts";
-import { layer as MemberPreferencesLayer } from "./MemberPreferences.ts";
+import { MemberPreferences, layer as MemberPreferencesLayer } from "./MemberPreferences.ts";
 import { TurnLiveContext, layer as liveLayer } from "./TurnLiveContext.ts";
 import { TessayaUnderstanding } from "./TessayaUnderstanding.ts";
 import { TessayaCast } from "./TessayaCast.ts";
@@ -41,8 +41,10 @@ import type { PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import {
   NOT_HIS_VOICE_TO_FORGET,
+  addressLine,
   boardLine,
   hereLine,
+  NOT_OWNER_LINE,
   PRIVATE_LINE,
   inMockTurn,
   SessionMember,
@@ -248,6 +250,61 @@ it.effect("a turn's tools know which vessel heard it", () =>
 );
 
 layer("TessayaTurn", (it) => {
+  it.effect(
+    "the owner's name and forms reach only their verified voice; anyone else is told so",
+    () =>
+      // Tumble, 13 Dec 19:35-19:36 UTC: a child said "I'm a girl", and two turns later was "sir" again.
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        yield* (yield* MemberPreferences).set("owner", "name", "Sam");
+        const voice = (s: Partial<SpeakerLike>) =>
+          turn.begin({ vessel: device, text: "hi", speaker: owner({ verified: true, ...s }) });
+        const sure = yield* voice({});
+        assert.strictEqual(sure.preferences.name, "Sam");
+        assert.notInclude(sure.notice ?? "", NOT_OWNER_LINE);
+        const unsure = yield* voice({ verified: false });
+        assert.isUndefined(unsure.preferences.name);
+        assert.include(unsure.notice ?? "", "use no form of address the owner asked for");
+        const stranger = yield* voice({ kind: "guest", personId: null, verified: false });
+        assert.isUndefined(stranger.preferences.name);
+        assert.include(stranger.notice ?? "", NOT_OWNER_LINE);
+        // Another member enrolled is not the owner either, verified or not.
+        assert.include(voiceLine(owner({ kind: "saved", personId: "sara" })), NOT_OWNER_LINE);
+        assert.strictEqual(
+          voiceLine(owner({ kind: "unverified", personId: null, voiceIdOff: true })),
+          "",
+        );
+        yield* (yield* MemberPreferences).set("owner", "name", null);
+      }),
+  );
+
+  it("one persona's address is told only to the owner's verified voice, as a touch rather than an opener", () => {
+    const alfred = { name: "Alfred", address: "sir" };
+    assert.include(addressLine(alfred, true), '"sir"');
+    assert.include(addressLine(alfred, true), "never to open one");
+    assert.strictEqual(addressLine(alfred, false), "");
+    assert.strictEqual(addressLine({ name: "Freya" }, true), "");
+  });
+
+  it.effect("only the owner's verified voice sets how one persona addresses them", () =>
+    Effect.gen(function* () {
+      const turn = yield* TessayaTurn;
+      const asked = (s: Partial<SpeakerLike>) =>
+        Effect.flip(
+          turn
+            .setPreference("name", "sir", "Alfred")
+            .pipe(
+              Effect.provideService(
+                TurnOrigin,
+                originOf({ vessel: device, text: "", speaker: owner({ verified: true, ...s }) }),
+              ),
+            ),
+        );
+      for (const s of [{ verified: false }, { kind: "guest" as const, personId: null }])
+        assert.include((yield* asked(s)).reason, "Only the owner's own verified voice");
+    }),
+  );
+
   it.effect("what his memories say is coming up this week reaches every vessel", () =>
     Effect.gen(function* () {
       const memory = yield* TessayaMemoryService;

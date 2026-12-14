@@ -14,6 +14,7 @@ import { PRIVATE_HELD_LINE } from "@t3tools/tessaya-shared/deskTurnStream";
 import {
   ANSWER_ONLY,
   CHECKED,
+  TO_THEIR_FACE,
   HIS_EYES,
   LIKE_A_PERSON,
   NAMES,
@@ -700,7 +701,7 @@ export const r1Data = (input: R1Context) => [
   ...(input.self === undefined || input.self === "" ? [] : [input.self]),
   ...(input.feeling === undefined || input.feeling === "" ? [] : [input.feeling]),
   `Now: ${input.now}.`,
-  `Who else he can talk to here, by saying their name: ${input.roster}.`,
+  `Who else can be talked to here, by saying their name: ${input.roster}.`,
   `Devices that may match: ${quoted(input.devices)}`,
   `Last action: ${quoted(input.lastAction)}`,
   ...(input.automations === null ? [] : [`Tessaya's automations: ${quoted(input.automations)}`]),
@@ -711,7 +712,7 @@ export const r1Data = (input: R1Context) => [
         `Who seems to be speaking and how they sound (a guess from the voice, never permission): ${quoted(input.voice).slice(0, 400)}`,
       ]),
   `The conversation so far: ${quoted(input.history.slice(-6))}`,
-  `He just said: ${quoted(input.heard)}`,
+  `Said to you just now: ${quoted(input.heard)}`,
 ];
 
 /**
@@ -731,6 +732,7 @@ export const ROOM_SYSTEM = [
   `${NO_EMPTY_PROMISES} tessaya_pronounce keeps how a word is said, for this device and his others.`,
   QUIET_PROGRESS,
   CHECKED,
+  TO_THEIR_FACE,
   HIS_EYES,
   WAKE_WORD,
   "brain_escalate, when you have it, hands one hard task to Opus, the deeper model: a plan, code, research, a judgement call or a long request. call it before answering such a task, and do what it answers. which model she talks on from now on is a setting, not this. his standing rules for Opus ('coding questions straight to Opus', 'never Opus for small talk', 'ask me first about money') and how often she may go on her own are the brainEscalation setting: keep them with settings_set, never as a memory.",
@@ -753,21 +755,23 @@ export const roomData = (input: R1Context) =>
     ...(input.tone === undefined || input.tone === null ? [] : [toneLine(input.tone)]),
     ...(input.owner === undefined || input.owner === "" ? [] : [input.owner]),
     `Now, on the house's clock: ${input.now}.`,
-    `Who else he can talk to here, by saying their name: ${input.roster}.`,
+    `Who else can be talked to here, by saying their name: ${input.roster}.`,
     ...(input.names === undefined || input.names.length === 0
       ? []
-      : [`His names (what a near-miss in his words means): ${input.names.join(", ")}.`]),
+      : [
+          `The household's names (what a near-miss in the words means): ${input.names.join(", ")}.`,
+        ]),
     ...(input.lastAction === null
       ? []
       : [`The last thing done in the house: ${quoted(input.lastAction)}`]),
     ...(Array.isArray(input.devices) && input.devices.length > 0
-      ? [`In the house matching his words, live as of this turn: ${quoted(input.devices)}`]
+      ? [`In the house matching the words, live as of this turn: ${quoted(input.devices)}`]
       : typeof input.devices === "string"
         ? [input.devices]
         : []),
     ...(input.automations === null
       ? []
-      : [`His automations, live as of this turn: ${quoted(input.automations)}`]),
+      : [`The house's automations, live as of this turn: ${quoted(input.automations)}`]),
     ...(input.work === undefined || input.work === "" ? [] : [input.work]),
     ...(input.brain === undefined || input.brain === "" ? [] : [input.brain]),
     ...(input.skills === undefined || input.skills === "" ? [] : [input.skills]),
@@ -792,9 +796,9 @@ export const roomData = (input: R1Context) =>
     // Three exchanges were too few: "what were we talking about?" lost a topic six turns back (18 Nov).
     ...(input.openers === undefined || input.openers === "" ? [] : [input.openers]),
     `The conversation so far: ${quoted(input.history.slice(-ROOM_HISTORY))}`,
-    `He just said: ${quoted(input.heard)}`,
+    `Said to you just now: ${quoted(input.heard)}`,
     ...nearNames(input.heard, input.names ?? []).map(
-      (n) => `"${n.heard}" in his words sounds like his ${n.name}.`,
+      (n) => `"${n.heard}" in the words sounds like the household's ${n.name}.`,
     ),
   ].join("\n");
 
