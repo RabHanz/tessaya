@@ -77,7 +77,7 @@ it("with T3's window closed, lists from this machine's server and types only int
   expect(bridge.rows().map((row) => row.key)).toEqual(["laptop", "box", "shared"]);
 });
 
-it("reads the row again just before typing, and types nothing at a question that came up since the list", async () => {
+it("sends to a session at a question that came up since the list: the server queues it until the question is answered", async () => {
   using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
   vi.useFakeTimers();
   let urgent = false;
@@ -94,8 +94,9 @@ it("reads the row again just before typing, and types nothing at a question that
   await vi.advanceTimersByTimeAsync(2_000);
   expect(bridge.rows()[0]?.urgent).toBe(false);
   urgent = true;
-  expect(await bridge.act("n:laptop", "yes")).toContain("waiting on a question or an approval");
-  expect(server.calls.some((call) => call.method === "baton.live.herdrSend")).toBe(false);
+  // cda4348519: the client never refuses first; herdrSend keeps it in the one queue (REQ-15-183).
+  expect(await bridge.act("n:laptop", "yes")).not.toContain("waiting on a question or an approval");
+  expect(server.calls.filter((call) => call.method === "baton.live.herdrSend")).toHaveLength(1);
 });
 
 it("lists from this machine's server with T3's window up too, types into its own panes there, and another computer's through the window", async () => {
