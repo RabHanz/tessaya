@@ -89,3 +89,37 @@ export const desktopState = (input: DesktopStateInput): TessayaDesktopState => (
     errors: some(input.errors, 20).map((e) => ({ code: cut(e.code), at: cut(e.at) })),
   },
 });
+
+type Environment = DesktopStateInput["environments"][number];
+
+/**
+ * Sends the desktop's account of itself to its server when it changes, at least every `refreshMs`, and at once after
+ * `forget` (a server back from away lost it). T3's window is never asked or reopened: with it closed the account still
+ * goes, naming the environments the window last listed (13 Dec: tray-only, her brain said the desktop was not connected).
+ */
+export const createStatePublisher = (input: {
+  readonly own: () => Omit<DesktopStateInput, "environments"> | undefined;
+  readonly windowUp: () => Promise<boolean>;
+  /** T3's window's environment list; only asked while the window is up. */
+  readonly environments: () => Promise<ReadonlyArray<Environment>>;
+  readonly send: (state: TessayaDesktopState) => Promise<unknown>;
+  readonly now: () => number;
+  readonly refreshMs: number;
+}) => {
+  let environments: ReadonlyArray<Environment> = [];
+  let published = { json: "", at: 0 };
+  return {
+    publish: async (): Promise<void> => {
+      const own = input.own();
+      if (own === undefined) return;
+      if (await input.windowUp())
+        environments = await input.environments().catch(() => environments);
+      const state = desktopState({ ...own, environments });
+      const json = JSON.stringify(state);
+      if (json === published.json && input.now() - published.at < input.refreshMs) return;
+      await input.send(state);
+      published = { json, at: input.now() };
+    },
+    forget: () => void (published = { json: "", at: 0 }),
+  };
+};

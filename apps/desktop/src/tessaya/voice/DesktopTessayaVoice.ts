@@ -370,7 +370,7 @@ import {
   type HouseholdCall,
 } from "../memory/householdTab.ts";
 import { windowsHello } from "../vault/hello.ts";
-import { desktopState, type DesktopStateInput } from "../phone/desktopState.ts";
+import { createStatePublisher, type DesktopStateInput } from "../phone/desktopState.ts";
 import { createPhoneRelay, guardedPhoneCall, nextPollMs } from "../phone/phoneRelay.ts";
 import type { PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
 import { createNightlyCache, runGh } from "../presence/nightlyRead.ts";
@@ -3562,10 +3562,12 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     }
     return value;
   };
-  // The phone relay: the desktop assistant answers what the phone page asked. It only talks while the app's own window is
-  // already open (it never opens one to ask), so a tray-only app is "not connected" to the phone, and the ask waits.
+  // The phone relay: the desktop assistant answers what the phone page asked. The inbox is this machine's server's
+  // (`serverOnly`), so with its door the relay talks with T3's window closed; without one it waits for the window,
+  // since asking through a closed one would open it.
+  const windowUp = async () => (await input.mainWindowUp?.()) === true;
   const phoneCall = guardedPhoneCall({
-    windowUp: async () => (await input.mainWindowUp?.()) === true,
+    windowUp: async () => input.direct !== undefined || (await windowUp()),
     request: (op, args) =>
       request({ kind: "phone", op: op as TessayaPhoneBridgeRequest["op"], args }),
     mark: markPhase,
@@ -3580,36 +3582,43 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
   });
   input.extras?.setPhoneMirror?.(phoneRelay.mirror);
   let phoneQuiet = 0;
-  // Its account of itself for `tessaya_state`, sent when it changes and at least every few minutes.
-  let statePublished = { json: "", at: 0 };
-  const publishState = async (): Promise<void> => {
-    const own = input.extras?.stateForServer?.();
-    if (own === undefined) return;
-    // Asking the window never reopens it: with it closed there is nothing new to say.
-    if ((await input.mainWindowUp?.()) !== true) return;
-    const peers = ((await request({ kind: "cloud", op: "environments", args: {} }).catch(
-      () => [],
-    )) ?? []) as ReadonlyArray<{ label?: unknown; state?: unknown }>;
-    const state = desktopState({
-      ...own,
-      voice: settings,
-      appVersion: Electron.app.getVersion(),
-      environments: peers.map((p) => ({
+  // Its account of itself for `tessaya_state`, sent when it changes, at least every few minutes, and whether or not
+  // T3's window is open.
+  const statePublisher = createStatePublisher({
+    own: () => {
+      const own = input.extras?.stateForServer?.();
+      return own === undefined
+        ? undefined
+        : { ...own, voice: settings, appVersion: Electron.app.getVersion() };
+    },
+    windowUp,
+    environments: async () =>
+      (
+        ((await request({ kind: "cloud", op: "environments", args: {} })) ?? []) as ReadonlyArray<{
+          label?: unknown;
+          state?: unknown;
+        }>
+      ).map((p) => ({
         label: String(p.label ?? ""),
         state: typeof p.state === "string" ? p.state : "unknown",
       })),
-    });
-    const json = JSON.stringify(state);
-    if (json === statePublished.json && Date.now() - statePublished.at < STATE_REFRESH_MS) return;
-    await phoneCall("state", { state });
-    statePublished = { json, at: Date.now() };
-  };
+    send: (state) => phoneCall("state", { state }),
+    now: Date.now,
+    refreshMs: STATE_REFRESH_MS,
+  });
+  let away = false;
   const phoneLoop = async (): Promise<void> => {
     markPhase("phone-tick:begin");
     const began = Date.now();
     const outcome = await phoneRelay.tick().finally(() => markPhase("phone-tick:end"));
     const held = outcome === "idle" ? Date.now() - began : 0;
-    if (outcome !== "away") void publishState().catch(() => undefined);
+    // A server back from away may have restarted and lost the account: it goes again at once.
+    if (outcome === "away") away = true;
+    else {
+      if (away) statePublisher.forget();
+      away = false;
+      void statePublisher.publish().catch(() => undefined);
+    }
     phoneQuiet = outcome === "idle" || outcome === "away" ? phoneQuiet + 1 : 0;
     setTimeout(() => void phoneLoop(), nextPollMs(phoneQuiet, held)).unref();
   };
