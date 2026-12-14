@@ -219,7 +219,7 @@ An `operating-system` folder (his private pack) is never read. Everything passes
 
 ## 9. The row contract: what is still to build
 
-VentureOS's memory contract (SDTS V5, chapter 31) asks every memory row for a validity interval, a provenance chain,
+The memory contract this design follows (SDTS V5, chapter 31) asks every memory row for a validity interval, a provenance chain,
 tiers, one write door, no deletion by a ranking timer, and a forget that reaches every route. The door (section 3),
 rank-lower-never-delete (section 2), reinforcement only on new evidence (section 2) and the forget test
 (`TessayaMemoryService.test.ts`) are in. Three pieces are designed here and built in this order, each additive, in the
