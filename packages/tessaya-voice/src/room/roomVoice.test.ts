@@ -1633,6 +1633,9 @@ describe("waking by name with no session open", () => {
     ];
     for (const [tail, here, want] of cases)
       expect([tail, here, routeForDevice(tail, here)]).toEqual([tail, here, want]);
+    // 13 Dec: a phone bound as its own vessel is never "online", but the session this loop holds with it is here.
+    expect(routeForDevice("voice/stepup", false, true)).toBe("room");
+    expect(routeForDevice("voice/say", false, true)).toBe("room");
     // 18 Nov: a loop on one server's hub called another's brain, whose acts went to a hub she was not on.
     expect(busOfBrain("https://brain.example/api/devices/r1/v1/chat/completions")).toBe(
       "wss://brain.example/api/tessel/mqtt",

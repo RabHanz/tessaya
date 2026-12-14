@@ -642,10 +642,12 @@ const DEVICE_ACTS = /^(voice\/(intent\/eye|stepup|say|ask|persona|enrol)|cmd\/vo
 
 /**
  * One loop drives a Tessel (18 Nov: a standby loop ran her eye moods and a step-up while she was on another hub).
- * `tail` is the topic after `freya/r1/<id>/`; `here` is whether the Tessel is online on this loop's bus.
+ * `tail` is the topic after `freya/r1/<id>/`; `online` is whether the Tessel is online on this loop's bus, `talking` whether
+ * this loop holds a session with it now. A phone bound as its own vessel never says `state/online`, so only its open
+ * session puts it here (13 Dec: three step-ups on the Sleeve dropped, and the question she promised never came).
  */
-export const routeForDevice = (tail: string, here: boolean): "room" | "drop" =>
-  !here && DEVICE_ACTS.test(tail) ? "drop" : "room";
+export const routeForDevice = (tail: string, online: boolean, talking = false): "room" | "drop" =>
+  !online && !talking && DEVICE_ACTS.test(tail) ? "drop" : "room";
 
 /**
  * The loop's one bus: the hub of the server whose brain it calls, so its acts and the device's events meet on one bus

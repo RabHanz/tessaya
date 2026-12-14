@@ -1171,7 +1171,11 @@ const main = async () => {
         return;
       }
       const to = /^freya\/r1\/([^/]+)\/(.+)$/.exec(t);
-      if (to !== null && routeForDevice(to[2]!, online.has(to[1]!)) === "drop") return;
+      if (
+        to !== null &&
+        routeForDevice(to[2]!, online.has(to[1]!), room?.session(to[1]!) !== undefined) === "drop"
+      )
+        return;
       room?.message(t, p);
     },
     log,
