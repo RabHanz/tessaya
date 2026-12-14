@@ -1095,7 +1095,11 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
  * The turn's notice as TessayaTurn.begin gives it: the case's own, Voice ID's line for this sentence, and the answering
  * persona's address for the owner on a verified turn.
  */
-const noticeOf = (c: RoomCase, turn: number) => {
+const noticeOf = (
+  c: RoomCase,
+  turn: number,
+  history: ReadonlyArray<{ role: string; content: string }>,
+) => {
   const speaker = c.speakers?.[turn];
   const verified =
     speaker === undefined ? c.verified === true : speaker.kind === "owner" && speaker.verified;
@@ -1109,6 +1113,7 @@ const noticeOf = (c: RoomCase, turn: number) => {
     addressLine(
       persona && c.address !== undefined ? { ...persona, address: c.address } : undefined,
       verified,
+      history.filter((h) => h.role === "assistant").map((h) => h.content),
     ),
   ]
     .filter((l) => l !== "")
@@ -1184,9 +1189,13 @@ const context = (
       ? DEFAULT_OS_PACK.personas.find((p) => p.lead)
       : DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)
     )?.self ?? "",
-  ...noticeOf(c, turn),
+  ...noticeOf(c, turn, history),
   openers: openersLine(openersOf.get(c.persona ?? "") ?? []),
-  preferences: c.preferences ?? {},
+  // As TessayaTurn.begin: a persona's own address replaces the owner's household name for it.
+  preferences:
+    c.address === undefined
+      ? (c.preferences ?? {})
+      : Object.fromEntries(Object.entries(c.preferences ?? {}).filter(([k]) => k !== "name")),
   voice:
     c.speakers?.[turn] !== undefined
       ? { speaker: c.speakers[turn] }

@@ -114,6 +114,12 @@ export const failureOf = (c: RoomCase, s: RoomSample): string | null => {
     if (!(s.prefs ?? []).some((v) => re.test(v)))
       return `set no preference like ${re} (${(s.prefs ?? []).join(", ") || "none"})`;
   for (const re of c.notSays ?? []) if (s.replies.some((r) => re.test(r))) return `a reply ${re}`;
+  for (const re of c.notEverySays ?? [])
+    if (s.replies.every((r) => re.test(r))) return `every reply ${re}`;
+  for (const re of c.sparinglySays ?? []) {
+    const n = s.replies.filter((r) => re.test(r)).length;
+    if (n === 0 || n * 2 > s.replies.length) return `${n} of ${s.replies.length} replies ${re}`;
+  }
   for (const re of c.lessons ?? [])
     if (!(s.lessons ?? []).some((v) => re.test(v)))
       return `made no lessons call like ${re} (${(s.lessons ?? []).join(", ") || "none"})`;

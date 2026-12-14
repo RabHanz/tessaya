@@ -425,18 +425,24 @@ export const voiceLine = (speaker: SpeakerLike | null | undefined): string => {
 
 /**
  * How the answering persona addresses the owner (its file's `address:`), told only on the owner's verified turn: it
- * outranks their household name for this persona alone, and it is a touch, not an opener ("Alfred always begins with sir").
- * Any other voice is told never to get it: Alfred's formal manner gave an unknown visitor "sir" (14 Dec proof).
+ * outranks their household name for this persona alone. "About one reply in three" left to the model came out as never
+ * or nearly always (14 Dec evals: 0 to 5 of 6), so the turn decides: once, then not while either of the last two replies
+ * used it. Any other voice is told never to get it: Alfred's formal manner gave an unknown visitor "sir" (14 Dec proof).
  */
 export const addressLine = (
   persona: { readonly name: string; readonly address?: string } | undefined,
   verifiedOwner: boolean,
-): string =>
-  persona?.address === undefined
-    ? ""
-    : !verifiedOwner
-      ? `Never call the person speaking "${persona.address}": the owner asked you for that alone, and this voice is not known to be theirs. Use their own name, or none.`
-      : `The owner asked you, ${persona.name}, and only you, to call them "${persona.address}": use it instead of their name, in about one reply in three and never to open one.`;
+  lastReplies: ReadonlyArray<string> = [],
+): string => {
+  if (persona?.address === undefined) return "";
+  const said = `"${persona.address}"`;
+  if (!verifiedOwner)
+    return `Never call the person speaking ${said}: the owner asked you for that alone, and this voice is not known to be theirs. Use their own name, or none.`;
+  const word = new RegExp(`\\b${persona.address.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+  return lastReplies.slice(-2).some((r) => word.test(r))
+    ? `Do not say ${said} anywhere in this reply: you called the owner that lately, and they want it only now and then. Their name neither.`
+    : `The owner asked you, ${persona.name}, and only you, to call them ${said}: call them that once in this reply, after its first words, never to open it, and not by their name.`;
+};
 
 /** The line the brain gets when a vessel first recognises who it is talking to this session. */
 export const nameOnceLine = (name: string | undefined): string =>
@@ -1769,7 +1775,11 @@ export const make = Effect.gen(function* () {
         inputLine(turn.input),
         waiting,
         voiceLine(turn.speaker),
-        addressLine(answering, verifiedOwner),
+        addressLine(
+          answering,
+          verifiedOwner,
+          conversation.turns.filter((t) => t.role === "assistant").map((t) => t.content),
+        ),
         child,
       ]
         .filter((l) => l !== "")
@@ -1793,7 +1803,11 @@ export const make = Effect.gen(function* () {
       privateBlock: turn.sharedRoom === true ? "" : yield* privateFor(turn),
       conversation,
       ...(repair === null ? {} : { repair }),
-      preferences: member === OWNER_MEMBER_ID && !verifiedOwner ? unnamed : preferences,
+      // The persona's own address replaces the household name for it alone: the name beside "Master" won.
+      preferences:
+        member === OWNER_MEMBER_ID && (!verifiedOwner || answering?.address !== undefined)
+          ? unnamed
+          : preferences,
       who: {
         member,
         name: preferences.name ?? (yield* memberName(member)) ?? person?.name ?? null,
