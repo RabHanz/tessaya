@@ -1803,7 +1803,7 @@ export const make = Effect.gen(function* () {
       privateBlock: turn.sharedRoom === true ? "" : yield* privateFor(turn),
       conversation,
       ...(repair === null ? {} : { repair }),
-      // The persona's own address replaces the household name for it alone: "Rabee" beside "Master" won.
+      // The persona's own address replaces the household name for it alone: the name beside "Master" won.
       preferences:
         member === OWNER_MEMBER_ID && (!verifiedOwner || answering?.address !== undefined)
           ? unnamed
