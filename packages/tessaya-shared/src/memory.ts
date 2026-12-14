@@ -371,7 +371,6 @@ const HALF_LIFE_DAYS: Record<MemoryKind, number | null> = {
   skill: null,
   understanding: null,
 };
-export const DECAY_FLOOR = 0.1;
 export const EPISODE_TTL_DAYS = 90;
 export const MODEL_START_CONFIDENCE = 0.5;
 export const REPEAT_BOOST = 0.15;
@@ -397,15 +396,17 @@ export const effectiveConfidence = (item: MemoryItem, nowMs: number): number => 
 export const recallWeight = (item: MemoryItem, nowMs: number): number =>
   (0.5 + 0.5 * effectiveConfidence(item, nowMs)) * (1 + 0.5 * (item.importance ?? 0));
 
-/** Expired, or faded under the floor; pinned items stay. */
+/** Expired; pinned items stay. A faded item is never deleted for fading: it only ranks lower (`recallWeight`). */
 export const shouldDelete = (item: MemoryItem, nowMs: number): boolean =>
-  !item.pinned &&
-  ((item.expiresAt !== null && Date.parse(item.expiresAt) <= nowMs) ||
-    effectiveConfidence(item, nowMs) < DECAY_FLOOR);
+  !item.pinned && item.expiresAt !== null && Date.parse(item.expiresAt) <= nowMs;
 
-/** A repeat raises a model's confidence, never his own, and never to 1. */
-export const reinforced = (item: MemoryItem): number =>
-  item.source === "user"
+/**
+ * A repeat raises a model's confidence only on new evidence: a source other than the one it was learned from.
+ * Never his own, never to 1; the same thread, job or file saying it again is repetition, not evidence.
+ * shortcut: compared with the one held `sourceRef`, so A, B, A rises twice; the evidence list (MEMORY.md, "The row contract") ends that.
+ */
+export const reinforced = (item: MemoryItem, evidenceRef: string | null | undefined): number =>
+  item.source === "user" || evidenceRef == null || evidenceRef === item.sourceRef
     ? item.confidence
     : Math.min(MODEL_CONFIDENCE_CAP, item.confidence + REPEAT_BOOST);
 
@@ -639,7 +640,7 @@ export const whyRemembered = (item: MemoryItem): string => {
     `${WHERE[item.source]} on ${day(item.createdAt)}.`,
     item.source === "user"
       ? "It is in your words."
-      : `I am ${Math.round(item.confidence * 100)}% sure of it; hearing it again raises that and time lowers it.`,
+      : `I am ${Math.round(item.confidence * 100)}% sure of it; hearing it from somewhere new raises that, and time unused lowers how readily it comes to mind.`,
     item.proposed ? "It came from something I read, so it waits for your yes." : null,
     item.pinned ? "You pinned it, so it stays." : null,
     item.lastUsedAt === null

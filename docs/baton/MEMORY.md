@@ -45,8 +45,9 @@ Shared type: `packages/tessaya-shared/src/memory.ts` (`MemoryItem`). Fields:
 - A statement the extractor marks as his, when most of its words are words he said in a turn that read nothing from
   outside, is stored as his (`source: user`), so a correction he speaks beats his older note. A turn that read outside
   content never stores anything as his and never replaces one of his notes.
-- Anything else a model proposed starts at 0.5, and rises by 0.15 each time a later turn or job
-  proposes the same thing (dedupe, section 4), capped at 0.95. It never reaches 1: only he confirms to 1 (pinning).
+- Anything else a model proposed starts at 0.5, and rises by 0.15 only on new evidence: the same thing proposed
+  (dedupe, section 4) from a source other than the one it was learned from. The same thread, job or file saying it again
+  is repetition and raises nothing. Capped at 0.95. It never reaches 1: only he confirms to 1 (pinning).
 - Retrieval shows the source with the item, so he can see where a belief came from and correct it.
 
 ### Time, decay and expiry
@@ -56,7 +57,8 @@ Shared type: `packages/tessaya-shared/src/memory.ts` (`MemoryItem`). Fields:
 - Using an item (it was injected and the answer relied on it, or it came back from `memory_search`) refreshes
   `lastUsedAt`, so what is useful stays.
 - `expiresAt` is set only for episodes (default 90 days) and for anything the extractor marks as time-bound ("until
-  Friday"). The daily pass deletes what has expired and what decayed under 0.1, except pinned items.
+  Friday"). The daily pass deletes what has expired, except pinned items. Decay never deletes: a faded item only ranks lower,
+  and stays on the Memory page until he forgets it.
 
 ### Conflicts
 

@@ -124,23 +124,23 @@ layer("BatonMemoryService", (it) => {
       }),
   );
 
-  it.effect("a repeat reinforces a model's item instead of adding another", () =>
+  it.effect("a repeat reinforces a model's item only on new evidence, never adding another", () =>
     Effect.gen(function* () {
       const memory = yield* TessayaMemoryService;
-      const first = yield* memory.add({
-        kind: "fact",
-        text: "The shop builds with pnpm",
-        source: "thread",
-        scope: "project",
-        scopeRef: "shop",
-      });
-      const again = yield* memory.add({
-        kind: "fact",
-        text: "the shop builds with pnpm.",
-        source: "job",
-        scope: "project",
-        scopeRef: "shop",
-      });
+      const say = (source: "thread" | "job", sourceRef?: string) =>
+        memory.add({
+          kind: "fact",
+          text: "The shop builds with pnpm",
+          source,
+          ...(sourceRef === undefined ? {} : { sourceRef }),
+          scope: "project",
+          scopeRef: "shop",
+        });
+      const first = yield* say("thread", "thread:a");
+      // The same thread saying it again, or a repeat that names no source, is repetition, not evidence.
+      assert.strictEqual((yield* say("thread", "thread:a")).confidence, 0.5);
+      assert.strictEqual((yield* say("job")).confidence, 0.5);
+      const again = yield* say("job", "job:b");
       assert.strictEqual(again.id, first.id);
       assert.closeTo(again.confidence, 0.65, 1e-9);
       const hits = yield* memory.search({ text: "pnpm", scopeRef: "shop" });
@@ -365,7 +365,7 @@ layer("BatonMemoryService", (it) => {
       }),
   );
 
-  it.effect("sweep removes episodes that expired and keeps pinned ones", () =>
+  it.effect("sweep removes episodes that expired, keeps pinned ones, and never a faded one", () =>
     Effect.gen(function* () {
       const memory = yield* TessayaMemoryService;
       const gone = yield* memory.add({
@@ -379,11 +379,17 @@ layer("BatonMemoryService", (it) => {
         source: "job",
         pinned: true,
       });
-      yield* TestClock.adjust(100 * DAY);
+      const faded = yield* memory.add({
+        kind: "learning",
+        text: "Retrying the flaky upload once fixed it",
+        source: "job",
+      });
+      yield* TestClock.adjust(800 * DAY);
       assert.isAtLeast(yield* memory.sweep, 1);
-      const ids = (yield* memory.list({ kinds: ["episode"] })).map((i) => i.id);
+      const ids = (yield* memory.list({ kinds: ["episode", "learning"] })).map((i) => i.id);
       assert.notInclude(ids, gone.id);
       assert.include(ids, kept.id);
+      assert.include(ids, faded.id);
     }),
   );
 });

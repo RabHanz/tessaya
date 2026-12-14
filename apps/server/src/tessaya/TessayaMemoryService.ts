@@ -641,7 +641,7 @@ export const make = Effect.gen(function* () {
       const hers = draft.source === "user";
       yield* sql`
         UPDATE fabric_memory_items SET
-          confidence = ${hers ? 1 : reinforced(same)},
+          confidence = ${hers ? 1 : reinforced(same, draft.sourceRef)},
           source = ${hers ? "user" : same.source},
           pinned = ${draft.pinned === true || same.pinned ? 1 : 0},
           updated_at = ${at}, received_at = ${at}, origin = ${origin}

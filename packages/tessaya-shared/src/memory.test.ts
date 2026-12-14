@@ -103,15 +103,22 @@ describe("decay and conflicts", () => {
     expect(effectiveConfidence(item({ kind: "episode", pinned: true }), now)).toBe(0.5);
     expect(effectiveConfidence(item({ kind: "preference" }), now)).toBe(0.5);
   });
-  it("deletes the expired and the faded, never the pinned", () => {
+  it("deletes the expired, never the faded or the pinned", () => {
     expect(shouldDelete(item({ expiresAt: "2026-01-10T00:00:00.000Z" }), now)).toBe(true);
-    expect(shouldDelete(item({ kind: "episode", confidence: 0.1 }), now)).toBe(true);
-    expect(shouldDelete(item({ kind: "episode", confidence: 0.1, pinned: true }), now)).toBe(false);
+    expect(shouldDelete(item({ expiresAt: "2026-01-10T00:00:00.000Z", pinned: true }), now)).toBe(
+      false,
+    );
+    const faded = item({ kind: "episode", confidence: 0.1 });
+    expect(effectiveConfidence(faded, now)).toBeLessThan(0.1);
+    expect(shouldDelete(faded, now)).toBe(false);
   });
-  it("reinforces models, not him, and never to 1", () => {
-    expect(reinforced(item({ confidence: 0.5 }))).toBeCloseTo(0.65, 5);
-    expect(reinforced(item({ confidence: 0.9 }))).toBe(0.95);
-    expect(reinforced(item({ source: "user", confidence: 1 }))).toBe(1);
+  it("reinforces a model only on new evidence, not him, and never to 1", () => {
+    const learned = (confidence: number) => item({ confidence, sourceRef: "thread:a" });
+    expect(reinforced(learned(0.5), "job:b")).toBeCloseTo(0.65, 5);
+    expect(reinforced(learned(0.9), "job:b")).toBe(0.95);
+    expect(reinforced(learned(0.5), "thread:a")).toBe(0.5);
+    expect(reinforced(learned(0.5), null)).toBe(0.5);
+    expect(reinforced(item({ source: "user", confidence: 1 }), "job:b")).toBe(1);
   });
   it("his words beat a model, the newer of his beats the older", () => {
     const model = item({ id: "m", confidence: 0.95, updatedAt: "2026-01-09T00:00:00.000Z" });
