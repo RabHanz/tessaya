@@ -153,6 +153,8 @@ export interface DeviceActor {
   readonly his?: boolean;
   /** The suite's pretend vessel: judged and answered as for real, and nothing is sent to a device. */
   readonly dryRun?: boolean;
+  /** A press on the device itself or a tag held to it: whoever is there, as the firmware's own mute key is. */
+  readonly inPerson?: boolean;
 }
 
 export type DeviceCommand =
@@ -259,6 +261,9 @@ const RISKY_OPS: ReadonlySet<DeviceCommand["op"]> = new Set([
   "kws",
   "kwsClear",
 ]);
+const isUnmute = (c: DeviceCommand): boolean =>
+  (c.op === "mute" && !c.muted) ||
+  (c.op === "item" && c.itemId === "mic.mute" && c.value !== true && c.value !== "true");
 /** Lines of state and events kept per device for the Developer log. */
 const TAIL_LINES = 200;
 /** How long a private item's live light shows after it is used. */
@@ -1530,7 +1535,7 @@ const make = Effect.gen(function* () {
   const runTag = Effect.fn("HomeDevices.runTag")(function* (id: string, uid: string) {
     const entry = (yield* readSaved).tags[uid];
     if (entry === undefined) return;
-    const by: DeviceActor = { who: `NFC tag ${entry.label}`, surface: "agent" };
+    const by: DeviceActor = { who: `NFC tag ${entry.label}`, surface: "agent", inPerson: true };
     const action = entry.action;
     switch (action.kind) {
       case "mute":
@@ -1574,7 +1579,11 @@ const make = Effect.gen(function* () {
     // did:"none" says the device did nothing, whatever its last ack said.
     const bind = tessayaOf(yield* readSaved, id, slot as R1KeySlot);
     if (bind === null) return;
-    const by: DeviceActor = { who: `the ${DEVICE}'s ${slot} button`, surface: "agent" };
+    const by: DeviceActor = {
+      who: `the ${DEVICE}'s ${slot} button`,
+      surface: "agent",
+      inPerson: true,
+    };
     const say = (text: string) => publish(id, "voice/say", { text });
     switch (bind.kind) {
       case "device":
@@ -3447,6 +3456,9 @@ const make = Effect.gen(function* () {
       needsYes = false;
     // His "Always allow" for this act, in the one grant store (B-034): it holds from his own turn, never an agent's.
     if (needsYes && by.surface === "assistant" && (yield* alwaysAllowed(key))) needsYes = false;
+    // Anyone may mute her; only the owner's verified voice or yes turns her microphone back on (Director, 14 Dec).
+    if (isUnmute(c) && by.surface !== "settings" && by.inPerson !== true && by.approved !== true)
+      needsYes = true;
     if (c.op !== "away" && c.op !== "item" && c.op !== "forget" && c.op !== "hubs") yield* live(id);
     if (needsYes && by.surface !== "settings" && by.approved !== true) {
       if (by.dryRun === true)
