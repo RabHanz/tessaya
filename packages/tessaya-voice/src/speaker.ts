@@ -365,7 +365,7 @@ const SESSION_MEAN = 0.37;
 /** A turn this far under his recent pieces' mean is a change of voice, however high the mean. */
 const SESSION_NEAR = 0.4;
 /** Under this much speech a low score is too noisy to call a change: the turn is only not lifted. */
-const CHANGE_MIN_MS = 1_000;
+export const CHANGE_MIN_MS = 1_000;
 /**
  * A turn in his verified session this close (cosine) to his own pieces earlier in it is still him, whatever its score to
  * his profile: same room, same mic. Tumble 14-17 Nov, held out: his path 95% of his clips, other room voices inside his
@@ -489,6 +489,13 @@ export const holdVoice = (
   const changed =
     same !== null ? same < CHANGED_VOICE : own < (placed ? CHANGED_VOICE : SESSION_FLOOR);
   if (long && changed) return { hold: NO_HOLD, identity };
+  // A second or more matching no one at the listen bar is nobody's, held session or not (the owner, 14 Dec: their
+  // other people's turns at 0.20-0.35 were carried as theirs). The session stays for the owner's next turn.
+  if (long && own < policy.single.listen)
+    return {
+      hold: { ...hold, evidence },
+      identity: same === null ? identity : { ...identity, same },
+    };
   // Not clearly another voice: his session's one verdict carries it (26 Nov, Director), verified only while held.
   if (placed && identity.replay === undefined)
     return {

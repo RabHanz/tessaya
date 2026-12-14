@@ -98,6 +98,8 @@ export interface SpeakerLike {
   readonly lifted?: boolean;
   /** Voice ID could not tell, but another fresh signal places him here (REQ-13-206): his path, never verified. */
   readonly placed?: string;
+  /** This turn's own cosine to his profile and its length (Voice ID's `own`), whatever the verdict. */
+  readonly own?: { readonly score: number; readonly ms: number };
 }
 
 /** Verified on this turn's own clips: an inherited verdict, his session's evidence or the test clone opens nothing private. */

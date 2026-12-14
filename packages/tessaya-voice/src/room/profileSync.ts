@@ -7,7 +7,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { cosine, enrol, unitOrNull, type SpeakerProfile } from "../speaker.ts";
+import { CAMPLUS_POLICY, cosine, enrol, unitOrNull, type SpeakerProfile } from "../speaker.ts";
 import { vectorFromBase64, vectorToBase64 } from "../speakerStore.ts";
 
 /** A shared profile as her server sends it (the centroid as in speakers.json: base64 of float32). */
@@ -194,6 +194,10 @@ export const createProfileSync = (input: {
       const profile = input.store.list().find((p) => p.id === id);
       const v = unitOrNull(vector);
       if (profile === undefined || v === null || v.length !== profile.centroid.length) return;
+      // Only what the enrolled profile alone verifies: a turn let in by the room profile itself pulled it towards
+      // another voice (13 Dec, a phone: 0.43 to the enrolled one, verified at 0.54 through the room profile).
+      const anchor = baseOf(id) ?? profile.centroid;
+      if (!(cosine(v, anchor) >= CAMPLUS_POLICY.single.act)) return;
       const all = readRoom();
       const was = all[id] ?? { version: 0, centroid: null, samples: [], versions: [] };
       const samples = [...was.samples, { ...sample, vector: vectorToBase64(v) }].slice(-ROOM_KEEP);
@@ -203,7 +207,6 @@ export const createProfileSync = (input: {
           : enrol(samples.flatMap((s) => vectorFromBase64(s.vector) ?? []));
       // Against the shared base, never this R1's own refined copy, or each adoption moves the bar (20 Nov: room 0.72 to
       // the base, 0.84 to the copy pinned at its own 0.97 floor).
-      const anchor = baseOf(id) ?? profile.centroid;
       const toBase = made === null ? Number.NaN : cosine(made.centroid, anchor);
       if (made !== null && !(toBase >= ROOM_MIN_BASE))
         input.log(`room profile ${id}: not adopted (${toBase.toFixed(2)} to the enrolled one)`);

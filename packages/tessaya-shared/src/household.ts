@@ -157,6 +157,14 @@ export const signedInSpeaker = <S extends SpeakerLike>(
 ): S => {
   if (vessel !== "desktop" && vessel !== "phone" && vessel !== "web") return speaker;
   if (speaker.verified && !speaker.inherited && speaker.test !== true) return speaker;
+  // The owner's own device never makes a voice the owner's: only their voice can (the owner, 14 Dec). Where Voice ID
+  // cannot run at all, the device is still theirs.
+  if (
+    (member ?? OWNER_MEMBER_ID) === OWNER_MEMBER_ID &&
+    speaker.kind !== "owner" &&
+    speaker.voiceIdOff !== true
+  )
+    return speaker;
   const { session: _s, lifted: _l, voiceIdOff: _v, test: _t, ...rest } = speaker;
   const id = member ?? OWNER_MEMBER_ID;
   return {

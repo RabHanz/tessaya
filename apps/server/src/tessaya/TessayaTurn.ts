@@ -92,6 +92,7 @@ import {
 import { understandingLine } from "@t3tools/tessaya-shared/understanding";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { SpeechService } from "../speech/SpeechService.ts";
+import { CAMPLUS_POLICY, CHANGE_MIN_MS } from "@t3tools/tessaya-voice/speaker";
 import { ownerLineFor, personasList } from "./OperatingSystemPack.ts";
 import { TessayaJobService } from "./TessayaJobService.ts";
 import { WorkSessionService } from "./WorkSessionService.ts";
@@ -2080,6 +2081,14 @@ export const make = Effect.gen(function* () {
     if (s == null || s.voiceIdOff === true || s.test === true || turn.rehearsal === true)
       return turn;
     if (!(s.kind === "unverified" || (s.kind === "owner" && !s.verified))) return turn;
+    // A second or more that matches no one at the listen bar is nobody's: the owner's phone nearby never makes it
+    // theirs (the owner, 14 Dec, after other voices on it were answered as the owner's).
+    if (
+      s.own !== undefined &&
+      s.own.ms >= CHANGE_MIN_MS &&
+      s.own.score < CAMPLUS_POLICY.single.listen
+    )
+      return turn;
     const evidence = placedBy(yield* presence.estimate(), OWNER_MEMBER_ID);
     if (evidence === null) return turn;
     const placed = presenceReason(evidence, null);

@@ -515,19 +515,24 @@ describe("the room voice loop", () => {
       await t.feed(true, 20);
       await t.feed(false, 30);
     }
-    // Every turn of his is answered, never "a guest voice"; his soft turns carry his held session's verdict (26 Nov)
-    // until one is clearly another voice (0.06), which is answered unverified, so it grants nothing.
+    // Every turn is answered, never "a guest voice"; a soft turn matching no one at the listen bar is answered
+    // unverified, never as his, so it grants nothing (the owner, 14 Dec: other voices were carried as theirs).
     expect(t.brainCalls.map((c) => c.tessaya.speaker?.kind)).toEqual([
       "owner",
-      "owner",
-      "owner",
+      "unverified",
+      "unverified",
       "unverified",
       "saved",
     ]);
     // Sara is answered as herself, and after her a low score is no longer presumed his.
     expect(logs.filter((l) => l.includes("a guest voice; not answered"))).toHaveLength(1);
-    // His soft turns are kept apart as unverified (the far centroid's data); Sara's and the stranger's never are.
-    expect(kept).toEqual(["owner:undefined", "owner:false", "owner:false", "unverified:false"]);
+    // Only his own turn is kept as his; the soft ones are kept as unverified, never his; Sara's never is.
+    expect(kept).toEqual([
+      "owner:undefined",
+      "unverified:false",
+      "unverified:false",
+      "unverified:false",
+    ]);
   });
 
   it("never lets a turn it drops as not a voice end his verified session (26 Nov, 20:13 GMT+5)", async () => {
