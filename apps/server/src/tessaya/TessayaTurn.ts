@@ -426,14 +426,17 @@ export const voiceLine = (speaker: SpeakerLike | null | undefined): string => {
 /**
  * How the answering persona addresses the owner (its file's `address:`), told only on the owner's verified turn: it
  * outranks their household name for this persona alone, and it is a touch, not an opener ("Alfred always begins with sir").
+ * Any other voice is told never to get it: Alfred's formal manner gave an unknown visitor "sir" (14 Dec proof).
  */
 export const addressLine = (
   persona: { readonly name: string; readonly address?: string } | undefined,
   verifiedOwner: boolean,
 ): string =>
-  !verifiedOwner || persona?.address === undefined
+  persona?.address === undefined
     ? ""
-    : `The owner asked you, ${persona.name}, and only you, to call them "${persona.address}": use it instead of their name, in about one reply in three and never to open one.`;
+    : !verifiedOwner
+      ? `Never call the person speaking "${persona.address}": the owner asked you for that alone, and this voice is not known to be theirs. Use their own name, or none.`
+      : `The owner asked you, ${persona.name}, and only you, to call them "${persona.address}": use it instead of their name, in about one reply in three and never to open one.`;
 
 /** The line the brain gets when a vessel first recognises who it is talking to this session. */
 export const nameOnceLine = (name: string | undefined): string =>
