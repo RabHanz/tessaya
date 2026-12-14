@@ -282,7 +282,7 @@ layer("TessayaTurn", (it) => {
     const alfred = { name: "Alfred", address: "sir" };
     assert.include(addressLine(alfred, true), '"sir"');
     assert.include(addressLine(alfred, true), "never to open one");
-    assert.strictEqual(addressLine(alfred, false), "");
+    assert.include(addressLine(alfred, false), 'Never call the person speaking "sir"');
     assert.strictEqual(addressLine({ name: "Freya" }, true), "");
   });
 
