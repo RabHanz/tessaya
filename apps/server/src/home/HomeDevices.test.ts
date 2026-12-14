@@ -80,9 +80,10 @@ const setup = (hub?: { connected: () => boolean }, extra: Layer.Layer<never> = L
       }),
   });
   let away = false;
+  let offered = false;
   const reachStatus = () => ({
     away,
-    offered: true,
+    offered,
     tunnel: true,
     endpoints: { broker: [], proxy: "" },
     line: away ? "Away on." : "Home only.",
@@ -93,6 +94,7 @@ const setup = (hub?: { connected: () => boolean }, extra: Layer.Layer<never> = L
     setAway: (on) =>
       Effect.sync(() => {
         away = on;
+        offered = true;
         return reachStatus();
       }),
   });
@@ -496,6 +498,68 @@ it.effect("offers away-from-home on his phone when the R1 says it is away from h
     assert.deepStrictEqual([off.status, away()], ["done", false]);
   }).pipe(Effect.provide(layer));
 });
+
+it.effect("shows the mute the Tessel reports, not only the last one the server sent", () => {
+  const { layer } = setup();
+  return Effect.gen(function* () {
+    const devices = yield* HomeDevices.HomeDevices;
+    yield* devices.tick;
+    yield* devices.receive(`${root}/state/online`, "1");
+    yield* devices.receive(
+      `${root}/state/manifest`,
+      JSON.stringify({
+        deviceId: ID,
+        kind: "r1",
+        name: "R1",
+        firmware: "smp-0.3.192",
+        schema: 1,
+        version: "m1",
+        items: [
+          {
+            id: "mic.mute",
+            label: "Microphone off",
+            type: "bool",
+            access: "read,write",
+            safety: "free",
+          },
+        ],
+      }),
+    );
+    const muted = () => devices.overview.pipe(Effect.map((o) => o.devices[0]!.muted));
+    assert.isFalse(yield* muted());
+    // S1 held, or turned face down: the Tessel mutes itself and says so; the server sent nothing.
+    yield* devices.receive(`${root}/state/mic`, '{"muted":true,"src":"key"}');
+    assert.isTrue(yield* muted());
+    // The server's mute, then the owner's key lifts it on the Tessel: the Tessel's word wins.
+    yield* devices.command(ID, { op: "mute", muted: true }, me);
+    yield* devices.receive(`${root}/state/item/mic.mute`, '{"value":false}');
+    assert.isFalse(yield* muted());
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "asks about away-from-home once: a no is kept, and the next move between hubs asks nothing",
+  () => {
+    const { layer, away } = setup();
+    return Effect.gen(function* () {
+      const devices = yield* HomeDevices.HomeDevices;
+      const inbox = yield* TessayaPhoneInbox;
+      yield* devices.tick;
+      yield* devices.receive(`${root}/event/net/away`, '{"away":true,"endpoint":1}');
+      const [card] = (yield* inbox.pending).filter((p) => p.title.includes("away from home"));
+      assert.isTrue(yield* inbox.answerPrompt(card!.id, 2));
+      yield* devices.tick;
+      yield* devices.receive(`${root}/event/net/away`, '{"away":false,"endpoint":0}');
+      yield* devices.receive(`${root}/event/net/away`, '{"away":true,"endpoint":1}');
+      yield* devices.tick;
+      assert.lengthOf(
+        (yield* inbox.pending).filter((p) => p.title.includes("away from home")),
+        0,
+      );
+      assert.isFalse(away());
+    }).pipe(Effect.provide(layer));
+  },
+);
 
 it.effect(
   "runs a tapped tag's action, refuses an owner op on the act kind, and forgets the device",

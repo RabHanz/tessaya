@@ -865,7 +865,9 @@ export const applyMessage = (
       break;
     }
     case "state/mic":
-      if (typeof body?.["mute"] === "boolean") item("mic.mute", body["mute"]);
+      // the firmware says {"muted":…,"src"}; "mute" is the older word
+      if (typeof (body?.["muted"] ?? body?.["mute"]) === "boolean")
+        item("mic.mute", (body?.["muted"] ?? body?.["mute"]) as boolean);
       break;
     case "state/imu/present":
       if (typeof body?.["present"] === "boolean") item("imu.present", body["present"]);
@@ -1590,11 +1592,9 @@ const make = Effect.gen(function* () {
       case "prompt":
         return yield* publish(id, "voice/ask", { text: bind.text });
       case "mute":
-        return yield* command(
-          id,
-          { op: "mute", muted: (yield* readSaved).muted[id] !== true },
-          by,
-        ).pipe(Effect.ignore);
+        return yield* command(id, { op: "mute", muted: !(yield* mutedNow(id)) }, by).pipe(
+          Effect.ignore,
+        );
       case "home": {
         const domain = bind.entityId.split(".")[0] ?? "";
         const outcome = yield* home
@@ -1661,11 +1661,14 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * The R1 reached this server through an entry other than home's first one: with away off, his phone gets a card to
-   * turn it on. One card at a time.
+   * The R1 reached this server through an entry other than home's first one: with away off, the owner's phone gets a
+   * card to turn it on. Asked once: a yes, a no or no answer is kept (the toggle stays in Settings), so an outage that
+   * moves her between hubs does not ask again on every move (13 Dec: asked at 23:13 and 01:21 GMT+5).
    */
   const offerAway = Effect.fn("HomeDevices.offerAway")(function* (id: string) {
-    if (reach._tag === "None" || (yield* reach.value.status).away) return;
+    if (reach._tag === "None") return;
+    const st = yield* reach.value.status;
+    if (st.away || st.offered) return;
     if ([...asks.values()].some((a) => a.command.op === "away")) return;
     yield* command(
       id,
@@ -3625,6 +3628,15 @@ const make = Effect.gen(function* () {
     };
   };
 
+  /** The mic as the Tessel reports it (mic.mute; a key or face-down mute never reaches `saved`), else the last mute sent. */
+  const mutedOf = (values: ReadonlyMap<string, unknown>, saved: Saved, id: string) => {
+    const v = values.get("mic.mute");
+    return typeof v === "boolean" ? v : saved.muted[id] === true;
+  };
+  const mutedNow = Effect.fn("HomeDevices.mutedNow")(function* (id: string) {
+    const values = new Map((yield* registry.get(id))?.values.map((v) => [v.itemId, v.value]) ?? []);
+    return mutedOf(values, yield* readSaved, id);
+  });
   const viewOf = (
     id: string,
     d: Heard,
@@ -3656,7 +3668,7 @@ const make = Effect.gen(function* () {
       firmware: t("system.firmware"),
       mode: "satellite",
       mood: t("eye.mood"),
-      muted: saved.muted[id] === true,
+      muted: mutedOf(values, saved, id),
       earcons: saved.earconsOff[id] !== true,
       eyeStyle: saved.eyeStyle[id] ?? R1_EYE_STYLE_DEFAULT,
       talkOver: saved.talkOverKeyword[id] !== true,
@@ -3746,6 +3758,9 @@ const make = Effect.gen(function* () {
       } else {
         if (inbox._tag === "Some") yield* inbox.value.closePrompt(askId);
         yield* audit(ask.by, ask.id, ask.line, picked === null ? "expired" : "denied");
+        // setAway keeps that it was asked; off stays off, and a yes given in Settings meanwhile is not undone
+        if (ask.command.op === "away" && reach._tag === "Some" && !(yield* reach.value.status).away)
+          yield* reach.value.setAway(false).pipe(Effect.ignore);
       }
     }
   });
@@ -3898,7 +3913,7 @@ const make = Effect.gen(function* () {
       })(
         Effect.gen(function* () {
           // A phone away from home, or a muted Tessel, starts nothing: no one is there to hear her.
-          if (!link.near || (yield* readSaved).muted[id] === true) return;
+          if (!link.near || (yield* mutedNow(id))) return;
           yield* publish(id, "cmd/voice/start", {});
         }),
       ),
