@@ -476,6 +476,49 @@ it.effect(
   },
 );
 
+it.effect("anyone mutes her at once; only the owner's verified voice or yes unmutes her", () => {
+  const { topics, layer } = setup();
+  return Effect.gen(function* () {
+    const devices = yield* HomeDevices.HomeDevices;
+    const inbox = yield* TessayaPhoneInbox;
+    yield* devices.tick;
+    yield* devices.receive(`${root}/state/online`, "1");
+    const voice = { who: "Tessaya in the room", surface: "assistant" } as const;
+    const ctl = () => topics().filter((t) => t.endsWith("voice/ctl")).length;
+    const before = ctl();
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: true }, voice)).status,
+      "done",
+    );
+    assert.strictEqual(ctl(), before + 1);
+    const cards = (yield* inbox.pending).length;
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, voice)).status,
+      "asked",
+    );
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, agent)).status,
+      "asked",
+    );
+    assert.isAbove((yield* inbox.pending).length, cards);
+    assert.strictEqual(ctl(), before + 1);
+    const owner = { ...voice, approved: true } as const;
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, owner)).status,
+      "done",
+    );
+    const button = {
+      who: "the Tessel's s1.long button",
+      surface: "agent",
+      inPerson: true,
+    } as const;
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, button)).status,
+      "done",
+    );
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("offers away-from-home on his phone when the R1 says it is away from home", () => {
   const { layer, away } = setup();
   return Effect.gen(function* () {
