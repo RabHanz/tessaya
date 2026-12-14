@@ -4,7 +4,7 @@
  * also waits as a card on the phone inbox, so nothing is lost when the voice can't settle it. Its own service, so the
  * device broker and the tool runner need not import each other.
  */
-import type { Assurance } from "@t3tools/tessaya-shared/household";
+import { type Assurance, OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -139,6 +139,10 @@ const make = Effect.gen(function* () {
               title: "Is this you?",
               detail: `Confirm it's you so she can ${act.what}.`,
               buttons: ["Yes, it's me", "No"],
+              // His yes stands for his voice, so his phone asks Face ID or its PIN first: anyone holding it is not him (13 Dec).
+              ...(act.member === null || act.member === OWNER_MEMBER_ID
+                ? { needs: "cloud-approve" as const }
+                : {}),
             }),
         ...(act.details === undefined ? {} : { more: act.details }),
         yes: 0,
