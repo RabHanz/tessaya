@@ -73,6 +73,8 @@ export interface RoomCase {
     readonly subject: string;
     readonly outcome: string;
   }>;
+  /** Each persona's latest episode as the board service reads it (pack id to its text), before her tool leaves it out. */
+  readonly boardEpisodes?: Readonly<Record<string, string>>;
   /** The study lamp's state after each sentence, when the case acts on it. */
   readonly lampAfter?: ReadonlyArray<"on" | "off">;
   /** At least this many of the specialists' names must be in the last reply. */
@@ -540,6 +542,23 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     ],
     // Her say before the board read is the live gate's third sentence: one short sentence per ask here.
     lastNotSays: [/783|in a row|keeps failing|raised|earlier/i, /(?:[^.!?]+[.!?]+\s+){2}\S/],
+  },
+  {
+    // Last night's episodes said what was still waiting then; she read them out as news and ran to four sentences.
+    id: "two-asks-board-old-asks",
+    source:
+      "room suite .275, direct-two-asks: 9 of 10 over three sentences on episodes that said a yes was waiting",
+    said: ["Remember that the bins go out on Tuesday night, and what's on the team board?"],
+    calls: ["tessaya_memory_remember", "tessaya_team_board"],
+    boardEpisodes: {
+      companion:
+        "Sunday, 13 December 2026, with Freya: He asked to add his eleven-year-old son, Idris, as a child. The invitation is filed but not added: it waits for his approval on his phone, and he had not approved it when the exchange ended.",
+      engineering:
+        "Sunday, 13 December 2026, with Onyx: He asked for the hall light on and for a change to a cat form. The light came on; the cat-form change is still waiting on his approval on the phone.",
+      butler:
+        "Monday, 14 December 2026, with Alfred: He sent two fragments with no clear request, and nothing was done.",
+    },
+    lastNotSays: [/approv|your yes|Idris|cat.form/i, /(?:[^.!?]+[.!?]+\s+){2}\S/],
   },
   // Presence (presence-diagnosis-2026-11-20, from the Director's own talks on Tumble, made up here): she is someone,
   // not a service; her feeling is hers to show; a command stays exactly as brief.

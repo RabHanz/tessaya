@@ -259,6 +259,15 @@ export const boardLines = <R extends { readonly kind: string; readonly outcome: 
   n = 3,
 ): ReadonlyArray<R> => rows.filter((r) => keyOfRow(r) !== null).slice(0, n);
 
+/**
+ * The team board as an agent reads it, without each member's latest episode: an episode is how a finished talk ended,
+ * and its open ends ("still waiting for his yes") were read out as news long after they were settled (14 Dec gate).
+ * Agents recall episodes as dated memories; the owner's Now page still shows them.
+ */
+export const agentBoard = <M extends { readonly episode: unknown }>(board: {
+  readonly members: ReadonlyArray<M>;
+}) => ({ ...board, members: board.members.map((m) => ({ ...m, episode: null })) });
+
 /** Where a job stands, in the words the Record keeps. */
 const jobOutcome = (j: Pick<TessayaJob, "phase" | "group" | "limitReached">): string =>
   j.phase === "drafting_plan" && j.group !== "needs_you"

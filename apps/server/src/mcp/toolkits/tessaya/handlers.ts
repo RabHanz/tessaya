@@ -44,6 +44,7 @@ import * as Schema from "effect/Schema";
 
 import { accountByWords } from "@t3tools/tessaya-shared/accountRoom";
 import { recordText } from "@t3tools/tessaya-shared/audit";
+import { agentBoard } from "@t3tools/tessaya-shared/jobs";
 import { helpAnswer } from "@t3tools/tessaya-shared/docs";
 import { countdownText } from "@t3tools/tessaya-shared/upcoming";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
@@ -608,7 +609,7 @@ export const layer = McpToolAccess.toLayer(
       ),
       // Read as a client (MemoryViewer's default here): walls hold, no persona can be named, his own view is closed.
       tessaya_team_board: McpToolAccess.reads(() =>
-        call(handlers[BATON_JOB_WS_METHODS.jobTeam]({})),
+        call(handlers[BATON_JOB_WS_METHODS.jobTeam]({})).pipe(Effect.map(agentBoard)),
       ),
       // Read as a client (MemoryViewer's default here): walls hold and no persona can be named.
       tessaya_memory_search: McpToolAccess.reads((input) =>
