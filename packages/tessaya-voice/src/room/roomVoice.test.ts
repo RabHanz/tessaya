@@ -3725,6 +3725,47 @@ describe("Voice ID never fails open to him (Director, 16 Nov)", () => {
     expect(late[1]).toMatchObject({ kind: "owner", inherited: true, verified: false });
   });
 
+  it("never answers as him on a guess begun on his held voice when this turn's verdict is another voice (13 Dec)", async () => {
+    // His first turn verified; the next speaker's pause starts a guess on his held session before its own verdict.
+    const other: SpeakerIdentity = { ...UNVERIFIED(0), kind: "unverified", confidence: 0.05 };
+    let turns = 0;
+    const listeners: Array<(t: string) => void> = [];
+    let release: () => void = () => undefined;
+    const done = new Promise<void>((r) => (release = r));
+    const t = setup({
+      recognise: () => {
+        const n = turns++;
+        return {
+          feed: () => undefined,
+          finish: async () => {
+            if (n === 0) return "What time is it?";
+            await done;
+            return "Turn on the bedroom fan.";
+          },
+          cancel: () => undefined,
+          onPartial: (l: (w: string) => void) => void (n === 0 ? undefined : listeners.push(l)),
+        };
+      },
+      smartTurn: async () => 0.2,
+      speaker: async () => (turns <= 1 ? him : other),
+    });
+    t.s2();
+    await t.feed(true, 20);
+    await t.feed(false, 40);
+    await t.feed(true, 10);
+    listeners.forEach((l) => l("Turn on the bedroom fan."));
+    await t.feed(true, 6);
+    await t.feed(false, 5);
+    const guess = t.brainCalls.at(-1)!;
+    expect(guess.tessaya).toMatchObject({ speculative: true, speaker: { kind: "owner" } });
+    await t.feed(false, 30);
+    release();
+    await t.feed(false, 30);
+    const answered = t.brainCalls.at(-1)!;
+    expect(answered).not.toBe(guess);
+    expect(answered.tessaya.speaker.kind).not.toBe("owner");
+  });
+
   it("gives his late verdict the closed answer once her words have begun, never his path", async () => {
     const t = await pendingTurn();
     t.firstWords();

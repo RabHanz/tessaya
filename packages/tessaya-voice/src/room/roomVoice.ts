@@ -2484,6 +2484,12 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       // Ignoring him is the worst failure: a voice just under the bar in his own session is answered as likely him.
       const identity =
         sessionVoice ?? likelyHis(speaker ?? UNVERIFIED(deps.now()), session, continuing);
+      // A guess begun on his held voice is his only when this turn's own verdict is (13 Dec: another voice on his phone
+      // was answered, kept and named as him): asked again below with the verdict it has.
+      if (known !== null && kept?.unjudged === true && speakerPath(identity) !== "his") {
+        kept.control.abort();
+        kept = null;
+      }
       const voicesAt = deps.now();
       const voices = (await voicesP) ?? { kind: "one" };
       if (voices.kind === "one-at-a-time") {
