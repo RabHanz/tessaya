@@ -76,7 +76,7 @@ import { Consent, grantWho, hisOwnTurn } from "../../../tessaya/consent.ts";
 import { grantLabel, grantNamed, houseGrant } from "@t3tools/tessaya-shared/consent";
 import { HomeAssistantService } from "../../../home/HomeAssistantService.ts";
 import { TessayaAlarms } from "../../../tessaya/TessayaAlarms.ts";
-import { clockIn } from "@t3tools/tessaya-shared/alarms";
+import { clockIn, NO_ALARMS } from "@t3tools/tessaya-shared/alarms";
 import { pronunciations } from "../../../tessaya/Pronunciations.ts";
 import { scratchpad } from "../../../tessaya/TessayaScratchpad.ts";
 import * as ServerConfig from "../../../config.ts";
@@ -1316,11 +1316,7 @@ export const layer = McpToolAccess.toLayer(
           const alarms2 = set.map((c) => `${clockIn(c.due!, zone)}: ${c.text}`);
           return {
             line:
-              line !== ""
-                ? line
-                : alarms2.length === 0
-                  ? "No alarms are set."
-                  : `Set: ${alarms2.join("; ")}.`,
+              line !== "" ? line : alarms2.length === 0 ? NO_ALARMS : `Set: ${alarms2.join("; ")}.`,
             alarms: alarms2,
           };
         }),

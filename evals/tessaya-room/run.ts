@@ -67,6 +67,7 @@ import { ownerDoc, ownerLine } from "../../packages/tessaya-shared/src/ownerProf
 import { diagnose } from "../../packages/tessaya-shared/src/health.ts";
 import { reportLine } from "../../packages/tessaya-shared/src/problemReport.ts";
 import { askedForYesLine } from "../../packages/tessaya-shared/src/household.ts";
+import { NO_ALARMS } from "../../packages/tessaya-shared/src/alarms.ts";
 import { HEALTHY, OWNER, ROOM_NOW, roomCases, type RoomCase } from "./cases.ts";
 import { agentBoard, boardLines } from "../../packages/tessaya-shared/src/jobs.ts";
 import { casePasses, failureOf, wordsBeforeTool, type RoomSample } from "./grade.ts";
@@ -727,7 +728,7 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
     }
     // As the real tool answers a set: its time back to him.
     case "tessaya_alarm": {
-      if (args["op"] !== "set") return { line: "No alarms are set.", alarms: [] };
+      if (args["op"] !== "set") return { line: NO_ALARMS, alarms: [] };
       const at =
         args["clock"] !== undefined
           ? `clock=${String(args["clock"])}`

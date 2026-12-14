@@ -7,6 +7,7 @@
 import { TessayaHomeCallResult } from "@t3tools/tessaya-contracts";
 import { DEVICE_TOOL_TEXT, VOLUME_INPUT_SCHEMA } from "@t3tools/tessaya-shared/deviceTools";
 import { foldSpelling, spellOut } from "@t3tools/tessaya-shared/spelling";
+import { NO_ALARMS } from "@t3tools/tessaya-shared/alarms";
 import {
   type Assurance,
   type MemberRole,
@@ -576,7 +577,7 @@ const alarmRehearsal = (input: Readonly<Record<string, unknown>>): string =>
     : input["op"] === "snooze"
       ? `Snoozed for ${typeof input["minutes"] === "number" ? input["minutes"] : 9} minutes.`
       : input["op"] === "list"
-        ? "No alarms are set."
+        ? NO_ALARMS
         : typeof input["clock"] === "string"
           ? `Waking you at ${input["clock"]}.`
           : typeof input["inMinutes"] === "number"
