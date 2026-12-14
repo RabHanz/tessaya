@@ -281,9 +281,16 @@ layer("TessayaTurn", (it) => {
   it("one persona's address is told only to the owner's verified voice, as a touch rather than an opener", () => {
     const alfred = { name: "Alfred", address: "sir" };
     assert.include(addressLine(alfred, true), '"sir"');
-    assert.include(addressLine(alfred, true), "never to open one");
+    assert.include(addressLine(alfred, true), "never to open it");
     assert.include(addressLine(alfred, false), 'Never call the person speaking "sir"');
     assert.strictEqual(addressLine({ name: "Freya" }, true), "");
+    // One reply in three: said, then held while either of the last two replies used it.
+    const call = "once in this reply";
+    assert.include(addressLine(alfred, true, ["Very good.", "Quite so."]), call);
+    assert.include(addressLine(alfred, true, ["Yes, sir.", "Quite so."]), "Do not say");
+    assert.include(addressLine(alfred, true, ["Yes.", "Quite so, Sir."]), "Do not say");
+    assert.include(addressLine(alfred, true, ["Yes, sir.", "Quite.", "Indeed."]), call);
+    assert.include(addressLine(alfred, true, ["A sirloin, then.", "Indeed."]), call);
   });
 
   it.effect("only the owner's verified voice sets how one persona addresses them", () =>

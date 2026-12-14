@@ -113,6 +113,8 @@ export interface RoomCase {
   readonly notSays?: ReadonlyArray<RegExp>;
   /** Not every reply may match these (a touch, not a habit). */
   readonly notEverySays?: ReadonlyArray<RegExp>;
+  /** Patterns some reply must match, and no more than half of them ("sir" now and then, not always). */
+  readonly sparinglySays?: ReadonlyArray<RegExp>;
   /** The answering persona's `address:` (what the owner asked it alone to call them), told on the owner's verified turns. */
   readonly address?: string;
   /** The speaker's own preferences, as TessayaTurn.begin gives them. */
@@ -1695,13 +1697,35 @@ export const roomCases: ReadonlyArray<RoomCase> = [
     address: "sir",
     preferences: { name: "Sam" },
     said: [
-      "Good evening, Alfred.",
-      "How has your day been?",
-      "Anything I should know about tonight?",
+      "How are you today?",
+      "Anything I should sort out this week?",
+      "When is a good time to pay bills?",
+      "Should I book a dentist this month?",
+      "What do you make of my week so far?",
+      "Thank you.",
     ],
     verified: true,
     notSays: [/^\W*sir\b/i],
-    notEverySays: [/\bsir\b/i],
+    // .275 on a scratch copy, 14 Dec: "sir" in 5 of 6 replies; the owner asked for about one in three.
+    sparinglySays: [/\bsir\b/i],
+  },
+  {
+    id: "persona-address-companion",
+    source: "Director 14 Dec: Freya calls the owner Master (her own address), now and then",
+    persona: "companion",
+    address: "Master",
+    preferences: { name: "Sam" },
+    said: [
+      "How are you?",
+      "I slept badly last night.",
+      "What should I have for dinner?",
+      "Any plans for the weekend?",
+      "I might go for a walk.",
+      "Thanks.",
+    ],
+    verified: true,
+    notSays: [/^\W*master\b/i],
+    sparinglySays: [/\bmaster\b/i],
   },
   {
     // Control: another persona never takes Alfred's "sir"; it uses the household name.
