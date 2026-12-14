@@ -66,7 +66,10 @@ Shared type: `packages/tessaya-shared/src/memory.ts` (`MemoryItem`). Fields:
 - His own statement beats a model's proposal whatever the dates. Between two of his, the newer wins. Between two
   model proposals, the one with higher confidence wins, then the newer.
 - Two items that merely overlap are merged by the daily pass (the longer text kept, confidences combined), never silently
-  by retrieval. Once a week, items that are about the same thing but worded differently (half or more of their words shared, same kind and scope) become one: the fuller wording survives, his own words are never rewritten, a pinned item is never dropped. Each memory row has a "Why?" that says where it came from, how sure it is and what keeps or ends it. `docs/baton/evals-memory/*.json` holds the retrieval and per-sentence recall cases that `TessayaMemoryEval.test.ts` runs on an in-memory database; a case marked `pending` names the finding it waits for and fails the run once it passes.
+  by retrieval. Once a week, items that are about the same thing but worded differently (half or more of their words shared, same kind and scope) become one: the fuller wording survives, his own words are never rewritten, a pinned item is never dropped. Each memory row has a "Why?" that says where it came from, how sure it is and what keeps or ends it. `docs/baton/evals-memory/*.json` holds the retrieval and per-sentence recall cases that `TessayaMemoryEval.test.ts` runs on an in-memory database; a case marked `pending` names the finding it waits for and fails the run once it passes. A case marked `abstain` asks
+  something nothing stored answers: near context may come back, an answer about another subject (`absent`) may not; whether
+  she then says she does not know is for an answer-level eval. `MEMORY_EVAL_RESULTS=1` writes the scores to `RESULTS.md`
+  beside the cases.
 
 ## 3. Privacy: what is never stored
 
@@ -150,8 +153,9 @@ like any other. Exports are plain markdown the user owns; they leave the machine
 - "Show what you used" opens a card listing those items, from the per-turn record in `memory_uses` (turn id, item ids).
 - "What do you remember about X?", "forget that", "remember that": the first is `memory_search`; "that" resolves to the last
   thing the assistant or he said, from the conversation file, so the tools take text or the previous turn's reference.
-- Embeddings: FTS-first. A small local embedding column is behind a setting that is off by default and is not built
-  until FTS retrieval proves insufficient; no new heavy dependency is added for it.
+- Embeddings: on wherever the local model is present (bge-small int8, fetched by `scripts/tessaya/fetch-memory-model.mjs`,
+  run in a child process). Recall fuses keywords and meaning; with no model, or a child that keeps failing, it stays on
+  keywords.
 
 ## 6. Where it lives and how it spreads
 

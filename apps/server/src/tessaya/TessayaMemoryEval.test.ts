@@ -1,9 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsoleInEffect:off
+// @effect-diagnostics nodeBuiltinImport:off globalConsoleInEffect:off globalConsole:off
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import type { MemoryDraft } from "@t3tools/tessaya-shared/memory";
 import { assert, describe, it } from "@effect/vitest";
+import { afterAll } from "vite-plus/test";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -51,6 +52,8 @@ interface Corpus {
     readonly present?: ReadonlyArray<string>;
     readonly absent?: ReadonlyArray<string>;
     readonly count?: number;
+    /** Nothing stored answers it: near context may come back, never an item in `absent` (an answer about another subject). */
+    readonly abstain?: boolean;
     /** The persona asking (its pack id), as the desktop and the room name it. */
     readonly agent?: string;
   }>;
@@ -73,7 +76,29 @@ it.effect("there are at least twenty retrieval cases", () =>
   ),
 );
 
-// The scores print with `vp test run src/tessaya/TessayaMemoryEval.test.ts --silent=false`.
+// The scores print with `vp test run src/tessaya/TessayaMemoryEval.test.ts --silent=false`;
+// `MEMORY_EVAL_RESULTS=1` also writes them beside the corpus, as RESULTS.md, for the record.
+const lines: Array<string> = [];
+const report = (line: string) => {
+  console.log(line);
+  lines.push(line);
+};
+afterAll(() => {
+  if (process.env["MEMORY_EVAL_RESULTS"] !== "1") return;
+  NodeFS.writeFileSync(
+    NodePath.join(dir, "RESULTS.md"),
+    [
+      "# Memory eval results",
+      "",
+      `Written by \`MEMORY_EVAL_RESULTS=1 vp test run src/tessaya/TessayaMemoryEval.test.ts\` (apps/server), ${hasModel ? "with" : "without"} the local model. recall@${K} and MRR count the cases that expect an item; "nothing back" and "no wrong answer" count the \`abstain\` cases; "stale" counts blocks that held a replaced fact.`,
+      "",
+      "```",
+      ...lines.toSorted(),
+      "```",
+      "",
+    ].join("\n"),
+  );
+});
 const K = 5;
 const hasModel = NodeFS.existsSync(
   new URL("../../resources/memory-model/model_quantized.onnx", import.meta.url),
@@ -83,8 +108,10 @@ interface Run {
   readonly group: string;
   readonly expected: ReadonlyArray<string>;
   readonly keys: ReadonlyArray<string>;
-  /** Nothing should come back (count 0). */
+  /** Nothing stored answers it (`abstain`). */
   readonly abstain: boolean;
+  /** Items that would answer it wrongly. */
+  readonly absent: ReadonlyArray<string>;
   /** It brought back a fact a newer one replaced (Memora's obsolete-memory failure). */
   readonly stale: boolean;
 }
@@ -104,6 +131,7 @@ const score = (runs: ReadonlyArray<Run>) => {
       return rank < 0 ? 0 : 1 / (rank + 1);
     }),
     abstained: `${abstain.filter((r) => r.keys.length === 0).length}/${abstain.length}`,
+    noWrongAnswer: `${abstain.filter((r) => !r.absent.some((k) => r.keys.includes(k))).length}/${abstain.length}`,
     stale: `${runs.filter((r) => r.stale).length}/${runs.length}`,
   };
 };
@@ -228,7 +256,8 @@ const retrieval = (arm: Arm, model: Layer.Layer<TessayaMemoryEmbedder>, withMode
           group: c.group ?? "all",
           expected,
           keys,
-          abstain: c.count === 0,
+          abstain: c.abstain === true,
+          absent: c.absent ?? [],
           stale: keys.some((k) => replaced.has(k)),
         });
         const say = `"${c.query}" gave ${JSON.stringify(keys)}`;
@@ -260,15 +289,15 @@ const retrieval = (arm: Arm, model: Layer.Layer<TessayaMemoryEmbedder>, withMode
       }
       const groups = [...new Set(runs.map((r) => r.group))];
       for (const group of groups.length > 1 ? ["all", ...groups] : groups) {
-        const { cases, recallAtK, mrr, abstained, stale } = score(
+        const { cases, recallAtK, mrr, abstained, noWrongAnswer, stale } = score(
           group === "all" ? runs : runs.filter((r) => r.group === group),
         );
         const scores =
           cases === 0
             ? `recall@${K} n/a MRR n/a`
             : `recall@${K} ${recallAtK.toFixed(3)} MRR ${mrr.toFixed(3)} over ${cases}`;
-        console.log(
-          `memory eval ${arm}${withModel ? "" : " (no model)"} ${file} ${group}: ${scores}, nothing back ${abstained}, stale ${stale}`,
+        report(
+          `memory eval ${arm}${withModel ? "" : " (no model)"} ${file} ${group}: ${scores}, nothing back ${abstained}, no wrong answer ${noWrongAnswer}, stale ${stale}`,
         );
       }
       // A replaced fact never comes back on any path.
@@ -319,7 +348,7 @@ const learning = (arm: "keyword" | "fused", model: Layer.Layer<TessayaMemoryEmbe
         );
         if (old?.supersededBy === null) alive.push(supersedes!);
       }
-      console.log(
+      report(
         `memory eval ${arm} learning: ${alive.length}/${pairs.length} old facts left alive ${JSON.stringify(alive)}`,
       );
       assert.isAtMost(alive.length, LEFT_AT_MOST[arm]);
@@ -390,7 +419,7 @@ const sweep = (nights: number) =>
             !pairs.some((p) => p.oldKey === i.key) &&
             !live.some((l) => l.id === idOf.get(i.key)),
         );
-        console.log(
+        report(
           `memory eval sweep: after ${nights} nights ${alive.length}/${pairs.length} replaced facts still alive, ${wrongly.length} others wrongly retired`,
         );
         assert.lengthOf(wrongly, 0);
@@ -472,7 +501,7 @@ describe.runIf(hasModel && process.env["MEMORY_EVAL_LATENCY"] === "1")("latency"
         ms.sort((a, b) => a - b);
         const at = (q: number) =>
           ms[Math.min(ms.length - 1, Math.floor(q * ms.length))]!.toFixed(1);
-        console.log(
+        report(
           `memory eval latency ${arm}: p50 ${at(0.5)} ms, p95 ${at(0.95)} ms over ${ms.length}`,
         );
       }
