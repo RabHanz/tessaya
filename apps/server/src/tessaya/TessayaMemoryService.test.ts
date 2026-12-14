@@ -335,6 +335,100 @@ layer("BatonMemoryService", (it) => {
   );
 
   it.effect(
+    "a forget reaches every route: search, recall, names, used, history, export, vectors, sync, and stays forgotten",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const sql = yield* SqlClient.SqlClient;
+        yield* memory.add({ kind: "fact", text: "Zora is my goddaughter", source: "user" });
+        const item = yield* memory.add({
+          kind: "fact",
+          text: "Zora collects tin robots from markets",
+          source: "thread",
+          sourceRef: "thread:zora",
+        });
+        yield* memory.edit(item.id, { text: "Zora collects tin robots from flea markets" });
+        yield* sql`
+          INSERT INTO fabric_memory_vectors (item_id, model, text_hash, vector, updated_at)
+          VALUES (${item.id}, 'm', 'h', ${new Uint8Array(4)}, '')
+        `;
+        assert.include(
+          (yield* memory.recall({ text: "tin robots", turnRef: "t-zora" })).ids,
+          item.id,
+        );
+        assert.include(
+          (yield* memory.recall({ text: "what does my goddaughter like" })).ids,
+          item.id,
+        );
+        const { upTo } = yield* memory.changesSince(null);
+
+        assert.isTrue(yield* memory.forget(item.id));
+
+        const ids = (rows: ReadonlyArray<{ readonly id: string }>) => rows.map((r) => r.id);
+        assert.notInclude(
+          ids(
+            yield* memory.list({ includeSuperseded: true, includeProposed: true, limit: 100_000 }),
+          ),
+          item.id,
+        );
+        assert.lengthOf(yield* memory.search({ text: "tin robots" }), 0);
+        assert.notInclude((yield* memory.recall({ text: "tin robots" })).ids, item.id);
+        // By the name it was linked to, not only by its words.
+        assert.notInclude((yield* memory.recall({ text: "what does Zora like" })).ids, item.id);
+        assert.notInclude(
+          (yield* memory.recall({ text: "what does my goddaughter like" })).ids,
+          item.id,
+        );
+        assert.notInclude(ids(yield* memory.used("t-zora")), item.id);
+        assert.isNull(yield* memory.item(item.id));
+        assert.notInclude(yield* memory.exportMarkdown, "tin robots");
+        for (const table of [
+          "fabric_memory_vectors",
+          "fabric_memory_links",
+          "fabric_memory_uses",
+        ]) {
+          const left = yield* sql<{
+            n: number;
+          }>`SELECT COUNT(*) AS n FROM ${sql(table)} WHERE item_id = ${item.id}`;
+          assert.strictEqual(left[0]?.n, 0, table);
+        }
+        const fts = yield* sql<{
+          n: number;
+        }>`SELECT COUNT(*) AS n FROM fabric_memory_fts WHERE fabric_memory_fts MATCH 'robots'`;
+        assert.strictEqual(fts[0]?.n, 0);
+        // A peer pulls the forget as a tombstone, never the item.
+        const pulled = (yield* memory.changesSince(upTo)).changes.filter(
+          (c) => c.item?.id === item.id || c.tombstone?.id === item.id,
+        );
+        assert.deepStrictEqual(
+          pulled.map((c) => [c.item === null, c.tombstone?.id]),
+          [[true, item.id]],
+        );
+        // It stays forgotten: a peer's copy from before the forget is ignored, and a model learning it again is refused.
+        yield* memory.applyChanges(
+          "peer-older",
+          [
+            {
+              item,
+              tombstone: null,
+              writer: "peer-older",
+            },
+          ],
+          item.updatedAt,
+        );
+        assert.isNull(yield* memory.item(item.id));
+        const again = yield* Effect.flip(
+          memory.add({
+            kind: "fact",
+            text: "Zora collects tin robots from flea markets",
+            source: "thread",
+          }),
+        );
+        assert.strictEqual(again._tag, "BatonMemoryRefusedError");
+      }),
+  );
+
+  it.effect(
     "recall fits the budget, keeps standing notes for the session and records what the turn used",
     () =>
       Effect.gen(function* () {
