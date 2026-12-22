@@ -34,10 +34,10 @@ index f47e6fd6b0d94e6f4e1214ae2be35bb5d5916690..d675632588f14ad4cbf52ea5512f6aaa
          prepare.pipe(
            Effect.as<RoutePreflight>("ready"),
 diff --git a/packages/client-runtime/src/connection/supervisor.test.ts b/packages/client-runtime/src/connection/supervisor.test.ts
-index 01b55a4dd3746f059d2e5dbcef732544566a6c6f..02a2806d7dc780ce91583bde1adc56e9ae92903e 100644
+index accfe4a0973d11fe955a0a312b7bfb28993429d8..c93004bb86598a24caad66e3b10f5302878e0ce1 100644
 --- a/packages/client-runtime/src/connection/supervisor.test.ts
 +++ b/packages/client-runtime/src/connection/supervisor.test.ts
-@@ -2774,6 +2774,42 @@ describe("EnvironmentSupervisor routes", () => {
+@@ -1804,6 +1804,42 @@ describe("EnvironmentSupervisor routes", () => {
      }),
    );
  
@@ -81,10 +81,10 @@ index 01b55a4dd3746f059d2e5dbcef732544566a6c6f..02a2806d7dc780ce91583bde1adc56e9
      Effect.gen(function* () {
        const harness = yield* makeHarness({
 diff --git a/packages/client-runtime/src/rpc/session.test.ts b/packages/client-runtime/src/rpc/session.test.ts
-index 09b7353ed77038def2e5876a7d3dc3315ade84a0..5e3b1c1ee5eeb239cac3d421dc99371dd3af2dca 100644
+index 8bf6f64a02d95c4dcaa380b276c34f9789ddf5fb..de5a4667871c65dcf47755b35bc5965a0c82d0a0 100644
 --- a/packages/client-runtime/src/rpc/session.test.ts
 +++ b/packages/client-runtime/src/rpc/session.test.ts
-@@ -293,13 +293,16 @@ const publishConfigEvents = Effect.fn("TestRpcSessionFactory.publishConfigEvents
+@@ -314,13 +314,16 @@ const publishConfigEvents = Effect.fn("TestRpcSessionFactory.publishConfigEvents
  
  describe("RpcSessionFactory", () => {
    it.effect.each([
@@ -103,7 +103,7 @@ index 09b7353ed77038def2e5876a7d3dc3315ade84a0..5e3b1c1ee5eeb239cac3d421dc99371d
      ({ established, closedWith }) =>
        Effect.gen(function* () {
          const { factory, sockets } = yield* makeFactory();
-@@ -315,7 +318,7 @@ describe("RpcSessionFactory", () => {
+@@ -336,7 +339,7 @@ describe("RpcSessionFactory", () => {
            yield* completeInitialConfig(socket, { ...ENCODED_SERVER_CONFIG, cwd: 42 });
            expect(yield* Fiber.join(ready)).toMatchObject({
              _tag: "Failure",
@@ -113,10 +113,10 @@ index 09b7353ed77038def2e5876a7d3dc3315ade84a0..5e3b1c1ee5eeb239cac3d421dc99371d
          }
  
 diff --git a/packages/client-runtime/src/rpc/session.ts b/packages/client-runtime/src/rpc/session.ts
-index 12ba0087d171133645763fab3caa862a5c402ef4..c5e937748c04db93a79d0f03ceffd56d423bc0bb 100644
+index 1b7768893e3b93fa4a3bac6ae23d634478ec8dc8..c42137b8e28faff2aa1d0f499862f8a8fc0e0b98 100644
 --- a/packages/client-runtime/src/rpc/session.ts
 +++ b/packages/client-runtime/src/rpc/session.ts
-@@ -395,8 +395,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
+@@ -746,8 +746,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
            }
          }),
        ),
@@ -127,7 +127,7 @@ index 12ba0087d171133645763fab3caa862a5c402ef4..c5e937748c04db93a79d0f03ceffd56d
        Effect.catchDefect((defect) =>
          Schema.isSchemaError(defect)
            ? Effect.logWarning("Server configuration failed to decode.", {
-@@ -414,8 +414,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
+@@ -765,8 +765,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                          hop: "server",
                          via,
                        })

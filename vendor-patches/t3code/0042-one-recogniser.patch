@@ -2,10 +2,10 @@ Tessaya: the server speech service is the one recogniser for every client: the p
 ~/.tessaya/personal-models, the server dictionary joined to client words, transcribe-cpp 0.5.0 (decoder vocabulary).
 
 diff --git a/apps/server/scripts/speech-catalog.test.ts b/apps/server/scripts/speech-catalog.test.ts
-index 1ec8fe99b705d47171a2243cc51dcff292b46159..288893b5e444a88e1af307352b75c15a613484a1 100644
+index 7575bcafeac2ccbcc589f0edea9ec09df9fd179d..0111fa97a9161a6b4d95e541487e7f781d1eafc3 100644
 --- a/apps/server/scripts/speech-catalog.test.ts
 +++ b/apps/server/scripts/speech-catalog.test.ts
-@@ -45,7 +45,7 @@ it("reproduces the bundled registry byte for byte without upstream requests", as
+@@ -44,7 +44,7 @@ it("reproduces the bundled registry byte for byte without upstream requests", as
        results: { [parakeet.id]: { accuracy: { en: { error: 3.99 } }, performance: {} } },
      },
      "0.2.3",
@@ -14,7 +14,7 @@ index 1ec8fe99b705d47171a2243cc51dcff292b46159..288893b5e444a88e1af307352b75c15a
    );
    expect(withoutFrenchOrSpeed.models[0]?.benchmark).toEqual({
      accuracy: { en: { grade: "A-", errorPercent: 3.99 } },
-@@ -60,7 +60,7 @@ it("reproduces the bundled registry byte for byte without upstream requests", as
+@@ -59,7 +59,7 @@ it("reproduces the bundled registry byte for byte without upstream requests", as
          results: { [parakeet.id]: { accuracy: { en: { error: 3.99 } }, performance } },
        },
        "0.2.3",
@@ -23,7 +23,7 @@ index 1ec8fe99b705d47171a2243cc51dcff292b46159..288893b5e444a88e1af307352b75c15a
      );
      expect(result.models[0]?.benchmark.secondsPer30s).toEqual({
        cpu: performance.cpu ? 30 / performance.cpu : null,
-@@ -103,8 +103,8 @@ it("filters restricted licenses, unsupported roles, engines, architectures and f
+@@ -80,8 +80,8 @@ it("filters restricted licenses, unsupported roles, engines, architectures and f
      { license: "cc-by-nc" },
      { license: "CC BY-NC 4.0" },
      { license: "custom_NC" },
@@ -34,7 +34,7 @@ index 1ec8fe99b705d47171a2243cc51dcff292b46159..288893b5e444a88e1af307352b75c15a
      { family: "future_arch" },
      ...[
        "nested/model.gguf",
-@@ -117,7 +117,7 @@ it("filters restricted licenses, unsupported roles, engines, architectures and f
+@@ -94,7 +94,7 @@ it("filters restricted licenses, unsupported roles, engines, architectures and f
      expect(generate([{ ...model, ...override }]).models).toEqual([]);
    }
    for (const license of ["other", "apache-2.0", "cc-by-4.0", "cc-by-sa-4.0", "unlicense"]) {
@@ -43,17 +43,6 @@ index 1ec8fe99b705d47171a2243cc51dcff292b46159..288893b5e444a88e1af307352b75c15a
    }
    const moonshine = catalog.models.find((entry) => entry.id === "moonshine-tiny-ja")!;
    for (const [id, allowed] of [
-@@ -150,8 +150,8 @@ it("rejects missing defaults, unpinned or corrupt metadata, collisions, and unre
-   expect(() => generate([model, { ...model, repository: "handy-computer/another" }])).toThrow(
-     /Duplicate/,
-   );
--  expect(() => generateSpeechCatalog(catalog.data, "0.2.3", "0.4.2")).toThrow(/loader support/);
-+  expect(() => generateSpeechCatalog(catalog.data, "0.2.3", "0.4.1")).toThrow(/loader support/);
-   expect(() =>
--    generateSpeechCatalog({ ...catalog.data, schema: 3 as 2 }, "0.2.3", "0.4.1"),
-+    generateSpeechCatalog({ ...catalog.data, schema: 3 as 2 }, "0.2.3", "0.5.0"),
-   ).toThrow(/schema/);
- });
 diff --git a/apps/server/scripts/speech-catalog.ts b/apps/server/scripts/speech-catalog.ts
 index 3af49ceee034d5f9019789855d3aaaeacf7144ed..ac0c7c66daf1b4791c5692d5ab025c3e79d50786 100644
 --- a/apps/server/scripts/speech-catalog.ts
@@ -68,7 +57,7 @@ index 3af49ceee034d5f9019789855d3aaaeacf7144ed..ac0c7c66daf1b4791c5692d5ab025c3e
    const ids = new Set<string>();
    const filenames = new Set<string>();
 diff --git a/apps/server/src/speech/SpeechService.test.ts b/apps/server/src/speech/SpeechService.test.ts
-index 245e80f201c923d33d2d8ea418aa44d0b68b7180..dcb14a4a04949141dc8c86039154935bb3e0ed94 100644
+index 82d9b4434847427306acba8c22b856591fbc3bc6..08f687db0d0ef9e2605e0294cf722350396220c4 100644
 --- a/apps/server/src/speech/SpeechService.test.ts
 +++ b/apps/server/src/speech/SpeechService.test.ts
 @@ -1,3 +1,7 @@
@@ -79,7 +68,15 @@ index 245e80f201c923d33d2d8ea418aa44d0b68b7180..dcb14a4a04949141dc8c86039154935b
  import { beforeEach, expect, vi } from "vite-plus/test";
  import { it } from "@effect/vitest";
  import * as NodeServices from "@effect/platform-node/NodeServices";
-@@ -88,6 +92,16 @@ vi.mock("./native.ts", () => ({
+@@ -6,6 +10,7 @@ import * as Deferred from "effect/Deferred";
+ import * as TestClock from "effect/testing/TestClock";
+ import * as Fiber from "effect/Fiber";
+ import * as Layer from "effect/Layer";
++import * as HostProcess from "@t3tools/shared/HostProcess";
+ import * as Result from "effect/Result";
+ import * as Exit from "effect/Exit";
+ import * as PlatformError from "effect/PlatformError";
+@@ -84,6 +89,16 @@ vi.mock("./native.ts", () => ({
  }));
  vi.mock("./model.ts", () => ({
    DEFAULT_SPEECH_MODEL_ID: "test-model",
@@ -96,7 +93,7 @@ index 245e80f201c923d33d2d8ea418aa44d0b68b7180..dcb14a4a04949141dc8c86039154935b
    SPEECH_MODELS: modelDefinitions,
    getSpeechModel: (modelId: string) => modelDefinitions.find((model) => model.id === modelId),
    effectiveSpeechLanguage: (model: { languages: string[] }, intent: string) =>
-@@ -111,11 +125,16 @@ const store = Layer.succeed(
+@@ -107,11 +122,16 @@ const store = Layer.succeed(
        }),
    }),
  );
@@ -118,24 +115,8 @@ index 245e80f201c923d33d2d8ea418aa44d0b68b7180..dcb14a4a04949141dc8c86039154935b
  const pcm = () => new Uint8Array(new Float32Array([0.25]).buffer);
  
  beforeEach(() => {
-@@ -614,11 +633,14 @@ it.effect("uses vocabulary only for supported transcription and always applies a
-               { term: "GitHub", aliases: [] },
-               { term: "Bob", aliases: ["Robert"] },
-               { term: "T3 Code", aliases: [] },
-+              { term: "Lamp (Bedroom)", aliases: [] },
-             ],
-             speechHints: ["Server"],
-           };
-           const vocabulary =
--            supportsVocabulary && !translate ? ["Server", "GitHub", "Bob", "T3 Code"] : undefined;
-+            supportsVocabulary && !translate
-+              ? ["Server", "GitHub", "Bob", "T3 Code", "Bedroom Lamp"]
-+              : undefined;
-           native.transcribe.mockResolvedValueOnce({ text: "git hub and Robert on the server" });
-           expect(yield* speech.transcribe(pcm(), options)).toBe(
-             vocabulary ? "git hub and Bob on the server" : "GitHub and Bob on the server",
-@@ -655,6 +677,71 @@ it.effect("uses vocabulary only for supported transcription and always applies a
-   }),
+@@ -466,6 +486,71 @@ it.effect("honors exact aliases and phrase boundaries in batch and streamed text
+   }).pipe(Effect.scoped, Effect.provide(layer)),
  );
  
 +it.effect("hears a client that sends no words with the server's own dictionary", () =>

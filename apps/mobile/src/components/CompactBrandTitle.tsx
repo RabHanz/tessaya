@@ -36,6 +36,7 @@ export function CompactBrandTitle(
   const [fullWidth, setFullWidth] = useState<number | null>(null);
   const showStage =
     !IS_TESSAYA_APP &&
+    stageLabel !== null &&
     (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
 
   const title = (
@@ -90,7 +91,11 @@ export function CompactBrandTitle(
   return props.fit ? (
     <View
       className="min-w-0 flex-1 flex-row items-center"
-      onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
+      onLayout={
+        stageLabel !== null
+          ? (event) => setAvailableWidth(event.nativeEvent.layout.width)
+          : undefined
+      }
     >
       {title}
     </View>

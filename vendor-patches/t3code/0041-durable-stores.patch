@@ -1,10 +1,10 @@
 Durable JSON stores: fsync before rename, and the desktop connection catalog keeps a .bak and recovers from a corrupt file after a power cut.
 
 diff --git a/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts b/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
-index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c024817ae 100644
+index 79f823020b8720a5e368f6023f5ce016a178ce13..f6305190ca5deb52073f244bc3ed5d4f13613a52 100644
 --- a/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
 +++ b/apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
-@@ -15,6 +15,7 @@ import * as PlatformError from "effect/PlatformError";
+@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
  import * as Ref from "effect/Ref";
  import * as Schema from "effect/Schema";
  
@@ -12,7 +12,7 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c
  import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
  import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
  import * as DesktopConfig from "./DesktopConfig.ts";
-@@ -78,9 +79,16 @@ function layerFor(
+@@ -75,9 +76,16 @@ function layerFor(
      ),
    );
    const layerSafeStorage = layerSafeStorageFor(encryptionAvailable, key);
@@ -29,29 +29,24 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c
      NodeServices.layer,
      NodeCrypto.layer,
      fileSystemLayer,
-@@ -251,7 +259,10 @@ describe("DesktopConnectionCatalogStore", () => {
+@@ -248,6 +256,62 @@ describe("DesktopConnectionCatalogStore", () => {
      ),
    );
  
--  it.effect("surfaces malformed catalog documents without deleting them", () =>
 +  it.effect.each([
 +    { case: "malformed JSON", contents: "{not-json" },
 +    { case: "an all-zeros file left by a power cut", contents: "\0".repeat(4964) },
 +  ])("moves a catalog holding $case aside and starts empty", ({ contents }) =>
-     withStore(
-       Effect.gen(function* () {
-         const path = yield* Path.Path;
-@@ -260,16 +271,46 @@ describe("DesktopConnectionCatalogStore", () => {
-         const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;
-         const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
-         yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
--        yield* fileSystem.writeFileString(catalogPath, "{not-json");
++    withStore(
++      Effect.gen(function* () {
++        const path = yield* Path.Path;
++        const environment = yield* DesktopEnvironment.DesktopEnvironment;
++        const fileSystem = yield* FileSystem.FileSystem;
++        const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;
++        const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
++        yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
 +        yield* fileSystem.writeFileString(catalogPath, contents);
- 
--        const error = yield* store.get.pipe(Effect.flip);
--        assert.instanceOf(
--          error,
--          DesktopConnectionCatalogStore.DesktopConnectionCatalogStoreDocumentDecodeError,
++
 +        assert.deepStrictEqual(yield* store.get, Option.none());
 +        assert.isFalse(yield* fileSystem.exists(catalogPath));
 +        const corrupt = (yield* fileSystem.readDirectory(environment.stateDir)).filter((name) =>
@@ -61,10 +56,7 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c
 +        assert.equal(
 +          yield* fileSystem.readFileString(path.join(environment.stateDir, corrupt[0]!)),
 +          contents,
-         );
--        assert.equal(error.catalogPath, catalogPath);
--        assert.exists(error.cause);
--        assert.equal(yield* fileSystem.readFileString(catalogPath), "{not-json");
++        );
 +
 +        const catalog = '{"schemaVersion":1,"targets":[]}';
 +        assert.isTrue(yield* store.set(catalog));
@@ -93,10 +85,14 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c
 +
 +        assert.deepStrictEqual(yield* store.get, Option.some(first));
 +        assert.deepStrictEqual(yield* store.get, Option.some(first));
-       }),
-     ),
-   );
-@@ -299,6 +340,8 @@ describe("DesktopConnectionCatalogStore", () => {
++      }),
++    ),
++  );
++
+   it.effect("preserves a catalog encrypted with a lost key and starts a fresh one", () =>
+     Effect.gen(function* () {
+       const path = yield* Path.Path;
+@@ -273,6 +337,8 @@ describe("DesktopConnectionCatalogStore", () => {
            const entryPath = path.join(stateDir, name);
            if (
              entryPath !== catalogPath &&
@@ -105,7 +101,7 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c
              (yield* fileSystem.readFileString(entryPath)) === original
            ) {
              backups.push(entryPath);
-@@ -437,6 +480,7 @@ describe("DesktopConnectionCatalogStore", () => {
+@@ -296,6 +362,7 @@ describe("DesktopConnectionCatalogStore", () => {
      for (const name of yield* fileSystem.readDirectory(stateDir)) {
        const file = path.join(stateDir, name);
        if ((yield* fileSystem.stat(file)).type !== "File") continue;
@@ -114,7 +110,7 @@ index 40d1703f1a82feea24fd2a0f8ea549015868cc6f..3ea368af81fed873ff3987c853efa06c
      }
      return kept;
 diff --git a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
-index c394cf9c08d2c7b6352af7b770ca8acc7905931d..feee2f422c1f54633b593d730c296070550859a0 100644
+index c1e37bb347e805573ebd9cb5ceae2c2a9aad0170..95d610ef734299d738ca508f158882b9c0ec17f4 100644
 --- a/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
 +++ b/apps/desktop/src/app/DesktopConnectionCatalogStore.ts
 @@ -14,11 +14,13 @@ import {
@@ -187,7 +183,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..feee2f422c1f54633b593d730c296070
    }).pipe(
      Effect.ensuring(
        input.fileSystem.remove(tempPath, { force: true }).pipe(
-@@ -377,6 +398,7 @@ export const make = Effect.gen(function* () {
+@@ -378,6 +399,7 @@ export const make = Effect.gen(function* () {
    const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
    const random = yield* SecureRandom.SecureRandom;
    const savedEnvironments = yield* DesktopSavedEnvironments.DesktopSavedEnvironments;
@@ -195,7 +191,7 @@ index c394cf9c08d2c7b6352af7b770ca8acc7905931d..feee2f422c1f54633b593d730c296070
    const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
    const encryptionAvailable = safeStorage.isEncryptionAvailable.pipe(
      Effect.mapError(
-@@ -557,9 +579,66 @@ export const make = Effect.gen(function* () {
+@@ -558,9 +580,66 @@ export const make = Effect.gen(function* () {
      return Option.some(encoded);
    });
  

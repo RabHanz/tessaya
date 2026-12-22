@@ -1,20 +1,5 @@
 Tessaya: the phone composer and Talk show his words as he speaks, streaming T3PhoneAudio frames to the server speech stream.
 
-diff --git a/apps/mobile/src/features/voice-input/VoiceInputProvider.test.ts b/apps/mobile/src/features/voice-input/VoiceInputProvider.test.ts
-index 6e5a83de1eba45bdb67ea9e738fa8ded0ea70263..f04d29cd7f547e41abc3ec74267ec160e7e369c2 100644
---- a/apps/mobile/src/features/voice-input/VoiceInputProvider.test.ts
-+++ b/apps/mobile/src/features/voice-input/VoiceInputProvider.test.ts
-@@ -24,6 +24,10 @@ vi.mock("expo-audio", () => ({
-   setIsAudioActiveAsync: async () => {},
- }));
- vi.mock("../../native/voiceRecorder", () => ({ createVoiceRecorder: vi.fn() }));
-+vi.mock("./liveCapture", () => ({
-+  createLiveRecorder: vi.fn(),
-+  liveCaptureAvailable: () => false,
-+}));
- vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: async () => null }));
- vi.mock("../../state/preferences", async () => {
-   const { AsyncResult, Atom } = await import("effect/reactivity");
 diff --git a/apps/mobile/src/features/voice-input/VoiceInputProvider.tsx b/apps/mobile/src/features/voice-input/VoiceInputProvider.tsx
 index 882191260a8cdb0ade070c3e9ad8640eea595fd6..6f2878a35d0c91ece272e1b8050d13318db1666a 100644
 --- a/apps/mobile/src/features/voice-input/VoiceInputProvider.tsx
@@ -108,10 +93,10 @@ index 48ef107506d8c8ec2775d37a6778e87c1a381d69..438b87690550bb7baa66b7412435c760
  export interface VoiceRecordingInput {
    readonly uid: string;
 diff --git a/apps/mobile/src/features/voice-input/voiceDestination.test.ts b/apps/mobile/src/features/voice-input/voiceDestination.test.ts
-index d5baf1d1c85870ef59074b9528d2bcf719414c4f..3bb68bc1aa57d5e76fa50f25b669bc71a0ddb853 100644
+index f755ba8df1753a8857be02dd2e76205f5704801a..8cbeb7f1278e56f08c727360da9903f7d58302db 100644
 --- a/apps/mobile/src/features/voice-input/voiceDestination.test.ts
 +++ b/apps/mobile/src/features/voice-input/voiceDestination.test.ts
-@@ -45,6 +45,10 @@ vi.mock("../../lib/protectedData", () => ({ whenProtectedDataAvailable: async ()
+@@ -40,6 +40,10 @@ vi.mock("../../lib/protectedData", () => ({ whenProtectedDataAvailable: async ()
  vi.mock("../../connection/runtime", async () => ({
    connectionAtomRuntime: Atom.runtime((await import("effect/http")).FetchHttpClient.layer),
  }));
@@ -122,7 +107,7 @@ index d5baf1d1c85870ef59074b9528d2bcf719414c4f..3bb68bc1aa57d5e76fa50f25b669bc71
  vi.mock("../../state/presentation", () => ({
    environmentPresentations: {
      presentationAtom: Atom.family((id: string) => {
-@@ -55,6 +59,7 @@ vi.mock("../../state/presentation", () => ({
+@@ -50,6 +54,7 @@ vi.mock("../../state/presentation", () => ({
            environment: {
              capabilities: { voiceTranscription: true, cloudVoiceTranscription: true },
            },
@@ -130,7 +115,7 @@ index d5baf1d1c85870ef59074b9528d2bcf719414c4f..3bb68bc1aa57d5e76fa50f25b669bc71
          },
        });
      }),
-@@ -132,7 +137,12 @@ it("keeps local as the default and never reuses consent for an offline or resele
+@@ -127,7 +132,12 @@ it("keeps local as the default and never reuses consent for an offline or resele
      expect(appAtomRegistry.get(voiceRouteAtom)).toBeNull();
      expect(mocks.probe).not.toHaveBeenCalled();
      chooseVoiceDestination(EnvironmentId.make("offline"));
@@ -144,7 +129,7 @@ index d5baf1d1c85870ef59074b9528d2bcf719414c4f..3bb68bc1aa57d5e76fa50f25b669bc71
      const host = EnvironmentId.make("my-server");
      chooseVoiceDestination(host);
      const first = appAtomRegistry.get(voiceRouteAtom)?.transcriber;
-@@ -259,3 +269,42 @@ it("a late cloud key save cannot override a newer destination choice", () => {
+@@ -230,3 +240,42 @@ it("keeps local as the default and never reuses consent for an offline or resele
      appAtomRegistry.reset();
    }
  });

@@ -3,10 +3,10 @@ that failed while another answered starts late, and each answer may run the link
 the peer advertises, retire what keeps failing). A new or removed link clears its address health.
 
 diff --git a/apps/server/src/environment/ServerEnvironment.ts b/apps/server/src/environment/ServerEnvironment.ts
-index d518748c74965e0ca26c392636aa8961005a5c88..aad6c568f37b9e31c0d0859f87ed3828af96e3d3 100644
+index 53794ec6ce382bda55c5ce321e3a5a0646a42c9a..92d31487370e0166bf6e75f4826b8eabaedb6808 100644
 --- a/apps/server/src/environment/ServerEnvironment.ts
 +++ b/apps/server/src/environment/ServerEnvironment.ts
-@@ -305,6 +305,7 @@ export const make = Effect.gen(function* () {
+@@ -311,6 +311,7 @@ export const make = Effect.gen(function* () {
        linkThreadStream: true,
        linkClientPairing: true,
        linkPairingForLink: true,
@@ -15,10 +15,10 @@ index d518748c74965e0ca26c392636aa8961005a5c88..aad6c568f37b9e31c0d0859f87ed3828
        mcpApprovalCodes: true,
        peerLinkPairingCodes: true,
 diff --git a/apps/server/src/peer/PeerLinks.ts b/apps/server/src/peer/PeerLinks.ts
-index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698a2cf5012 100644
+index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbdce8311df 100644
 --- a/apps/server/src/peer/PeerLinks.ts
 +++ b/apps/server/src/peer/PeerLinks.ts
-@@ -40,6 +40,7 @@ import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassifi
+@@ -42,6 +42,7 @@ import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassifi
  import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
  import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
  import * as ServerSettings from "../serverSettings.ts";
@@ -26,7 +26,7 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
  
  const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
    .add(EnvironmentHttpApi.groups.metadata)
-@@ -327,6 +328,32 @@ const make = Effect.gen(function* () {
+@@ -339,6 +340,32 @@ const make = Effect.gen(function* () {
        Effect.map((rows) => Option.fromNullishOr(rows[0])),
      );
  
@@ -59,7 +59,7 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
    /** Signs in to the peer's `/mcp` with a pairing code: register, decide, exchange. */
    const signIn = Effect.fn("PeerLinks.signIn")(
      function* (origin: string, input: PeerLinkCreateInput, clientName: string) {
-@@ -601,6 +628,7 @@ const make = Effect.gen(function* () {
+@@ -613,6 +640,7 @@ const make = Effect.gen(function* () {
        `.pipe(Effect.catch(failStorage));
        return previous;
      }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
@@ -67,7 +67,7 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
      // Linking again replaces the old token. A racing link may leave its own
      // behind; it is unused either way.
      if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
-@@ -630,13 +658,12 @@ const make = Effect.gen(function* () {
+@@ -642,13 +670,12 @@ const make = Effect.gen(function* () {
      if (DateTime.isLessThanOrEqualTo(link.expiresAt, now)) return { ...link, status: "expired" };
      // A race over no addresses never settles.
      if (link.urls.length === 0) return { ...link, status: "unreachable" };
@@ -86,7 +86,7 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
    });
  
    const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
-@@ -702,6 +729,7 @@ const make = Effect.gen(function* () {
+@@ -722,6 +749,7 @@ const make = Effect.gen(function* () {
          DELETE FROM peer_environment_links WHERE environment_id = ${environmentId}
          RETURNING secret_name, urls_json
        `.pipe(Effect.catch(failStorage));
@@ -94,7 +94,7 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
        let endedThere = false;
        for (const row of deleted) {
          // Unreadable only skips the revocation; the secret is still removed below.
-@@ -757,14 +785,7 @@ const make = Effect.gen(function* () {
+@@ -781,14 +809,7 @@ const make = Effect.gen(function* () {
        const answered =
          link.urls.length === 0
            ? Option.none()
@@ -110,7 +110,7 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
        if (Option.isNone(answered)) {
          return yield* new PeerLinkError({
            reason: "unreachable",
-@@ -772,6 +793,7 @@ const make = Effect.gen(function* () {
+@@ -796,6 +817,7 @@ const make = Effect.gen(function* () {
          });
        }
        const { url, peer } = answered.value;
@@ -119,10 +119,10 @@ index 859266c469c70e78c5e7c77b6bd53825274e0b8f..e4bf3a75572bef5821cbda7826554698
        // back to such a version, would carry work past those limits.
        if (!linkLimitsHold(peer)) {
 diff --git a/packages/contracts/src/environment.ts b/packages/contracts/src/environment.ts
-index 731a674b7852f9b8c209a80db1f9718c78230c5a..1388f5418606586105cdc593b66d01189b078616 100644
+index 4a1b269307684d212f48959c148f60fff232b633..2e27784fd43c1607b06d00a80fcfc9717c36e764 100644
 --- a/packages/contracts/src/environment.ts
 +++ b/packages/contracts/src/environment.ts
-@@ -202,6 +202,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
+@@ -209,6 +209,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
    linkClientPairing: Schema.optionalKey(Schema.Boolean),
    /** The same route also mints a pairing code for a link from another environment. */
    linkPairingForLink: Schema.optionalKey(Schema.Boolean),

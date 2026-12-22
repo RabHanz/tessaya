@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/environment/ServerEnvironmentLabel.test.ts b/apps/server/src/environment/ServerEnvironmentLabel.test.ts
-index 774665b09b8c89f8b5a3ca2b97b56f6950556859..2b7cd41af64aea3e3c296fa59b1ae258749aaf5e 100644
+index 3829e9095c8fae1873b78037e30dddf1eb2b247c..630392676c3525935204bd742636055ed4b8d8a2 100644
 --- a/apps/server/src/environment/ServerEnvironmentLabel.test.ts
 +++ b/apps/server/src/environment/ServerEnvironmentLabel.test.ts
 @@ -1,5 +1,6 @@
@@ -9,8 +9,8 @@ index 774665b09b8c89f8b5a3ca2b97b56f6950556859..2b7cd41af64aea3e3c296fa59b1ae258
  import * as Effect from "effect/Effect";
  import * as Fiber from "effect/Fiber";
  import * as FileSystem from "effect/FileSystem";
-@@ -102,3 +103,22 @@ it.effect("qualifies the inherited Windows hostname only inside WSL", () =>
-     }
+@@ -51,3 +52,22 @@ it.effect("falls back to the hostname when hostnamectl never answers", () =>
+     assert.equal(yield* Fiber.join(label), "devbox");
    }),
  );
 +
@@ -33,16 +33,19 @@ index 774665b09b8c89f8b5a3ca2b97b56f6950556859..2b7cd41af64aea3e3c296fa59b1ae258
 +  }),
 +);
 diff --git a/apps/server/src/environment/ServerEnvironmentLabel.ts b/apps/server/src/environment/ServerEnvironmentLabel.ts
-index f23321058172f308b2a6ac646c775dbcf6ae5d77..8bc9577bedc94ece0cf5102d01488424d7da50f0 100644
+index f23321058172f308b2a6ac646c775dbcf6ae5d77..3fe205ef2c2df05b15d0bc09001168362c962e64 100644
 --- a/apps/server/src/environment/ServerEnvironmentLabel.ts
 +++ b/apps/server/src/environment/ServerEnvironmentLabel.ts
-@@ -206,6 +206,13 @@ export const resolveServerEnvironmentLabel = Effect.fn("resolveServerEnvironment
+@@ -206,6 +206,16 @@ export const resolveServerEnvironmentLabel = Effect.fn("resolveServerEnvironment
    if (Option.isSome(override)) {
      return override.value;
    }
 +  // Tessaya: the server's own name, before the machine's (which other products on the box share).
 +  const ownLabel = normalizeLabel(
-+    yield* Config.String("TESSAYA_SERVER_LABEL").pipe(Config.withDefault("")),
++    yield* Config.String("TESSAYA_SERVER_LABEL").pipe(
++      Config.withDefault(""),
++      Effect.orElseSucceed(() => ""),
++    ),
 +  );
 +  if (ownLabel) {
 +    return ownLabel;

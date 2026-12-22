@@ -27,6 +27,8 @@ done
 
 export TMPDIR="${TMPDIR:-$HOME/tmp}"
 mkdir -p "$TMPDIR"
+# Tests compare realpaths against tmpdir(); a symlinked TMPDIR makes them disagree.
+TMPDIR="$(realpath "$TMPDIR")"
 # shellcheck source=toolchain.sh
 source scripts/tessaya/toolchain.sh
 
@@ -53,8 +55,9 @@ nice -n 10 pnpm -s lint
 if [ "$tests" -eq 1 ]; then
   # Every package the series patches or Baton adds code to. Not the whole monorepo: marketing,
   # mobile's native checks and the reference repos are upstream's and untouched.
+  # The phone's unit tests since 22 Dec 2026: the #1929 import broke two that nothing here ran.
   for pkg in packages/tessaya-contracts packages/tessaya-shared packages/client-runtime packages/tessaya-voice \
-    apps/web apps/desktop apps/server; do
+    apps/mobile apps/web apps/desktop apps/server; do
     step "test $pkg"
     extra=()
     # Upstream's libsecret helper test compiles native code; a box without pkg-config cannot run it.

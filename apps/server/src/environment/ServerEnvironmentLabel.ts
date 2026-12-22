@@ -208,7 +208,10 @@ export const resolveServerEnvironmentLabel = Effect.fn("resolveServerEnvironment
   }
   // Tessaya: the server's own name, before the machine's (which other products on the box share).
   const ownLabel = normalizeLabel(
-    yield* Config.String("TESSAYA_SERVER_LABEL").pipe(Config.withDefault("")),
+    yield* Config.String("TESSAYA_SERVER_LABEL").pipe(
+      Config.withDefault(""),
+      Effect.orElseSucceed(() => ""),
+    ),
   );
   if (ownLabel) {
     return ownLabel;

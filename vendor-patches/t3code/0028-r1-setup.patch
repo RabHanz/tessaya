@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b378e33eec 100644
+index 3079bf78470a92b39893787e7815a09a238729fa..daf67a913e6831c5fceae9e6b37233d2928ade15 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -2,8 +2,9 @@ import type { ExpoConfig } from "expo/config";
@@ -13,7 +13,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
  
  const repoEnv = loadRepoEnv();
  Object.assign(process.env, repoEnv);
-@@ -102,6 +103,7 @@ const VARIANT_CONFIG = {
+@@ -96,6 +97,7 @@ const VARIANT_CONFIG = {
      relyingParty: "clerk.t3.codes",
      assets: RELEASE_ASSETS,
    },
@@ -21,7 +21,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
  } as const;
  
  function resolveAppVariant(value: string | undefined): AppVariant {
-@@ -109,21 +111,48 @@ function resolveAppVariant(value: string | undefined): AppVariant {
+@@ -103,21 +105,48 @@ function resolveAppVariant(value: string | undefined): AppVariant {
      case "development":
      case "preview":
      case "production":
@@ -71,7 +71,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
  const dmSansFonts = {
    regular: "@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf",
    medium: "@expo-google-fonts/dm-sans/500Medium/DMSans_500Medium.ttf",
-@@ -241,7 +270,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
+@@ -235,7 +264,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
  
  const config: ExpoConfig = {
    name: variant.appName,
@@ -79,8 +79,8 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
 +  slug: easIdentity.slug,
    platforms: ["ios", "android"],
    scheme: variant.scheme,
-   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.4.1",
-@@ -249,12 +278,13 @@ const config: ExpoConfig = {
+   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.5.0",
+@@ -243,12 +272,13 @@ const config: ExpoConfig = {
      // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
      policy: runtimeVersionPolicy,
    },
@@ -96,7 +96,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
      checkAutomatically: "ON_LOAD",
      fallbackToCacheTimeout: 0,
    },
-@@ -264,11 +294,13 @@ const config: ExpoConfig = {
+@@ -258,11 +288,13 @@ const config: ExpoConfig = {
      requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
      bundleIdentifier: iosBundleIdentifier,
      // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
@@ -111,7 +111,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
      ],
      entitlements: {
        "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
-@@ -288,6 +320,9 @@ const config: ExpoConfig = {
+@@ -282,6 +314,9 @@ const config: ExpoConfig = {
        UIViewControllerBasedStatusBarAppearance: true,
        NSPhotoLibraryAddUsageDescription:
          "Allow T3 Code to save images and videos to your photo library.",
@@ -121,7 +121,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
        // System picture in picture needs background audio to start and survive outside the app.
        UIBackgroundModes: ["audio"],
        ITSAppUsesNonExemptEncryption: false,
-@@ -381,6 +416,17 @@ const config: ExpoConfig = {
+@@ -375,6 +410,17 @@ const config: ExpoConfig = {
      ],
      "expo-secure-store",
      "expo-sqlite",
@@ -139,7 +139,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
      ...(isIosPersonalTeamBuild
        ? [sharingPlugin]
        : ["./plugins/withShareExtensionDisplayName.cjs", sharingPlugin]),
-@@ -409,6 +455,8 @@ const config: ExpoConfig = {
+@@ -403,6 +449,8 @@ const config: ExpoConfig = {
          },
        },
      ],
@@ -148,21 +148,29 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
      [
        "expo-audio",
        {
-@@ -440,11 +488,11 @@ const config: ExpoConfig = {
+@@ -432,10 +480,17 @@ const config: ExpoConfig = {
+     [
+       "expo-splash-screen",
        {
-         image: variant.assets.splashIcon,
-         resizeMode: "contain",
 -        backgroundColor: "#ffffff",
-+        backgroundColor: splashBackground.light,
-         imageWidth: 220,
-         dark: {
-           image: variant.assets.splashIcon,
+-        dark: {
 -          backgroundColor: "#0a0a0a",
-+          backgroundColor: splashBackground.dark,
-         },
-         android: {
-           // Android 12+ masks the central two thirds of the 288dp canvas; adaptive layers avoid clipped corners.
-@@ -476,6 +524,7 @@ const config: ExpoConfig = {
+-        },
++        backgroundColor: splashBackground.light,
++        dark: { backgroundColor: splashBackground.dark },
++        // Tessaya keeps her own splash mark; upstream's variants are plain colour.
++        ...("splashIcon" in variant.assets
++          ? {
++              image: variant.assets.splashIcon,
++              resizeMode: "contain",
++              imageWidth: 220,
++              dark: { image: variant.assets.splashIcon, backgroundColor: splashBackground.dark },
++            }
++          : {}),
+       },
+     ],
+     [
+@@ -460,6 +515,7 @@ const config: ExpoConfig = {
        },
      ],
      "./plugins/withIosCocoaPodsUuidCache.cjs",
@@ -170,7 +178,7 @@ index e33734e8a8eb2ec88536b1c43399a3638a57331a..27e3ef315bb5614af49b0cf7b170b2b3
      // Compile out the unused pedometer to avoid an iOS motion purpose string.
      ["expo-sensors", { motionPermission: false }],
      // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
-@@ -512,15 +561,15 @@ const config: ExpoConfig = {
+@@ -497,15 +553,15 @@ const config: ExpoConfig = {
        tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
      },
      eas: {

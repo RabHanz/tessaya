@@ -1,25 +1,25 @@
 diff --git a/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx
-index d25881d3cc4fcd3e32352a0bae301e7fcd20d296..a1b40b67b511b4d3c4c059194bf1647a7e7c1d16 100644
+index 7267c2cd4ea4221bbb0716cec9cb451cf44c1eb0..af1245590fb3cd87a3e9f0bfd0d0b2975970d41a 100644
 --- a/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx
-@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
- 
+@@ -8,6 +8,7 @@ import { SettingsRow } from "./components/SettingsRow";
  import { SettingsScreen } from "./components/SettingsScreen";
+ import { SettingsSection } from "./components/SettingsSection";
  import { CodeAppearanceSection } from "./appearance/sections/CodeAppearanceSection";
 +import { DictationAppearanceSection } from "./appearance/sections/DictationAppearanceSection";
  import { TerminalAppearanceSection } from "./appearance/sections/TerminalAppearanceSection";
  import { TextAppearanceSection } from "./appearance/sections/TextAppearanceSection";
  import { ThemeAppearanceSection } from "./appearance/sections/ThemeAppearanceSection";
-@@ -32,6 +33,7 @@ export function SettingsAppearanceRouteScreen() {
-         <TerminalAppearanceSection />
-         <CodeAppearanceSection />
-         <ToolCallsAppearanceSection />
+@@ -37,6 +38,7 @@ export function SettingsAppearanceRouteScreen() {
+         <SettingsSection>
+           <SettingsRow icon="text.alignleft" label={gt`Thread rows`} target="SettingsThreadRows" />
+         </SettingsSection>
 +        <DictationAppearanceSection />
        </ScrollView>
      </SettingsScreen>
    );
 diff --git a/apps/web/src/speech/useDictationShortcut.ts b/apps/web/src/speech/useDictationShortcut.ts
-index 87657443b69c8364aabb20918895c4b11990ea3e..0079f088586e19700142975297810e644a44e290 100644
+index 2afc53a5d6dbc92fd1d83b1ac4f7a3f4d96a46b8..7cce4aa4a18d2301e8afd2861f8c57c943831283 100644
 --- a/apps/web/src/speech/useDictationShortcut.ts
 +++ b/apps/web/src/speech/useDictationShortcut.ts
 @@ -6,6 +6,7 @@ import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -38,7 +38,7 @@ index 87657443b69c8364aabb20918895c4b11990ea3e..0079f088586e19700142975297810e64
        if (shouldFinishDictationOnRelease(press.mode, performance.now() - press.startedAt)) {
          void press.starting.then(() => {
            if (!disposed && generation.current === press.generation)
-@@ -184,6 +186,7 @@ export function useDictationShortcut(input: ShortcutInput) {
+@@ -185,6 +187,7 @@ export function useDictationShortcut(input: ShortcutInput) {
          mode,
          starting: speech.start(),
        };

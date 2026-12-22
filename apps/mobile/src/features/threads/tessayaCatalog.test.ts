@@ -22,6 +22,7 @@ const group = (
   models: models.map((model, index): ModelOption => ({
     key: `${providerKey}:${model}`,
     label: model,
+    slug: model,
     subtitle: "",
     providerKey,
     providerLabel,

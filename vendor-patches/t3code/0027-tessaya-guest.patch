@@ -1,16 +1,19 @@
 Tessaya's window loads T3's guest page (tessayaGuest.tsx), not the whole app: bootstrap picks it by flag, and the connection layer and utils stop loading the drafts store.
 
 diff --git a/apps/web/src/bootstrap.ts b/apps/web/src/bootstrap.ts
-index fe07e58b028726304bcb0ff89942ff63b6ce9d5a..07130a1a51510586b41ddd8459a3d2fd7853e0fb 100644
+index bb68a57a871cb9b34d386be83ef4d411b9ed5352..adfc3b57c49132f09cbecf95bb8c67bf731ffbd0 100644
 --- a/apps/web/src/bootstrap.ts
 +++ b/apps/web/src/bootstrap.ts
-@@ -1,11 +1,13 @@
+@@ -1,5 +1,6 @@
 -import { showBootError } from "./lib/bootError";
 +import { showBootError, watchBoot } from "./lib/bootError";
  import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
 +import { isTessayaGuest } from "./tessayaGuestFlag";
  
  handleChunkLoadErrors();
+ 
+@@ -11,8 +12,9 @@ for (const name of ["dispose", "asyncDispose"] as const) {
+ }
  
  // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
 -export const boot = import("./main")
@@ -51,10 +54,10 @@ index 5517910d754db6b7bc05905f7343feb5bbfc3be3..9c9cfed88018ac0420c1ed3e33fd6a0b
        await NodeFSP.copyFile(new URL(`../${file}`, import.meta.url), NodePath.join(root, file));
      }
 diff --git a/apps/web/src/components/settings/SettingsScopeSentence.tsx b/apps/web/src/components/settings/SettingsScopeSentence.tsx
-index f84927f73f4b68e479209157ba3b21901a972ef2..2eaa1ec561e63d54afd7697fa2d584fd9edfa51b 100644
+index 739b1a7d8667597a5979b073c21ff5db6f34aaca..e719b1a91b2158c22cedd13a3e3602e2fbbc00ef 100644
 --- a/apps/web/src/components/settings/SettingsScopeSentence.tsx
 +++ b/apps/web/src/components/settings/SettingsScopeSentence.tsx
-@@ -73,7 +73,13 @@ export function SettingsScopeSentence() {
+@@ -83,7 +83,13 @@ export function SettingsScopeSentence() {
    const scope = useOptionalSettingsScope();
    const pathname = useRenderedSettingsPathname();
    const { environments } = useEnvironments();
@@ -70,7 +73,7 @@ index f84927f73f4b68e479209157ba3b21901a972ef2..2eaa1ec561e63d54afd7697fa2d584fd
      value: scope.search,
      singleEnvironment: scope.singleEnvironment,
 diff --git a/apps/web/src/connection/platform.ts b/apps/web/src/connection/platform.ts
-index c77af0451163ba3f199d1b10380df2fe57e1747d..aef6cb05c9c549f5199d84bb6fd33a7be83b2398 100644
+index 76ec0168bd3fc339071024e5b05f4f00901f23ab..1a20863dd034f050cc39178873598d86dd1ad112 100644
 --- a/apps/web/src/connection/platform.ts
 +++ b/apps/web/src/connection/platform.ts
 @@ -52,7 +52,6 @@ import {

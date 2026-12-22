@@ -220,7 +220,7 @@ describe("a setup-token instance's limits", () => {
           refreshOnInterval: false,
         });
         yield* Stream.take(provider.streamChanges, 1).pipe(Stream.runDrain);
-        yield* provider.refreshUsage!;
+        yield* provider.refreshUsage!();
         const limits = (yield* provider.getSnapshot).usageLimits;
         expect(limits?.unavailable).toBeUndefined();
         expect(limits?.windows.map((window) => [window.label, window.usedPercent])).toEqual([

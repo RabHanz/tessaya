@@ -52,18 +52,18 @@ index bf5b76f0dd1b7a4dd698ea943eaa0cc0520c2b82..75e671b24598801c5623c19aad69926f
    injectedDesktopAppBranding?.stageLabel ??
    resolveWebAppStageLabel({
 diff --git a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
-index 5d1dc6a2611d74c9177864979017998e65d59af9..d15719c83a64cd25e9e7b511bd6c5f07106a4f74 100644
+index 4ccb0765280d721ec1c54962903c21f4d2bd2903..6a80b26ed7c29f5d35aff259f94af2a825c3142b 100644
 --- a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
 +++ b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
-@@ -73,6 +73,7 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
+@@ -63,6 +63,7 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
    }),
  }));
  
 +import { APP_BASE_NAME } from "~/branding";
  import { McpAppFrame } from "./McpAppFrame";
+ import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
  
- const nextInitializedFrom = () =>
-@@ -179,7 +180,7 @@ describe("McpAppFrame", () => {
+@@ -122,7 +123,7 @@ describe("McpAppFrame", () => {
      await expect
        .element(
          screen.getByText(
@@ -73,23 +73,27 @@ index 5d1dc6a2611d74c9177864979017998e65d59af9..d15719c83a64cd25e9e7b511bd6c5f07
        )
        .toBeInTheDocument();
 diff --git a/apps/web/src/lib/bootError.test.ts b/apps/web/src/lib/bootError.test.ts
-index 60d655cccadc0e9bbe61fcfca9aaa26423de2f65..75709d4a878131f421150185f678bb53cc3e107d 100644
+index a8fa024d78dbad8f6a21451b508ea2c9da87a1f3..914335c33b21f999beaf302b35e171b84ceafd44 100644
 --- a/apps/web/src/lib/bootError.test.ts
 +++ b/apps/web/src/lib/bootError.test.ts
-@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
+@@ -1,7 +1,13 @@
+ import type { DesktopBridge, DesktopCliCommandState } from "@t3tools/contracts";
+-import { describe, expect, it } from "vite-plus/test";
++import { describe, expect, it, vi } from "vite-plus/test";
  
- import {
-   type BootErrorEnvironment,
+-import { type BootErrorEnvironment, buildErrorReport, resolveTriageCommand } from "./bootError";
++import {
++  type BootErrorEnvironment,
 +  BootStallError,
-   buildErrorReport,
-   resolveTriageCommand,
-   updateActionFor,
++  buildErrorReport,
++  resolveTriageCommand,
 +  watchBoot,
- } from "./bootError";
++} from "./bootError";
  
  const desktopWith = (getState: () => Promise<DesktopCliCommandState>) =>
-@@ -134,3 +136,44 @@ describe("updateActionFor", () => {
-     expect(updateActionFor(undefined)).toBeNull();
+   ({ cliCommand: { getState } }) as unknown as DesktopBridge;
+@@ -51,3 +57,44 @@ describe("buildErrorReport", () => {
+     expect(report).toContain("Version: 0.1.3-nightly.20261026.3707");
    });
  });
 +
@@ -134,7 +138,7 @@ index 60d655cccadc0e9bbe61fcfca9aaa26423de2f65..75709d4a878131f421150185f678bb53
 +  });
 +});
 diff --git a/apps/web/src/lib/bootError.ts b/apps/web/src/lib/bootError.ts
-index d2852e2d70efb48f88fb15ecefa8915ea93a99d6..5c28330e94cc85fe0d8b901c54b00a615cbceee1 100644
+index 8010aa97aefa91107a1265926b9f761ded1aed9e..99598cf8bc81acfd79731ef508543bf3a17a59c6 100644
 --- a/apps/web/src/lib/bootError.ts
 +++ b/apps/web/src/lib/bootError.ts
 @@ -1,5 +1,7 @@
@@ -153,7 +157,7 @@ index d2852e2d70efb48f88fb15ecefa8915ea93a99d6..5c28330e94cc85fe0d8b901c54b00a61
  const COPY_BLOCKED = "Copy was blocked. The text is selected so you can copy it manually.";
  const UPDATE_DOWNLOAD_FAILED = "The update download failed. Try Download update again.";
  const UPDATE_INSTALL_FAILED = "The update install failed. Try Restart to update again.";
-@@ -51,6 +54,41 @@ export function updateActionFor(state: DesktopUpdateState | null | undefined) {
+@@ -51,6 +54,41 @@ function updateActionFor(state: DesktopUpdateState | null | undefined) {
    }
  }
  
@@ -255,7 +259,7 @@ index d2852e2d70efb48f88fb15ecefa8915ea93a99d6..5c28330e94cc85fe0d8b901c54b00a61
        element("div", { id: "boot-error-command" }, [command, copyCommand]),
      ]),
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 2247dfb1f162bcb3794ae4cd40c9f5e1e99be53d..06620ac7206dd09379af31fbfe41778420f8f4a7 100644
+index 047f8f6022082d6105fe2d5580cc951b9f2121f9..67249dd0f426af662c3f94c178e888e73d1f8257 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
 @@ -20,7 +20,12 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
@@ -272,7 +276,7 @@ index 2247dfb1f162bcb3794ae4cd40c9f5e1e99be53d..06620ac7206dd09379af31fbfe417784
  
  const repoEnv = loadRepoEnv();
  Object.assign(process.env, repoEnv);
-@@ -366,7 +371,7 @@ function bootstrapTitlePlugin(): Plugin {
+@@ -380,7 +385,7 @@ function bootstrapTitlePlugin(): Plugin {
          hostedAppChannel: configuredHostedAppChannel,
          development,
        });
@@ -281,7 +285,7 @@ index 2247dfb1f162bcb3794ae4cd40c9f5e1e99be53d..06620ac7206dd09379af31fbfe417784
        return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
      },
    };
-@@ -401,6 +406,7 @@ export default defineConfig(({ command, mode }) => {
+@@ -415,6 +420,7 @@ export default defineConfig(({ command, mode }) => {
      plugins: [
        bootstrapTitlePlugin(),
        devCompressionPlugin(),
@@ -289,7 +293,7 @@ index 2247dfb1f162bcb3794ae4cd40c9f5e1e99be53d..06620ac7206dd09379af31fbfe417784
        chunkCycleGuardPlugin(),
        dropUnreferencedAssetsPlugin(),
        wholeCjkFontsOnlyPlugin(),
-@@ -518,8 +524,27 @@ export default defineConfig(({ command, mode }) => {
+@@ -532,8 +538,27 @@ export default defineConfig(({ command, mode }) => {
        sourcemap: buildSourcemap,
        ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
        rolldownOptions: {

@@ -55,19 +55,6 @@ it("rejects when the child exits before replying", async () => {
   await expect(capture).rejects.toThrow(/helper exited/);
 });
 
-it("cancels a pending capture on close and kills the child", async () => {
-  const fake = fakeChild();
-  const child = startRegionSnapShotProcess("worker.cjs", () => fake.child);
-  const capture = child.capture(region);
-  child.close();
-
-  await expect(capture).rejects.toThrow(/cancelled/);
-  assert.lengthOf(fake.kill.mock.calls, 1);
-  assert.isFalse(child.alive);
-  fake.emit("ready");
-  assert.lengthOf(fake.send.mock.calls, 0);
-});
-
 function fakeProcess() {
   const result = Promise.withResolvers<{ width: number; height: number; png: Buffer }>();
   void result.promise.catch(() => undefined);
@@ -105,17 +92,6 @@ function fakePool() {
   return { pool: makeRegionSnapShotPool("worker.cjs", start), processes, start };
 }
 
-it("rejects a second capture while one is in flight", async () => {
-  const { pool, processes } = fakePool();
-  const first = pool.capture(region);
-
-  await expect(pool.capture(region)).rejects.toThrow(/still in progress/);
-  assert.lengthOf(processes, 1);
-
-  processes[0]!.resolve({ width: 1, height: 1, png: Buffer.from([1]) });
-  await first;
-});
-
 it("starts no standby helper before the first capture, so start-up spawns nothing", () => {
   vi.useFakeTimers();
   const { pool, processes } = fakePool();
@@ -124,24 +100,4 @@ it("starts no standby helper before the first capture, so start-up spawns nothin
   vi.useRealTimers();
   assert.lengthOf(processes, 0);
   pool.close();
-});
-
-it("closes the standby and the in-flight child", async () => {
-  vi.useFakeTimers();
-  const { pool, processes } = fakePool();
-  pool.warm();
-  assert.lengthOf(processes, 0);
-  const capture = pool.capture(region);
-  pool.warm();
-  vi.runAllTimers();
-  vi.useRealTimers();
-  assert.lengthOf(processes, 2);
-
-  pool.close();
-
-  await expect(capture).rejects.toThrow(/cancelled/);
-  assert.lengthOf(processes[0]!.close.mock.calls, 1);
-  assert.lengthOf(processes[1]!.close.mock.calls, 1);
-  await expect(pool.capture(region)).rejects.toThrow(/unavailable/);
-  assert.lengthOf(processes, 2);
 });

@@ -2,10 +2,10 @@ Tessaya: every app command by voice. The shortcut dispatcher runs a command by n
 actions go through one app-wide listener (registerMenuAction), so Tessaya's app_command reaches every keybinding.
 
 diff --git a/apps/web/src/components/AppSidebarLayout.tsx b/apps/web/src/components/AppSidebarLayout.tsx
-index 4a312dc39c4a6fc5b1e4576895f99391b3086dc6..5235b2d4dd9ec0443d8badd519b26964b3716272 100644
+index bf7f498a42668ecb35efaefac94e5d43d89c3d15..ef7dd88c22b386d3158e87ab2980a61a9d62877b 100644
 --- a/apps/web/src/components/AppSidebarLayout.tsx
 +++ b/apps/web/src/components/AppSidebarLayout.tsx
-@@ -369,12 +369,10 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
+@@ -370,12 +370,10 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
      };
  
      window.addEventListener("keydown", onKeyDown, true);
@@ -21,7 +21,7 @@ index 4a312dc39c4a6fc5b1e4576895f99391b3086dc6..5235b2d4dd9ec0443d8badd519b26964
    }, [keybindings, router, showSidebar, toggleSidebar, usagePageOpen]);
  
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 135ae7ab4483a2717b9de06f80e5dace9313d879..16333de66e101b0f3ef3d0ae95f890cc80700de3 100644
+index 28255b16a7a03c1aa63fdcc86f1c05ff18465433..33f545c1f40ea3952825411d9c64e07d1f295964 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -67,6 +67,7 @@ import {
@@ -41,7 +41,7 @@ index 135ae7ab4483a2717b9de06f80e5dace9313d879..16333de66e101b0f3ef3d0ae95f890cc
  import { useStableCallback } from "../hooks/useStableCallback";
  import { readLocalApi } from "../localApi";
  import { configuredHostedAppUrl } from "../hostedPairing";
-@@ -287,6 +288,7 @@ import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindin
+@@ -289,6 +290,7 @@ import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindin
  import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
  import { Button } from "./ui/button";
  import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -49,7 +49,7 @@ index 135ae7ab4483a2717b9de06f80e5dace9313d879..16333de66e101b0f3ef3d0ae95f890cc
  import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
  import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
  import type { ChatComposerHandle } from "./chat/ChatComposer";
-@@ -1681,32 +1683,13 @@ function OpenCommandPaletteDialog(props: {
+@@ -1726,32 +1728,13 @@ function OpenCommandPaletteDialog(props: {
        searchTerms: ["restart", "reset", "reload", "agent", "session", "skills", "plugins", "mcp"],
        title: gt`Restart agent session`,
        icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
@@ -89,7 +89,7 @@ index 135ae7ab4483a2717b9de06f80e5dace9313d879..16333de66e101b0f3ef3d0ae95f890cc
      });
    }
  
-@@ -1901,6 +1884,24 @@ function OpenCommandPaletteDialog(props: {
+@@ -1946,6 +1929,24 @@ function OpenCommandPaletteDialog(props: {
      },
    });
  
@@ -115,10 +115,10 @@ index 135ae7ab4483a2717b9de06f80e5dace9313d879..16333de66e101b0f3ef3d0ae95f890cc
      const title =
        direction === 1 ? gt`Focus Next Workspace Area` : gt`Focus Previous Workspace Area`;
 diff --git a/apps/web/src/components/ReopenClosedViewShortcut.tsx b/apps/web/src/components/ReopenClosedViewShortcut.tsx
-index dd982a1840c2533727706f17891155726b86aa91..c51ffefc4862106495b8b220c703f044f4a694c8 100644
+index 3f690fb4e6f7d4e0c18339ee822f79d406fbc9e6..d1156fb90c0e0e4e63e6e58a441969acb5c7c6bd 100644
 --- a/apps/web/src/components/ReopenClosedViewShortcut.tsx
 +++ b/apps/web/src/components/ReopenClosedViewShortcut.tsx
-@@ -55,6 +55,7 @@ import { toastManager } from "./ui/toast";
+@@ -60,6 +60,7 @@ import { toastManager } from "./ui/toast";
  import { readIssueListPreferences } from "./issue/issueListPreferences";
  import { readPullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
  import { readWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
@@ -126,7 +126,7 @@ index dd982a1840c2533727706f17891155726b86aa91..c51ffefc4862106495b8b220c703f044
  
  declare module "@tanstack/react-router" {
    interface HistoryState {
-@@ -350,12 +351,12 @@ export function ReopenClosedViewShortcut() {
+@@ -399,12 +400,12 @@ export function ReopenClosedViewShortcut() {
        if (!event.repeat) enqueueReopen();
      };
      window.addEventListener("keydown", onKeyDown, true);
@@ -142,19 +142,6 @@ index dd982a1840c2533727706f17891155726b86aa91..c51ffefc4862106495b8b220c703f044
      };
    }, [keybindings, previewOpen, rightPanelOpen, terminalOpen]);
  
-diff --git a/apps/web/src/components/preview/PreviewView.browser.test.tsx b/apps/web/src/components/preview/PreviewView.browser.test.tsx
-index 934b1edac51fb7711b84863018f8aa5e495c96fb..0a0a196906e55bfa1d27a4fac08ab382c3bd56cb 100644
---- a/apps/web/src/components/preview/PreviewView.browser.test.tsx
-+++ b/apps/web/src/components/preview/PreviewView.browser.test.tsx
-@@ -596,7 +596,7 @@ describe("PreviewView", () => {
-     );
-     await forward();
-     await expect.element(address).not.toHaveFocus();
--    expect(listeners.size).toBe(0);
-+    // One app-wide menu-action listener (shortcuts/dispatcher.ts) stays; a hidden view only drops its handler.
-   });
- 
-   it("focuses the address bar each time the focus-url shortcut fires", async () => {
 diff --git a/apps/web/src/components/preview/PreviewView.tsx b/apps/web/src/components/preview/PreviewView.tsx
 index d04c868c9def74228cb5be5d466d808b2019b1ef..38ef2d90dd92720018ba5861f365bd806dc2e1e5 100644
 --- a/apps/web/src/components/preview/PreviewView.tsx
@@ -195,10 +182,10 @@ index d04c868c9def74228cb5be5d466d808b2019b1ef..38ef2d90dd92720018ba5861f365bd80
    }, [visible]);
  
 diff --git a/apps/web/src/shortcuts/dispatcher.browser.test.ts b/apps/web/src/shortcuts/dispatcher.browser.test.ts
-index e3c5c0d280a14a093f67e33222514b928ea7f864..7774e2419089a9647c32d3270cb4632b908423cf 100644
+index 11d384c7d2baea7a98e81189a8e8dd765dd67f41..eefab37376d7b8d90bb43bb0712a4dd88e8149e8 100644
 --- a/apps/web/src/shortcuts/dispatcher.browser.test.ts
 +++ b/apps/web/src/shortcuts/dispatcher.browser.test.ts
-@@ -7,8 +7,26 @@ import {
+@@ -6,8 +6,26 @@ import {
    hasCommandForKeyDown,
    registerCommands,
    registerMenuAction,
@@ -225,7 +212,7 @@ index e3c5c0d280a14a093f67e33222514b928ea7f864..7774e2419089a9647c32d3270cb4632b
  function bindings(entries: ReadonlyArray<[string, KeybindingCommand]>): ResolvedKeybindingsConfig {
    return entries.map(([key, command]) => ({
      command,
-@@ -222,4 +240,36 @@ describe("command dispatcher", () => {
+@@ -140,4 +158,36 @@ describe("command dispatcher", () => {
      expect(newer).toHaveBeenCalledOnce();
      expect(older).toHaveBeenCalledOnce();
    });
@@ -263,7 +250,7 @@ index e3c5c0d280a14a093f67e33222514b928ea7f864..7774e2419089a9647c32d3270cb4632b
 +  });
  });
 diff --git a/apps/web/src/shortcuts/dispatcher.ts b/apps/web/src/shortcuts/dispatcher.ts
-index 8b45d43cb3465a2673423d382edc64f46a03db0b..232d3922e37d7f84d0d1fefeb2387e3c262b3cf2 100644
+index ed42e0a1bf3042f6aebb89ae72a0bbe62c8c8f78..e18af851add340e107fd30657cb29a98cf65d572 100644
 --- a/apps/web/src/shortcuts/dispatcher.ts
 +++ b/apps/web/src/shortcuts/dispatcher.ts
 @@ -2,6 +2,7 @@ import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/cont
@@ -274,7 +261,7 @@ index 8b45d43cb3465a2673423d382edc64f46a03db0b..232d3922e37d7f84d0d1fefeb2387e3c
  import { isPreviewFocused } from "../lib/previewFocus";
  import { isTerminalFocused } from "../lib/terminalFocus";
  import { isModelPickerOpen } from "../modelPickerVisibility";
-@@ -163,6 +164,68 @@ function ensureMenuActionListener() {
+@@ -166,6 +167,68 @@ function ensureMenuActionListener() {
    bridge.onMenuAction(dispatchMenuAction);
  }
  
@@ -344,7 +331,7 @@ index 8b45d43cb3465a2673423d382edc64f46a03db0b..232d3922e37d7f84d0d1fefeb2387e3c
  export function registerMenuAction(action: string, handler: MenuActionHandler): () => void {
    ensureMenuActionListener();
 diff --git a/packages/contracts/src/keybindings.ts b/packages/contracts/src/keybindings.ts
-index 855afb74013a532ff6f824c7480ae7775ab68c98..c1ac8bab1887df2e2dfefef7ec61d9bf6c116ccb 100644
+index 4bfc047af67d8d66dba840acb605e3de9078c573..bb68d553a21732a469a4b60005eb016aad5fc32b 100644
 --- a/packages/contracts/src/keybindings.ts
 +++ b/packages/contracts/src/keybindings.ts
 @@ -89,6 +89,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
@@ -355,7 +342,7 @@ index 855afb74013a532ff6f824c7480ae7775ab68c98..c1ac8bab1887df2e2dfefef7ec61d9bf
    "themeEditor.toggle",
    "composer.stash",
    "composer.sendAlternate",
-@@ -116,6 +117,10 @@ export const STATIC_KEYBINDING_COMMANDS = [
+@@ -117,6 +118,10 @@ export const STATIC_KEYBINDING_COMMANDS = [
    "usage.period.week",
    "usage.period.month",
    "usage.period.quarter",

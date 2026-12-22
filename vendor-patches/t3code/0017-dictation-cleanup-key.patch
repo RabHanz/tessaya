@@ -2,13 +2,13 @@ Dictation cleanup through his own Anthropic key: the secret settings field dicta
 status/save/test endpoints in the voice HTTP group, the client calls, and Settings -> APIs -> Anthropic.
 
 diff --git a/apps/server/src/serverSettings.test.ts b/apps/server/src/serverSettings.test.ts
-index 154679c36e3676ca168e9ac2a76b5aae3eec89ab..2dcd6ea74d41ce6641e02cb2c015fce8b89f09e8 100644
+index d57f43c4c98196e8b12e8c0a90e5525d6e0ec5fb..9bce4565afdd22edcd6e826b14aa783f6f8a0474 100644
 --- a/apps/server/src/serverSettings.test.ts
 +++ b/apps/server/src/serverSettings.test.ts
-@@ -1247,6 +1247,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
-     }).pipe(Effect.provide(layerServerSettings())),
-   );
+@@ -112,6 +112,28 @@ function strictSecretReferencePaths(
+ }
  
+ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
 +  it.effect("saves after the legacy cleanup model moves into dictationCleanup", () =>
 +    Effect.gen(function* () {
 +      const serverConfig = yield* ServerConfig.ServerConfig;
@@ -31,10 +31,10 @@ index 154679c36e3676ca168e9ac2a76b5aae3eec89ab..2dcd6ea74d41ce6641e02cb2c015fce8
 +    }).pipe(Effect.provide(layerServerSettings())),
 +  );
 +
-   it.effect("folds a legacy in-config enabled flag into the envelope on load", () =>
-     Effect.gen(function* () {
-       const serverConfig = yield* ServerConfig.ServerConfig;
-@@ -1958,6 +1980,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+   it.effect("persists and broadcasts model preferences to other connected clients", () =>
+     Effect.scoped(
+       Effect.gen(function* () {
+@@ -972,6 +994,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
                enabled: true,
              },
            },
@@ -42,9 +42,9 @@ index 154679c36e3676ca168e9ac2a76b5aae3eec89ab..2dcd6ea74d41ce6641e02cb2c015fce8
            usageLimitSources: {
              [hub]: {
                kind: "cliproxy",
-@@ -2014,6 +2037,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
-           xai: SECRET_REDACTED,
+@@ -1029,6 +1052,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
            openrouter: "",
+           elevenlabs: SECRET_REDACTED,
          });
 +        assert.deepEqual(legacy.dictationCleanupCredentials, { anthropic: SECRET_REDACTED });
 +        assert.notInclude(JSON.stringify(legacy), "sk-ant-fixture");
@@ -56,7 +56,7 @@ index 154679c36e3676ca168e9ac2a76b5aae3eec89ab..2dcd6ea74d41ce6641e02cb2c015fce8
          assert.equal(legacy.sourceControlHosts.bitbucket?.accessToken, SECRET_REDACTED);
          assert.equal(legacy.usageLimitSources[hub]?.managementKey, SECRET_REDACTED);
          assert.deepEqual(
-@@ -2038,6 +2068,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
+@@ -1053,6 +1083,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
          assert.equal(configOf(legacy, openCode)?.serverPassword, SECRET_REDACTED);
          const echoed = yield* serverSettings.updateSettings({
            cloudSpeechCredentials: legacy.cloudSpeechCredentials,
@@ -64,18 +64,18 @@ index 154679c36e3676ca168e9ac2a76b5aae3eec89ab..2dcd6ea74d41ce6641e02cb2c015fce8
            sourceControlHosts: legacy.sourceControlHosts,
            usageLimitSources: legacy.usageLimitSources,
            textGenerators: legacy.textGenerators,
-@@ -2058,6 +2089,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
-           xai: "literal-fixture",
+@@ -1074,6 +1105,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
            openrouter: "",
+           elevenlabs: usageReference,
          });
 +        assert.deepEqual(echoed.dictationCleanupCredentials, { anthropic: "sk-ant-fixture" });
          assert.deepEqual(echoed.easDeviceHosts[0]?.accessToken, easReference);
          assert.deepEqual(echoed.simlockDeviceHosts[0]?.agentToken, simlockReference);
          assert.deepEqual(configOf(echoed, antigravity)?.apiKey, antigravityReference);
-@@ -2305,6 +2337,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
-         "cloudSpeechCredentials.openai",
+@@ -1327,6 +1359,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
          "cloudSpeechCredentials.xai",
          "cloudSpeechCredentials.openrouter",
+         "cloudSpeechCredentials.elevenlabs",
 +        "dictationCleanupCredentials.anthropic",
          "easDeviceHosts.[].accessToken",
          "simlockDeviceHosts.[].agentToken",
@@ -113,19 +113,19 @@ index 459f18ea504bc08cbfa6588b864417da081523af..33c93da68e35533706e89becf6628524
      sourceControlHosts,
      usageLimitSources,
 diff --git a/apps/server/src/sourceControl/sourceControlHostSecrets.test.ts b/apps/server/src/sourceControl/sourceControlHostSecrets.test.ts
-index 9f73b2512841ccf578b3b1e126c986bbbbcd96a3..35f5a9f6a989ffd44317c61d18d94d283564a574 100644
+index f6e6cb9e0a66a80df4784b5d4efdc5fb05145eac..ac02213ccba0375f091c6e5bbe7a418b2a8b252b 100644
 --- a/apps/server/src/sourceControl/sourceControlHostSecrets.test.ts
 +++ b/apps/server/src/sourceControl/sourceControlHostSecrets.test.ts
-@@ -177,6 +177,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
-       Effect.succeed({
-         sourceControlHosts: hosts,
-         cloudSpeechCredentials: { openai: source("voice#key"), xai: "", openrouter: "" },
+@@ -155,6 +155,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
+           openrouter: "",
+           elevenlabs: "",
+         },
 +        dictationCleanupCredentials: { anthropic: "" },
          usageLimitSources,
          textGenerators: {},
          easDeviceHosts,
 diff --git a/apps/server/src/sourceControl/sourceControlHostSecrets.ts b/apps/server/src/sourceControl/sourceControlHostSecrets.ts
-index aaa6152e219fcaba9a8acff055eb3939408b78b1..f01d99ece1a9ba1e453a800bd06ee4b0f32609e5 100644
+index 00c2c66652cf2befea04de58e3d9af6c734f8b3a..952d0e1d21f7eb7415239d7316ec9aca94818ff0 100644
 --- a/apps/server/src/sourceControl/sourceControlHostSecrets.ts
 +++ b/apps/server/src/sourceControl/sourceControlHostSecrets.ts
 @@ -124,6 +124,7 @@ export const invalidateSettingsSecrets = Effect.fn("SettingsSecrets.invalidate")
@@ -145,26 +145,26 @@ index aaa6152e219fcaba9a8acff055eb3939408b78b1..f01d99ece1a9ba1e453a800bd06ee4b0
      Effect.orElseSucceed(() => undefined),
    );
 diff --git a/apps/server/src/speech/http.test.ts b/apps/server/src/speech/http.test.ts
-index 7f83394508659cd898d88e5fc822da1ad31b5504..0bd113e900fa7cee46fcf8ccb615d7c8faa1d8fa 100644
+index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898560b04a0 100644
 --- a/apps/server/src/speech/http.test.ts
 +++ b/apps/server/src/speech/http.test.ts
-@@ -31,6 +31,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+@@ -34,6 +34,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
  import type * as NetAddress from "effect/net/NetAddress";
  import * as SpeechService from "./SpeechService.ts";
  import * as CloudSpeech from "./CloudSpeech.ts";
 +import * as DictationCleanupApi from "./DictationCleanupApi.ts";
+ import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
+ import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
  import * as ServerSettings from "../serverSettings.ts";
- import * as TextGeneration from "../textGeneration/TextGeneration.ts";
- import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-@@ -53,6 +54,7 @@ const principal = (...scopes: AuthEnvironmentScope[]) => principalWith(new Set(s
+@@ -61,6 +62,7 @@ const principal = (...scopes: AuthEnvironmentScope[]) => principalWith(new Set(s
  
  const dependencies = Layer.mergeAll(
    Layer.mock(CloudSpeech.CloudSpeech)({}),
 +  Layer.mock(DictationCleanupApi.DictationCleanupApi)({}),
+   Layer.mock(SpeechSynthesisStreams.SpeechSynthesisStreams)({}),
    Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
    Layer.mock(ServerSettings.ServerSettingsService)({
-     getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
-@@ -83,6 +85,7 @@ effectIt.live("rejects oversized chunked audio without invoking transcription",
+@@ -204,6 +206,7 @@ effectIt.live("rejects oversized chunked audio without invoking transcription",
            status: Effect.succeed({ supported: false as const, reason: "test" }),
            prepareModel: Effect.void,
            unloadModel: () => Effect.die("Settings write scope is required"),
@@ -172,7 +172,7 @@ index 7f83394508659cd898d88e5fc822da1ad31b5504..0bd113e900fa7cee46fcf8ccb615d7c8
            models: () => Effect.succeed({ models: [] }),
            downloadModel: () => Effect.succeed({ models: [], cancelled: false }),
            linkModels: () => Effect.succeed({ models: [] }),
-@@ -190,6 +193,14 @@ effectIt.effect(
+@@ -339,6 +342,14 @@ effectIt.effect(
          state: "installed",
          linkedFrom: "/home/someone/models/fixture.gguf",
        };
@@ -187,7 +187,7 @@ index 7f83394508659cd898d88e5fc822da1ad31b5504..0bd113e900fa7cee46fcf8ccb615d7c8
        const { handler, dispose } = HttpRouter.toWebHandler(
          HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
            Layer.provide(speechHttpApiLayer),
-@@ -201,6 +212,7 @@ effectIt.effect(
+@@ -354,6 +365,7 @@ effectIt.effect(
              }),
            ),
            Layer.provide(cloud),
@@ -195,7 +195,7 @@ index 7f83394508659cd898d88e5fc822da1ad31b5504..0bd113e900fa7cee46fcf8ccb615d7c8
            Layer.provide(dependencies),
            Layer.provide(HttpServer.layerServices),
            Layer.provide(NodeServices.layer),
-@@ -239,6 +251,23 @@ effectIt.effect(
+@@ -392,6 +404,23 @@ effectIt.effect(
        });
        expect(save).toHaveBeenCalledTimes(1);
        scopes.add(AuthProvidersManageScope);
@@ -219,7 +219,7 @@ index 7f83394508659cd898d88e5fc822da1ad31b5504..0bd113e900fa7cee46fcf8ccb615d7c8
        expect((yield* setReference(reference)).status).toBe(204);
        expect(save).toHaveBeenLastCalledWith("xai", reference);
        expect((yield* setReference(reference.reference)).status).toBe(400);
-@@ -342,6 +371,7 @@ effectIt.effect.each([
+@@ -494,6 +523,7 @@ effectIt.effect.each([
          status: Effect.succeed({ supported: false as const, reason: "test" }),
          prepareModel: Effect.void,
          unloadModel: () => Effect.fail(error),
@@ -227,38 +227,28 @@ index 7f83394508659cd898d88e5fc822da1ad31b5504..0bd113e900fa7cee46fcf8ccb615d7c8
          models: () => Effect.succeed({ models: [] }),
          downloadModel: () => Effect.fail(error),
          linkModels: () => Effect.fail(error),
-@@ -444,7 +474,8 @@ effectIt.effect("tells the client why transcript cleanup failed", () =>
-           body: JSON.stringify({
-             options: {
-               speechCustomWords: [],
--              speechPostProcessingPrompt: { mode: "default", customInstructions: "" },
-+              // 0021-one-dictation-cleanup: the default clean-up falls back to local text; a custom prompt still fails.
-+              speechPostProcessingPrompt: { mode: "custom", customInstructions: "Tidy it." },
-             },
-             transcript: "um so hello world",
-             draft: { text: "", selection: { start: 0, end: 0 } },
 diff --git a/apps/server/src/speech/http.ts b/apps/server/src/speech/http.ts
-index 3683bb904ce6e59073f435cbda62e6461c301283..ff81bf1cad422eb3a9f5e0009d7ed8147afcbb6c 100644
+index 49b10382dbf83ed1da96e37d5c088fda42bac19a..c78955e8f1e694a65e289dc103992d63655dce0b 100644
 --- a/apps/server/src/speech/http.ts
 +++ b/apps/server/src/speech/http.ts
-@@ -29,6 +29,7 @@ import {
- } from "../auth/http.ts";
- import * as SpeechPostProcessing from "./postProcessing.ts";
- import * as CloudSpeech from "./CloudSpeech.ts";
+@@ -35,6 +35,7 @@ import * as CloudSpeech from "./CloudSpeech.ts";
+ import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
+ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+ import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
 +import * as DictationCleanupApi from "./DictationCleanupApi.ts";
  import * as SpeechService from "./SpeechService.ts";
- 
- const MAX_TRANSCRIBE_BODY_BYTES = SpeechService.MAX_SPEECH_BYTES + SPEECH_MAX_OPTIONS_BYTES + 4;
-@@ -82,6 +83,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
-   Effect.fnUntraced(function* (handlers) {
-     const speech = yield* SpeechService.SpeechService;
-     const cloud = yield* CloudSpeech.CloudSpeech;
+ import * as MathSpeech from "./MathSpeech.ts";
+ import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
+@@ -160,6 +161,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
+           LocalSynthesisInstallFailed: (error) => failEnvironmentInternal("internal_error", error),
+         }),
+       );
 +    const cleanupApi = yield* DictationCleanupApi.DictationCleanupApi;
      const postProcessing = yield* SpeechPostProcessing.SpeechPostProcessing;
      const guard = Effect.fnUntraced(function* (
        endpoint: string,
-@@ -117,6 +119,35 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
-             .pipe(Effect.catch((error) => failEnvironmentInternal("internal_error", error)));
+@@ -361,6 +363,35 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
+           );
          }),
        )
 +      .handle(
@@ -293,20 +283,6 @@ index 3683bb904ce6e59073f435cbda62e6461c301283..ff81bf1cad422eb3a9f5e0009d7ed814
        .handle(
          "cloudModels",
          Effect.fn("environment.voice.cloudModels")(function* (args) {
-diff --git a/apps/server/src/speech/postProcessing.test.ts b/apps/server/src/speech/postProcessing.test.ts
-index 3dd64c9b1bcc7059c1fcd3af462a701babbae979..35bf5d42afb7b279ec4a51408632737022a2d496 100644
---- a/apps/server/src/speech/postProcessing.test.ts
-+++ b/apps/server/src/speech/postProcessing.test.ts
-@@ -68,7 +68,8 @@ it.effect("cleanup pinned to a provider that cannot generate text uses the text
-           speechCustomWords: [],
-           speechPostProcessingPrompt: { mode: "default", customInstructions: "" },
-         },
--        transcript: "um hello world",
-+        // Long enough that Tessaya's clean-up asks the model rather than tidying it locally.
-+        transcript: "um so we should run the whole thing on kegle tonight and check it",
-         draft: { text: "", selection: { start: 0, end: 0 } },
-       } as never);
-     }).pipe(Effect.provide(layer));
 diff --git a/apps/server/src/speech/postProcessing.ts b/apps/server/src/speech/postProcessing.ts
 index 92f4af17696c34788e0b042971cad6389ce2fe4e..f5b2906a5937ee03c33ac49ae665ce16d862f463 100644
 --- a/apps/server/src/speech/postProcessing.ts
@@ -503,39 +479,6 @@ index 92f4af17696c34788e0b042971cad6389ce2fe4e..f5b2906a5937ee03c33ac49ae665ce16
        },
        Effect.scoped,
        Effect.mapError((cause) => new SpeechOperationError({ operation: "post-processing", cause })),
-diff --git a/apps/web/src/components/settings/CloudVoiceConfiguration.tsx b/apps/web/src/components/settings/CloudVoiceConfiguration.tsx
-index cfaf6d98327800f9ed8690970bc026d4f3a11408..a9c45289c32a9bcd26cbd3458382d8739cc7b9f8 100644
---- a/apps/web/src/components/settings/CloudVoiceConfiguration.tsx
-+++ b/apps/web/src/components/settings/CloudVoiceConfiguration.tsx
-@@ -69,7 +69,7 @@ import { SecretInput } from "./SecretInput";
- import { SecretSourceSelect } from "./SecretSourceInput";
- 
- // Per dialog instance, not an Atom.family: key presence must be read fresh each time it opens.
--function useCloudRead<A, E>(
-+export function useCloudRead<A, E>(
-   prepared: PreparedConnection | null,
-   read: (prepared: PreparedConnection) => Effect.Effect<A, E, HttpClient.HttpClient>,
- ) {
-diff --git a/apps/web/src/components/settings/SecretsSettings.logic.test.ts b/apps/web/src/components/settings/SecretsSettings.logic.test.ts
-index 01dffa4909543dd258b626e1158d0d6a4c8528f5..cb7c8032e54cdf2936add109d25621913cafd04b 100644
---- a/apps/web/src/components/settings/SecretsSettings.logic.test.ts
-+++ b/apps/web/src/components/settings/SecretsSettings.logic.test.ts
-@@ -41,6 +41,7 @@ const settings = Schema.decodeSync(ServerSettings)({
-     },
-   ],
-   cloudSpeechCredentials: { openai: personal("op://voice"), xai: "" },
-+  dictationCleanupCredentials: { anthropic: personal("op://anthropic") },
- });
- 
- it.each([
-@@ -54,6 +55,7 @@ it.each([
-       "Expo Simulators · Access Token",
-       "Simlock Pool · Agent Token",
-       "Voice · OpenAI",
-+      "APIs · Anthropic",
-     ],
-   ],
-   ["work", ["Antigravity Work · OTHER_TOKEN", "GitHub · ghe.acme.test"]],
 diff --git a/apps/web/src/components/settings/SecretsSettings.logic.ts b/apps/web/src/components/settings/SecretsSettings.logic.ts
 index f606dfba000a5e031d44e74fdb4539e1c8a120c9..9c615d0a63e661777269e51ab293a152b70fef90 100644
 --- a/apps/web/src/components/settings/SecretsSettings.logic.ts
@@ -559,7 +502,7 @@ index f606dfba000a5e031d44e74fdb4539e1c8a120c9..9c615d0a63e661777269e51ab293a152
    ];
  }
 diff --git a/apps/web/src/components/settings/SettingsSidebarNav.tsx b/apps/web/src/components/settings/SettingsSidebarNav.tsx
-index 897e7a3329618fb071d36d150707b976dad29717..4ff5b9ca84410d9ab08bec5001a3f13e069568fc 100644
+index 70c0d9eb062dfab1e975fe19fd70c56fb3028605..ec53caeb3e35b25ba63d18f13b8cb64598434946 100644
 --- a/apps/web/src/components/settings/SettingsSidebarNav.tsx
 +++ b/apps/web/src/components/settings/SettingsSidebarNav.tsx
 @@ -8,6 +8,7 @@ import {
@@ -570,17 +513,16 @@ index 897e7a3329618fb071d36d150707b976dad29717..4ff5b9ca84410d9ab08bec5001a3f13e
    ArchiveIcon,
    FlaskConicalIcon,
    BotIcon,
-@@ -24,6 +25,9 @@ import {
+@@ -25,6 +26,8 @@ import {
    KeyboardIcon,
    KeyRoundIcon,
    MicIcon,
 +  HouseIcon,
 +  RadioReceiverIcon,
-+  PlugIcon,
    PaletteIcon,
    SearchIcon,
    ServerIcon,
-@@ -113,6 +117,10 @@ const SETTINGS_SECTION_ICONS: Readonly<
+@@ -116,6 +119,10 @@ const SETTINGS_SECTION_ICONS: Readonly<
    "/settings/connections": ServerIcon,
    "/settings/access": ShieldCheckIcon,
    "/settings/secrets": KeyRoundIcon,
@@ -591,7 +533,7 @@ index 897e7a3329618fb071d36d150707b976dad29717..4ff5b9ca84410d9ab08bec5001a3f13e
    "/settings/maintenance": WrenchIcon,
    "/settings/labs": FlaskConicalIcon,
    "/settings/about": InfoIcon,
-@@ -123,6 +131,9 @@ const SETTINGS_SECTION_ICONS: Readonly<
+@@ -126,6 +133,9 @@ const SETTINGS_SECTION_ICONS: Readonly<
  const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
    "/settings/diagnostics": "/settings/maintenance",
    "/settings/open-source-licenses": "/settings/about",
@@ -602,7 +544,7 @@ index 897e7a3329618fb071d36d150707b976dad29717..4ff5b9ca84410d9ab08bec5001a3f13e
  
  function scrollResultIntoView(row: HTMLElement | null) {
 diff --git a/apps/web/src/routeTree.gen.ts b/apps/web/src/routeTree.gen.ts
-index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d88280d8db704 100644
+index adae0ab0915696172116e1cda060d39dfb71617e..8cf4162e3f88b0db5fab2eb270b62a8c68046b59 100644
 --- a/apps/web/src/routeTree.gen.ts
 +++ b/apps/web/src/routeTree.gen.ts
 @@ -17,6 +17,7 @@ import { Route as ConnectRouteImport } from './routes/connect'
@@ -613,15 +555,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  import { Route as ProjectsProjectKeyRouteImport } from './routes/projects.$projectKey'
  import { Route as ChatWorkflowsRouteImport } from './routes/_chat.workflows'
  import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
-@@ -28,6 +29,7 @@ import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threa
- import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
+@@ -29,6 +30,7 @@ import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settin
  import { Route as ChatSettingsVoiceRouteImport } from './routes/_chat.settings.voice'
+ import { Route as ChatSettingsToolsRouteImport } from './routes/_chat.settings.tools'
  import { Route as ChatSettingsThreadsRouteImport } from './routes/_chat.settings.threads'
 +import { Route as ChatSettingsTessayaRouteImport } from './routes/_chat.settings.tessaya'
  import { Route as ChatSettingsStorageRouteImport } from './routes/_chat.settings.storage'
  import { Route as ChatSettingsSourceControlRouteImport } from './routes/_chat.settings.source-control'
  import { Route as ChatSettingsSnapShotRouteImport } from './routes/_chat.settings.snap-shot'
-@@ -40,6 +42,8 @@ import { Route as ChatSettingsMaintenanceRouteImport } from './routes/_chat.sett
+@@ -41,6 +43,8 @@ import { Route as ChatSettingsMaintenanceRouteImport } from './routes/_chat.sett
  import { Route as ChatSettingsLabsRouteImport } from './routes/_chat.settings.labs'
  import { Route as ChatSettingsKeybindingsRouteImport } from './routes/_chat.settings.keybindings'
  import { Route as ChatSettingsIntegrationsRouteImport } from './routes/_chat.settings.integrations'
@@ -630,7 +572,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  import { Route as ChatSettingsGeneralRouteImport } from './routes/_chat.settings.general'
  import { Route as ChatSettingsDiffsRouteImport } from './routes/_chat.settings.diffs'
  import { Route as ChatSettingsDiagnosticsRouteImport } from './routes/_chat.settings.diagnostics'
-@@ -50,6 +54,7 @@ import { Route as ChatSettingsBrowserRouteImport } from './routes/_chat.settings
+@@ -51,6 +55,7 @@ import { Route as ChatSettingsBrowserRouteImport } from './routes/_chat.settings
  import { Route as ChatSettingsBetaRouteImport } from './routes/_chat.settings.beta'
  import { Route as ChatSettingsArchivedRouteImport } from './routes/_chat.settings.archived'
  import { Route as ChatSettingsAppearanceRouteImport } from './routes/_chat.settings.appearance'
@@ -638,7 +580,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  import { Route as ChatSettingsAccessRouteImport } from './routes/_chat.settings.access'
  import { Route as ChatSettingsAboutRouteImport } from './routes/_chat.settings.about'
  import { Route as ChatDraftDraftIdRouteImport } from './routes/_chat.draft.$draftId'
-@@ -95,6 +100,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
+@@ -96,6 +101,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
    path: '/',
    getParentRoute: () => ChatRoute,
  } as any)
@@ -650,7 +592,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  const ProjectsProjectKeyRoute = ProjectsProjectKeyRouteImport.update({
    id: '/projects/$projectKey',
    path: '/projects/$projectKey',
-@@ -151,6 +161,11 @@ const ChatSettingsThreadsRoute = ChatSettingsThreadsRouteImport.update({
+@@ -157,6 +167,11 @@ const ChatSettingsThreadsRoute = ChatSettingsThreadsRouteImport.update({
    path: '/threads',
    getParentRoute: () => ChatSettingsRoute,
  } as any)
@@ -662,7 +604,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  const ChatSettingsStorageRoute = ChatSettingsStorageRouteImport.update({
    id: '/storage',
    path: '/storage',
-@@ -215,6 +230,16 @@ const ChatSettingsIntegrationsRoute =
+@@ -221,6 +236,16 @@ const ChatSettingsIntegrationsRoute =
      path: '/integrations',
      getParentRoute: () => ChatSettingsRoute,
    } as any)
@@ -679,7 +621,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  const ChatSettingsGeneralRoute = ChatSettingsGeneralRouteImport.update({
    id: '/general',
    path: '/general',
-@@ -265,6 +290,11 @@ const ChatSettingsAppearanceRoute = ChatSettingsAppearanceRouteImport.update({
+@@ -271,6 +296,11 @@ const ChatSettingsAppearanceRoute = ChatSettingsAppearanceRouteImport.update({
    path: '/appearance',
    getParentRoute: () => ChatSettingsRoute,
  } as any)
@@ -691,7 +633,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  const ChatSettingsAccessRoute = ChatSettingsAccessRouteImport.update({
    id: '/access',
    path: '/access',
-@@ -310,10 +340,12 @@ export interface FileRoutesByFullPath {
+@@ -316,10 +346,12 @@ export interface FileRoutesByFullPath {
    '/usage': typeof ChatUsageRoute
    '/workflows': typeof ChatWorkflowsRoute
    '/projects/$projectKey': typeof ProjectsProjectKeyRoute
@@ -704,7 +646,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    '/settings/appearance': typeof ChatSettingsAppearanceRoute
    '/settings/archived': typeof ChatSettingsArchivedRoute
    '/settings/beta': typeof ChatSettingsBetaRoute
-@@ -324,6 +356,8 @@ export interface FileRoutesByFullPath {
+@@ -330,6 +362,8 @@ export interface FileRoutesByFullPath {
    '/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
    '/settings/diffs': typeof ChatSettingsDiffsRoute
    '/settings/general': typeof ChatSettingsGeneralRoute
@@ -713,15 +655,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    '/settings/integrations': typeof ChatSettingsIntegrationsRoute
    '/settings/keybindings': typeof ChatSettingsKeybindingsRoute
    '/settings/labs': typeof ChatSettingsLabsRoute
-@@ -336,6 +370,7 @@ export interface FileRoutesByFullPath {
+@@ -342,6 +376,7 @@ export interface FileRoutesByFullPath {
    '/settings/snap-shot': typeof ChatSettingsSnapShotRoute
    '/settings/source-control': typeof ChatSettingsSourceControlRoute
    '/settings/storage': typeof ChatSettingsStorageRoute
 +  '/settings/tessaya': typeof ChatSettingsTessayaRoute
    '/settings/threads': typeof ChatSettingsThreadsRoute
+   '/settings/tools': typeof ChatSettingsToolsRoute
    '/settings/voice': typeof ChatSettingsVoiceRoute
-   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
-@@ -356,11 +391,13 @@ export interface FileRoutesByTo {
+@@ -363,11 +398,13 @@ export interface FileRoutesByTo {
    '/usage': typeof ChatUsageRoute
    '/workflows': typeof ChatWorkflowsRoute
    '/projects/$projectKey': typeof ProjectsProjectKeyRoute
@@ -735,7 +677,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    '/settings/appearance': typeof ChatSettingsAppearanceRoute
    '/settings/archived': typeof ChatSettingsArchivedRoute
    '/settings/beta': typeof ChatSettingsBetaRoute
-@@ -371,6 +408,8 @@ export interface FileRoutesByTo {
+@@ -378,6 +415,8 @@ export interface FileRoutesByTo {
    '/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
    '/settings/diffs': typeof ChatSettingsDiffsRoute
    '/settings/general': typeof ChatSettingsGeneralRoute
@@ -744,15 +686,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    '/settings/integrations': typeof ChatSettingsIntegrationsRoute
    '/settings/keybindings': typeof ChatSettingsKeybindingsRoute
    '/settings/labs': typeof ChatSettingsLabsRoute
-@@ -383,6 +422,7 @@ export interface FileRoutesByTo {
+@@ -390,6 +429,7 @@ export interface FileRoutesByTo {
    '/settings/snap-shot': typeof ChatSettingsSnapShotRoute
    '/settings/source-control': typeof ChatSettingsSourceControlRoute
    '/settings/storage': typeof ChatSettingsStorageRoute
 +  '/settings/tessaya': typeof ChatSettingsTessayaRoute
    '/settings/threads': typeof ChatSettingsThreadsRoute
+   '/settings/tools': typeof ChatSettingsToolsRoute
    '/settings/voice': typeof ChatSettingsVoiceRoute
-   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
-@@ -405,11 +445,13 @@ export interface FileRoutesById {
+@@ -413,11 +453,13 @@ export interface FileRoutesById {
    '/_chat/usage': typeof ChatUsageRoute
    '/_chat/workflows': typeof ChatWorkflowsRoute
    '/projects/$projectKey': typeof ProjectsProjectKeyRoute
@@ -766,7 +708,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    '/_chat/settings/appearance': typeof ChatSettingsAppearanceRoute
    '/_chat/settings/archived': typeof ChatSettingsArchivedRoute
    '/_chat/settings/beta': typeof ChatSettingsBetaRoute
-@@ -420,6 +462,8 @@ export interface FileRoutesById {
+@@ -428,6 +470,8 @@ export interface FileRoutesById {
    '/_chat/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
    '/_chat/settings/diffs': typeof ChatSettingsDiffsRoute
    '/_chat/settings/general': typeof ChatSettingsGeneralRoute
@@ -775,15 +717,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    '/_chat/settings/integrations': typeof ChatSettingsIntegrationsRoute
    '/_chat/settings/keybindings': typeof ChatSettingsKeybindingsRoute
    '/_chat/settings/labs': typeof ChatSettingsLabsRoute
-@@ -432,6 +476,7 @@ export interface FileRoutesById {
+@@ -440,6 +484,7 @@ export interface FileRoutesById {
    '/_chat/settings/snap-shot': typeof ChatSettingsSnapShotRoute
    '/_chat/settings/source-control': typeof ChatSettingsSourceControlRoute
    '/_chat/settings/storage': typeof ChatSettingsStorageRoute
 +  '/_chat/settings/tessaya': typeof ChatSettingsTessayaRoute
    '/_chat/settings/threads': typeof ChatSettingsThreadsRoute
+   '/_chat/settings/tools': typeof ChatSettingsToolsRoute
    '/_chat/settings/voice': typeof ChatSettingsVoiceRoute
-   '/_chat/settings/worktrees': typeof ChatSettingsWorktreesRoute
-@@ -455,10 +500,12 @@ export interface FileRouteTypes {
+@@ -464,10 +509,12 @@ export interface FileRouteTypes {
      | '/usage'
      | '/workflows'
      | '/projects/$projectKey'
@@ -796,7 +738,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      | '/settings/appearance'
      | '/settings/archived'
      | '/settings/beta'
-@@ -469,6 +516,8 @@ export interface FileRouteTypes {
+@@ -478,6 +525,8 @@ export interface FileRouteTypes {
      | '/settings/diagnostics'
      | '/settings/diffs'
      | '/settings/general'
@@ -805,15 +747,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      | '/settings/integrations'
      | '/settings/keybindings'
      | '/settings/labs'
-@@ -481,6 +530,7 @@ export interface FileRouteTypes {
+@@ -490,6 +539,7 @@ export interface FileRouteTypes {
      | '/settings/snap-shot'
      | '/settings/source-control'
      | '/settings/storage'
 +    | '/settings/tessaya'
      | '/settings/threads'
+     | '/settings/tools'
      | '/settings/voice'
-     | '/settings/worktrees'
-@@ -501,11 +551,13 @@ export interface FileRouteTypes {
+@@ -511,11 +561,13 @@ export interface FileRouteTypes {
      | '/usage'
      | '/workflows'
      | '/projects/$projectKey'
@@ -827,7 +769,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      | '/settings/appearance'
      | '/settings/archived'
      | '/settings/beta'
-@@ -516,6 +568,8 @@ export interface FileRouteTypes {
+@@ -526,6 +578,8 @@ export interface FileRouteTypes {
      | '/settings/diagnostics'
      | '/settings/diffs'
      | '/settings/general'
@@ -836,15 +778,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      | '/settings/integrations'
      | '/settings/keybindings'
      | '/settings/labs'
-@@ -528,6 +582,7 @@ export interface FileRouteTypes {
+@@ -538,6 +592,7 @@ export interface FileRouteTypes {
      | '/settings/snap-shot'
      | '/settings/source-control'
      | '/settings/storage'
 +    | '/settings/tessaya'
      | '/settings/threads'
+     | '/settings/tools'
      | '/settings/voice'
-     | '/settings/worktrees'
-@@ -549,11 +604,13 @@ export interface FileRouteTypes {
+@@ -560,11 +615,13 @@ export interface FileRouteTypes {
      | '/_chat/usage'
      | '/_chat/workflows'
      | '/projects/$projectKey'
@@ -858,7 +800,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      | '/_chat/settings/appearance'
      | '/_chat/settings/archived'
      | '/_chat/settings/beta'
-@@ -564,6 +621,8 @@ export interface FileRouteTypes {
+@@ -575,6 +632,8 @@ export interface FileRouteTypes {
      | '/_chat/settings/diagnostics'
      | '/_chat/settings/diffs'
      | '/_chat/settings/general'
@@ -867,15 +809,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      | '/_chat/settings/integrations'
      | '/_chat/settings/keybindings'
      | '/_chat/settings/labs'
-@@ -576,6 +635,7 @@ export interface FileRouteTypes {
+@@ -587,6 +646,7 @@ export interface FileRouteTypes {
      | '/_chat/settings/snap-shot'
      | '/_chat/settings/source-control'
      | '/_chat/settings/storage'
 +    | '/_chat/settings/tessaya'
      | '/_chat/settings/threads'
+     | '/_chat/settings/tools'
      | '/_chat/settings/voice'
-     | '/_chat/settings/worktrees'
-@@ -592,6 +652,7 @@ export interface RootRouteChildren {
+@@ -604,6 +664,7 @@ export interface RootRouteChildren {
    PairRoute: typeof PairRoute
    WelcomeRoute: typeof WelcomeRoute
    ProjectsProjectKeyRoute: typeof ProjectsProjectKeyRoute
@@ -883,7 +825,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    ThreadsEnvironmentIdThreadIdRoute: typeof ThreadsEnvironmentIdThreadIdRoute
  }
  
-@@ -653,6 +714,13 @@ declare module '@tanstack/react-router' {
+@@ -665,6 +726,13 @@ declare module '@tanstack/react-router' {
        preLoaderRoute: typeof ChatIndexRouteImport
        parentRoute: typeof ChatRoute
      }
@@ -897,7 +839,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      '/projects/$projectKey': {
        id: '/projects/$projectKey'
        path: '/projects/$projectKey'
-@@ -730,6 +798,13 @@ declare module '@tanstack/react-router' {
+@@ -749,6 +817,13 @@ declare module '@tanstack/react-router' {
        preLoaderRoute: typeof ChatSettingsThreadsRouteImport
        parentRoute: typeof ChatSettingsRoute
      }
@@ -911,7 +853,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      '/_chat/settings/storage': {
        id: '/_chat/settings/storage'
        path: '/storage'
-@@ -814,6 +889,20 @@ declare module '@tanstack/react-router' {
+@@ -833,6 +908,20 @@ declare module '@tanstack/react-router' {
        preLoaderRoute: typeof ChatSettingsIntegrationsRouteImport
        parentRoute: typeof ChatSettingsRoute
      }
@@ -932,7 +874,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      '/_chat/settings/general': {
        id: '/_chat/settings/general'
        path: '/general'
-@@ -884,6 +973,13 @@ declare module '@tanstack/react-router' {
+@@ -903,6 +992,13 @@ declare module '@tanstack/react-router' {
        preLoaderRoute: typeof ChatSettingsAppearanceRouteImport
        parentRoute: typeof ChatSettingsRoute
      }
@@ -946,7 +888,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
      '/_chat/settings/access': {
        id: '/_chat/settings/access'
        path: '/access'
-@@ -925,6 +1021,7 @@ declare module '@tanstack/react-router' {
+@@ -944,6 +1040,7 @@ declare module '@tanstack/react-router' {
  interface ChatSettingsRouteChildren {
    ChatSettingsAboutRoute: typeof ChatSettingsAboutRoute
    ChatSettingsAccessRoute: typeof ChatSettingsAccessRoute
@@ -954,7 +896,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    ChatSettingsAppearanceRoute: typeof ChatSettingsAppearanceRoute
    ChatSettingsArchivedRoute: typeof ChatSettingsArchivedRoute
    ChatSettingsBetaRoute: typeof ChatSettingsBetaRoute
-@@ -935,6 +1032,8 @@ interface ChatSettingsRouteChildren {
+@@ -954,6 +1051,8 @@ interface ChatSettingsRouteChildren {
    ChatSettingsDiagnosticsRoute: typeof ChatSettingsDiagnosticsRoute
    ChatSettingsDiffsRoute: typeof ChatSettingsDiffsRoute
    ChatSettingsGeneralRoute: typeof ChatSettingsGeneralRoute
@@ -963,15 +905,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    ChatSettingsIntegrationsRoute: typeof ChatSettingsIntegrationsRoute
    ChatSettingsKeybindingsRoute: typeof ChatSettingsKeybindingsRoute
    ChatSettingsLabsRoute: typeof ChatSettingsLabsRoute
-@@ -947,6 +1046,7 @@ interface ChatSettingsRouteChildren {
+@@ -966,6 +1065,7 @@ interface ChatSettingsRouteChildren {
    ChatSettingsSnapShotRoute: typeof ChatSettingsSnapShotRoute
    ChatSettingsSourceControlRoute: typeof ChatSettingsSourceControlRoute
    ChatSettingsStorageRoute: typeof ChatSettingsStorageRoute
 +  ChatSettingsTessayaRoute: typeof ChatSettingsTessayaRoute
    ChatSettingsThreadsRoute: typeof ChatSettingsThreadsRoute
+   ChatSettingsToolsRoute: typeof ChatSettingsToolsRoute
    ChatSettingsVoiceRoute: typeof ChatSettingsVoiceRoute
-   ChatSettingsWorktreesRoute: typeof ChatSettingsWorktreesRoute
-@@ -955,6 +1055,7 @@ interface ChatSettingsRouteChildren {
+@@ -975,6 +1075,7 @@ interface ChatSettingsRouteChildren {
  const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
    ChatSettingsAboutRoute: ChatSettingsAboutRoute,
    ChatSettingsAccessRoute: ChatSettingsAccessRoute,
@@ -979,7 +921,7 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    ChatSettingsAppearanceRoute: ChatSettingsAppearanceRoute,
    ChatSettingsArchivedRoute: ChatSettingsArchivedRoute,
    ChatSettingsBetaRoute: ChatSettingsBetaRoute,
-@@ -965,6 +1066,8 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
+@@ -985,6 +1086,8 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
    ChatSettingsDiagnosticsRoute: ChatSettingsDiagnosticsRoute,
    ChatSettingsDiffsRoute: ChatSettingsDiffsRoute,
    ChatSettingsGeneralRoute: ChatSettingsGeneralRoute,
@@ -988,15 +930,15 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
    ChatSettingsIntegrationsRoute: ChatSettingsIntegrationsRoute,
    ChatSettingsKeybindingsRoute: ChatSettingsKeybindingsRoute,
    ChatSettingsLabsRoute: ChatSettingsLabsRoute,
-@@ -977,6 +1080,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
+@@ -997,6 +1100,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
    ChatSettingsSnapShotRoute: ChatSettingsSnapShotRoute,
    ChatSettingsSourceControlRoute: ChatSettingsSourceControlRoute,
    ChatSettingsStorageRoute: ChatSettingsStorageRoute,
 +  ChatSettingsTessayaRoute: ChatSettingsTessayaRoute,
    ChatSettingsThreadsRoute: ChatSettingsThreadsRoute,
+   ChatSettingsToolsRoute: ChatSettingsToolsRoute,
    ChatSettingsVoiceRoute: ChatSettingsVoiceRoute,
-   ChatSettingsWorktreesRoute: ChatSettingsWorktreesRoute,
-@@ -1024,6 +1128,7 @@ const rootRouteChildren: RootRouteChildren = {
+@@ -1045,6 +1149,7 @@ const rootRouteChildren: RootRouteChildren = {
    PairRoute: PairRoute,
    WelcomeRoute: WelcomeRoute,
    ProjectsProjectKeyRoute: ProjectsProjectKeyRoute,
@@ -1005,28 +947,25 @@ index b1cc1b86c29bab187fa3e65604d4e7b6b6708636..9733423c54115bacb7d88d379b2d8828
  }
  export const routeTree = rootRouteImport
 diff --git a/apps/web/src/routes/_chat.settings.tsx b/apps/web/src/routes/_chat.settings.tsx
-index 42aaf780cd0e70a24258e2d0a9cb610df0d8921b..6c64d9911439d0c378f1b02fbc8f56a5e07ad248 100644
+index 6be120f3dac7912bd750439c5f36ac5f14c6bd21..bd06a3b5270c4e458c473dc50aeb26943d3afdf5 100644
 --- a/apps/web/src/routes/_chat.settings.tsx
 +++ b/apps/web/src/routes/_chat.settings.tsx
-@@ -183,7 +183,11 @@ function SettingsRouteLayout() {
-   return (
-     <SettingsScopeProvider
-       search={rawSearch}
--      singleEnvironment={pathname === "/settings/providers" || pathname === "/settings/secrets"}
-+      singleEnvironment={
-+        pathname === "/settings/providers" ||
-+        pathname === "/settings/secrets" ||
+@@ -188,7 +188,8 @@ function SettingsRouteLayout() {
+       singleEnvironment={
+         pathname === "/settings/providers" ||
+         pathname === "/settings/secrets" ||
+-        pathname === "/settings/tools"
++        pathname === "/settings/tools" ||
 +        pathname === "/settings/apis"
-+      }
+       }
        deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
        onChange={(next) => {
-         // Send every axis so retain middleware recognizes "all" as an explicit target.
 diff --git a/packages/client-runtime/src/voice-input/environment.ts b/packages/client-runtime/src/voice-input/environment.ts
-index 07c6e95bddea77c56c7e16a1756d54103093e4cd..b521d4375110c3f0b51d4c5bf4e387b698258af8 100644
+index 0789f7fa07e9bfa88ee3ab538f711a31d0c639c3..ee468cef559f40a0de288001b8a89994b8a5e00c 100644
 --- a/packages/client-runtime/src/voice-input/environment.ts
 +++ b/packages/client-runtime/src/voice-input/environment.ts
-@@ -125,6 +125,37 @@ export const setCloudSpeechKey = (
-       }),
+@@ -177,6 +177,37 @@ export const getOpenRouterSignInStatus = (prepared: PreparedConnection, state: s
+     run: ({ client, headers }) => client.openRouterSignInStatus({ headers, payload: { state } }),
    });
  
 +export const getDictationCleanupKeys = (prepared: PreparedConnection) =>
@@ -1063,7 +1002,7 @@ index 07c6e95bddea77c56c7e16a1756d54103093e4cd..b521d4375110c3f0b51d4c5bf4e387b6
  export const transcribeCloudPcm = (
    prepared: PreparedConnection,
    provider: CloudSpeechProvider,
-@@ -265,6 +296,24 @@ export const transcribeEnvironmentPcm = (
+@@ -317,6 +348,24 @@ export const transcribeEnvironmentPcm = (
        }),
    });
  
@@ -1089,19 +1028,19 @@ index 07c6e95bddea77c56c7e16a1756d54103093e4cd..b521d4375110c3f0b51d4c5bf4e387b6
  export const postProcessEnvironmentTranscript = (
    prepared: PreparedConnection,
 diff --git a/packages/contracts/src/environmentHttp.ts b/packages/contracts/src/environmentHttp.ts
-index fbbbfeab2404564bc4f9332076083e7ff7c62295..34358634fc0c0814ea26a3557e52cfe8f2a483bc 100644
+index 540ea48f33dd6ebc0cc9145ef12e7df927c9b5b5..0b26a8d08e951a9c840ae4fef2284bdd689e3e67 100644
 --- a/packages/contracts/src/environmentHttp.ts
 +++ b/packages/contracts/src/environmentHttp.ts
-@@ -60,6 +60,8 @@ import {
-   CloudSpeechModelId,
-   CloudSpeechModels,
-   CloudSpeechProvider,
+@@ -79,6 +79,8 @@ import {
+   OpenRouterSignInRequest,
+   OpenRouterSignInStatus,
+   OpenRouterSignInStatusRequest,
 +  DictationCleanupKeyTest,
 +  DictationCleanupKeys,
    EnvironmentSpeechAccelerationRequest,
    EnvironmentSpeechModelLinkRequest,
    EnvironmentSpeechModelRequest,
-@@ -877,6 +879,32 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
+@@ -984,6 +986,32 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
        error: EnvironmentScopedOperationErrors,
      }).middleware(EnvironmentAuthenticatedAuth),
    )
@@ -1132,13 +1071,13 @@ index fbbbfeab2404564bc4f9332076083e7ff7c62295..34358634fc0c0814ea26a3557e52cfe8
 +    }).middleware(EnvironmentAuthenticatedAuth),
 +  )
    .add(
-     // Public catalog; carries no credential and no audio.
-     HttpApiEndpoint.get("cloudModels", "/api/voice/cloud/openrouter/models", {
+     HttpApiEndpoint.post("startOpenRouterSignIn", "/api/voice/cloud/openrouter/sign-in", {
+       headers: OptionalBearerHeaders,
 diff --git a/packages/contracts/src/speech.ts b/packages/contracts/src/speech.ts
-index 2e22de383ab51238b22b87e593b9272d4f0c3fa8..df5e3f7c7d0969989398c6a5bd4e0c87a8b51581 100644
+index 5b9a0161fa8c94aef5cc8bf4abdaeeb35f3f2534..81e00f15ac2e99bbc3af248215066a625014d303 100644
 --- a/packages/contracts/src/speech.ts
 +++ b/packages/contracts/src/speech.ts
-@@ -366,3 +366,24 @@ export const SpeechStreamEvent = Schema.Union([
+@@ -426,3 +426,24 @@ export const SpeechStreamEvent = Schema.Union([
    Schema.Struct({ type: Schema.Literal("error"), message: Schema.String }),
  ]);
  export type SpeechStreamEvent = typeof SpeechStreamEvent.Type;

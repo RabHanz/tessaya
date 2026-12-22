@@ -2,10 +2,10 @@ Upstream tests quarantined while they fail on upstream's own code at the pin (#4
 Drop a hunk once the next import shows the test passing.
 
 diff --git a/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts b/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts
-index 51a61cf6a143530feb851154f7468855d9a3d81b..2ef5d8522870a7916092917f1b90f7c8e9e9ecdd 100644
+index 17499e6532ed4a9e8d9e5328dd1f6c8c39c1330f..8b8c2f878eda280334b74adec79f4ed4ee22aad2 100644
 --- a/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts
 +++ b/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts
-@@ -1359,7 +1359,8 @@ it.effect.each([
+@@ -1112,7 +1112,8 @@ it.effect.each([
    }).pipe(Effect.provide(layerRecoveryTest)),
  );
  
@@ -16,19 +16,10 @@ index 51a61cf6a143530feb851154f7468855d9a3d81b..2ef5d8522870a7916092917f1b90f7c8
      const projections = yield* ProjectionStore.ProjectionStoreV2;
      const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
 diff --git a/apps/server/src/orchestration-v2/runtimeLayer.test.ts b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
-index 42e10b681caa21f68e2278c35b521e8a5cf20a8f..b83496796800890be9d105d6bc3f0d0cc511559b 100644
+index 93f595047d825ff92c3976cb94d5e0a0f5752943..b2960c5e6ffe5a31faef54f22113a87a3e986d7d 100644
 --- a/apps/server/src/orchestration-v2/runtimeLayer.test.ts
 +++ b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
-@@ -11306,6 +11306,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
-           text: key,
-           attachments: [],
-           modelSelection: selection,
-+          // Tessaya refuses an unapproved switch of provider on a started thread.
-+          ...(key === "picked" ? { providerChangeApproved: true } : {}),
-           dispatchMode: { type: key === "active" ? "start_immediately" : "queue_after_active" },
-           createdBy: "user",
-           creationSource: "web",
-@@ -12659,6 +12661,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+@@ -10048,6 +10048,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
            attachments: [],
            modelSelection: selection,
            dispatchMode: { type },
@@ -37,8 +28,8 @@ index 42e10b681caa21f68e2278c35b521e8a5cf20a8f..b83496796800890be9d105d6bc3f0d0c
          });
        }
        const before = yield* orchestrator.getThreadProjection(threadId);
-@@ -13466,6 +13470,75 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
-       );
+@@ -10711,6 +10713,77 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
+       assert.equal(rollbackThread.mock.calls.length, 0);
      }),
    );
 +
@@ -110,21 +101,8 @@ index 42e10b681caa21f68e2278c35b521e8a5cf20a8f..b83496796800890be9d105d6bc3f0d0c
 +      );
 +    }),
 +  );
++
++  // Tessaya: a provider picked while a turn runs takes over at once.
  });
  
  it.layer(layerSharedApplicationDataPlaneTest)("run output after a stop", (it) => {
-diff --git a/apps/server/src/provider/AntigravityInstallation.test.ts b/apps/server/src/provider/AntigravityInstallation.test.ts
-index 3ef0a565075e7cbb5cb88729d8a7be016f81e578..e529b570c8e81f15d415902f75116944ddcec2f2 100644
---- a/apps/server/src/provider/AntigravityInstallation.test.ts
-+++ b/apps/server/src/provider/AntigravityInstallation.test.ts
-@@ -680,8 +680,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
-       }),
-   );
- 
--  // The runtime's own abort is a real process; Windows has no POSIX sh.
--  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-+  // quarantine: #496 on the sync box the aborted sh reads as cancelled, not failed (upstream 32882540fb, unpatched code)
-+  it.effect.skip(
-     "explains that the linux-arm64 runtime needs 4 KiB pages when it aborts on a 16 KiB kernel",
-     () =>
-       Effect.gen(function* () {

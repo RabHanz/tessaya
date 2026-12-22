@@ -3,21 +3,23 @@ Subject: web: Baton's block in the sidebar
 One element, above upstream's thread list; everything else is in components/sidebar/Baton*.
 
 diff --git a/apps/desktop/src/ipc/methods/snapShot.test.ts b/apps/desktop/src/ipc/methods/snapShot.test.ts
-index 7e1ae602f979db00d082c795aee4973f39cbd30f..401bd01c2aab6ea28fd39fcdf0621e1655d38af5 100644
+index eb8736de48ee823b0aa60678fb172f57a0d31676..6b5803abed12d07cb85e88d15700f7976944a755 100644
 --- a/apps/desktop/src/ipc/methods/snapShot.test.ts
 +++ b/apps/desktop/src/ipc/methods/snapShot.test.ts
-@@ -11,6 +11,7 @@ import {
-   previewSnapShotConfig,
-   applySnapShotConfig,
-   snapShotRelativeFrame,
-+  listPendingSnapShots,
- } from "./snapShot.ts";
+@@ -6,7 +6,7 @@ import * as Layer from "effect/Layer";
+ import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+ import * as ElectronDialog from "../../electron/ElectronDialog.ts";
+ import * as DesktopSnapShot from "../../snapShot/DesktopSnapShot.ts";
+-import { previewSnapShotConfig, applySnapShotConfig } from "./snapShot.ts";
++import { previewSnapShotConfig, applySnapShotConfig, listPendingSnapShots } from "./snapShot.ts";
  
  describe("window capture IPC", () => {
-@@ -67,6 +68,31 @@ describe("window capture IPC", () => {
+   const configPreview = {
+@@ -61,4 +61,29 @@ describe("window capture IPC", () => {
+       ),
      );
    });
- 
++
 +  it.effect("still refuses a pending-snapshot read from a detached window", () => {
 +    return Effect.gen(function* () {
 +      const detached = yield* Effect.exit(
@@ -42,10 +44,7 @@ index 7e1ae602f979db00d082c795aee4973f39cbd30f..401bd01c2aab6ea28fd39fcdf0621e16
 +      ),
 +    );
 +  });
-+
-   it.effect("allows capture setup only from the trusted main renderer", () => {
-     const actions: string[] = [];
-     return Effect.gen(function* () {
+ });
 diff --git a/apps/web/index.html b/apps/web/index.html
 index 7f8be6fa934c7776090420a590fcf618f0b73421..9d2c2156459598c9745083a4acab21c6f5760c6b 100644
 --- a/apps/web/index.html
@@ -8059,7 +8058,7 @@ index 26d1c2e0d38a0557683973879497501223f522cd..2a7208e5faad59af41064b59fdc46ff2
    ]
  }
 diff --git a/apps/web/src/components/chat/ChatHeader.tsx b/apps/web/src/components/chat/ChatHeader.tsx
-index 5b52da82a78cc4ef3d3902ca6a7c1bb6ea68c479..4b41c2da5f983e60599f27ea713d0cb75cc4ff65 100644
+index 12678d471a5bbdd3b41822028de74e1bb0173079..ccf363d2f7f7993e52ea5845601b6d4232308257 100644
 --- a/apps/web/src/components/chat/ChatHeader.tsx
 +++ b/apps/web/src/components/chat/ChatHeader.tsx
 @@ -27,6 +27,8 @@ import {
@@ -8100,8 +8099,8 @@ index 5b52da82a78cc4ef3d3902ca6a7c1bb6ea68c479..4b41c2da5f983e60599f27ea713d0cb7
 +      title: storedThreadTitle,
      });
    };
-   const commitRename = (title: string) => {
-@@ -192,7 +199,7 @@ export const ChatHeader = memo(function ChatHeader({
+   const closeRename = () => {
+@@ -196,7 +203,7 @@ export const ChatHeader = memo(function ChatHeader({
      if (!readEnvironmentScope(activeThreadEnvironmentId, AuthOrchestrationOperateScope)) return;
      const resolution = resolveRenameCommit({
        title,
@@ -8110,7 +8109,7 @@ index 5b52da82a78cc4ef3d3902ca6a7c1bb6ea68c479..4b41c2da5f983e60599f27ea713d0cb7
      });
      if (resolution.action === "reject-empty") {
        toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
-@@ -268,8 +275,8 @@ export const ChatHeader = memo(function ChatHeader({
+@@ -273,8 +280,8 @@ export const ChatHeader = memo(function ChatHeader({
      <div
        ref={breadcrumbContainerRef}
        className={cn(
@@ -8121,7 +8120,7 @@ index 5b52da82a78cc4ef3d3902ca6a7c1bb6ea68c479..4b41c2da5f983e60599f27ea713d0cb7
        )}
        onContextMenu={handleHeaderContextMenu}
      >
-@@ -300,6 +307,7 @@ export const ChatHeader = memo(function ChatHeader({
+@@ -305,6 +312,7 @@ export const ChatHeader = memo(function ChatHeader({
                  <ProjectFavicon project={activeProject} className="size-3.5" />
                  <MiddleTruncate
                    data-slot="workspace-breadcrumb-text"
@@ -8129,7 +8128,7 @@ index 5b52da82a78cc4ef3d3902ca6a7c1bb6ea68c479..4b41c2da5f983e60599f27ea713d0cb7
                    value={activeProjectName ?? ""}
                    showTitle={false}
                    variant="cap-aligned"
-@@ -422,6 +430,7 @@ export const ChatHeader = memo(function ChatHeader({
+@@ -427,6 +435,7 @@ export const ChatHeader = memo(function ChatHeader({
            ) : null}
          </WorkspaceBreadcrumbItem>
        </WorkspaceBreadcrumb>
@@ -8263,7 +8262,7 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
          </div>
        </div>
 diff --git a/apps/web/src/components/chat/ProviderInstanceIcon.tsx b/apps/web/src/components/chat/ProviderInstanceIcon.tsx
-index f6651c37bc4347ba82b5c7b790fa130198b3af5f..9590ea51cd6c83477200e8e2df3259ee320f3096 100644
+index c7cbeeb590bc7154fd9d1d1fd1bfe19ce381214a..5a5fc199382594cf4c1f98d61f224ed28c56a299 100644
 --- a/apps/web/src/components/chat/ProviderInstanceIcon.tsx
 +++ b/apps/web/src/components/chat/ProviderInstanceIcon.tsx
 @@ -94,6 +94,8 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
@@ -8287,10 +8286,10 @@ index f6651c37bc4347ba82b5c7b790fa130198b3af5f..9590ea51cd6c83477200e8e2df3259ee
        ) : null}
      </span>
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index ab92711c8f5ee0c8347880c21e6f6a9ed5dbad23..3165847332e8275bc01d5d95e8aee9542ab14ccb 100644
+index 9d2bc5fcfeed8fc23bfebd6accb1e65d5b0745d0..ace6f04d4b0cb1fb38eb0314405cf2aeece8b8f8 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-@@ -133,6 +133,8 @@ import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
+@@ -136,6 +136,8 @@ import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
  import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
  import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
  import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
@@ -8299,7 +8298,7 @@ index ab92711c8f5ee0c8347880c21e6f6a9ed5dbad23..3165847332e8275bc01d5d95e8aee954
  import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
  import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
  import { InlineButton } from "../ui/button";
-@@ -663,6 +665,8 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className:
+@@ -662,6 +664,8 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className:
  
  type SidebarThreadRowProps = {
    thread: SidebarThreadSummary;
@@ -8308,7 +8307,7 @@ index ab92711c8f5ee0c8347880c21e6f6a9ed5dbad23..3165847332e8275bc01d5d95e8aee954
    // "folder" is a one-line row inside a boring sidebar project folder;
    // "folder-multiline" adds the card's top and bottom line items under it.
    variant: "card" | "slim" | "folder" | "folder-multiline";
-@@ -1266,7 +1270,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1265,7 +1269,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        )}
        dir={textDirection(thread.title)}
      >
@@ -8321,7 +8320,7 @@ index ab92711c8f5ee0c8347880c21e6f6a9ed5dbad23..3165847332e8275bc01d5d95e8aee954
        {isRegeneratingTitle ? (
          <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
        ) : null}
-@@ -1471,10 +1479,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1470,10 +1478,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      <MiddleTruncate value={checkoutThread.branch} showTitle={false} />
    ) : null;
    const providerIcon = (
@@ -8338,7 +8337,7 @@ index ab92711c8f5ee0c8347880c21e6f6a9ed5dbad23..3165847332e8275bc01d5d95e8aee954
 +    </>
    );
    const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
-   const runningSubagents = thread.pendingBackgroundTasks.filter(
+   const runningSubagents = thread.runningSubagentCount ?? 0;
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
 index e82312bbfaaa8fd1d6cc83ecf9ba72b73ae66c1f..23ca1c1de73f06236523977ab66ee8eb420b44c9 100644
 --- a/apps/web/src/routes/__root.tsx
@@ -8397,44 +8396,6 @@ index e82312bbfaaa8fd1d6cc83ecf9ba72b73ae66c1f..23ca1c1de73f06236523977ab66ee8eb
      </>
    );
    const appShell = (
-diff --git a/packages/client-runtime/src/state/providerInstanceDisplay.test.ts b/packages/client-runtime/src/state/providerInstanceDisplay.test.ts
-index 22400bdae4c6493b793f4cca7ea18ecced998021..314bfa949ad90d6e4517c2bc91e4d566e72c02f9 100644
---- a/packages/client-runtime/src/state/providerInstanceDisplay.test.ts
-+++ b/packages/client-runtime/src/state/providerInstanceDisplay.test.ts
-@@ -2,6 +2,7 @@ import { ProviderDriverKind } from "@t3tools/contracts";
- import { describe, expect, it } from "vite-plus/test";
- 
- import {
-+  distinctInstanceInitials,
-   normalizeProviderAccentColor,
-   providerAccentForegroundColor,
-   providerInstanceInitials,
-@@ -98,3 +99,25 @@ describe("shouldShowInstanceBadge", () => {
-     expect(shouldShowInstanceBadge(disabled, [disabled])).toBe(false);
-   });
- });
-+
-+describe("distinctInstanceInitials", () => {
-+  it("gives two accounts that read alike different badges, and leaves distinct ones alone", () => {
-+    expect(distinctInstanceInitials(["Robin Work", "Robin Wife", "Codex"])).toEqual([
-+      "RO",
-+      "RI",
-+      "CO",
-+    ]);
-+    expect(distinctInstanceInitials(["Claude", "Codex"])).toEqual(["CL", "CO"]);
-+  });
-+
-+  it("tells apart the two instances both named Robin in the real picker", () => {
-+    // Rendered from the live picker: the default Claude instance and claudeAgent_robin share a label.
-+    expect(
-+      distinctInstanceInitials(["Codex", "Robin", "Optima", "Robin", "Sablebox", "Live session"]),
-+    ).toEqual(["CO", "R1", "OP", "R2", "SA", "LS"]);
-+  });
-+
-+  it("numbers instances whose labels are identical", () => {
-+    expect(distinctInstanceInitials(["Robin", "Robin"])).toEqual(["R1", "R2"]);
-+  });
-+});
 diff --git a/packages/client-runtime/src/state/providerInstanceDisplay.ts b/packages/client-runtime/src/state/providerInstanceDisplay.ts
 index adacb733b460ba144539c561e309c682156cd70c..fb058c371755ae7c890cb970f21dad33a7ac2b0b 100644
 --- a/packages/client-runtime/src/state/providerInstanceDisplay.ts
