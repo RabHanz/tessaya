@@ -1,16 +1,16 @@
 {
-  "at": "2026-12-06T22:39:44.584Z",
+  "at": "2026-12-22T22:37:45.204Z",
   "result": "conflict",
   "ok": false,
-  "pin": "1876a9ee92e8679f32ebd8726d21f543dfe72f35",
-  "target": "d210e9c3c418dba5b8431a841b4df7c6433aada0",
-  "behindCommits": 493,
-  "oldestUnsyncedDays": 1,
+  "pin": "d210e9c3c418dba5b8431a841b4df7c6433aada0",
+  "target": "239abae7a59bc12e502281cfe69fa25d7763bae9",
+  "behindCommits": 5749,
+  "oldestUnsyncedDays": 15,
   "conflictingPatches": [
     "0001-build.patch",
     "0002-server-hooks.patch",
+    "0003-herdr-terminal.patch",
     "0004-claude-account-home.patch",
-    "0005-client-rpc.patch",
     "0006-web-sidebar.patch",
     "0007-desktop.patch",
     "0008-claude-account-limits.patch",
@@ -20,362 +20,525 @@
     "0012-upstream-quarantine.patch",
     "0013-one-picker.patch",
     "0014-provider-change-guard.patch",
-    "0016-accounts-settings.patch",
+    "0015-live-instance-label.patch",
     "0017-dictation-cleanup-key.patch",
     "0018-overload-resilience.patch",
+    "0019-composer-mic.patch",
     "0021-one-dictation-cleanup.patch",
     "0022-composer-dictation.patch",
     "0023-home-settings.patch",
-    "0025-pr-link-repository-chars.patch",
+    "0024-hot-account-swap.patch",
+    "0027-tessaya-guest.patch",
     "0028-r1-setup.patch",
     "0030-voice-app-commands.patch",
     "0031-tessaya-mobile.patch",
     "0032-usage-spine.patch",
     "0033-public-host.patch",
     "0034-server-label.patch",
+    "0035-provenance-actions.patch",
     "0036-web-boot-stall.patch",
+    "0037-still-indicators.patch",
     "0038-idle-recompute.patch",
     "0039-body-only-mcp.patch",
+    "0040-hidden-thread-hold.patch",
     "0041-durable-stores.patch",
     "0042-one-recogniser.patch",
-    "0043-mobile-live-words.patch"
+    "0043-mobile-live-words.patch",
+    "0044-stage-mode.patch",
+    "0045-connection-verdict.patch",
+    "0046-peer-link-urls.patch"
   ],
   "conflictingFiles": [
-    "apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts",
-    "apps/desktop/src/backend/DesktopBackendManager.ts",
-    "apps/desktop/src/electron/ElectronWindow.test.ts",
-    "apps/desktop/src/electron/WindowsForegroundFocusThread.test.ts",
-    "apps/desktop/src/preload.ts",
+    "apps/desktop/package.json",
+    "apps/desktop/src/backend/DesktopBackendManager.test.ts",
     "apps/desktop/src/snapShot/RegionSnapShot.test.ts",
-    "apps/desktop/src/snapShot/SnapShotAccessibilityProcess.test.ts",
-    "apps/desktop/src/window/DesktopWindow.test.ts",
+    "apps/desktop/src/snapShot/RegionSnapShot.ts",
+    "apps/desktop/src/window/DesktopWindow.ts",
     "apps/mobile/app.config.ts",
     "apps/mobile/package.json",
-    "apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx",
+    "apps/mobile/src/Stack.tsx",
     "apps/mobile/src/features/settings/SettingsRouteScreen.tsx",
     "apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx",
-    "apps/mobile/src/features/threads/thread-list-v2-items.tsx",
-    "apps/server/integration/transferBudgetV2.integration.test.ts",
+    "apps/mobile/src/features/settings/components/SettingsRow.tsx",
+    "apps/mobile/src/features/threads/ThreadComposer.tsx",
+    "apps/mobile/src/features/threads/ThreadRouteScreen.tsx",
+    "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx",
+    "apps/mobile/src/features/voice-input/VoiceInputProvider.tsx",
+    "apps/mobile/src/features/voice-input/environmentTranscriber.ts",
+    "apps/mobile/src/features/voice-input/voiceDestination.ts",
     "apps/server/package.json",
     "apps/server/scripts/speech-catalog.test.ts",
-    "apps/server/src/auth/McpOAuth.test.ts",
-    "apps/server/src/auth/PairingGrantStore.test.ts",
+    "apps/server/scripts/speech-catalog.ts",
+    "apps/server/src/auth/mcpOAuthHttp.ts",
     "apps/server/src/environment/DirectEndpoints.test.ts",
     "apps/server/src/environment/DirectEndpoints.ts",
     "apps/server/src/environment/ServerEnvironmentLabel.test.ts",
-    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts",
-    "apps/server/src/orchestration-v2/ShellStream.test.ts",
+    "apps/server/src/observability/RpcInstrumentation.ts",
+    "apps/server/src/orchestration-v2/ProviderSessionManager.ts",
     "apps/server/src/orchestration-v2/runtimeLayer.test.ts",
-    "apps/server/src/provider/AntigravityInstallation.test.ts",
-    "apps/server/src/provider/Drivers/ClaudeHome.test.ts",
+    "apps/server/src/peer/PeerLinks.ts",
     "apps/server/src/provider/agentContextBudget.json",
-    "apps/server/src/speech/CloudSpeech.test.ts",
-    "apps/server/src/speech/CloudSpeech.ts",
+    "apps/server/src/provider/claudeUsageLimits.ts",
+    "apps/server/src/serverSettings.test.ts",
     "apps/server/src/speech/SpeechService.test.ts",
-    "apps/server/src/textGeneration/ClaudeTextGeneration.test.ts",
-    "apps/server/src/textGeneration/CodexTextGeneration.test.ts",
-    "apps/server/src/usage/UsageService.test.ts",
+    "apps/server/src/speech/catalog.json",
+    "apps/server/src/speech/http.test.ts",
+    "apps/server/src/speech/http.ts",
+    "apps/server/src/terminal/Manager.ts",
+    "apps/server/vite.config.ts",
+    "apps/web/index.html",
+    "apps/web/package.json",
+    "apps/web/src/appInit.tsx",
+    "apps/web/src/components/ChatView.tsx",
     "apps/web/src/components/Sidebar.tsx",
+    "apps/web/src/components/ThreadNotificationCoordinator.tsx",
+    "apps/web/src/components/ThreadRouteView.tsx",
     "apps/web/src/components/chat/ChatComposer.tsx",
-    "apps/web/src/components/chat/MessagesTimeline.browser.test.tsx",
-    "apps/web/src/components/chat/MessagesTimeline.logic.test.ts",
-    "apps/web/src/components/chat/MessagesTimeline.tsx",
-    "apps/web/src/components/chat/TimelineWorkGroupRows.tsx",
-    "apps/web/src/components/chat/tablePng.browser.test.ts",
-    "apps/web/src/components/preview/PreviewView.browser.test.tsx",
+    "apps/web/src/components/chat/ChatHeader.tsx",
+    "apps/web/src/components/chat/ComposerUsageLimits.tsx",
+    "apps/web/src/components/chat/ModelPickerContent.tsx",
+    "apps/web/src/components/chat/ModelPickerSidebar.tsx",
+    "apps/web/src/components/chat/ProviderInstanceIcon.tsx",
+    "apps/web/src/components/chat/ThreadDetailsUsage.tsx",
+    "apps/web/src/components/chat/useComposerMenuItems.ts",
+    "apps/web/src/components/preview/PreviewView.tsx",
+    "apps/web/src/components/settings/SettingsSidebarNav.tsx",
     "apps/web/src/components/settings/VoiceSettingsPanel.tsx",
-    "apps/web/src/components/settings/settingsSearch.test.ts",
+    "apps/web/src/components/usage/UsageLimitsPooled.tsx",
     "apps/web/src/composer-logic.ts",
-    "apps/web/src/composerDraftStore.test.ts",
     "apps/web/src/keybindings.test.ts",
-    "apps/web/src/lib/bootError.test.ts",
+    "apps/web/src/keybindings.ts",
+    "apps/web/src/lib/tickTextContent.ts",
+    "apps/web/src/lib/utils.ts",
+    "apps/web/src/lib/visibleAnimation.ts",
+    "apps/web/src/routes/__root.tsx",
+    "apps/web/src/routes/_chat.index.tsx",
+    "apps/web/src/shortcuts/dispatcher.ts",
+    "apps/web/src/speech/useDictationShortcut.ts",
+    "apps/web/src/speech/useEnvironmentSpeechInput.ts",
+    "apps/web/src/state/pullRequests.ts",
+    "apps/web/vite.config.ts",
+    "evals/README.md",
+    "evals/package.json",
     "knip.jsonc",
     "packages/client-runtime/package.json",
-    "packages/client-runtime/src/rpc/protocol.ts",
-    "packages/client-runtime/src/state/commandPermissions.test.ts",
-    "packages/client-runtime/src/state/runtime.test.ts",
-    "packages/client-runtime/src/state/shell-sync.test.ts",
-    "packages/client-runtime/src/state/shell.ts",
-    "packages/client-runtime/src/state/shellReducer.test.ts",
-    "packages/client-runtime/src/state/shellReducer.ts",
-    "packages/client-runtime/src/state/threadRequests.test.ts",
-    "packages/client-runtime/src/voice-input/index.ts",
-    "packages/client-runtime/src/work-log/presentation.ts",
-    "packages/contracts/src/orchestrationV2.ts",
-    "packages/provider-core/src/server/usageLimits.test.ts",
-    "packages/source-control-github/src/shared/definition.test.ts",
+    "packages/client-runtime/src/state/providerInstanceDisplay.ts",
+    "packages/client-runtime/src/state/sharedSettings.ts",
+    "packages/client-runtime/src/state/threads.ts",
+    "packages/client-runtime/src/voice-input/environment.ts",
+    "packages/contracts/src/environment.ts",
+    "packages/shared/src/atomicWrite.ts",
+    "packages/shared/src/serverSettings.ts",
     "pnpm-workspace.yaml",
-    "scripts/build-desktop-artifact.test.ts",
-    "scripts/check-changed.test.ts"
+    "scripts/build-cli-archive.ts",
+    "scripts/check-changed.test.ts",
+    "scripts/lib/cli-external-packages.test.ts",
+    "vite.config.ts"
   ],
   "touching": {
-    "apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/desktop/package.json": [
+      "3e039db1c0 ci: enable Vite+ remote task cache for 4 heavy Test packages (#63181)",
+      "35fa1f00db chore(i18n): move General Translation v12 from prerelease to stable (#59024)",
+      "c0594dce53 fix(desktop): bump Electron to 44.13.3 for Node 24.24.0 and Chromium security fixes (#62951)"
     ],
-    "apps/desktop/src/backend/DesktopBackendManager.ts": [
-      "9ee0d8b80e fix(desktop): manage Windows Tailscale HTTPS for WSL-only backends (#49995)"
-    ],
-    "apps/desktop/src/electron/ElectronWindow.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
-    ],
-    "apps/desktop/src/electron/WindowsForegroundFocusThread.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
-    ],
-    "apps/desktop/src/preload.ts": [
-      "bc3d093280 perf(desktop,server,web): cut launch overhead, idle wakes, and layout shifts (#49935)"
+    "apps/desktop/src/backend/DesktopBackendManager.test.ts": [
+      "b030eb61f6 fix(desktop): a starting WSL backend is no longer probed 40 times a second (#60125)",
+      "b99e944426 fix(desktop): stop retrying incompatible database migrations (#54691)"
     ],
     "apps/desktop/src/snapShot/RegionSnapShot.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+      "62fe94687a fix(desktop): keep the Windows capture helper stopped after disabling SnapShot (#58734)"
     ],
-    "apps/desktop/src/snapShot/SnapShotAccessibilityProcess.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/desktop/src/snapShot/RegionSnapShot.ts": [
+      "62fe94687a fix(desktop): keep the Windows capture helper stopped after disabling SnapShot (#58734)",
+      "67f96926f1 chore(lint): Effect rules in Oxlint, one suppression syntax, and no warnings (#53486)"
     ],
-    "apps/desktop/src/window/DesktopWindow.test.ts": [
-      "dacfa5dd0e fix(desktop,web): align the sidebar toggle button on Linux (#49748)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/desktop/src/window/DesktopWindow.ts": [
+      "8abd7af694 fix(desktop): holding ⌘Q quits when macOS sends no key repeats (#63001)",
+      "e64c9c4be9 fix(desktop): restoring a minimized Windows window stays on its previous display (#62539)",
+      "1f1a5eae4b perf(mobile-nitro): pause live clocks while the app is in the background (#61850)"
     ],
     "apps/mobile/app.config.ts": [
-      "fa3fbdb009 fix(mobile): Android no longer reopens old threads from stale launch intents (#49814)",
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "1fb06d14cc fix(mobile): drop the T3 logo from the launch screen (#45139)"
+      "6c44d854aa fix(mobile): Android app no longer hidden on Google Play for devices without a camera (#48400)",
+      "391dbd0ed5 fix(mobile): Personal Team iOS builds use their own bundle ID for Keychain access (#58684)",
+      "695890a455 chore(mobile): bump app version to 2.6.2"
     ],
     "apps/mobile/package.json": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "da7084a0c3 chore(deps): move mobile to Clerk's stable Expo native components (1.0.0) (#48714)",
-      "faa07394bd feat(mobile-nitro): trial port of the mobile app to React Nitro (#49141)"
+      "35fa1f00db chore(i18n): move General Translation v12 from prerelease to stable (#59024)",
+      "10120da4d8 ci(mobile): enable Vite+ remote task cache for @t3tools/mobile tests (#59976)",
+      "79b50ac5c9 feat(mobile): hold the camera shutter to attach video with sound (#56216)"
     ],
-    "apps/mobile/src/features/settings/SettingsAppearanceRouteScreen.tsx": [
-      "bce7294f7b feat(mobile): thread list shares the web sidebar's model, shelves and row details (#48707)"
+    "apps/mobile/src/Stack.tsx": [
+      "0678aa58d3 feat(mobile): Settings → Tools lists MCP servers and their sign-ins on both mobile apps (#61475)",
+      "631e689d32 fix(mobile): show and edit thread group icons and colors (#58658)",
+      "011fbd0a82 fix: make background work readable with many watched pull requests (#55901)"
     ],
     "apps/mobile/src/features/settings/SettingsRouteScreen.tsx": [
-      "e8112509ad feat(clients): hide unused navigation entries (#45136)"
+      "4e9269a7c5 feat(mobile): add and edit MCP servers from Settings → Tools (#62876)",
+      "0678aa58d3 feat(mobile): Settings → Tools lists MCP servers and their sign-ins on both mobile apps (#61475)",
+      "e314f73042 feat: restore agent feedback in Maintenance with When I ask as the default (#59839)"
     ],
     "apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)"
+      "53c00a40b5 feat(mobile): unload the environment's speech model from Voice settings (#61216)",
+      "4f7134c4e8 fix(mobile): keep form ScrollViews tappable while keyboard is open (#59771)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)"
     ],
-    "apps/mobile/src/features/threads/thread-list-v2-items.tsx": [
-      "6d7c23e409 feat(mobile): add boring sidebar project folders (#49717)",
-      "2f3d2946f5 perf(server,client,desktop): cut streaming, cache encoding, typing, and launch overhead (#49791)",
-      "cdfc3a783e fix(web,mobile): show running subagents badge while thread is Working (#48852)"
+    "apps/mobile/src/features/settings/components/SettingsRow.tsx": [
+      "0678aa58d3 feat(mobile): Settings → Tools lists MCP servers and their sign-ins on both mobile apps (#61475)"
     ],
-    "apps/server/integration/transferBudgetV2.integration.test.ts": [
-      "dd0f472a53 perf(server,client-runtime,web,mobile): [NBR] defer completed folded turns behind Worked-for anchors (-72.5% gzip cold open) (#48522)",
-      "282678e9c4 perf(server,client-runtime): [NBR] prune off-window messages on bounded thread snapshots (#48472)",
-      "f2da69d4fd perf(server,client-runtime,web,mobile): [NBR] preview-compact settled reasoning, subagent, and checkpoint turn-item bodies with on-demand fetch (#48506)"
+    "apps/mobile/src/features/threads/ThreadComposer.tsx": [
+      "2d84203da5 fix(mobile): send original M4A recordings for voice messages and remote dictation (#58232)",
+      "c5a0f723eb fix(mobile): accept suggested prompts with a full-width space (#61129)",
+      "431cfeb14f feat: add a secret to a message from the composer on web and mobile (#60929)"
+    ],
+    "apps/mobile/src/features/threads/ThreadRouteScreen.tsx": [
+      "8b6b234671 fix(web): keep literal tilde project paths workspace-relative (#61666)",
+      "4e5b93afcf fix(clients): thread headers name a scratch project the same way everywhere (#61424)",
+      "4cb6ec524c perf(mobile): isolate Nitro and RN thread timelines and wire per-row assistant & reasoning streaming (#56904)"
+    ],
+    "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx": [
+      "bb4e926bae fix(mobile): allow Android searchable lists and pickers to scroll above the keyboard (#61031)",
+      "94d5bd56a3 fix(client-runtime): disambiguate colliding provider instance initials (#57154)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)"
+    ],
+    "apps/mobile/src/features/voice-input/VoiceInputProvider.tsx": [
+      "2d84203da5 fix(mobile): send original M4A recordings for voice messages and remote dictation (#58232)",
+      "b8684a914c perf(mobile): Android dictation probe waits for the first frame (#52958)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)"
+    ],
+    "apps/mobile/src/features/voice-input/environmentTranscriber.ts": [
+      "2d84203da5 fix(mobile): send original M4A recordings for voice messages and remote dictation (#58232)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)",
+      "a3bd62a786 perf(voice): mobile voice notes upload half as many bytes (#52990)"
+    ],
+    "apps/mobile/src/features/voice-input/voiceDestination.ts": [
+      "2d84203da5 fix(mobile): send original M4A recordings for voice messages and remote dictation (#58232)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)",
+      "28218e1b04 feat(voice): let supported models hear recordings from the composer (#55091)"
     ],
     "apps/server/package.json": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "8e229d05a1 chore(release): prepare v0.1.14",
-      "e381aa7c07 fix(cursor): Cursor threads follow rules in parent and home folders (#35704)"
+      "458c6bdc14 refactor(server): agents read RTF, notebook, EPUB and OpenDocument files themselves (#62915)",
+      "1a1b2b2166 refactor(server): agents read Office files through BetterOffice (#62893)",
+      "692dc41d36 perf(server): cut repeat Claude MCP waits from 30 seconds to 5 (#62514)"
     ],
     "apps/server/scripts/speech-catalog.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+      "b79546f46b feat(voice): add Cohere Transcribe 2 local dictation models (#50877)",
+      "bf17d66c68 feat(voice): prewarm the speech model on mic intent and send finish with the last frame (#53103)",
+      "67f96926f1 chore(lint): Effect rules in Oxlint, one suppression syntax, and no warnings (#53486)"
     ],
-    "apps/server/src/auth/McpOAuth.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/server/scripts/speech-catalog.ts": [
+      "b79546f46b feat(voice): add Cohere Transcribe 2 local dictation models (#50877)",
+      "bf17d66c68 feat(voice): prewarm the speech model on mic intent and send finish with the last frame (#53103)"
     ],
-    "apps/server/src/auth/PairingGrantStore.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/server/src/auth/mcpOAuthHttp.ts": [
+      "c555ad9bce lint(test): ban hand-rolled service stub bags and empty layer doubles (#56221)"
     ],
     "apps/server/src/environment/DirectEndpoints.test.ts": [
-      "e1fa95c71f fix(server): Kubernetes service and Calico tunnel addresses are no longer advertised as LAN routes (#50174)",
-      "fc9af1f948 perf(client,server): stop idle polling and duplicate status and config requests (#49750)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+      "5c265eea17 fix(connect): your devices connect over LAN and Tailscale without any setup (#62720)",
+      "5fd5923c17 chore(server): remove BootService spies and consolidate HostProcess OS probes (#56136)",
+      "acdc69d7a0 test(server): migrate remaining server domain and benchmark tests off mock soup allowlist (#55924)"
     ],
     "apps/server/src/environment/DirectEndpoints.ts": [
-      "fc9af1f948 perf(client,server): stop idle polling and duplicate status and config requests (#49750)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+      "5c265eea17 fix(connect): your devices connect over LAN and Tailscale without any setup (#62720)",
+      "5fd5923c17 chore(server): remove BootService spies and consolidate HostProcess OS probes (#56136)",
+      "acdc69d7a0 test(server): migrate remaining server domain and benchmark tests off mock soup allowlist (#55924)"
     ],
     "apps/server/src/environment/ServerEnvironmentLabel.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+      "b5c0680f2e fix(server): quotes in Linux machine names no longer show backslashes (#52827)"
     ],
-    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts": [
-      "53d5d58190 fix(claude): background waits work after a start-up retry or /clear changes the session id (#47255)",
-      "758c14b397 fix(server): a changed repository list no longer blocks Claude sends during background work (#40492)",
-      "f276ed3af3 fix(server): keep Claude's task list across /clear in the same thread (#49420)"
+    "apps/server/src/observability/RpcInstrumentation.ts": [
+      "62c9ccb57d fix(telemetry): make Full-tier health data usable (#63468)",
+      "bb67dbd237 feat(settings): tiered telemetry system (#56412)",
+      "b8c023b5be feat(web): review pasted API keys inline and secure them together (#57906)"
     ],
-    "apps/server/src/orchestration-v2/ShellStream.test.ts": [
-      "005e265698 perf(server,client-runtime): [NBR] cut shell snapshot decoded bytes by 80% and live shell WS wire by 60% (#48467)",
-      "be34aa792e perf(server): Home snapshots stop loading finished subagent branches (#49741)",
-      "cdfc3a783e fix(web,mobile): show running subagents badge while thread is Working (#48852)"
+    "apps/server/src/orchestration-v2/ProviderSessionManager.ts": [
+      "ae0d2db420 perf(server): force stop no longer reads the full history of every thread sharing the agent process (#63168)",
+      "858190ade2 fix(server): reopen exclusive provider sessions when the working directory changes (#63152)",
+      "05da3b8b2e fix(server): give a delegated command time to report its exit before auto-settle (#63005)"
     ],
     "apps/server/src/orchestration-v2/runtimeLayer.test.ts": [
-      "0432c3e7fc fix(workflows): an agent step's turn no longer waits on its issue tracker (#49582)",
-      "ba657bf140 fix(server): an unsettle in the same turn cancels a pending self-settle (#49379)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+      "2df0ccd63f fix(server): keep messages out of the project checkout after a restart during worktree setup (#63090)",
+      "fadb184762 fix(server): allow messages after moving a thread with a failed worktree (#62701)",
+      "d5aa8249a5 fix(server): keep queued messages paused when answering a question card (#62249)"
     ],
-    "apps/server/src/provider/AntigravityInstallation.test.ts": [
-      "82a879acd9 feat(server): prefer PATH agy CLI with unified updates and managed fallback (#47244)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
-    ],
-    "apps/server/src/provider/Drivers/ClaudeHome.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/server/src/peer/PeerLinks.ts": [
+      "bcfc77284a fix(server): linking a machine again ends its replaced session there (#58222)",
+      "200e36b997 fix: close races and validation gaps found by tear simulation testing (#53062)",
+      "7eb91c3ad8 feat: linked environments are always on, out of Labs (#52140)"
     ],
     "apps/server/src/provider/agentContextBudget.json": [
-      "797fc4471c fix(server): preserve custom review URLs with explicit identifiers (#49683)"
+      "a37773b577 fix(server): tell agents html_preview viewport-height and asset rules upfront (#63119)",
+      "515803e606 feat(server): agents can list archived threads with t3_thread_list (#61511)",
+      "e973890169 feat(server): agents can rename an environment through t3_environment_preferences_update (#61506)"
     ],
-    "apps/server/src/speech/CloudSpeech.test.ts": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/server/src/provider/claudeUsageLimits.ts": [
+      "bb93db04cc fix(server): slow delegate launches when a provider reports a limit (#56301)",
+      "cbacaf9f69 fix(providers): use plain words for usage limits (#55141)"
     ],
-    "apps/server/src/speech/CloudSpeech.ts": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)"
+    "apps/server/src/serverSettings.test.ts": [
+      "6bee9cfa02 refactor: remove dead code and duplicate copies left by replaced features (#62970)",
+      "bb67dbd237 feat(settings): tiered telemetry system (#56412)",
+      "45748d57b4 fix(server): removing a custom provider clears the settings that name it (#62070)"
     ],
     "apps/server/src/speech/SpeechService.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+      "422a1debc5 fix(speech): honor identifier boundaries in fuzzy dictionary corrections (#44494)",
+      "9073e312bd fix(speech): do not strip accents from decomposed words during fuzzy correction (#44119)",
+      "e4bdb32035 feat(server): accept original M4A recordings for remote dictation and voice messages (#58229)"
     ],
-    "apps/server/src/textGeneration/ClaudeTextGeneration.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/server/src/speech/catalog.json": [
+      "b79546f46b feat(voice): add Cohere Transcribe 2 local dictation models (#50877)",
+      "bf17d66c68 feat(voice): prewarm the speech model on mic intent and send finish with the last frame (#53103)"
     ],
-    "apps/server/src/textGeneration/CodexTextGeneration.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)",
-      "25281fba6b fix(server): tighten server process environment, token routing, redirects and stop scope (#46617)"
+    "apps/server/src/speech/http.test.ts": [
+      "e4bdb32035 feat(server): accept original M4A recordings for remote dictation and voice messages (#58229)",
+      "7e709c074b fix(speech): show why voice model downloads fail (#58927)",
+      "1c06146e17 perf(voice): prewarm OpenRouter ZDR catalog when dictation starts (#58196)"
     ],
-    "apps/server/src/usage/UsageService.test.ts": [
-      "eb1265b8e5 perf(server,client-runtime,web,mobile): [NBR] scope PR refreshes, gate mobile widget polling, and add incremental diagnostics/usage queries (#48507)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)",
-      "25281fba6b fix(server): tighten server process environment, token routing, redirects and stop scope (#46617)"
+    "apps/server/src/speech/http.ts": [
+      "2a770ded18 refactor: move embedded HTML, CSS, and JavaScript into source files (#61881)",
+      "e4bdb32035 feat(server): accept original M4A recordings for remote dictation and voice messages (#58229)",
+      "7e709c074b fix(speech): show why voice model downloads fail (#58927)"
+    ],
+    "apps/server/src/terminal/Manager.ts": [
+      "7ec969f9b0 fix(server): macOS zsh terminals start as login shells and read ~/.zprofile (#61082)",
+      "dd077d8de4 perf(server): skip per-CSI body slicing and closure allocation in terminal history sanitizer (#60879)",
+      "d17952a5c2 fix(server): guard setup script terminal close and closeIdle by expectedPid (#59602)"
+    ],
+    "apps/server/vite.config.ts": [
+      "1a1b2b2166 refactor(server): agents read Office files through BetterOffice (#62893)",
+      "2a770ded18 refactor: move embedded HTML, CSS, and JavaScript into source files (#61881)",
+      "048a7c0493 refactor(pi): type-check the MCP extension and embed it in the server bundle (#61862)"
+    ],
+    "apps/web/index.html": [
+      "0502a07aa8 feat(desktop): show step progress and flag long database upgrades on startup (#55742)"
+    ],
+    "apps/web/package.json": [
+      "35fa1f00db chore(i18n): move General Translation v12 from prerelease to stable (#59024)",
+      "6aaa08a8fb fix(web): Word equations and PowerPoint hatching show properly in file previews (#62882)",
+      "4eeb30f1d8 perf(web): unclosed \\( no longer makes chat Markdown quadratic (#60532)"
+    ],
+    "apps/web/src/appInit.tsx": [
+      "bb67dbd237 feat(settings): tiered telemetry system (#56412)",
+      "4e5b93afcf fix(clients): thread headers name a scratch project the same way everywhere (#61424)",
+      "3d0b48f773 fix(clients): moving a thread to another machine keeps your unsent message (#59951)"
+    ],
+    "apps/web/src/components/ChatView.tsx": [
+      "2f1300481e feat(web): open the thread a message, launch or notice came from in one click (#62957)",
+      "c44c3cf16a fix(clients): new threads open on a machine with a usable provider (#62732)",
+      "ba8436cfcf fix(web): the 50 MB attachment error says a direct connection allows 2 GB (#62495)"
     ],
     "apps/web/src/components/Sidebar.tsx": [
-      "02373d6957 perf(web): plain typing no longer scans all keybindings or queries the DOM on keydown (#50077)",
-      "bc3d093280 perf(desktop,server,web): cut launch overhead, idle wakes, and layout shifts (#49935)",
-      "6d7c23e409 feat(mobile): add boring sidebar project folders (#49717)"
+      "3b39762ce9 perf(web): moving through sidebar search results only re-renders the rows that change (#63123)",
+      "c44c3cf16a fix(clients): new threads open on a machine with a usable provider (#62732)",
+      "704a041d1c feat(mobile): pin, settle and snooze a whole thread group (#61472)"
+    ],
+    "apps/web/src/components/ThreadNotificationCoordinator.tsx": [
+      "13df8580d6 feat(web): desktop notifications can skip finished turns (#61466)",
+      "8ec52ddbfb perf(web): skip notification scans on cursor-only shell updates (#58049)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)"
+    ],
+    "apps/web/src/components/ThreadRouteView.tsx": [
+      "ceac7e8b3d fix(desktop): keep the main window draggable when a thread pops out (#60094)",
+      "37a5312ce8 refactor(client-runtime): client state as keyed Effect services (#57524)",
+      "194c0fba61 feat(labs): pop threads out into their own desktop windows (#49694)"
     ],
     "apps/web/src/components/chat/ChatComposer.tsx": [
-      "902b771fa1 fix(web): show suggested prompts on touch-only iPad and mobile web (#49796)",
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "2f3d2946f5 perf(server,client,desktop): cut streaming, cache encoding, typing, and launch overhead (#49791)"
+      "e2b6377bb0 fix(web): terminal excerpts in question answers reach the agent with their text (#63149)",
+      "a526dc7afd fix(web): stashed prompts show a mentioned model without its internal prefix (#63127)",
+      "ba8436cfcf fix(web): the 50 MB attachment error says a direct connection allows 2 GB (#62495)"
     ],
-    "apps/web/src/components/chat/MessagesTimeline.browser.test.tsx": [
-      "4fd81eb94c fix(orchestration): allow editing the first prompt after a failed provider handoff (#49762)",
-      "db11a56cfa feat: prefetch earlier thread history on scroll across clients (#49827)",
-      "2228b5f7e7 fix(web): show file reads in a dedicated code viewer (#49341)"
+    "apps/web/src/components/chat/ChatHeader.tsx": [
+      "2f1300481e feat(web): open the thread a message, launch or notice came from in one click (#62957)",
+      "55dc824a5a perf(clients): archive, delete, mark unread and group changes show at once (#62385)",
+      "4e5b93afcf fix(clients): thread headers name a scratch project the same way everywhere (#61424)"
     ],
-    "apps/web/src/components/chat/MessagesTimeline.logic.test.ts": [
-      "4fd81eb94c fix(orchestration): allow editing the first prompt after a failed provider handoff (#49762)",
-      "dd0f472a53 perf(server,client-runtime,web,mobile): [NBR] defer completed folded turns behind Worked-for anchors (-72.5% gzip cold open) (#48522)",
-      "f2da69d4fd perf(server,client-runtime,web,mobile): [NBR] preview-compact settled reasoning, subagent, and checkpoint turn-item bodies with on-demand fetch (#48506)"
+    "apps/web/src/components/chat/ComposerUsageLimits.tsx": [
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)"
     ],
-    "apps/web/src/components/chat/MessagesTimeline.tsx": [
-      "d210e9c3c4 fix(web): failed compaction rows keep their title on one line and show the whole reason (#50191)",
-      "bc3d093280 perf(desktop,server,web): cut launch overhead, idle wakes, and layout shifts (#49935)",
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)"
+    "apps/web/src/components/chat/ModelPickerContent.tsx": [
+      "0182c3ffa3 fix(web): screen readers name the model picker and project filter popups (#58108)",
+      "94d5bd56a3 fix(client-runtime): disambiguate colliding provider instance initials (#57154)",
+      "f301016c74 feat(web): thread pop-outs open files, diffs and the terminal in their own window (#51939)"
     ],
-    "apps/web/src/components/chat/TimelineWorkGroupRows.tsx": [
-      "2228b5f7e7 fix(web): show file reads in a dedicated code viewer (#49341)",
-      "be12c40832 feat: manage MCP servers in Settings → Tools, and import them from agents (#47948)",
-      "dd0bf5244c fix(client-runtime): keep literal double asterisks in live thought previews (#49176)"
+    "apps/web/src/components/chat/ModelPickerSidebar.tsx": [
+      "94d5bd56a3 fix(client-runtime): disambiguate colliding provider instance initials (#57154)",
+      "42b7c759a7 fix(web,mobile): provider account initials are readable again (#35777)",
+      "994feb8fb8 fix(web): the model picker's provider marker stops gliding when reduced motion is on (#53627)"
     ],
-    "apps/web/src/components/chat/tablePng.browser.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)",
-      "b87b8aa91d fix(server): pin local loopback addresses for SSH device forwards and dev servers (#46519)",
-      "3fec143d29 fix(web): Copy as PNG keeps wrapped RTL and mixed-direction words inside cells (#49112)"
+    "apps/web/src/components/chat/ProviderInstanceIcon.tsx": [
+      "94d5bd56a3 fix(client-runtime): disambiguate colliding provider instance initials (#57154)",
+      "fd416074f4 fix(web,mobile): account tabs without an accent use a light chip in light mode (#57307)",
+      "061c2f5bc0 fix(web): account tabs sit beside compact provider logos instead of covering them (#57299)"
     ],
-    "apps/web/src/components/preview/PreviewView.browser.test.tsx": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/web/src/components/chat/ThreadDetailsUsage.tsx": [
+      "f9a82a9561 perf(web): skip thread details panel renders when only provider check times change (#59232)",
+      "53a55f7c46 fix(web): NVDA browse mode reads pace and reset time on usage rows (#47178)",
+      "8a6dda0df6 revert: feat(usage): show available quota and reset times by account (#54605) (#55810)"
+    ],
+    "apps/web/src/components/chat/useComposerMenuItems.ts": [
+      "431cfeb14f feat: add a secret to a message from the composer on web and mobile (#60929)",
+      "aafbbc2b53 feat(chat): fork from the last agent reply with /fork (#56335)",
+      "da1c492a3c refactor: move shared client code into packages and adopt it in apps/web (#58484)"
+    ],
+    "apps/web/src/components/preview/PreviewView.tsx": [
+      "ba8436cfcf fix(web): the 50 MB attachment error says a direct connection allows 2 GB (#62495)",
+      "b03898f0f2 fix(web): keep the start of RTL profile names visible in browser preview (#60771)",
+      "41a9c44ef1 fix(web): Float preview stays off until a Browser tab loads a page (#60451)"
+    ],
+    "apps/web/src/components/settings/SettingsSidebarNav.tsx": [
+      "50fa02dd91 fix: move MCP startup warnings from chat to Settings (#54291)",
+      "989c1ff08a fix(web): Escape on the settings search Clear button no longer closes Settings (#53280)",
+      "76e67a7145 fix(web): narrowing Settings after opening a search result no longer traps results in the icon rail (#53218)"
     ],
     "apps/web/src/components/settings/VoiceSettingsPanel.tsx": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)"
+      "11a46f02b5 fix(web): right-to-left text reads in order by default (#62568)",
+      "5526c4f2eb fix(web): Refresh microphones works while a project is selected (#61950)",
+      "57358fff68 fix(web): searching transcription models by language name finds them (#61221)"
     ],
-    "apps/web/src/components/settings/settingsSearch.test.ts": [
-      "2a722b2446 fix(web): allow source control writing search targets in project scope (#50172)",
-      "0c4fc54488 fix(web): allow Labs search targets in All environments settings scope (#50152)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/web/src/components/usage/UsageLimitsPooled.tsx": [
+      "11a46f02b5 fix(web): right-to-left text reads in order by default (#62568)",
+      "760ee40621 fix(web): Usage limits badges match the model picker (#62483)",
+      "b1f3cc0c9c fix(web): usage account popover reads each detail as its own label and value (#35383)"
     ],
     "apps/web/src/composer-logic.ts": [
-      "02373d6957 perf(web): plain typing no longer scans all keybindings or queries the DOM on keydown (#50077)",
-      "1b9a7d73b9 feat(web): bind Ctrl+Enter to Send now and show inline keycaps (#49707)",
-      "874e0ee0c8 feat(web): Cmd+Enter sends and goes to the next thread (#49032)"
-    ],
-    "apps/web/src/composerDraftStore.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)",
-      "2ff0f069b9 fix(web): removing an environment clears queued-message edit drafts (#49107)"
+      "431cfeb14f feat: add a secret to a message from the composer on web and mobile (#60929)",
+      "1200615a00 perf(web): parse long prompts once per keystroke in the composer (#60961)",
+      "aafbbc2b53 feat(chat): fork from the last agent reply with /fork (#56335)"
     ],
     "apps/web/src/keybindings.test.ts": [
-      "02373d6957 perf(web): plain typing no longer scans all keybindings or queries the DOM on keydown (#50077)",
-      "1b9a7d73b9 feat(web): bind Ctrl+Enter to Send now and show inline keycaps (#49707)",
-      "874e0ee0c8 feat(web): Cmd+Enter sends and goes to the next thread (#49032)"
+      "c7e78fa4a8 fix(web): command palette rows show their shortcut wherever one exists (#57933)",
+      "1acdf778df fix(web): app keybindings on Mod+Shift+B and Mod+Shift+I win over composer formatting (#57880)",
+      "9fa1ccae8a fix(web): Ctrl+Shift+F opens terminal find on non-Latin keyboard layouts (#57861)"
     ],
-    "apps/web/src/lib/bootError.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "apps/web/src/keybindings.ts": [
+      "da1c492a3c refactor: move shared client code into packages and adopt it in apps/web (#58484)",
+      "c7e78fa4a8 fix(web): command palette rows show their shortcut wherever one exists (#57933)",
+      "ee0165fe90 fix(web): keep thread Find shortcuts working after focus moves (#55353)"
+    ],
+    "apps/web/src/lib/tickTextContent.ts": [
+      "1f1a5eae4b perf(mobile-nitro): pause live clocks while the app is in the background (#61850)",
+      "7316d98060 fix: show and accept decimal commas in live durations, goal tokens and custom snooze (#61225)",
+      "29b539fc01 fix(clients): update live fractional timers every tenth of a second (#55607)"
+    ],
+    "apps/web/src/lib/utils.ts": [
+      "da1c492a3c refactor: move shared client code into packages and adopt it in apps/web (#58484)",
+      "afbc5554d2 perf(web): avoid Unicode folding for ASCII search labels (#57758)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)"
+    ],
+    "apps/web/src/lib/visibleAnimation.ts": [
+      "9670ee2ee2 fix(web): scope visible animation tracking to each ownerDocument (#61712)"
+    ],
+    "apps/web/src/routes/__root.tsx": [
+      "bb67dbd237 feat(settings): tiered telemetry system (#56412)",
+      "8295a8a239 feat(connect): show desktop join requests and limit repeat requests at the relay (#61647)",
+      "53c57ea05b feat(web): mask sensitive details during screen sharing (#57681)"
+    ],
+    "apps/web/src/routes/_chat.index.tsx": [
+      "c44c3cf16a fix(clients): new threads open on a machine with a usable provider (#62732)",
+      "e04dc40ae1 fix(web): repeated T3 Code clicks no longer fill Back history (#60586)",
+      "96c6ba2089 fix(web): include local projects when opening the startup draft (#54910)"
+    ],
+    "apps/web/src/shortcuts/dispatcher.ts": [
+      "f301016c74 feat(web): thread pop-outs open files, diffs and the terminal in their own window (#51939)",
+      "194c0fba61 feat(labs): pop threads out into their own desktop windows (#49694)"
+    ],
+    "apps/web/src/speech/useDictationShortcut.ts": [
+      "fefbc9e892 fix(web): Escape during input method composition no longer cancels dictation (#63399)",
+      "1bb435765e fix(web): Escape closes the terminal, preview and file find bars before cancelling dictation (#57159)",
+      "12e4167afc fix(web): Escape closes the open drawer, menu or find bar before cancelling dictation (#57030)"
+    ],
+    "apps/web/src/speech/useEnvironmentSpeechInput.ts": [
+      "7e709c074b fix(speech): show why voice model downloads fail (#58927)",
+      "8384c84170 perf(web): skip speech input hook renders on unrelated settings and config updates (#59513)",
+      "7ac680d8f3 fix(chat): keep the composer editable while dictating on web and mobile (#56328)"
+    ],
+    "apps/web/src/state/pullRequests.ts": [
+      "1df17c33ce fix(clients): failed PR and issue lists no longer flash the skeleton on retry (#62879)",
+      "0eb6dc4ecb perf(web): mount hover prefetch atoms without subscribing pages (#61790)",
+      "da1c492a3c refactor: move shared client code into packages and adopt it in apps/web (#58484)"
+    ],
+    "apps/web/vite.config.ts": [
+      "700fd3b9ef test(web): gallery cancel test waits until request interception is active (#59320)",
+      "0bfb0baf93 fix(i18n): preserve catalog order with General Translation samsara.21 (#54122)",
+      "d06407a42c chore(lint): type check in the lint pass and drop the per-package typecheck tasks (#53461)"
+    ],
+    "evals/README.md": [
+      "08f223aee2 fix(server): keep PR watch updates out of Tab suggestions (#57418)"
+    ],
+    "evals/package.json": [
+      "3e039db1c0 ci: enable Vite+ remote task cache for 4 heavy Test packages (#63181)",
+      "08f223aee2 fix(server): keep PR watch updates out of Tab suggestions (#57418)",
+      "d06407a42c chore(lint): type check in the lint pass and drop the per-package typecheck tasks (#53461)"
     ],
     "knip.jsonc": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)",
-      "faa07394bd feat(mobile-nitro): trial port of the mobile app to React Nitro (#49141)"
+      "6bee9cfa02 refactor: remove dead code and duplicate copies left by replaced features (#62970)",
+      "2a770ded18 refactor: move embedded HTML, CSS, and JavaScript into source files (#61881)",
+      "fb926965e2 fix(desktop): macOS updates stop redownloading unchanged Office fonts and engines (#59291)"
     ],
     "packages/client-runtime/package.json": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "faa07394bd feat(mobile-nitro): trial port of the mobile app to React Nitro (#49141)",
-      "2d5730fe15 feat(search): remember recent thread searches on web and mobile (#45130)"
+      "0b857db109 feat(mobile): hold Cmd or Ctrl to show thread jump numbers (#62291)",
+      "a275d8328a perf(mobile-nitro): returning to a Review section reuses its parsed diff (#62895)",
+      "6bee9cfa02 refactor: remove dead code and duplicate copies left by replaced features (#62970)"
     ],
-    "packages/client-runtime/src/rpc/protocol.ts": [
-      "223dd1694c perf(client-runtime): resumes and repeated pushes stop redoing unchanged work (#46799)"
+    "packages/client-runtime/src/state/providerInstanceDisplay.ts": [
+      "c44c3cf16a fix(clients): new threads open on a machine with a usable provider (#62732)",
+      "4799360dd0 fix(client-runtime): skip empty keycap marks when choosing provider initials (#60745)",
+      "94d5bd56a3 fix(client-runtime): disambiguate colliding provider instance initials (#57154)"
     ],
-    "packages/client-runtime/src/state/commandPermissions.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "packages/client-runtime/src/state/sharedSettings.ts": [
+      "3f0e834bb7 fix(web,mobile): settings pages show loading, not disconnected, while server config arrives (#61861)",
+      "a8448eff49 fix(codex): remember approvals for built-in T3 tools across project threads (#56425)",
+      "7e935590a0 fix(web): a text generation model chosen for one environment stays on that environment (#56108)"
     ],
-    "packages/client-runtime/src/state/runtime.test.ts": [
-      "a439804003 perf(server,client-runtime,web,mobile): [NBR] gate hidden diff fetches, fix patch cache-bust, and trim VCS status payloads (#48480)",
-      "fc9af1f948 perf(client,server): stop idle polling and duplicate status and config requests (#49750)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "packages/client-runtime/src/state/threads.ts": [
+      "df6bd40c36 perf(client-runtime): threads that finish while you are elsewhere open from a saved copy (#59955)",
+      "37a5312ce8 refactor(client-runtime): client state as keyed Effect services (#57524)",
+      "dd264fcbeb perf(server,client-runtime): stream linked-thread updates as text deltas (#56325)"
     ],
-    "packages/client-runtime/src/state/shell-sync.test.ts": [
-      "005e265698 perf(server,client-runtime): [NBR] cut shell snapshot decoded bytes by 80% and live shell WS wire by 60% (#48467)",
-      "4b9f2a628c fix(shell): advance cursor on filtered replay so Home does not reload (#49735)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "packages/client-runtime/src/voice-input/environment.ts": [
+      "2d84203da5 fix(mobile): send original M4A recordings for voice messages and remote dictation (#58232)",
+      "7e709c074b fix(speech): show why voice model downloads fail (#58927)",
+      "1c06146e17 perf(voice): prewarm OpenRouter ZDR catalog when dictation starts (#58196)"
     ],
-    "packages/client-runtime/src/state/shell.ts": [
-      "005e265698 perf(server,client-runtime): [NBR] cut shell snapshot decoded bytes by 80% and live shell WS wire by 60% (#48467)",
-      "56ac8dcc4a feat: stop waiting on machines that are often offline (#49772)",
-      "4b9f2a628c fix(shell): advance cursor on filtered replay so Home does not reload (#49735)"
+    "packages/contracts/src/environment.ts": [
+      "bb67dbd237 feat(settings): tiered telemetry system (#56412)",
+      "8e08b98af9 feat(connect): let linked environments follow a relay mint key rotation (#58464)",
+      "1fbf32ea29 perf(server,web,mobile): large diffs no longer load one file at a time (#62390)"
     ],
-    "packages/client-runtime/src/state/shellReducer.test.ts": [
-      "005e265698 perf(server,client-runtime): [NBR] cut shell snapshot decoded bytes by 80% and live shell WS wire by 60% (#48467)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "packages/shared/src/atomicWrite.ts": [
+      "7a5ba4418b fix(server): CLI settings writes no longer drop a concurrent update (#62819)",
+      "1415e8b3ac fix(server): usage cache cleanup removes abandoned atomic-write folders (#56408)",
+      "d46bf4d428 fix: stuck runs, checkpoint renames, worktree races and four more bugs found by tear simulation testing (#53503)"
     ],
-    "packages/client-runtime/src/state/shellReducer.ts": [
-      "005e265698 perf(server,client-runtime): [NBR] cut shell snapshot decoded bytes by 80% and live shell WS wire by 60% (#48467)",
-      "223dd1694c perf(client-runtime): resumes and repeated pushes stop redoing unchanged work (#46799)"
-    ],
-    "packages/client-runtime/src/state/threadRequests.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
-    ],
-    "packages/client-runtime/src/voice-input/index.ts": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)"
-    ],
-    "packages/client-runtime/src/work-log/presentation.ts": [
-      "be12c40832 feat: manage MCP servers in Settings → Tools, and import them from agents (#47948)",
-      "dd0bf5244c fix(client-runtime): keep literal double asterisks in live thought previews (#49176)",
-      "a6a6e3ce70 fix(server): stop storing base64 image bytes for tools with viewedImagePath (#49136)"
-    ],
-    "packages/contracts/src/orchestrationV2.ts": [
-      "63e3dfc951 perf(server,client-runtime,web,mobile): [NBR] cut full-projection prefetches, thread-find skills TX, and visit/activity churn (#48483)",
-      "4fd81eb94c fix(orchestration): allow editing the first prompt after a failed provider handoff (#49762)",
-      "dd0f472a53 perf(server,client-runtime,web,mobile): [NBR] defer completed folded turns behind Worked-for anchors (-72.5% gzip cold open) (#48522)"
-    ],
-    "packages/provider-core/src/server/usageLimits.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
-    ],
-    "packages/source-control-github/src/shared/definition.test.ts": [
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "packages/shared/src/serverSettings.ts": [
+      "b379b69443 perf(server): start Claude MCP commands on first use (#59040)",
+      "a8448eff49 fix(codex): remember approvals for built-in T3 tools across project threads (#56425)",
+      "e98af32504 feat(server,web,mobile): agents can arrange sidebar thread rows (#45791)"
     ],
     "pnpm-workspace.yaml": [
-      "66ff3db82e feat(read-aloud): add optional speech playback across clients (#35910)",
-      "e381aa7c07 fix(cursor): Cursor threads follow rules in parent and home folders (#35704)",
-      "da7084a0c3 chore(deps): move mobile to Clerk's stable Expo native components (1.0.0) (#48714)"
+      "b7bffc0949 perf(mobile): downsample photos during decode and shrink screenshot uploads (#63455)",
+      "b5f6e1c8d4 fix(web): selecting lines by their numbers works in a popped-out thread (#63323)",
+      "35fa1f00db chore(i18n): move General Translation v12 from prerelease to stable (#59024)"
     ],
-    "scripts/build-desktop-artifact.test.ts": [
-      "c0eed7328d fix(desktop): Linux payload validation rejects missing or wrong-arch natives (#49429)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)"
+    "scripts/build-cli-archive.ts": [
+      "3e93f059a7 perf: skip workspace scans during dispatch and avoid redundant file stats (#56414)",
+      "8b3ebb8721 fix(release): Keep staged artifact installs out of global virtual stores (#55057)",
+      "b3afee6948 feat(server): dictation cleans English transcripts with the Hex cleanup tagger (#53104)"
     ],
     "scripts/check-changed.test.ts": [
-      "efffe1bde5 feat(scripts): add compact output, opt-in formatting, and cache change reporting to check:changed (#48843)",
-      "c4c0b716c2 test: delete 21k low-value tests so CI runs faster and flakes less (#49319)",
-      "c60c07ab2a fix(scripts): check:changed checks the i18n catalogs (#49123)"
+      "3e00dc8d81 perf(check): fingerprint regular changes without binary patches (#58458)",
+      "67f96926f1 chore(lint): Effect rules in Oxlint, one suppression syntax, and no warnings (#53486)",
+      "d06407a42c chore(lint): type check in the lint pass and drop the per-package typecheck tasks (#53461)"
+    ],
+    "scripts/lib/cli-external-packages.test.ts": [
+      "b3afee6948 feat(server): dictation cleans English transcripts with the Hex cleanup tagger (#53104)"
+    ],
+    "vite.config.ts": [
+      "6bee9cfa02 refactor: remove dead code and duplicate copies left by replaced features (#62970)",
+      "8dc4afb683 perf(relay): stop loading the whole app's contracts at Worker startup (#63117)",
+      "da1c492a3c refactor: move shared client code into packages and adopt it in apps/web (#58484)"
     ]
   },
   "pr": null,
-  "log": "/home/dev/.t3/baton-autosync/20261206T223851Z.log",
+  "log": "/home/dev/.t3/baton-autosync/20261222T223623Z.log",
   "hint": "A patch no longer applies. Resolve the files below on a branch from main, run patches.sh refresh and verify, open the PR."
 }
