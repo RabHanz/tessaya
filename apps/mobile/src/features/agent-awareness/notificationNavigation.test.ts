@@ -28,6 +28,9 @@ vi.mock("../../native/androidLaunchIntent", () => ({
   consumeAndroidLaunchIntent: vi.fn(),
 }));
 vi.mock("./androidNotifications", () => ({ setAndroidThreadOnScreen: vi.fn() }));
+vi.mock("../tessaya/sleeve/sleeveSettings", () => ({
+  sleeveQuietBehavior: (behavior: unknown) => behavior,
+}));
 
 function responseWithData(data: Record<string, unknown>, identifier = "notification-1") {
   return {

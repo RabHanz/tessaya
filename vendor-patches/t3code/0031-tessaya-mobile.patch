@@ -555,6 +555,20 @@ index 98febbc2bf9cd13f453b3ce5aa05ed8397f29cb2..b4f890f399974f74943ec3494012d5bd
 +      : appVariant === "preview"
 +        ? require("../../../../assets/nightly/nightly-web-apple-touch-180.png")
 +        : require("../../../../assets/prod/t3-black-web-apple-touch-180.png");
+diff --git a/apps/mobile/src/features/agent-awareness/notificationNavigation.test.ts b/apps/mobile/src/features/agent-awareness/notificationNavigation.test.ts
+index c024844958ff97ac8bbcb9791406a695ba051647..9e0278ad51818e55624ff863421184c6881b29f7 100644
+--- a/apps/mobile/src/features/agent-awareness/notificationNavigation.test.ts
++++ b/apps/mobile/src/features/agent-awareness/notificationNavigation.test.ts
+@@ -28,6 +28,9 @@ vi.mock("../../native/androidLaunchIntent", () => ({
+   consumeAndroidLaunchIntent: vi.fn(),
+ }));
+ vi.mock("./androidNotifications", () => ({ setAndroidThreadOnScreen: vi.fn() }));
++vi.mock("../tessaya/sleeve/sleeveSettings", () => ({
++  sleeveQuietBehavior: (behavior: unknown) => behavior,
++}));
+ 
+ function responseWithData(data: Record<string, unknown>, identifier = "notification-1") {
+   return {
 diff --git a/apps/mobile/src/features/agent-awareness/notificationNavigation.ts b/apps/mobile/src/features/agent-awareness/notificationNavigation.ts
 index cf97fa58b829adf7d3c735281c8ae00e8f9f8588..52f1200922258e8a05a7139b156edb09f5130895 100644
 --- a/apps/mobile/src/features/agent-awareness/notificationNavigation.ts
@@ -1052,6 +1066,60 @@ index faf97ef61c37ce6433ea534329b60c8112de8dec..0c2c2eb51e9db33b625a0a843c3475b7
    const { isTabActive: isListTabActive } = workspace;
    // A retained tab slot stays mounted while another is shown.
    const isTabActive = (tab: typeof selectedTab) =>
+diff --git a/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts b/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts
+index 53935958e6325c43bcfab3e55c0ced11a5dc6a31..b823f7d814ce7fb17ceb77dd3659edf8809518a4 100644
+--- a/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts
++++ b/apps/mobile/src/features/layout/workspace/navigation-tab-order.test.ts
+@@ -1,5 +1,9 @@
+ import { describe, expect, it } from "vite-plus/test";
+-import { effectiveHiddenNavigationTabs, visibleNavigationTabs } from "./navigation-tab-order";
++import {
++  effectiveHiddenNavigationTabs,
++  overflowNavigationTabs,
++  visibleNavigationTabs,
++} from "./navigation-tab-order";
+ 
+ describe("navigation tab order", () => {
+   it("keeps the other shared entry available when its remembered holder is hidden", () => {
+@@ -8,21 +12,31 @@ describe("navigation tab order", () => {
+       "threads",
+       "pullRequests",
+     );
+-    expect(visibleNavigationTabs(undefined, hidden)).toEqual(["threads", "issues"]);
++    // Tessaya's own sections fill the bar (D-038), so the shared entry sits under More.
++    expect(visibleNavigationTabs(undefined, hidden)).toEqual([
++      "talk",
++      "threads",
++      "personas",
++      "devices",
++    ]);
++    expect(overflowNavigationTabs(undefined, hidden)).toEqual(["issues"]);
+     const activeHidden = effectiveHiddenNavigationTabs(["issues"], "issues", "issues");
+     expect(visibleNavigationTabs(undefined, activeHidden)).toEqual([
++      "talk",
+       "threads",
+-      "pullRequests",
+-      "usage",
++      "personas",
++      "devices",
+     ]);
++    expect(overflowNavigationTabs(undefined, activeHidden)).toEqual(["pullRequests", "usage"]);
++    // Which entries are left under More when both are hidden, and when neither is.
+     expect(
+-      visibleNavigationTabs(
++      overflowNavigationTabs(
+         undefined,
+         effectiveHiddenNavigationTabs(["issues", "pullRequests"], "threads", "issues"),
+       ),
+-    ).toEqual(["threads", "usage"]);
++    ).toEqual(["usage"]);
+     expect(
+-      visibleNavigationTabs(undefined, effectiveHiddenNavigationTabs([], "threads", "issues")),
+-    ).toEqual(["threads", "issues", "usage"]);
++      overflowNavigationTabs(undefined, effectiveHiddenNavigationTabs([], "threads", "issues")),
++    ).toEqual(["issues", "usage"]);
+   });
+ });
 diff --git a/apps/mobile/src/features/layout/workspace/navigation-tab-order.ts b/apps/mobile/src/features/layout/workspace/navigation-tab-order.ts
 index 955b398413fc22b3b7ce8673eed0c51977091d68..657e19db10cbf700619a41526f555541dde2afd3 100644
 --- a/apps/mobile/src/features/layout/workspace/navigation-tab-order.ts
