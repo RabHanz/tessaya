@@ -80,6 +80,7 @@ function layerFor(
     pickFolder: () => Effect.succeedNone,
     pickFiles: () => Effect.succeed([]),
     showMessageBox: () => Effect.succeed({ response: 0, checkboxChecked: false }),
+    showMessageBoxSync: () => Effect.die("unused"),
     showErrorBox: () => Effect.void,
   } satisfies ElectronDialog.ElectronDialog["Service"]);
   const layerDependencies = Layer.mergeAll(

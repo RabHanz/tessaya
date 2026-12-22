@@ -385,7 +385,7 @@ effectIt.effect(
         Effect.provide(
           Layer.mergeAll(
             Layer.mock(PeerLinks.PeerLinks)({
-              enabled: Effect.succeed(true),
+              disabled: undefined,
               list: Effect.succeed([
                 {
                   environmentId: EnvironmentId.make("env-home"),

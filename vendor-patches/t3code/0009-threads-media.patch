@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/home/HomeRouteScreen.tsx b/apps/mobile/src/features/home/HomeRouteScreen.tsx
-index d2289bd3fed4e320e405c3ec70947709b8104913..48c2684bda2c9806c41fad45d8d5541cc725a2d5 100644
+index d2289bd3fed4e320e405c3ec70947709b8104913..0d07b876a5cafb1e192dd2bbd6636164ae173b50 100644
 --- a/apps/mobile/src/features/home/HomeRouteScreen.tsx
 +++ b/apps/mobile/src/features/home/HomeRouteScreen.tsx
 @@ -51,11 +51,13 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
@@ -16,175 +16,24 @@ index d2289bd3fed4e320e405c3ec70947709b8104913..48c2684bda2c9806c41fad45d8d5541c
    const nativePrimaryColumn = use(NativePrimaryColumnContext);
    const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
    const { primarySidebarSearchQuery } = useWorkspacePaneState();
-@@ -195,85 +197,89 @@ export function HomeRouteScreen() {
-   }
- 
-   return (
--    <>
--      <WorkspaceListHeader
--        accessibilityLabel={gt`T3 Code, Threads`}
--        onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
--        search={{
--          value: searchQuery,
--          onChangeText: setSearchQuery,
--          placeholder: gt({ context: "search field placeholder" })`Search`,
--          accessibilityLabel: gt`Search threads`,
--        }}
--        filter={{
+@@ -206,7 +208,8 @@ export function HomeRouteScreen() {
+           accessibilityLabel: gt`Search threads`,
+         }}
+         filter={{
 -          customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
--          items: buildHomeListFilterMenuItems(
--            {
--              environments,
--              projects: projectFilterOptions,
--              selectedEnvironmentId,
--              selectedProjectKey,
--              onEnvironmentChange: setSelectedEnvironmentId,
--              onProjectChange: setSelectedProjectKey,
--              ...(hasSelectableThreads && !effectiveSelection.active
--                ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
--                : {}),
--            },
--            m,
--          ),
--        }}
--      />
-+    <AndroidHomeFabLayout onStartNewTask={startNewTask}>
-+      <>
-+        <WorkspaceListHeader
-+          accessibilityLabel={gt`T3 Code, Threads`}
-+          onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
-+          search={{
-+            value: searchQuery,
-+            onChangeText: setSearchQuery,
-+            placeholder: gt({ context: "search field placeholder" })`Search`,
-+            accessibilityLabel: gt`Search threads`,
-+          }}
-+          filter={{
-+            customized:
-+              selectedEnvironmentId !== null || selectedProjectKey !== null || tessayaLiveOnly,
-+            items: buildHomeListFilterMenuItems(
-+              {
-+                environments,
-+                projects: projectFilterOptions,
-+                selectedEnvironmentId,
-+                selectedProjectKey,
-+                onEnvironmentChange: setSelectedEnvironmentId,
-+                onProjectChange: setSelectedProjectKey,
-+                liveOnly: tessayaLiveOnly,
-+                ...(hasSelectableThreads && !effectiveSelection.active
-+                  ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
-+                  : {}),
-+              },
-+              m,
-+            ),
-+          }}
-+        />
- 
--      <HomeScreen
--        bulkActions={threadListActions}
--        catalogState={catalogState}
--        environments={environments}
--        onAddConnection={() => openSettings(navigation, "SettingsEnvironmentNew")}
--        onArchiveThread={archiveThread}
--        onDeleteThread={confirmDeleteThread}
--        onSettleThread={settleThread}
--        onSnoozeThread={snoozeThread}
--        onUnsnoozeThread={unsnoozeThread}
--        onUnsettleThread={unsettleThread}
--        onPinThread={pinThread}
--        onUnpinThread={unpinThread}
--        onSetThreadAutoSettle={setThreadAutoSettle}
--        onMoveThread={moveThread}
--        onRenameThread={renameThread}
--        onRegenerateThreadTitle={regenerateThreadTitle}
--        onEnvironmentChange={setSelectedEnvironmentId}
--        onProjectChange={setSelectedProjectKey}
--        onOpenSettings={() => selectTab("settings")}
--        onOpenThread={selectThreadRoute}
--        onSearchQueryChange={setSearchQuery}
--        onSelectThread={handleSelectThread}
--        onSelectPendingTask={openPendingTask}
--        onDeletePendingTask={confirmDeletePendingTask}
--        onNewThreadOnBranch={handleNewThreadOnBranch}
--        onNewThreadInProject={(project) => {
--          selectThreadRoute({
--            draft: {
--              requestId: uuidv4(),
--              environmentId: String(project.environmentId),
--              projectId: String(project.id),
--              title: project.title,
--            },
--          });
--        }}
--        onSelectionChange={setSelection}
--        onHasSelectableThreadsChange={setHasSelectableThreads}
--        onStartNewTask={startNewTask}
--        pendingTasks={pendingTasks}
--        projectGroupingMode={listOptions.projectGroupingMode}
--        projects={projects}
--        projectSortOrder={listOptions.projectSortOrder}
--        searchQuery={searchQuery}
--        selectedEnvironmentId={selectedEnvironmentId}
--        selectedProjectKey={selectedProjectKey}
--        selection={effectiveSelection}
--        threads={threads}
--        visible={visible}
--      />
--    </>
-+        <HomeScreen
-+          bulkActions={threadListActions}
-+          catalogState={catalogState}
-+          environments={environments}
-+          onAddConnection={() => openSettings(navigation, "SettingsEnvironmentNew")}
-+          onArchiveThread={archiveThread}
-+          onDeleteThread={confirmDeleteThread}
-+          onSettleThread={settleThread}
-+          onSnoozeThread={snoozeThread}
-+          onUnsnoozeThread={unsnoozeThread}
-+          onUnsettleThread={unsettleThread}
-+          onPinThread={pinThread}
-+          onUnpinThread={unpinThread}
-+          onSetThreadAutoSettle={setThreadAutoSettle}
-+          onMoveThread={moveThread}
-+          onRenameThread={renameThread}
-+          onRegenerateThreadTitle={regenerateThreadTitle}
-+          onEnvironmentChange={setSelectedEnvironmentId}
-+          onProjectChange={setSelectedProjectKey}
-+          onOpenSettings={() => selectTab("settings")}
-+          onOpenThread={selectThreadRoute}
-+          onSearchQueryChange={setSearchQuery}
-+          onSelectThread={handleSelectThread}
-+          onSelectPendingTask={openPendingTask}
-+          onDeletePendingTask={confirmDeletePendingTask}
-+          onNewThreadOnBranch={handleNewThreadOnBranch}
-+          onNewThreadInProject={(project) => {
-+            selectThreadRoute({
-+              draft: {
-+                requestId: uuidv4(),
-+                environmentId: String(project.environmentId),
-+                projectId: String(project.id),
-+                title: project.title,
-+              },
-+            });
-+          }}
-+          onSelectionChange={setSelection}
-+          onHasSelectableThreadsChange={setHasSelectableThreads}
-+          onStartNewTask={startNewTask}
-+          pendingTasks={pendingTasks}
-+          projectGroupingMode={listOptions.projectGroupingMode}
-+          projects={projects}
-+          projectSortOrder={listOptions.projectSortOrder}
-+          searchQuery={searchQuery}
-+          selectedEnvironmentId={selectedEnvironmentId}
-+          selectedProjectKey={selectedProjectKey}
-+          selection={effectiveSelection}
-+          threads={threads}
-+          visible={visible}
-+        />
-+      </>
-+    </AndroidHomeFabLayout>
-   );
- }
++          customized:
++            selectedEnvironmentId !== null || selectedProjectKey !== null || tessayaLiveOnly,
+           items: buildHomeListFilterMenuItems(
+             {
+               environments,
+@@ -215,6 +218,7 @@ export function HomeRouteScreen() {
+               selectedProjectKey,
+               onEnvironmentChange: setSelectedEnvironmentId,
+               onProjectChange: setSelectedProjectKey,
++              liveOnly: tessayaLiveOnly,
+               ...(hasSelectableThreads && !effectiveSelection.active
+                 ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
+                 : {}),
 diff --git a/apps/mobile/src/features/home/HomeScreen.tsx b/apps/mobile/src/features/home/HomeScreen.tsx
 index 8c3a5784dcd25329cd203bfe592b0339c7984d4e..ce2ef41c34c0ee64a5f20947ad55676b0f512bb3 100644
 --- a/apps/mobile/src/features/home/HomeScreen.tsx

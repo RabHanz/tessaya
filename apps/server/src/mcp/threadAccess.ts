@@ -5,6 +5,7 @@ import type {
 import {
   CommandId,
   type EnvironmentId,
+  isMcpRuntimeAccess,
   isProviderNativeSubagentThread,
   isRuntimeModeAbove,
   OrchestratorMcpFailure,
@@ -211,7 +212,7 @@ const refusedByLinkAccess = (
   target: Pick<OrchestrationV2ThreadShell, "runtimeMode">,
 ) =>
   client?.linked === true &&
-  client.access !== "read-only" &&
+  isMcpRuntimeAccess(client.access) &&
   isRuntimeModeAbove(target.runtimeMode, client.access) &&
   (client.narrowedTo === undefined ||
     isRuntimeModeAbove(client.narrowedTo.runtimeMode, client.access));

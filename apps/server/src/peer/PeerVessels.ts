@@ -61,7 +61,7 @@ const peersToAsk = Effect.gen(function* () {
   // A rehearsal (the suite's pretend vessel) never reaches another server: its writes would be real there.
   if (client?.linked === true || vessel?.dryRun === true) return null;
   if (links._tag === "None" || mcp._tag === "None") return null;
-  if (!(yield* links.value.enabled)) return null;
+  if (links.value.disabled !== undefined) return null;
   const linked = (yield* links.value.list.pipe(Effect.orElseSucceed(() => []))).filter(
     (l) => l.status !== "expired",
   );

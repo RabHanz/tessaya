@@ -1194,7 +1194,7 @@ it.effect(
     const peers = (answers: boolean) =>
       Layer.mergeAll(
         Layer.mock(PeerLinks.PeerLinks)({
-          enabled: Effect.succeed(true),
+          disabled: undefined,
           list: Effect.succeed([
             { environmentId: EnvironmentId.make("env-brain"), label: "brain", status: "reachable" },
           ] as never),

@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
-import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
+import { HiddenThreadContext } from "./chat/backgroundThread";
 import { TessayaPanes } from "./panes/TessayaPanes";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";

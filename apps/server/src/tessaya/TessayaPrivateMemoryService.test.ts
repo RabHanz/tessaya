@@ -524,7 +524,7 @@ const laptopOn = (
         Layer.provideMerge(fast),
         Layer.provideMerge(
           Layer.succeed(PeerLinks.PeerLinks, {
-            enabled: Effect.succeed(true),
+            disabled: undefined,
             list: Effect.sync(() => {
               listed();
               return [

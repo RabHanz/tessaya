@@ -188,7 +188,7 @@ export const make = Effect.gen(function* () {
     text: string;
     confirmed?: boolean | undefined;
   }) {
-    if (!(yield* peerLinks.enabled)) return null;
+    if (peerLinks.disabled !== undefined) return null;
     const links = yield* peerLinks.list.pipe(Effect.orElseSucceed(() => []));
     for (const link of links.filter((l) => l.status !== "expired")) {
       const answer = yield* peers

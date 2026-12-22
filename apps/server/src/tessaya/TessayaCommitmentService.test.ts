@@ -69,7 +69,7 @@ it.effect(
         commitmentLayer.pipe(
           Layer.provideMerge(
             Layer.succeed(PeerLinks.PeerLinks, {
-              enabled: Effect.succeed(true),
+              disabled: undefined,
               list: Effect.succeed([
                 { ...descriptorOf("env-brain", "brain"), label: "brain", status: "ok" } as never,
               ]),

@@ -475,13 +475,15 @@ index 7d5d4d6d4bbde3e365b30b39807689b9d7e36fb7..a8f038cb41b9fcaf8c8910c1442f7896
                            showsModelName={outline?.differences.model}
                            lastInGroup={
 diff --git a/apps/web/src/components/ThreadRouteView.tsx b/apps/web/src/components/ThreadRouteView.tsx
-index 1f629dfefdc3db1ff2bdfb070e3dbd6491be5062..970e5c7349c5644f3a3e38a5f185790858fbbc57 100644
+index 1f629dfefdc3db1ff2bdfb070e3dbd6491be5062..8b396285447447a7195bfcd5eb9d688c3a2cbf01 100644
 --- a/apps/web/src/components/ThreadRouteView.tsx
 +++ b/apps/web/src/components/ThreadRouteView.tsx
-@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
+@@ -10,7 +10,8 @@ import { useEffect, useState } from "react";
+ 
  import ChatView from "./ChatView";
  import { PoppedOutThreadState } from "./ThreadPopoutHost";
- import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
+-import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
++import { HiddenThreadContext } from "./chat/backgroundThread";
 +import { TessayaPanes } from "./panes/TessayaPanes";
  import { Button } from "./ui/button";
  import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";

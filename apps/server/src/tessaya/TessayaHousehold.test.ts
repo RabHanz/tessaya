@@ -588,7 +588,7 @@ describe("a home's members on one server, asked by its others", () => {
         Layer.mergeAll(
           Layer.mock(PeerLinks.PeerLinks)({
             list: Effect.succeed([link]),
-            enabled: Effect.succeed(true),
+            disabled: undefined,
           }),
           Layer.mock(PeerMcpClient.PeerMcpClient)({
             call: (input) => {

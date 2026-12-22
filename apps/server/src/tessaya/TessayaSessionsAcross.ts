@@ -220,7 +220,7 @@ export const make = Effect.gen(function* () {
     const peerLinks = yield* PeerLinks.PeerLinks;
     // Linked environments switched off in settings are not read at all.
     const links =
-      !hereOnly && (yield* peerLinks.enabled)
+      !hereOnly && peerLinks.disabled === undefined
         ? yield* peerLinks.list.pipe(Effect.orElseSucceed(() => []))
         : [];
     const peers = yield* peerFleets(links);

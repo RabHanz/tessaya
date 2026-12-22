@@ -67,10 +67,27 @@ index 1152eab394e64b8cc4a1b6c8e5fe6cb7b2d53329..728bc21781131084bd71bb1a86751975
        ),
      ),
 diff --git a/apps/server/src/mcp/threadAccess.ts b/apps/server/src/mcp/threadAccess.ts
-index cad74e949754c21707eb8875a685cd1781ee5b11..ffd95a44dc6865acc7fc635969fa8d30cf1e7ac2 100644
+index cad74e949754c21707eb8875a685cd1781ee5b11..0864c353f7ece4ad90f5ab459d57d0bf808f1253 100644
 --- a/apps/server/src/mcp/threadAccess.ts
 +++ b/apps/server/src/mcp/threadAccess.ts
-@@ -268,17 +268,29 @@ export const isLiveCallerShell = (
+@@ -5,6 +5,7 @@ import type {
+ import {
+   CommandId,
+   type EnvironmentId,
++  isMcpRuntimeAccess,
+   isProviderNativeSubagentThread,
+   isRuntimeModeAbove,
+   OrchestratorMcpFailure,
+@@ -211,7 +212,7 @@ const refusedByLinkAccess = (
+   target: Pick<OrchestrationV2ThreadShell, "runtimeMode">,
+ ) =>
+   client?.linked === true &&
+-  client.access !== "read-only" &&
++  isMcpRuntimeAccess(client.access) &&
+   isRuntimeModeAbove(target.runtimeMode, client.access) &&
+   (client.narrowedTo === undefined ||
+     isRuntimeModeAbove(client.narrowedTo.runtimeMode, client.access));
+@@ -268,17 +269,29 @@ export const isLiveCallerShell = (
      hasPendingBackgroundSubagent(shell.pendingBackgroundTasks, providerInstanceId));
  
  /** Thread callers need a live run or its background subagent in an unarchived thread. OAuth clients rely on their session and ceiling. */
