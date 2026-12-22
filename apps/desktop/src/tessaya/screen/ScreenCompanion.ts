@@ -2555,6 +2555,7 @@ export const startScreenCompanion = (input: {
       platform: input.platform,
     }),
     now: () => Date.now(),
+    applied: () => deskAction(input.direct, { kind: "desk.use", subject: "transforms" }),
   });
   let hotkeys: ReadonlyArray<string> = [];
   const setTransformHotkeys = (on: boolean): void => {

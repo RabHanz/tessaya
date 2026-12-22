@@ -14,10 +14,18 @@ import type {
 import { personaOpsDelegation } from "@t3tools/tessaya-contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import { createAudioPlayer } from "expo-audio";
+import { File, Paths } from "expo-file-system";
 import { useEffect, useState } from "react";
 import { TextInput, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import {
+  acquireAudioSession,
+  activateAudioSession,
+  disposeAudioPlayer,
+  releaseAudioSession,
+} from "../../lib/audioSession";
 import { useListEndPadding } from "../tessaya/layout/screenInsets";
 import { Button } from "../../components/ui/Button";
 import { ControlPill } from "../../components/ui/ControlPill";
@@ -121,8 +129,37 @@ function PersonasSection(props: {
       environmentId,
       input: { kind: "act", op: "setPersona", args: { persona, engine, voice } },
     });
-    setNote(r._tag === "Success" && r.value.ok ? "" : "That voice was not saved.");
+    const saved = r._tag === "Success" && r.value.ok;
+    setNote(saved ? "" : "That voice was not saved.");
     await readLibrary();
+    if (saved && engine === "pocket" && voice !== null) await hear(voice);
+  };
+  /** The voice he just picked, said once (the environment's preview line, the web's Play), so he hears his choice. */
+  const hear = async (voice: string) => {
+    const r = await voiceCall({
+      environmentId,
+      input: { kind: "read", op: "preview", args: { engine: "pocket", voice } },
+    });
+    const clip =
+      r._tag === "Success" && r.value.ok ? (r.value.value as { base64?: unknown }) : null;
+    if (typeof clip?.base64 !== "string") return;
+    const file = new File(Paths.cache, "tessaya-voice-preview.wav");
+    file.write(clip.base64, { encoding: "base64" });
+    const player = createAudioPlayer(file.uri);
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      disposeAudioPlayer(player);
+      void releaseAudioSession(session);
+    };
+    // a newer sound (another pick, her voice in Talk) takes the session and ends this one
+    const session = acquireAudioSession("playback", end);
+    if (!(await activateAudioSession(session))) return end();
+    player.addListener("playbackStatusUpdate", (status) => {
+      if (status.didJustFinish) end();
+    });
+    player.play();
   };
 
   const ask = async (input: TessayaPersonaChangeInput): Promise<TessayaPersonaChangeResult> => {

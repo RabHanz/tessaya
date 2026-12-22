@@ -36,6 +36,7 @@ import * as ServerConfig from "../config.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { dayOf } from "./TessayaMemoryEpisode.ts";
 import { TessayaMemoryService, MemoryViewer } from "./TessayaMemoryService.ts";
+import { OWNER_PERSON_ID } from "@t3tools/tessaya-shared/privateMemory";
 import { readPack } from "./OperatingSystemPack.ts";
 import { isWalled } from "@t3tools/tessaya-shared/osPack";
 
@@ -55,6 +56,12 @@ const Proposals = Schema.Struct({
 });
 
 const Episode = Schema.Struct({ summary: Schema.String });
+/** A soul's talk: the diary's summary, and the soul's own line of it with how much it mattered (REQ-04-097). */
+const SoulEpisode = Schema.Struct({
+  summary: Schema.String,
+  mine: Schema.String,
+  importance: Schema.Number,
+});
 const Verdicts = Schema.Struct({
   verdicts: Schema.Array(Schema.Struct({ pair: Schema.Number, verdict: Schema.String })),
 });
@@ -84,6 +91,8 @@ export interface EpisodeInput {
   readonly tainted: boolean;
   /** When it happened (a conversation's last turn); the write time when absent. */
   readonly atMs?: number;
+  /** The soul that took part and who it was with: its own line goes into its stream (REQ-04-097). */
+  readonly soul?: { readonly persona: string; readonly name: string; readonly speaker: string };
 }
 
 /** Kept; skipped for good (nothing worth one, a secret, already written); or to try again (the model or store failed). */
@@ -168,14 +177,15 @@ export const make = Effect.gen(function* () {
     const done = `episode:${input.sourceRef}`;
     if (yield* memory.flag(done)) return skip;
     yield* countCheap;
-    const out = yield* oneShot
+    const out: { summary: string; mine?: string; importance?: number } | null = yield* oneShot
       .run({
         prompt: episodePrompt(
           input.title,
           input.transcript,
           input.origin === "conversation" ? "conversation" : "agent",
+          input.soul?.name,
         ),
-        outputSchema: Episode,
+        outputSchema: input.soul === undefined ? Episode : SoulEpisode,
         role: "background",
         feature: "memory-episode",
       })
@@ -198,6 +208,31 @@ export const make = Effect.gen(function* () {
       })
       .pipe(Effect.orElseSucceed(() => null));
     if (item === null) return result("retry");
+    const mine = out.mine?.trim() ?? "";
+    if (input.soul !== undefined && mine !== "" && detectSecret(mine) === null) {
+      // the soul's own line rides the same call, metered as the soul's stream
+      const importance = Math.min(1, Math.max(0, (out.importance ?? 1) / 10));
+      yield* memory
+        .add({
+          kind: "episode",
+          text: episodeText(
+            input.atMs ?? (yield* Clock.currentTimeMillis),
+            "my own memory of it",
+            mine,
+            yield* zone,
+          ),
+          source: "thread",
+          sourceRef: `${input.sourceRef}:mine`,
+          confidence: 0.5 + 0.4 * importance,
+          persona: input.soul.persona,
+          visibility: "persona",
+          speaker: input.soul.speaker,
+          importance,
+          tainted: input.tainted,
+          ...(input.project === null ? {} : { scope: "project" as const, scopeRef: input.project }),
+        })
+        .pipe(Effect.ignoreCause({ log: true }));
+    }
     // Marked only once it is kept, so a failed call is tried again with the same turns.
     yield* memory.setFlag(done, true);
     return result("kept", item);
@@ -224,6 +259,10 @@ export const make = Effect.gen(function* () {
         origin: "conversation",
         title: name === undefined ? "a conversation" : `with ${name}`,
         transcript: input.said,
+        // his own desktop window's talk: the soul's line is of him
+        ...(name === undefined
+          ? {}
+          : { soul: { persona: input.agent, name, speaker: OWNER_PERSON_ID } }),
         sourceRef: ref[0],
         project: input.project,
         tainted: input.tainted,

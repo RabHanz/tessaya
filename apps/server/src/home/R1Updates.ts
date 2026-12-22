@@ -310,8 +310,12 @@ export const make = Effect.fn("R1Updates.make")(function* (options: {
     return w;
   };
   const saveHolds = Effect.promise(async () => {
+    // an R1 not seen since the restart has no watch yet: its hold stays as the file had it
     const all: Record<string, string> = {};
-    for (const [id, w] of watches) if (w.hold !== null) all[id] = w.hold;
+    for (const [id, held] of Object.entries(holds)) if (typeof held === "string") all[id] = held;
+    for (const [id, w] of watches)
+      if (w.hold !== null) all[id] = w.hold;
+      else delete all[id];
     await NodeFSP.mkdir(dir, { recursive: true });
     await NodeFSP.writeFile(holdsFile, encodeJson(all));
   });

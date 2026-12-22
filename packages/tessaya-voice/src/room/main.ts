@@ -1102,10 +1102,6 @@ const main = async () => {
         if (send !== null) mqtt.publish(`${kws[1]}/cmd/voice/kws`, send);
         return;
       }
-      // A session opens on cmd/voice/start (her wake, or the R1's button); the R1 sends no event/session/start then.
-      const started =
-        /^freya\/r1\/([^/]+)\/(?:cmd\/voice\/start|event\/session\/start|event\/wake)$/.exec(t);
-      if (started !== null) wakeLog.session(started[1]!);
       // voice/profile[/<member>]: a shared profile (retained); empty on a member's topic clears that member.
       const m = /^freya\/r1\/[^/]+\/voice\/profile(?:\/([^/]+))?$/.exec(t);
       if (m !== null) {
@@ -1175,7 +1171,11 @@ const main = async () => {
         return;
       }
       const to = /^freya\/r1\/([^/]+)\/(.+)$/.exec(t);
-      if (to !== null && routeForDevice(to[2]!, online.has(to[1]!)) === "drop") return;
+      if (
+        to !== null &&
+        routeForDevice(to[2]!, online.has(to[1]!), room?.session(to[1]!) !== undefined) === "drop"
+      )
+        return;
       room?.message(t, p);
     },
     log,

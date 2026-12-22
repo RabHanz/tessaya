@@ -368,7 +368,7 @@ index 76f3d262dfa90983c9cfcf5a9ed10a76de03426f..8b1293da58e8eeae5e613384c6b382e6
 +// Tessaya: her estate in the Sleeve, the desk mascot's own rig and page script (apps/web/public/companion).
 +export const generateStageStreamScript = () => generateWebViewScript("tessaya/sleeve", "Stage");
 diff --git a/apps/mobile/src/App.tsx b/apps/mobile/src/App.tsx
-index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b6541623d524aa 100644
+index 01172459917473514528c39bcf9d876a80e922e9..5b154a593084215ed9f1eb4793ab1c88e0779ffa 100644
 --- a/apps/mobile/src/App.tsx
 +++ b/apps/mobile/src/App.tsx
 @@ -1,4 +1,5 @@
@@ -377,15 +377,16 @@ index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b65416
  import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
  import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
  import * as Linking from "expo-linking";
-@@ -25,6 +26,7 @@ import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+@@ -25,6 +26,8 @@ import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
  import { RegistryContext, useAtomValue } from "@effect/atom-react";
  import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
  import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
++import { PhoneCallBar } from "./features/tessel/PhoneCallBar";
 +import { PhoneRouteHost } from "./features/tessel/phoneRoute";
  import * as Dialog from "./components/ui/Dialog";
  import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
  import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
-@@ -54,6 +56,7 @@ import { DEFAULT_LOCALE } from "./i18n/locales";
+@@ -54,6 +57,7 @@ import { DEFAULT_LOCALE } from "./i18n/locales";
  import { appAtomRegistry } from "./state/atom-registry";
  import { environmentCatalog } from "./connection/catalog";
  import { prewarmDpopProofKeyPair } from "./features/cloud/dpop";
@@ -393,7 +394,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b65416
  import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
  import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
  import { environmentShell, shellCachesReadAtom } from "./state/shell";
-@@ -114,6 +117,14 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
+@@ -114,6 +118,14 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
  import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
  import { installAppUpdateChecks } from "./features/updates/app-updates";
  import { perfProbe } from "./features/development/perf-probe-hooks";
@@ -408,7 +409,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b65416
  
  import "../global.css";
  
-@@ -243,6 +254,7 @@ const appServiceDisposers = [
+@@ -243,6 +255,7 @@ const appServiceDisposers = [
    installAppearanceRuntime(),
    installSubscriptionUsageRefresh(),
    installPermissionUpdateNotice(),
@@ -416,7 +417,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b65416
    installThreadOutboxDelivery(),
    installComposerAttachmentUploads(),
    startIncomingShareInbox(),
-@@ -286,6 +298,7 @@ function SplashScreenCoordinator() {
+@@ -286,6 +299,7 @@ function SplashScreenCoordinator() {
      hidden.current = true;
      settleLaunchSplashHomeRows();
      void SplashScreen.hide();
@@ -424,7 +425,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b65416
    }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
  
    return null;
-@@ -321,6 +334,7 @@ export default function App() {
+@@ -321,6 +335,7 @@ export default function App() {
  function AppContent() {
    const { themeAppearance } = useAppearancePreferences();
    const navigationTheme = useMobileNavigationTheme();
@@ -432,7 +433,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b65416
  
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
    useEffect(() => {
-@@ -357,13 +371,19 @@ function AppContent() {
+@@ -357,13 +372,20 @@ function AppContent() {
                  />
                  <Dialog.Host />
                  <ThreadArrangementHost />
@@ -444,6 +445,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..e7c80b3431dc7c35be8a355a48b65416
 +            <IslandHost open={linkToAppPath} />
 +            <SleeveHost />
 +            <PrivateHost />
++            <PhoneCallBar />
 +            <TessayaWelcome />
            </SafeAreaProvider>
          </KeyboardProvider>

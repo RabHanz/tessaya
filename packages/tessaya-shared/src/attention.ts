@@ -101,6 +101,9 @@ export const morningBrief = (input: {
   readonly earlier?: ReadonlyArray<WatchFinding>;
   /** When the last brief ran: `earlier` covers the time since. */
   readonly since?: number;
+  /** Her own wording (TessayaExpression `brief.open` and `brief.quiet`); unset, the plain ones. */
+  readonly opener?: string | undefined;
+  readonly quiet?: string | undefined;
 }): string => {
   const day = 24 * 3_600_000;
   const recent = input.jobs.filter((j) => input.now - Date.parse(j.lastActivityAt) <= day);
@@ -153,6 +156,6 @@ export const morningBrief = (input: {
     );
   parts.push(...(input.extra ?? []));
   return parts.length === 0
-    ? "Good morning. Nothing happened overnight and nothing is waiting."
-    : `Good morning. ${parts.join(" ")}`;
+    ? (input.quiet ?? "Good morning. Nothing happened overnight and nothing is waiting.")
+    : `${input.opener ?? "Good morning."} ${parts.join(" ")}`;
 };

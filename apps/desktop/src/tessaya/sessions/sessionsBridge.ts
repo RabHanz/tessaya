@@ -17,7 +17,7 @@ import {
   BATON_USAGE_CHANNEL,
 } from "../channels.ts";
 import { answerOnDoor } from "./catalogDoor.ts";
-import { doorSend, requestFor, sendRefusal } from "./sessionRows.ts";
+import { doorSend, requestFor } from "./sessionRows.ts";
 
 const ANSWER_MS = 4_000;
 /** The window may still be loading when the first request goes out; the sidebar claims it late. */
@@ -183,20 +183,12 @@ export const createSessionsBridge = (input: {
     },
     act: async (id, text) => {
       const row = rows.find((s) => id === `n:${s.key}`);
-      const refused = text === null || row === undefined ? null : sendRefusal(row);
-      if (refused !== null) return refused;
       if (text !== null && row !== undefined) {
         const body = text.trim();
         if (body.length === 0) return "Nothing to send.";
         const call = doorSend(row, body);
         if (typeof call !== "string") {
-          // Read the row again just before typing: keys typed at a question that came up since would answer it.
-          await readDoor(true);
-          const now = rows.find((s) => s.key === row.key);
-          if (now === undefined)
-            return `${row.session} is no longer running here, so nothing was sent.`;
-          const refusedNow = sendRefusal(now);
-          if (refusedNow !== null) return refusedNow;
+          // Its server queues it when the pane waits on a question (REQ-15-183); keys are never typed at one.
           const sent = (await direct(call.method, call.input).catch((error: unknown) => ({
             delivered: false,
             detail: error instanceof Error ? error.message : "Not sent.",

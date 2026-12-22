@@ -44,6 +44,7 @@ import * as Schema from "effect/Schema";
 
 import { accountByWords } from "@t3tools/tessaya-shared/accountRoom";
 import { recordText } from "@t3tools/tessaya-shared/audit";
+import { agentBoard } from "@t3tools/tessaya-shared/jobs";
 import { helpAnswer } from "@t3tools/tessaya-shared/docs";
 import { countdownText } from "@t3tools/tessaya-shared/upcoming";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
@@ -75,7 +76,7 @@ import { Consent, grantWho, hisOwnTurn } from "../../../tessaya/consent.ts";
 import { grantLabel, grantNamed, houseGrant } from "@t3tools/tessaya-shared/consent";
 import { HomeAssistantService } from "../../../home/HomeAssistantService.ts";
 import { TessayaAlarms } from "../../../tessaya/TessayaAlarms.ts";
-import { clockIn } from "@t3tools/tessaya-shared/alarms";
+import { clockIn, NO_ALARMS } from "@t3tools/tessaya-shared/alarms";
 import { pronunciations } from "../../../tessaya/Pronunciations.ts";
 import { scratchpad } from "../../../tessaya/TessayaScratchpad.ts";
 import * as ServerConfig from "../../../config.ts";
@@ -89,6 +90,7 @@ import {
 } from "../../../tessaya/GroupTalk.ts";
 import { TessayaWake } from "../../../tessaya/TessayaWake.ts";
 import * as Pulse from "../../../tessaya/TessayaPulse.ts";
+import * as Playbook from "../../../tessaya/TessayaPlaybook.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as EnvironmentAuth from "../../../auth/EnvironmentAuth.ts";
@@ -106,6 +108,7 @@ import * as MembersHandlers from "../members/handlers.ts";
 import * as PeopleHandlers from "../people/handlers.ts";
 import * as CommsHandlers from "../comms/handlers.ts";
 import * as MarginHandlers from "../margin/handlers.ts";
+import * as InterviewHandlers from "../interview/handlers.ts";
 import * as PersonaOpsHandlers from "../personaOps/handlers.ts";
 import * as SettingsHandlers from "../settings/handlers.ts";
 import { asForwarded, fromPeers, onPeer } from "../../../peer/PeerVessels.ts";
@@ -429,6 +432,7 @@ export const layer = McpToolAccess.toLayer(
       ...(yield* CommsHandlers.make),
       ...(yield* PersonaOpsHandlers.make),
       ...(yield* MarginHandlers.make),
+      ...(yield* InterviewHandlers.make),
       ...(yield* JobsHandlers.make),
       // This machine, the ones he names, or all of them; each peer switches only itself (a linked call is never forwarded).
       tessaya_account_use: McpToolAccess.writes(
@@ -605,7 +609,7 @@ export const layer = McpToolAccess.toLayer(
       ),
       // Read as a client (MemoryViewer's default here): walls hold, no persona can be named, his own view is closed.
       tessaya_team_board: McpToolAccess.reads(() =>
-        call(handlers[BATON_JOB_WS_METHODS.jobTeam]({})),
+        call(handlers[BATON_JOB_WS_METHODS.jobTeam]({})).pipe(Effect.map(agentBoard)),
       ),
       // Read as a client (MemoryViewer's default here): walls hold and no persona can be named.
       tessaya_memory_search: McpToolAccess.reads((input) =>
@@ -744,9 +748,12 @@ export const layer = McpToolAccess.toLayer(
       tessaya_preference_set: McpToolAccess.writes((input) =>
         call(
           withTurn((turn) =>
-            Effect.map(turn.setPreference(input.key, input.value ?? null), (set) => ({
-              line: set.line,
-            })),
+            Effect.map(
+              turn.setPreference(input.key, input.value ?? null, input.persona),
+              (set) => ({
+                line: set.line,
+              }),
+            ),
           ),
         ),
       ),
@@ -828,6 +835,65 @@ export const layer = McpToolAccess.toLayer(
             return {
               line: yield* run(Pulse.mute(input.about ?? "", input.action === "stop")),
               items: [],
+            };
+          }),
+        ),
+      ),
+      // What his jobs taught, by voice (REQ-06-104, REQ-17-050): the owner's, so a guest or planted turn hears a line.
+      tessaya_lessons: McpToolAccess.writes((input) =>
+        call(
+          Effect.gen(function* () {
+            const origin = yield* TurnOrigin;
+            if (origin !== null && (origin.member !== OWNER_MEMBER_ID || origin.tainted))
+              return { line: "That's for the owner to ask.", playbooks: [] };
+            if (runtime === null)
+              return { line: "My lessons aren't on this server.", playbooks: [] };
+            if (input.action === "list") {
+              const about = input.about?.toLowerCase().trim() ?? "";
+              const books = (yield* Playbook.playbooks().pipe(Effect.provideContext(runtime)))
+                .map((b) => b.playbook)
+                .filter(
+                  (p) =>
+                    about === "" ||
+                    p.domain.toLowerCase().includes(about) ||
+                    p.lessons.some((l) => l.text.toLowerCase().includes(about)),
+                )
+                .slice(0, 10);
+              return {
+                line:
+                  books.length === 0
+                    ? "I haven't learned anything like that from your jobs yet."
+                    : "",
+                playbooks: books.map((p) => ({
+                  domain: p.domain,
+                  jobs: p.jobs,
+                  lessons: p.lessons
+                    .toSorted(
+                      (a, b) =>
+                        Number(b.by === "him") - Number(a.by === "him") ||
+                        Number(b.proven) - Number(a.proven),
+                    )
+                    .slice(0, 12)
+                    .map((l) => ({ id: l.id, text: l.text, by: l.by, proven: l.proven })),
+                })),
+              };
+            }
+            if (input.domain === undefined)
+              return { line: "Which kind of job? List the lessons first.", playbooks: [] };
+            // "Lesson five" may come as "5".
+            const id = (input.id ?? "").toUpperCase().replace(/^(\d+)$/, "L$1");
+            const text = input.text ?? "";
+            const change =
+              input.action === "add"
+                ? { op: "add" as const, text }
+                : input.action === "edit"
+                  ? { op: "edit" as const, id, text }
+                  : { op: input.action, id };
+            return {
+              line: yield* Playbook.changePlaybook(input.domain, change).pipe(
+                Effect.provideContext(runtime),
+              ),
+              playbooks: [],
             };
           }),
         ),
@@ -1250,11 +1316,7 @@ export const layer = McpToolAccess.toLayer(
           const alarms2 = set.map((c) => `${clockIn(c.due!, zone)}: ${c.text}`);
           return {
             line:
-              line !== ""
-                ? line
-                : alarms2.length === 0
-                  ? "No alarms are set."
-                  : `Set: ${alarms2.join("; ")}.`,
+              line !== "" ? line : alarms2.length === 0 ? NO_ALARMS : `Set: ${alarms2.join("; ")}.`,
             alarms: alarms2,
           };
         }),

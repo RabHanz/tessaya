@@ -101,6 +101,39 @@ const body = (view: { bodies: ReadonlyArray<{ id: string }> }, id: string) =>
   };
 
 it.effect(
+  "the persona answering on a phone or Tessel is the one it wears, for the conversation; a desk keeps its own",
+  () => {
+    const { devices, layer, nudged } = setup();
+    devices.push(device("phone-iphone13", "phone", "iPhone 13", "owner") as never);
+    return Effect.gen(function* () {
+      const cast = yield* TessayaCast;
+      const lead = yield* cast.wearing("phone-iphone13");
+      // 13 Dec: "Let me talk to Alfred" on the Sleeve; Alfred answered and the screen kept the lead
+      yield* cast.touch("phone-iphone13", "butler");
+      expect(body(yield* cast.view, "phone-iphone13")).toMatchObject({
+        wearing: "butler",
+        why: "visit",
+      });
+      expect(nudged).toContain("phone-iphone13");
+      // the lead answering again puts the lead back
+      yield* cast.touch("phone-iphone13", lead);
+      expect(yield* cast.wearing("phone-iphone13")).toBe(lead);
+      // a Tessel too; and the visit lapses with the conversation
+      yield* cast.touch("r1-tumble", "companion");
+      expect(yield* cast.wearing("r1-tumble")).toBe("companion");
+      yield* TestClock.adjust("11 minutes");
+      expect(yield* cast.wearing("r1-tumble")).toBe(lead);
+      // no persona, an unknown one, or the desktop: nothing changes
+      yield* cast.touch("r1-tumble");
+      yield* cast.touch("r1-tumble", "nobody");
+      expect(yield* cast.wearing("r1-tumble")).toBe(lead);
+      yield* cast.touch("desk-1", "butler");
+      expect(yield* cast.wearing("desk-1")).toBe("companion");
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
   "a called persona visits a Tessel for the conversation, returns home after, and stays when asked",
   () => {
     const { layer } = setup();

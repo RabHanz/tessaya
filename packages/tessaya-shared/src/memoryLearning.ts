@@ -382,6 +382,8 @@ export const episodePrompt = (
   title: string,
   transcript: string,
   by: "conversation" | "agent" = "conversation",
+  /** The soul that took part (its name): it keeps its own first-person line of the talk too (REQ-04-097). */
+  soul?: string,
 ): string =>
   [
     "You keep the diary of his household. In two or three plain sentences, say what he asked, what was done",
@@ -398,7 +400,22 @@ export const episodePrompt = (
       : []),
     "",
     `<what happened>\n${transcript.trim().slice(-EPISODE_INPUT_CHARS)}\n</what happened>`,
+    ...(soul === undefined ? [] : soulLinePrompt(soul)),
   ].join("\n");
+
+/**
+ * The soul's own line of a talk it took part in (REQ-04-097, souls-design §2.2): the diary says what happened, this says
+ * what it was to that soul, so later it remembers it as its own and not as the house's record.
+ */
+const soulLinePrompt = (soul: string) => [
+  "",
+  `Then write \`mine\`: ${soul}'s own memory of this talk, one sentence in ${soul}'s first person ("I", "me", "we",`,
+  `and "he" or their name for the other person): the moment that mattered to ${soul} and how it left ${soul} feeling,`,
+  "as someone would remember it, not a summary. Only what the text shows; never invent a feeling it does not show.",
+  "Empty when the talk was only errands or commands with nothing personal in it.",
+  `And \`importance\`, 1 to 10: how much ${soul} would want to remember it. 1 a light switched on or a timer set;`,
+  "4 a pleasant chat; 7 they opened up, a plan they care about, a sharp word or making up; 10 a milestone or a confession.",
+];
 
 /**
  * The stored episode: the day in words first (in his zone, UTC when unknown), so "on Tuesday" and "yesterday" find it by its words

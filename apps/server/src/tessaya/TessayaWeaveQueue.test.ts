@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
+import { herdrSendOrQueue, QUEUED_AT_QUESTION } from "./HerdrSend.ts";
 import { layerMemory } from "./TessayaDatabase.ts";
 import { holdServerLock, SERVER_LOCK_STALE_MS } from "./TessayaLiveQueue.ts";
 import {
@@ -565,4 +566,63 @@ it.effect(
         assert.deepStrictEqual(t.herdr.typed, ["w1:p2: carry on", "w1:p2: and this"]);
       }).pipe(Effect.provide(t.layer));
     }),
+);
+
+// REQ-15-183: his send from a Sessions row to a pane waiting on a question is queued, never refused, and typed after.
+it.effect(
+  "a Sessions-row send at a question waits in the one queue and is typed once it is answered",
+  () => {
+    const typed: Array<string> = [];
+    let question = true;
+    const candidate = {
+      runtime: "herdr",
+      label: "build",
+      location: { workspace: "w", pane: "p1", host: null },
+      agentKind: "claude",
+      runtimeState: "idle",
+    };
+    const send = (input: { text: string }) =>
+      Effect.sync(() => {
+        if (question) return BLOCKED;
+        typed.push(input.text);
+        return { delivered: true, detail: "" };
+      });
+    const discover = Effect.succeed({ available: true, reason: "", candidates: [candidate] });
+    const pane = {
+      name: "here",
+      adapter: {
+        discover,
+        readOutput: () => Effect.succeed({ available: true, detail: "", output: "│ > │" }),
+        sendInput: send,
+      },
+    };
+    const adopted = {
+      discover,
+      register: (s: object) => Effect.succeed({ ...s }),
+      sendInput: send,
+    } as never;
+    return Effect.gen(function* () {
+      const weave = yield* makeWeave;
+      const result = yield* herdrSendOrQueue(adopted, weave, { pane: "p1", text: "run the tests" });
+      assert.deepStrictEqual(result, { delivered: false, detail: QUEUED_AT_QUESTION });
+      assert.deepStrictEqual(typed, []);
+      question = false;
+      yield* TestClock.adjust("1 minute");
+      yield* weave.deliver;
+      assert.deepStrictEqual(typed, ["run the tests"]);
+      // Any other refusal (no such pane) is said as it was; nothing is queued for it.
+      const gone = yield* herdrSendOrQueue(adopted, weave, { pane: "p9", text: "hello" });
+      assert.isFalse(gone.delivered);
+      assert.notStrictEqual(gone.detail, QUEUED_AT_QUESTION);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(layerMemory, Layer.succeed(TessayaWeaveBoxes, [pane] as never)),
+      ),
+      Effect.provideService(WeaveStores, {
+        liveQueueDir: () => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "weave-row-")),
+        catalogFile: NodePath.join(NodeOS.tmpdir(), "weave-row-none.json"),
+      }),
+    );
+  },
 );

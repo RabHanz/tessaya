@@ -97,8 +97,8 @@ const resample = (pcm: Int16Array, from: number, to: number): Int16Array => {
 const bytesOf = (pcm: Int16Array): Uint8Array =>
   new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
 
-/** A whole WAV stream's samples and rate. The header is found however the chunks split it. */
-const samplesOf = async (stream: AsyncIterable<Uint8Array>): Promise<Int16Array> => {
+/** A whole WAV stream's samples at SPLICE_RATE. The header is found however the chunks split it. */
+export const samplesOf = async (stream: AsyncIterable<Uint8Array>): Promise<Int16Array> => {
   const chunks: Uint8Array[] = [];
   for await (const chunk of stream) chunks.push(chunk);
   const all = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));

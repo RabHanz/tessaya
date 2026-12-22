@@ -102,15 +102,6 @@ export const describeSession = (row: TessayaSessionSummary, now: number): string
 };
 
 /**
- * Why a message must not be typed into this row's pane now, or null. A session waiting on him shows a question or
- * an approval, and keys typed there answer it; Herdr's own refusal only covers panes it knows run an agent.
- */
-export const sendRefusal = (row: TessayaSessionSummary): string | null =>
-  row.urgent
-    ? `${row.session} is waiting on a question or an approval in its terminal, so nothing was sent. Answer it there first, then send again.`
-    : null;
-
-/**
  * Typing into a row's pane through this machine's server, or why not. His words reach another machine's session only
  * over a real client session to it (T3's window), never over a link, where they would arrive as another agent's.
  */

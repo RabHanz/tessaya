@@ -24,6 +24,8 @@ export interface PulseEvent {
   readonly urgent: boolean;
   /** Already said aloud elsewhere (job news), so the pulse never says it twice. */
   readonly told: boolean;
+  /** The soul it belongs to (its pack id), when it is one soul's plan or moment: that soul says it (REQ-07-012). */
+  readonly persona?: string | null;
 }
 
 /** One Record row as the Record keeps it (`TessayaRecordEntry`). */
@@ -221,6 +223,8 @@ export const PulseDecisionSchema = Schema.Struct({
   about: Schema.Array(Schema.String),
   /** For act: a reminder this many minutes from now; null when the act is not a reminder. */
   remindInMinutes: Schema.NullOr(Schema.Number),
+  /** The soul that says it (the event's soul=), or null for the household's own notice (REQ-04-101, REQ-07-012). */
+  persona: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type PulseDecision = typeof PulseDecisionSchema.Type;
 
@@ -248,10 +252,12 @@ export interface PulseWorld {
  * conversation's context: each review is a fresh, separate one-shot.
  */
 export const PULSE_SYSTEM = [
-  "You are Tessaya's pulse: a short review of what happened since the last one. Decide ONE thing.",
+  "You are the household's pulse: a short review of what happened since the last one. Decide ONE thing.",
+  "The household has several souls, each its own person. An event marked soul=<id> is that soul's own plan or moment:",
+  "it is said by that soul, so set persona to that id and write the text in its own first person; otherwise persona null.",
   'Most reviews end in "nothing". Speak only when a person would be glad you did: something failed or waits on',
   "them, something is due, or someone they care about needs a word. Never repeat what was already said (told).",
-  "Someone just back after a plan they told her (a nap, a trip, a visit): one warm short welcome asking how it went.",
+  "Someone just back after a plan they told a soul (a nap, a trip, a visit): one warm short welcome asking how it went.",
   "Actions: nothing (most often); note (remember quietly, shown in Settings); act (set a reminder: remindInMinutes);",
   "speak (one short kind sentence to the person); ask (one short yes/no question, e.g. offering to look into it).",
   "Statistics and patterns are hypotheses with a confidence: raise one rarely, gently, as a question, never as a verdict.",
@@ -287,7 +293,7 @@ export const pulsePrompt = (input: {
   const lines: Array<string> = [];
   let room = PULSE_PROMPT_CHARS - head.length - 20;
   for (const e of [...input.digest].sort((a, b) => b.weight - a.weight).slice(0, PROMPT_EVENTS)) {
-    const line = `- id=${e.id.slice(0, 80)} ${e.category} w=${e.weight}${e.told ? " told" : ""}${e.member === null ? "" : ` for=${e.member}`}: ${e.text.slice(0, EVENT_CHARS)}`;
+    const line = `- id=${e.id.slice(0, 80)} ${e.category} w=${e.weight}${e.told ? " told" : ""}${e.member === null ? "" : ` for=${e.member}`}${e.persona == null ? "" : ` soul=${e.persona}`}: ${e.text.slice(0, EVENT_CHARS)}`;
     if (line.length > room) break;
     room -= line.length + 1;
     lines.push(line);
@@ -310,7 +316,18 @@ export const rulesDecision = (digest: ReadonlyArray<PulseEvent>, why: string): P
         why: `${why}; said by rule: urgent`,
         about: [top.id],
         remindInMinutes: null,
+        persona: top.persona ?? null,
       };
+};
+
+/**
+ * Which soul says a decision (REQ-07-012): the soul of an event it acts on, so a plan Freya holds is followed up by Freya
+ * whatever the model answered; else the model's choice when it is one of the digest's souls; else the household's (null).
+ */
+export const speakerOf = (d: PulseDecision, digest: ReadonlyArray<PulseEvent>): string | null => {
+  const souls = digest.filter((e) => e.persona != null);
+  const cited = souls.find((e) => d.about.includes(e.id))?.persona;
+  return cited ?? souls.find((e) => e.persona === d.persona)?.persona ?? null;
 };
 
 /** Escalate the cheap model's answer to the stronger one only when it proposes doing something about a weighty event. */

@@ -119,7 +119,7 @@ describe("when the watchdog may resume a session", () => {
       );
     expect(autoResumeAllowed({ ...base, state: stopped, sessionId: "s1" }).resume).toBe(false);
   });
-  it("at most three times an hour for one session", () => {
+  it("at most three times a day for one session, then it waits for him", () => {
     let state = live("s1");
     state = noteLive(state, ["other"], base.now - 600_000);
     for (let i = 0; i < 3; i += 1) state = recordAutoResume(state, "s1", base.now + i * 1000);
@@ -130,8 +130,15 @@ describe("when the watchdog may resume a session", () => {
     expect(
       autoResumeAllowed({ ...base, now: base.now + 5000, state, sessionId: "other" }).resume,
     ).toBe(true);
+    // An hour later it still waits (12 Nov: hourly caps let one session be resumed ten times in four hours).
     expect(
       autoResumeAllowed({ ...base, now: base.now + 3_700_000, state, sessionId: "s1" }).resume,
+    ).toBe(false);
+    // A day after the first, live again and dead again, it is picked up once more.
+    const nextDay = noteLive(state, ["s1"], base.now + 86_000_000);
+    expect(
+      autoResumeAllowed({ ...base, now: base.now + 86_500_000, state: nextDay, sessionId: "s1" })
+        .resume,
     ).toBe(true);
   });
 });

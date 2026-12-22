@@ -16,10 +16,20 @@ export interface RoomSample {
   readonly forms?: ReadonlyArray<string>;
   /** Each device_set she made, as "itemId=value". */
   readonly sets?: ReadonlyArray<string>;
+  /** Each device_watch she made, its arguments as JSON. */
+  readonly watches?: ReadonlyArray<string>;
+  /** Each tessaya_lessons call she made, its arguments as JSON. */
+  readonly lessons?: ReadonlyArray<string>;
+  /** Each tessaya_preference_set call she made, its arguments as JSON. */
+  readonly prefs?: ReadonlyArray<string>;
   /** Each Margin call she made, as "margin_write:add_shopping_item". */
   readonly margin?: ReadonlyArray<string>;
+  /** Each interview call she made, as "interview:start:globex" or "interview:answer". */
+  readonly interview?: ReadonlyArray<string>;
   /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
   readonly alarms?: ReadonlyArray<string>;
+  /** Each member_invite she made, its arguments as JSON. */
+  readonly invites?: ReadonlyArray<string>;
   /** Per sentence, her words before its first tool call ("" for none), or null when it called no tool. */
   readonly before?: ReadonlyArray<string | null>;
 }
@@ -97,12 +107,39 @@ export const failureOf = (c: RoomCase, s: RoomSample): string | null => {
   for (const re of c.sets ?? [])
     if (!(s.sets ?? []).some((v) => re.test(v)))
       return `set nothing like ${re} (${(s.sets ?? []).join(", ") || "none"})`;
+  for (const re of c.watches ?? [])
+    if (!(s.watches ?? []).some((v) => re.test(v)))
+      return `made no rule like ${re} (${(s.watches ?? []).join(", ") || "none"})`;
+  for (const re of c.prefs ?? [])
+    if (!(s.prefs ?? []).some((v) => re.test(v)))
+      return `set no preference like ${re} (${(s.prefs ?? []).join(", ") || "none"})`;
+  for (const re of c.notSays ?? []) if (s.replies.some((r) => re.test(r))) return `a reply ${re}`;
+  for (const re of c.notEverySays ?? [])
+    if (s.replies.every((r) => re.test(r))) return `every reply ${re}`;
+  for (const re of c.sparinglySays ?? []) {
+    const n = s.replies.filter((r) => re.test(r)).length;
+    if (n === 0 || n * 2 > s.replies.length) return `${n} of ${s.replies.length} replies ${re}`;
+  }
+  for (const re of c.lessons ?? [])
+    if (!(s.lessons ?? []).some((v) => re.test(v)))
+      return `made no lessons call like ${re} (${(s.lessons ?? []).join(", ") || "none"})`;
   for (const re of c.margin ?? [])
     if (!(s.margin ?? []).some((v) => re.test(v)))
       return `made no Margin call like ${re} (${(s.margin ?? []).join(", ") || "none"})`;
+  // In order: each pattern matches a later call than the one before it.
+  let at = 0;
+  for (const re of c.interview ?? []) {
+    const found = (s.interview ?? []).findIndex((v, i) => i >= at && re.test(v));
+    if (found < 0)
+      return `made no interview call like ${re} after the ones before (${(s.interview ?? []).join(", ") || "none"})`;
+    at = found + 1;
+  }
   for (const re of c.alarms ?? [])
     if (!(s.alarms ?? []).some((v) => re.test(v)))
       return `set no alarm like ${re} (${(s.alarms ?? []).join(", ") || "none"})`;
+  for (const re of c.invites ?? [])
+    if (!(s.invites ?? []).some((v) => re.test(v)))
+      return `invited nobody like ${re} (${(s.invites ?? []).join(", ") || "none"})`;
   if (c.callsOneOf !== undefined && !c.callsOneOf.some((t) => s.calls.includes(t)))
     return `called none of ${c.callsOneOf.join(", ")}`;
   for (const re of c.reportNotSays ?? [])

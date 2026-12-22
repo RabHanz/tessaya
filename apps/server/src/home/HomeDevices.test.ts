@@ -80,9 +80,10 @@ const setup = (hub?: { connected: () => boolean }, extra: Layer.Layer<never> = L
       }),
   });
   let away = false;
+  let offered = false;
   const reachStatus = () => ({
     away,
-    offered: true,
+    offered,
     tunnel: true,
     endpoints: { broker: [], proxy: "" },
     line: away ? "Away on." : "Home only.",
@@ -93,6 +94,7 @@ const setup = (hub?: { connected: () => boolean }, extra: Layer.Layer<never> = L
     setAway: (on) =>
       Effect.sync(() => {
         away = on;
+        offered = true;
         return reachStatus();
       }),
   });
@@ -474,6 +476,49 @@ it.effect(
   },
 );
 
+it.effect("anyone mutes her at once; only the owner's verified voice or yes unmutes her", () => {
+  const { topics, layer } = setup();
+  return Effect.gen(function* () {
+    const devices = yield* HomeDevices.HomeDevices;
+    const inbox = yield* TessayaPhoneInbox;
+    yield* devices.tick;
+    yield* devices.receive(`${root}/state/online`, "1");
+    const voice = { who: "Tessaya in the room", surface: "assistant" } as const;
+    const ctl = () => topics().filter((t) => t.endsWith("voice/ctl")).length;
+    const before = ctl();
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: true }, voice)).status,
+      "done",
+    );
+    assert.strictEqual(ctl(), before + 1);
+    const cards = (yield* inbox.pending).length;
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, voice)).status,
+      "asked",
+    );
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, agent)).status,
+      "asked",
+    );
+    assert.isAbove((yield* inbox.pending).length, cards);
+    assert.strictEqual(ctl(), before + 1);
+    const owner = { ...voice, approved: true } as const;
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, owner)).status,
+      "done",
+    );
+    const button = {
+      who: "the Tessel's s1.long button",
+      surface: "agent",
+      inPerson: true,
+    } as const;
+    assert.strictEqual(
+      (yield* devices.command(ID, { op: "mute", muted: false }, button)).status,
+      "done",
+    );
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("offers away-from-home on his phone when the R1 says it is away from home", () => {
   const { layer, away } = setup();
   return Effect.gen(function* () {
@@ -496,6 +541,68 @@ it.effect("offers away-from-home on his phone when the R1 says it is away from h
     assert.deepStrictEqual([off.status, away()], ["done", false]);
   }).pipe(Effect.provide(layer));
 });
+
+it.effect("shows the mute the Tessel reports, not only the last one the server sent", () => {
+  const { layer } = setup();
+  return Effect.gen(function* () {
+    const devices = yield* HomeDevices.HomeDevices;
+    yield* devices.tick;
+    yield* devices.receive(`${root}/state/online`, "1");
+    yield* devices.receive(
+      `${root}/state/manifest`,
+      JSON.stringify({
+        deviceId: ID,
+        kind: "r1",
+        name: "R1",
+        firmware: "smp-0.3.192",
+        schema: 1,
+        version: "m1",
+        items: [
+          {
+            id: "mic.mute",
+            label: "Microphone off",
+            type: "bool",
+            access: "read,write",
+            safety: "free",
+          },
+        ],
+      }),
+    );
+    const muted = () => devices.overview.pipe(Effect.map((o) => o.devices[0]!.muted));
+    assert.isFalse(yield* muted());
+    // S1 held, or turned face down: the Tessel mutes itself and says so; the server sent nothing.
+    yield* devices.receive(`${root}/state/mic`, '{"muted":true,"src":"key"}');
+    assert.isTrue(yield* muted());
+    // The server's mute, then the owner's key lifts it on the Tessel: the Tessel's word wins.
+    yield* devices.command(ID, { op: "mute", muted: true }, me);
+    yield* devices.receive(`${root}/state/item/mic.mute`, '{"value":false}');
+    assert.isFalse(yield* muted());
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "asks about away-from-home once: a no is kept, and the next move between hubs asks nothing",
+  () => {
+    const { layer, away } = setup();
+    return Effect.gen(function* () {
+      const devices = yield* HomeDevices.HomeDevices;
+      const inbox = yield* TessayaPhoneInbox;
+      yield* devices.tick;
+      yield* devices.receive(`${root}/event/net/away`, '{"away":true,"endpoint":1}');
+      const [card] = (yield* inbox.pending).filter((p) => p.title.includes("away from home"));
+      assert.isTrue(yield* inbox.answerPrompt(card!.id, 2));
+      yield* devices.tick;
+      yield* devices.receive(`${root}/event/net/away`, '{"away":false,"endpoint":0}');
+      yield* devices.receive(`${root}/event/net/away`, '{"away":true,"endpoint":1}');
+      yield* devices.tick;
+      assert.lengthOf(
+        (yield* inbox.pending).filter((p) => p.title.includes("away from home")),
+        0,
+      );
+      assert.isFalse(away());
+    }).pipe(Effect.provide(layer));
+  },
+);
 
 it.effect(
   "runs a tapped tag's action, refuses an owner op on the act kind, and forgets the device",
@@ -803,6 +910,16 @@ it.effect(
         ["head", "rest"],
         ["head", "stroke"],
       ]);
+      // none of those made a sound (no conversation open: a sound never opens one); in one, her own sound answers it,
+      // and the room loop says it only while neither of them is speaking
+      sent.length = 0;
+      yield* devices.receive(`${root}/event/session/start`, "{}");
+      yield* devices.receive(`${root}/event/touch`, '{"pad":"left>top","gesture":"stroke"}');
+      const sound = sent.find((s) => s.topic === "voice/say")?.payload as
+        | { text: string; ifFree: boolean }
+        | undefined;
+      assert.isTrue(sound?.ifFree);
+      assert.notStrictEqual(sound?.text, "");
     }).pipe(Effect.provide(layer));
   },
 );
@@ -2273,6 +2390,28 @@ it.effect(
   },
 );
 
+it.effect("a Tessel picked up with nobody placed near it is felt as nobody's, never his", () => {
+  const mood = Layer.mock(TessayaMood)({
+    changes: () => Stream.empty,
+    atDevice: () => Effect.succeed({ faceFor: "owner", faceAssumed: true } as never),
+    note: () => Effect.void,
+  });
+  const { layer } = setup(undefined, mood);
+  return Effect.gen(function* () {
+    const devices = yield* HomeDevices.HomeDevices;
+    yield* devices.tick;
+    yield* devices.receive(`${root}/state/online`, "1");
+    const actors: Array<unknown> = [];
+    const off = onAction((e) => void (e.kind === "body.felt" && actors.push(e.actor)));
+    yield* devices.receive(
+      `${root}/event/motion`,
+      JSON.stringify({ kind: "shake", conf: 0.6, intensity: 20, in: { session: false } }),
+    );
+    off();
+    assert.deepStrictEqual(actors, [{ kind: "device", id: ID, certainty: 1 }]);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect(
   "a talk on a phone vessel (no Tessel near) places him at the phone, not at a Tessel",
   () => {
@@ -2330,3 +2469,11 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+it("names whose motion sensor felt a handling: a phone's is the phone's, not a Tessel's", () => {
+  assert.deepStrictEqual(HomeDevices.motionSensorOf("phone-iphone13iphone"), {
+    who: "the phone's motion sensor",
+    answered: "her body answered",
+  });
+  assert.strictEqual(HomeDevices.motionSensorOf("r1-3d57b3").who, "the Tessel's motion sensor");
+});

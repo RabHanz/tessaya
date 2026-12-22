@@ -14,6 +14,9 @@ export const RING_VOLUMES = [25, 40, 55, 70, 85] as const;
 export const RING_GAP_MS = 60_000;
 /** Snooze when he gives no length. */
 export const SNOOZE_MINUTES = 9;
+/** An empty alarm list: a timer ("my pasta timer") lives in Coming up, and a Haiku turn stopped at this line (14 Dec). */
+export const NO_ALARMS =
+  "No alarms are set. Timers (a pasta or oven timer) are not alarms: tessaya_coming_up lists them.";
 /** Due this long ago when her brain came back: rung late, said so. Older: missed, and kept as missed. */
 export const LATE_RING_MS = 30 * 60_000;
 

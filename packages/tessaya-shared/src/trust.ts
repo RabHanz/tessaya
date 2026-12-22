@@ -142,6 +142,10 @@ const REACH: Readonly<Record<string, ToolReach>> = {
       "comms_emergency",
       "comms_emergency_ok",
       "comms_false_alarm",
+      // Calls between the vessels here: who may ring or drop in on whom is consent, judged by the service.
+      "comms_call",
+      "comms_answer",
+      "comms_hangup",
     ].map((t) => [t, "home" as const]),
   ),
   ...Object.fromEntries(
@@ -210,6 +214,9 @@ export const toolReach = (tool: string, input?: unknown): ToolReach => {
   if (name === "margin_write") return "home";
   // A visit for this conversation is a persona switch, as harmless as the wake word that does the same (REQ-04-053).
   if (name === "tessaya_cast" && isVisit(input)) return "general";
+  // Starting a mock interview is his own (his verified voice); its answers and controls follow the one he started.
+  if (name === "interview")
+    return (input as { op?: unknown } | undefined)?.op === "start" ? "personal" : "home";
   if (name === "margin_read")
     return MARGIN_HOUSEHOLD.has(marginToolOf(input)) ? "home" : "personal";
   return REACH[name] ?? "machine";

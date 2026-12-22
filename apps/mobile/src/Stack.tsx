@@ -119,6 +119,7 @@ import { SettingsForgottenRouteScreen } from "./features/settings/SettingsForgot
 import { SettingsProfileLinksRouteScreen } from "./features/settings/SettingsProfileLinksRouteScreen";
 import { SettingsUpcomingRouteScreen } from "./features/settings/SettingsUpcomingRouteScreen";
 import { SettingsPulseRouteScreen } from "./features/settings/SettingsPulseRouteScreen";
+import { SettingsHelpRouteScreen } from "./features/settings/SettingsHelpRouteScreen";
 import { SettingsHealthRouteScreen } from "./features/settings/SettingsHealthRouteScreen";
 import { SettingsBrainUsageRouteScreen } from "./features/settings/SettingsBrainUsageRouteScreen";
 import { SettingsActivityRouteScreen } from "./features/settings/SettingsActivityRouteScreen";
@@ -249,6 +250,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsUpcoming: msg("Coming up"),
   SettingsCast: msg("Cast"),
   SettingsPulse: msg("Pulse"),
+  SettingsHelp: msg("Help"),
   SettingsHealth: msg("Health"),
   SettingsBrainUsage: msg("Brain usage"),
   SettingsActivity: msg("Activity"),
@@ -371,6 +373,11 @@ const SETTINGS_SCREENS = {
   SettingsPulse: createNativeStackScreen({
     screen: SettingsPulseRouteScreen,
     linking: "settings/pulse",
+    options: settingsPage(),
+  }),
+  SettingsHelp: createNativeStackScreen({
+    screen: SettingsHelpRouteScreen,
+    linking: "settings/help",
     options: settingsPage(),
   }),
   SettingsHealth: createNativeStackScreen({

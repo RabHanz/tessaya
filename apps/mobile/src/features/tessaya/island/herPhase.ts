@@ -11,6 +11,9 @@ export const setHerPhase = (next: HerPhase) => {
   for (const l of listeners) l();
 };
 
+/** Her phase here now, for a handler that must not read a stale render's. */
+export const herPhaseNow = (): HerPhase => phase;
+
 /** Each change of her phase here, for a timer outside React. */
 export const onHerPhase = (l: (next: HerPhase) => void) => {
   const f = () => l(phase);

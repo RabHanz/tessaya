@@ -14,7 +14,7 @@ import { formOf, knownForm } from "@t3tools/tessaya-shared/cast";
 import { formsOf, isOwnFormFile } from "@t3tools/tessaya-shared/formMorph";
 import { OWN_OUTFIT } from "@t3tools/tessaya-shared/wardrobe";
 import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
-import { lineCues } from "@t3tools/tessaya-shared/bodyCues";
+import { GESTURES, lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
 import { touchOpKind } from "@t3tools/tessaya-shared/touchReaction";
 import type { OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
@@ -71,11 +71,12 @@ import {
 } from "./talk.logic";
 import { lastExchange, mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
 import { dropOf, filesKey, partsOf } from "./largeMessage";
-import { setHerPhase, useHerPhase } from "../island/herPhase";
+import { herPhaseNow, setHerPhase, useHerPhase } from "../island/herPhase";
 import { phoneSoulIs, usePrivateShown } from "../private/privateLayer";
 import { useBottomClearance } from "../layout/screenInsets";
 import { phoneTalk, usePhoneVesselReady } from "../../tessel/phoneRoute";
 import { setSleeveListen } from "../sleeve/sleeveListen";
+import { onHerVoice } from "./herVoice";
 import { setSleeveStage } from "../sleeve/sleeveStage";
 import { thisPhoneManifest } from "../devices/thisPhone";
 import { useSleeveCovering } from "../sleeve/useSleeve";
@@ -156,6 +157,9 @@ export function TalkView(props: {
   const [personas, setPersonas] = useState<ReadonlyArray<TessayaPersona>>([]);
   // who the Cast has on this phone, read on show and after each turn (a Sleeve hears it live through `wearing`)
   const [castWearing, setCastWearing] = useState<string | null>(null);
+  // his tap on a chip, shown and asked as at once while the Cast takes it (taps during "Reconnecting…" were dropped,
+  // and his next words went to the persona still shown; 6 Dec)
+  const [picked, setPicked] = useState<string | null>(null);
   // why her voice could not play, shown until her next line plays
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   // his one conversation with her (M-124): the room transcript a page at a time, then this phone's own exchanges
@@ -187,8 +191,8 @@ export function TalkView(props: {
   };
   // she shows as her face at once, until her body has loaded and drawn
   const [bodyShown, setBodyShown] = useState(false);
-  // his computer offered no body of his: her face stays, and says so rather than "on her way"
-  const [bodyless, setBodyless] = useState(false);
+  // his computer offered this persona no body (its id): her face stays, and says so rather than "on her way"
+  const [bodylessFor, setBodylessFor] = useState<string | null>(null);
   // the form she takes on this phone (the Cast, set anywhere or by voice); null until read
   const [readForm, setForm] = useState<TessayaBodyForm | null>(null);
   const form = props.form ?? readForm;
@@ -223,7 +227,8 @@ export function TalkView(props: {
   const listPersonas = useAtomCommand(tessayaWorkSessions.personasList, { reportFailure: false });
   const phoneCall = useAtomCommand(tessayaWorkSessions.phoneCall, { reportFailure: false });
   const voiceCall = useAtomCommand(tessayaWorkSessions.voiceCall, { reportFailure: false });
-  const persona = talkPersona(personas, props.wearing ?? castWearing);
+  const persona = talkPersona(personas, picked ?? props.wearing ?? castWearing);
+  const bodyless = persona !== null && bodylessFor === persona.id;
   // the private layer opens for the soul he is talking to here
   phoneSoulIs(persona?.id ?? null);
   const drawing = focused && active;
@@ -283,6 +288,8 @@ export function TalkView(props: {
             face?: unknown;
             gesture?: unknown;
             intensity?: unknown;
+            text?: unknown;
+            sound?: unknown;
           } | null)
         : null;
     if (typeof r?.face === "string")
@@ -296,6 +303,10 @@ export function TalkView(props: {
       });
     if (typeof r?.gesture === "string")
       post({ type: "cue", cue: { kind: "gesture", gesture: r.gesture } });
+    // her words, else her own sound (a giggle, a hum), aloud only while neither of them is speaking and the ringer is on
+    const line = typeof r?.text === "string" && r.text !== "" ? r.text : r?.sound;
+    if (typeof line === "string" && line !== "" && herPhaseNow() === "idle")
+      void speak(line, false);
   };
   // a cost line not yet taken: one sent while the link was down is sent again with the next beat
   const costOwed = useRef<string | null>(null);
@@ -466,7 +477,7 @@ export function TalkView(props: {
         postForms(files);
         return;
       }
-      if (!cancelled) setBodyless(true);
+      if (!cancelled) setBodylessFor(persona.id);
     })();
     return () => {
       cancelled = true;
@@ -717,12 +728,18 @@ export function TalkView(props: {
   };
 
   /** His pick puts that soul on this phone in the Cast (REQ-04-053): her body, voice and words all follow the one Cast. */
-  const wear = async (id: string) => {
-    if (environmentId === null || id === persona?.id) return;
+  const wear = (id: string) => {
+    if (id === persona?.id) return;
+    setPicked(id);
+    // with the link down the Cast hears it when the link is back (below)
+    if (environmentId !== null) void cast(environmentId, id);
+  };
+  const cast = async (env: NonNullable<typeof environmentId>, id: string) => {
+    const settled = () => setPicked((was) => (was === id ? null : was));
     const manifest = manifestNow();
     // the Cast lists the bodies heard lately: this phone says it is here first
     await devicesCall({
-      environmentId,
+      environmentId: env,
       input: {
         kind: "vessel",
         op: "publish",
@@ -730,16 +747,23 @@ export function TalkView(props: {
       },
     });
     const r = await castCall({
-      environmentId,
+      environmentId: env,
       input: { op: "call", body: manifest.deviceId, persona: id, stay: true },
     });
     if (r._tag !== "Success") {
+      settled();
       const name = personas.find((p) => p.id === id)?.name ?? "They";
       return setVoiceNote(`${name} couldn't come to this phone. Try again.`);
     }
     hush();
     setCastWearing(r.value.bodies.find((b) => b.id === manifest.deviceId)?.wearing ?? id);
+    settled();
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pick made while the link was down reaches the Cast once it is back
+  useEffect(() => {
+    if (environmentId !== null && picked !== null) void cast(environmentId, picked);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- only the link coming back sends a held pick
+  }, [environmentId]);
 
   const ask = async (text: string, spoken: boolean) => {
     if (environmentId === null || text.trim() === "") return;
@@ -856,6 +880,37 @@ export function TalkView(props: {
     return () => setSleeveStage(null);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- post writes to the current page
   }, [cartoon, drawing]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- her voice on the phone route (outside React) moves her mouth and face here
+  useEffect(() => {
+    if (!drawing) return;
+    let speaking = false;
+    return onHerVoice((e) => {
+      if ("mood" in e) {
+        // the loop gives a Tessel's eyes this face: her body shows its nearest own
+        const mood = renderFor(VESSELS.body, e.mood, 0.6).face ?? e.mood;
+        return post({ type: "cue", cue: { kind: "mood", mood, intensity: 0.6 } });
+      }
+      if ("gesture" in e) {
+        if (Object.hasOwn(GESTURES, e.gesture))
+          post({ type: "cue", cue: { kind: "gesture", gesture: e.gesture } });
+        return;
+      }
+      if (e.level === null) {
+        speaking = false;
+        post(cartoon ? { type: "speak", on: false } : { type: "cue", cue: { kind: "silent" } });
+        // what the room loop heard and said is in her one transcript: the latest exchange shows under her
+        return void readHistory();
+      }
+      if (!speaking && cartoon) post({ type: "speak", on: true });
+      speaking = true;
+      post(
+        cartoon
+          ? { type: "level", v: e.level }
+          : { type: "cue", cue: { kind: "level", value: e.level } },
+      );
+    });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- post and readHistory reach the current page and environment
+  }, [drawing, cartoon]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the island (outside this screen) that she is listening
   useEffect(() => {
     if (listening) setHerPhase("listening");
@@ -870,7 +925,8 @@ export function TalkView(props: {
       {drawing ? (
         <WebView<object>
           ref={webView}
-          key={cartoon ? "stage" : "body"}
+          // her stage takes its persona once, as it loads: another persona is another stage
+          key={cartoon ? `stage:${persona?.id ?? ""}` : "body"}
           source={{ html: cartoon ? STAGE : PAGE }}
           injectedJavaScriptBeforeContentLoaded={TIER_SCRIPT}
           originWhitelist={["*"]}
@@ -1049,7 +1105,7 @@ export function TalkView(props: {
                 key={p.id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: p.id === persona?.id }}
-                onPress={() => void wear(p.id)}
+                onPress={() => wear(p.id)}
                 className={`rounded-full px-3 py-1.5 ${p.id === persona?.id ? "bg-primary" : "bg-secondary"}`}
               >
                 <Text

@@ -45,8 +45,9 @@ Shared type: `packages/tessaya-shared/src/memory.ts` (`MemoryItem`). Fields:
 - A statement the extractor marks as his, when most of its words are words he said in a turn that read nothing from
   outside, is stored as his (`source: user`), so a correction he speaks beats his older note. A turn that read outside
   content never stores anything as his and never replaces one of his notes.
-- Anything else a model proposed starts at 0.5, and rises by 0.15 each time a later turn or job
-  proposes the same thing (dedupe, section 4), capped at 0.95. It never reaches 1: only he confirms to 1 (pinning).
+- Anything else a model proposed starts at 0.5, and rises by 0.15 only on new evidence: the same thing proposed
+  (dedupe, section 4) from a source other than the one it was learned from. The same thread, job or file saying it again
+  is repetition and raises nothing. Capped at 0.95. It never reaches 1: only he confirms to 1 (pinning).
 - Retrieval shows the source with the item, so he can see where a belief came from and correct it.
 
 ### Time, decay and expiry
@@ -56,7 +57,8 @@ Shared type: `packages/tessaya-shared/src/memory.ts` (`MemoryItem`). Fields:
 - Using an item (it was injected and the answer relied on it, or it came back from `memory_search`) refreshes
   `lastUsedAt`, so what is useful stays.
 - `expiresAt` is set only for episodes (default 90 days) and for anything the extractor marks as time-bound ("until
-  Friday"). The daily pass deletes what has expired and what decayed under 0.1, except pinned items.
+  Friday"). The daily pass deletes what has expired, except pinned items. Decay never deletes: a faded item only ranks lower,
+  and stays on the Memory page until he forgets it.
 
 ### Conflicts
 
@@ -66,7 +68,10 @@ Shared type: `packages/tessaya-shared/src/memory.ts` (`MemoryItem`). Fields:
 - His own statement beats a model's proposal whatever the dates. Between two of his, the newer wins. Between two
   model proposals, the one with higher confidence wins, then the newer.
 - Two items that merely overlap are merged by the daily pass (the longer text kept, confidences combined), never silently
-  by retrieval. Once a week, items that are about the same thing but worded differently (half or more of their words shared, same kind and scope) become one: the fuller wording survives, his own words are never rewritten, a pinned item is never dropped. Each memory row has a "Why?" that says where it came from, how sure it is and what keeps or ends it. `docs/baton/evals-memory/*.json` holds the retrieval and per-sentence recall cases that `TessayaMemoryEval.test.ts` runs on an in-memory database; a case marked `pending` names the finding it waits for and fails the run once it passes.
+  by retrieval. Once a week, items that are about the same thing but worded differently (half or more of their words shared, same kind and scope) become one: the fuller wording survives, his own words are never rewritten, a pinned item is never dropped. Each memory row has a "Why?" that says where it came from, how sure it is and what keeps or ends it. `docs/baton/evals-memory/*.json` holds the retrieval and per-sentence recall cases that `TessayaMemoryEval.test.ts` runs on an in-memory database; a case marked `pending` names the finding it waits for and fails the run once it passes. A case marked `abstain` asks
+  something nothing stored answers: near context may come back, an answer about another subject (`absent`) may not; whether
+  she then says she does not know is for an answer-level eval. `MEMORY_EVAL_RESULTS=1` writes the scores to `RESULTS.md`
+  beside the cases.
 
 ## 3. Privacy: what is never stored
 
@@ -150,8 +155,9 @@ like any other. Exports are plain markdown the user owns; they leave the machine
 - "Show what you used" opens a card listing those items, from the per-turn record in `memory_uses` (turn id, item ids).
 - "What do you remember about X?", "forget that", "remember that": the first is `memory_search`; "that" resolves to the last
   thing the assistant or he said, from the conversation file, so the tools take text or the previous turn's reference.
-- Embeddings: FTS-first. A small local embedding column is behind a setting that is off by default and is not built
-  until FTS retrieval proves insufficient; no new heavy dependency is added for it.
+- Embeddings: on wherever the local model is present (bge-small int8, fetched by `scripts/tessaya/fetch-memory-model.mjs`,
+  run in a child process). Recall fuses keywords and meaning; with no model, or a child that keeps failing, it stays on
+  keywords.
 
 ## 6. Where it lives and how it spreads
 
@@ -216,3 +222,35 @@ An `operating-system` folder (his private pack) is never read. Everything passes
 5. Sync between servers.
 6. The learnings importer.
 7. The Memory tab in the window.
+
+## 9. The row contract: what is still to build
+
+The memory contract this design follows (SDTS V5, chapter 31) asks every memory row for a validity interval, a provenance chain,
+tiers, one write door, no deletion by a ranking timer, and a forget that reaches every route. The door (section 3),
+rank-lower-never-delete (section 2), reinforcement only on new evidence (section 2) and the forget test
+(`TessayaMemoryService.test.ts`) are in. Three pieces are designed here and built in this order, each additive, in the
+same store and the same sync; none is a second store.
+
+1. **Validity and the evidence list.** Three nullable columns on `fabric_memory_items`, carried by sync, backup,
+   export and import like `surface`, `speaker` and `persona`:
+   - `valid_from` and `valid_to`: when it was true in the world. `created_at` and `updated_at` stay the recorded
+     times. A supersede sets the older item's `valid_to` to the newer's `valid_from` (or now), beside `superseded_by`.
+     An expiry (an episode's 90 days, "until Friday") sets `valid_to` instead of deleting: the item leaves recall and
+     stays on the Memory page as ended. Deletion is left to a forget and to a retention rule, never to a timer.
+   - `evidence_json`: a list of `{kind, ref}` (turn, thread, job, file, message), appended at the door. Reinforcement
+     counts distinct entries instead of comparing one `sourceRef`, which ends the "A, B, A" shortcut in `reinforced`.
+   - `read_json`: what the writing turn read beyond the speaker's own words, as `{kind, ref}` (`outside-web`,
+     `outside-file`, `outside-message`, `outside-agent`, `import`, `other-persona`). The turn already knows this when it
+     sets `tainted`; it records the list instead of the yes or no, and the door holds any model-written row whose list
+     is non-empty or unknown (null). An item learned from such a row inherits its list.
+2. **Tiers in the block.** `memoryBlock` writes four sections in a fixed order, each with its own header: the
+   owner's corrections, the owner's own words (`source: user`), what was learned (model-written, with kind and
+   confidence), and episodes. The model then tells a statement from a proposal by position as well as by the label
+   it has today. Tiers map to SDTS's A to E: the owner's words A, an import B, a model's reading E; a synced item keeps
+   its writer's tier. This changes model-facing text, so it lands with a before-and-after run of the
+   `tessaya-assistant` and `tessaya-memory-voice` evals and the memory gate.
+3. **A fence for walled areas.** Walls are a read filter in one store (section 5). That is enough for one owner. When
+   the Household or People areas hold another adult's data on the same server, a walled area moves to its own SQLite
+   file, attached only for a reader whose grant names it, so a query that forgets the filter finds nothing rather than
+   everything. Same tables, same door and sync; the fence is which file is attached. Not built until that need is
+   real.

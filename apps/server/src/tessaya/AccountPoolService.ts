@@ -46,6 +46,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { collectStreamAsString } from "@t3tools/provider-core/server/snapshotProbe";
 
+import { scopedWindow } from "../provider/claudeUsageLimits.ts";
+
 /** cswap's `--json` contract, which carries its own `schemaVersion`. */
 const CswapUsageWindow = Schema.Struct({
   pct: Schema.optional(Schema.Union([Schema.Number, Schema.Null])),
@@ -66,6 +68,13 @@ const CswapAccount = Schema.Struct({
         fiveHour: Schema.optional(Schema.Union([CswapUsageWindow, Schema.Null])),
         sevenDay: Schema.optional(Schema.Union([CswapUsageWindow, Schema.Null])),
         sevenDayOpus: Schema.optional(Schema.Union([CswapUsageWindow, Schema.Null])),
+        // Per-model weekly limits (e.g. Fable), from the usage API's `limits` array.
+        scoped: Schema.optional(
+          Schema.Union([
+            Schema.Array(Schema.Struct({ ...CswapUsageWindow.fields, name: Schema.String })),
+            Schema.Null,
+          ]),
+        ),
       }),
       Schema.Null,
     ]),
@@ -135,6 +144,15 @@ const windowsOf = (account: typeof CswapAccount.Type) => {
   return entries;
 };
 
+/** Labelled with the model's own name, which the provider snapshot shows as `Weekly · <name>`. */
+const modelWindowsOf = (account: typeof CswapAccount.Type) =>
+  (account.usage?.scoped ?? []).flatMap((window) => {
+    const name = window.name.trim();
+    if (name.length === 0 || typeof window.pct !== "number") return [];
+    const { id } = scopedWindow(name, window.pct, undefined);
+    return [{ id, label: name, usedPercent: window.pct, resetsAt: window.resetsAt ?? null }];
+  });
+
 /**
  * `relogin_required` is the interesting one: the account is still listed, still
  * has its identity, and cannot be used until somebody signs it in. Two of the
@@ -158,6 +176,7 @@ const toTessayaAccount = (
   activeNumber: number | null,
 ): TessayaAccount => {
   const windows = windowsOf(account);
+  const modelWindows = modelWindowsOf(account);
   const headroom = headroomFromWindows(windows);
   const { usable, reason } = usability(account, headroom);
   const email = account.email?.trim() || null;
@@ -172,6 +191,7 @@ const toTessayaAccount = (
     unusableReason: reason,
     headroomPercent: headroom,
     windows,
+    ...(modelWindows.length > 0 ? { modelWindows } : {}),
     usageCheckedAt: account.usageFetchedAt?.trim() || null,
   };
 };

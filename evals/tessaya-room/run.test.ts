@@ -106,6 +106,31 @@ describe("tessaya-room grader", () => {
     expect(set(["phone.stage=note: Buy milk"])).toBeNull();
   });
 
+  it("fails a house rule made on a device, or without a look at who it is", () => {
+    const c = caseOf("house-rule-cleaner");
+    const made = (watches: ReadonlyArray<string>) =>
+      failureOf(c, sample({ calls: ["device_watch"], watches }));
+    const intent = '"intent":"when the cleaner comes around 9, wake me up"';
+    expect(made([`{"rule":{"deviceId":"r1",${intent}}}`])).toMatch(/^made no rule like/);
+    expect(made([`{"rule":{"house":{"kinds":["person"],"entityId":null},${intent}}}`])).toMatch(
+      /^made no rule like/,
+    );
+    expect(
+      made([
+        `{"rule":{"house":{"kinds":["person","door"],"entityId":null,"look":true},${intent}}}`,
+      ]),
+    ).toBeNull();
+  });
+
+  it("fails forgetting a lesson other than the one he named", () => {
+    const forgot = (lessons: ReadonlyArray<string>) =>
+      failureOf(caseOf("lessons-forget-five"), sample({ calls: ["tessaya_lessons"], lessons }));
+    expect(forgot(['{"action":"forget","id":"L3","domain":"releases"}'])).toMatch(
+      /^made no lessons call like/,
+    );
+    expect(forgot(['{"action":"forget","id":"5","domain":"releases"}'])).toBeNull();
+  });
+
   it("fails her saying a timer is up when Coming up has none", () => {
     const c = caseOf("sleeve-stage-no-timer");
     const answer = (reply: string) =>

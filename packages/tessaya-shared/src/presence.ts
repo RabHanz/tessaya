@@ -227,6 +227,37 @@ export const fusePresence = (
 };
 
 /**
+ * Who is home, by the signals that say so (their phone's geofence, their devices on the home network, Home Assistant),
+ * so a quiet hour is never leaving; leaving cancels those signals at once, or they fade once the phone is gone.
+ */
+export const homeStates = (estimate: PresenceEstimate): ReadonlyMap<string, boolean> =>
+  new Map(
+    estimate.members
+      .filter((m) => !m.guest)
+      .map((m) => {
+        const home = m.evidence.filter((e) => AT_HOME.includes(e.source));
+        // A phone that dropped off the network while they talk to her in the room is still home.
+        return [
+          m.member,
+          home.some((e) => e.strength >= PRESENCE_BARS.around) ||
+            (home.length > 0 && m.confidence >= PRESENCE_BARS.present),
+        ];
+      }),
+  );
+
+/**
+ * Members who left or came home between two readings of `homeStates` (a rule's "when I leave"). Only a member seen
+ * both times counts: a restart or a first reading is no one leaving.
+ */
+export const homeEdges = (
+  before: ReadonlyMap<string, boolean>,
+  now: ReadonlyMap<string, boolean>,
+): ReadonlyArray<{ readonly member: string; readonly home: boolean }> =>
+  [...now].flatMap(([member, home]) =>
+    before.has(member) && before.get(member) !== home ? [{ member, home }] : [],
+  );
+
+/**
  * Everyone placed at this vessel past `bar` (members and guests), surest first: the one answer to "who is at this
  * vessel" for the private-output gate, the mood's face at rest and "the person I just heard".
  */

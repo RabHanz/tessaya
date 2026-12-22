@@ -39,10 +39,14 @@ const BY = { who: "Tessaya's alarm", surface: "assistant" } as const;
 export class TessayaAlarms extends Context.Service<
   TessayaAlarms,
   {
-    /** One alarm at `clock` ("08:45", the house's time) or in `inMinutes`; what to say, or none for a wake-up. */
+    /**
+     * One alarm at `clock` ("08:45", the house's time), in `inMinutes`, or at `at` (ms; a rule ringing now); what to
+     * say, or none for a wake-up.
+     */
     readonly set: (input: {
       readonly clock?: string;
       readonly inMinutes?: number;
+      readonly at?: number;
       readonly say?: string | null;
     }) => Effect.Effect<{ readonly id: string | null; readonly line: string }>;
     /** Stops the ringing one (else the next one due), and says which. */
@@ -159,16 +163,19 @@ export const make = Effect.gen(function* () {
   const setIn = Effect.fn("TessayaAlarms.set")(function* (input: {
     readonly clock?: string;
     readonly inMinutes?: number;
+    readonly at?: number;
     readonly say?: string | null;
   }) {
     const now = yield* Clock.currentTimeMillis;
     const zone = yield* houseZone();
     const at =
-      input.clock !== undefined
-        ? nextClock(input.clock, now, zone)
-        : input.inMinutes !== undefined && input.inMinutes > 0 && input.inMinutes <= 24 * 60
-          ? now + Math.round(input.inMinutes) * 60_000
-          : null;
+      input.at !== undefined
+        ? input.at
+        : input.clock !== undefined
+          ? nextClock(input.clock, now, zone)
+          : input.inMinutes !== undefined && input.inMinutes > 0 && input.inMinutes <= 24 * 60
+            ? now + Math.round(input.inMinutes) * 60_000
+            : null;
     if (at === null)
       return { id: null, line: "Give me a time like 08:45, or how many minutes from now." };
     const id = `alarm-${NodeCrypto.randomBytes(6).toString("hex")}`;

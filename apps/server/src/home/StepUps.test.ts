@@ -80,6 +80,8 @@ it.effect(
         shown[1]?.detail,
         "Confirm it's you so she can bring Alfred to the desktop.",
       );
+      // A yes for his voice asks Face ID or the PIN on the phone first, whoever holds it.
+      assert.strictEqual(shown[1]?.needs, "cloud-approve");
       assert.include(shown[1]?.more ?? "", '"action":"call"');
       // The replaced act is gone; the newest still waits for their voice.
       assert.isFalse(

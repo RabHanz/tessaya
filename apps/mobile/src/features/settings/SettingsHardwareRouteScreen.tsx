@@ -474,7 +474,7 @@ function HardwareSections({
 
       <Disclosure
         title={`${prefix}Add a ${DEVICE}`}
-        summary="Scan the code on its right eye, then give it your Wi-Fi."
+        summary="Scan the code on its left eye, then give it your Wi-Fi."
         initiallyOpen={view !== null && devices.length === 0}
       >
         <R1SetupSection

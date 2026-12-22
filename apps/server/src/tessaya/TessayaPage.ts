@@ -279,7 +279,7 @@ export const SCRIPT = `"use strict";
   }
   function card(title, note) { var c = el("div", "card"); if (title) c.appendChild(el("h2", "", title)); if (note) c.appendChild(el("p", "soft", note)); view.appendChild(c); return c; }
   // Messages between the people of this home (COMMS-DESIGN C-1): their own inbox, and a note to someone or everyone.
-  var msg = { notes: null, people: [], said: "", bad: false, on: true, kinds: [], alarm: null, me: null };
+  var msg = { notes: null, people: [], said: "", bad: false, on: true, kinds: [], alarm: null, me: null, calls: [] };
   function cm(body) {
     return fetch("/tessaya/comms", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
@@ -289,8 +289,8 @@ export const SCRIPT = `"use strict";
     });
   }
   function loadMsg() {
-    return Promise.all([cm({ op: "inbox" }), cm({ op: "settings" }), hh({ op: "list" }).catch(function () { return { members: [] }; }), cm({ op: "emergencyKinds" })]).then(function (r) {
-      msg.notes = r[0].notes || []; msg.on = !!(r[1].settings && r[1].settings.enabled);
+    return Promise.all([cm({ op: "inbox" }), cm({ op: "settings" }), hh({ op: "list" }).catch(function () { return { members: [] }; }), cm({ op: "emergencyKinds" }), cm({ op: "calls" }).catch(function () { return {}; })]).then(function (r) {
+      msg.notes = r[0].notes || []; msg.calls = r[4].calls || []; msg.on = !!(r[1].settings && r[1].settings.enabled);
       msg.alarm = r[1].emergency || null; msg.kinds = r[3].emergencyKinds || [];
       msg.people = (r[2].members || []).filter(function (m) { return !m.you && m.state === "active" && m.role !== "guest"; });
       var you = (r[2].members || []).filter(function (m) { return m.you; })[0];
@@ -309,6 +309,13 @@ export const SCRIPT = `"use strict";
       ar.appendChild(plain("False alarm", function () { cm({ op: "emergencyCancel" }).then(function (v) { msg.said = v.line; msg.bad = false; }, function (e) { msg.said = e.message; msg.bad = true; }).then(loadMsg); }));
       al.appendChild(ar);
     }
+    // Calls ringing or live now (§5.4: nothing listens unseen), each with its way out.
+    msg.calls.forEach(function (k) {
+      var legs = k.legs.filter(function (l) { return l.state !== "left"; });
+      var live = legs.some(function (l) { return l.state === "live"; });
+      var cc = card("📞 " + legs.map(function (l) { return l.name || l.vessel; }).join(" · "), (live ? "Live now, started by " : "Ringing, from ") + k.hostLabel + ".");
+      cc.appendChild(plain("End call", function () { cm({ op: "hangup", call: k.id }).then(function (v) { msg.said = v.line; msg.bad = false; }, function (e) { msg.said = e.message; msg.bad = true; }).then(loadMsg); }));
+    });
     // The owner's switch; a member sees why nothing goes.
     if (!member) {
       var sw = card("Messages in this home", msg.on ? "On: people here can message and announce to each other." : "Off: nothing is sent or played.");

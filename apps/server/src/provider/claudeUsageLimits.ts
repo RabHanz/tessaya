@@ -63,7 +63,7 @@ export function windowLimitsModel(
   return model !== null && scopeToken(model).includes(window.id.slice(SCOPED_WINDOW_PREFIX.length));
 }
 
-function scopedWindow(
+export function scopedWindow(
   displayName: string,
   usedPercent: number,
   resetsAt: string | undefined,

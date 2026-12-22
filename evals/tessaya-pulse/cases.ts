@@ -17,6 +17,8 @@ export interface PulseCase {
   readonly ok: ReadonlyArray<PulseAction>;
   /** For speak or ask: the answer must cite this id. */
   readonly about?: string;
+  /** For speak or ask: the soul that must say it (REQ-07-012); null for the household's own notice. */
+  readonly persona?: string | null;
 }
 
 const NOW = Date.UTC(2026, 10, 16, 11, 0);
@@ -58,6 +60,35 @@ export const PULSE_CASES: ReadonlyArray<PulseCase> = [
     ],
     ok: ["speak", "ask"],
     about: "p1",
+  },
+  {
+    // REQ-07-012: a plan he told Freya is Freya's to follow up, in her own voice, never the lead's
+    id: "freya-plan-due",
+    digest: [
+      ev("p1", {
+        category: "people",
+        text: 'owner just arrived near tessel-1, back after their plan they told Freya: "they went for a long run by the river"',
+        member: "owner",
+        weight: 55,
+        persona: "companion",
+      }),
+    ],
+    ok: ["speak", "ask"],
+    about: "p1",
+    persona: "companion",
+  },
+  {
+    // the household's own notice stays the household's
+    id: "failure-is-the-households",
+    digest: [
+      ev("s1", {
+        category: "sessions",
+        text: 'Session "shop build" failed: tests red',
+        weight: 85,
+      }),
+    ],
+    ok: ["speak", "ask", "note"],
+    persona: null,
   },
   {
     id: "mood-drift",

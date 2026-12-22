@@ -62,13 +62,26 @@ export class TessayaOneShot extends Context.Service<
       readonly model?: string;
       /** Replaces Claude Code's own system prompt. */
       readonly system?: string;
+      /** Pictures shown with the prompt, base64 on stdin only: never written to a file. */
+      readonly images?: ReadonlyArray<{ readonly mediaType: string; readonly data: string }>;
     }) => Effect.Effect<S["Type"], TessayaOneShotError, S["DecodingServices"]>;
   }
 >()("t3/tessaya/TessayaOneShot") {}
 
-/** Claude Code's `--output-format json` result: one envelope, or the message list ending in one. */
+/**
+ * Claude Code's `--output-format json` result: one envelope, or the message list ending in one; or `stream-json`'s
+ * lines, the last result line.
+ */
 export function resultOf(stdout: string): { structured_output?: unknown } | undefined {
-  const parsed: unknown = JSON.parse(stdout);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    parsed = stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as unknown);
+  }
   return Array.isArray(parsed)
     ? parsed.findLast((message: { type?: unknown }) => message?.type === "result")
     : (parsed as { structured_output?: unknown } | undefined);
@@ -128,6 +141,7 @@ export const make = Effect.gen(function* () {
     feature,
     attribution,
     system,
+    images = [],
     ...chosen
   }) =>
     Effect.gen(function* () {
@@ -158,8 +172,10 @@ export const make = Effect.gen(function* () {
         yield* claudeProgram,
         [
           "-p",
-          "--output-format",
-          "json",
+          // Pictures go in as one stream-json user message, which Claude Code only takes with stream-json out.
+          ...(images.length === 0
+            ? ["--output-format", "json"]
+            : ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]),
           "--json-schema",
           jsonSchema,
           "--model",
@@ -179,7 +195,28 @@ export const make = Effect.gen(function* () {
         ],
         {
           cwd: ledgeredCwd(),
-          stdin: { stream: Stream.encodeText(Stream.make(prompt)) },
+          stdin: {
+            stream: Stream.encodeText(
+              Stream.make(
+                images.length === 0
+                  ? prompt
+                  : // @effect-diagnostics-next-line globalJsonInEffect:off - plain strings, always serialisable.
+                    `${JSON.stringify({
+                      type: "user",
+                      message: {
+                        role: "user",
+                        content: [
+                          ...images.map((i) => ({
+                            type: "image",
+                            source: { type: "base64", media_type: i.mediaType, data: i.data },
+                          })),
+                          { type: "text", text: prompt },
+                        ],
+                      },
+                    })}\n`,
+              ),
+            ),
+          },
           forceKillAfter: "1 second",
         },
       );

@@ -157,3 +157,59 @@ export const touchReaction = (t: {
     speak: matters && t.sinceWordsMs > TOUCH_WORDS_GAP_MS,
   };
 };
+
+/**
+ * Her own sound for a touch when no words come: a giggle, a hum, a "hey!", a sigh, by how it felt and her mood. Stage
+ * directions are the voice's own clips (interjections.ts), so they play at once in the soul's own voice; words are a
+ * breath long. Several per moment, so she never answers the same way twice running.
+ */
+const SOUNDS: Readonly<Record<Tone, Readonly<Record<Group, ReadonlyArray<string>>>>> = {
+  pleasant: {
+    glad: ["*giggles*", "*chuckles*", "Mm hm.", "Ooh.", "Aww.", "*smiles*", "Hee. Hi."],
+    shy: ["*giggles*", "Oh! Hi.", "*smiles*", "Um. Hi.", "Mm."],
+    calm: ["Mm.", "*sighs*", "Mm hm.", "*breathes*", "Hmm. Nice."],
+    low: ["*sighs*", "Mm. Thanks.", "Aww.", "*breathes*"],
+    cross: ["Hmph.", "*scoffs*", "Mm.", "Fine."],
+    plain: ["Mm?", "Oh. Hi.", "*smiles*", "Hm."],
+  },
+  firm: {
+    glad: ["Hey!", "*laughs*", "Ha! Hey.", "Oi!", "*giggles*"],
+    shy: ["Oh!", "Eek.", "*gasps*", "Hey!"],
+    calm: ["Huh?", "*yawns*", "Mm?", "Hm?"],
+    low: ["Oh.", "*sighs*", "Hm?"],
+    cross: ["Hey!", "Ugh.", "*groans*", "Do you mind?"],
+    plain: ["Oh!", "Hey!", "Huh?", "*gasps*"],
+  },
+  hurt: {
+    glad: ["Ow!", "Ouch!", "*gasps*", "Hey, ow."],
+    shy: ["Ow!", "*gasps*", "Ouch."],
+    calm: ["Ow!", "*gasps*", "Ouch."],
+    low: ["Ow.", "*sniffs*", "Ouch."],
+    cross: ["Ow! Hey!", "Ouch!", "*groans*"],
+    plain: ["Ow!", "*gasps*", "Ouch!"],
+  },
+  none: {
+    glad: ["Whoa!", "Wheee!", "*laughs*", "Ooh!"],
+    shy: ["Oh! Whoa.", "*gasps*", "Eek!"],
+    calm: ["Whoa.", "Huh?", "Mm?"],
+    low: ["Oh.", "*sighs*", "Whoa."],
+    cross: ["Hey! Put me down.", "Ugh.", "*groans*"],
+    plain: ["Whoa!", "*gasps*", "Oh!"],
+  },
+};
+
+/** She makes a sound for a touch no more often than this. */
+export const TOUCH_SOUND_GAP_MS = 8_000;
+
+/** Her sound for this touch, never `last` again; null within the gap. `rand` 0..1 picks among the rest. */
+export const touchSound = (t: {
+  readonly tone: "pleasant" | "firm" | "hurt" | null;
+  readonly mood: string;
+  readonly last: string | null;
+  readonly sinceSoundMs: number;
+  readonly rand: number;
+}): string | null => {
+  if (t.sinceSoundMs < TOUCH_SOUND_GAP_MS) return null;
+  const pool = SOUNDS[t.tone ?? "none"][GROUP[t.mood] ?? "plain"].filter((s) => s !== t.last);
+  return pool[Math.min(pool.length - 1, Math.floor(t.rand * pool.length))] ?? null;
+};

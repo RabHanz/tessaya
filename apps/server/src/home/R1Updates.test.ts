@@ -77,11 +77,17 @@ const withUpdates = <A, E>(
   body: (
     hub: ReturnType<typeof makeHub>,
     out: Array<[string, string]>,
+    dir: string,
   ) => Effect.Effect<A, E, R1Updates>,
   index?: { readonly url: string; readonly publicKey: string },
+  holds?: Record<string, string>,
 ) =>
   Effect.gen(function* () {
     const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "r1-updates-"));
+    if (holds !== undefined) {
+      NodeFS.mkdirSync(NodePath.join(dir, "r1-firmware"));
+      NodeFS.writeFileSync(NodePath.join(dir, "r1-firmware", "holds.json"), JSON.stringify(holds));
+    }
     const hub = makeHub(() => Effect.succeed(null));
     const record: R1Device = {
       deviceKey: "k".repeat(32),
@@ -126,7 +132,7 @@ const withUpdates = <A, E>(
         ),
       ),
     );
-    yield* body(hub, out).pipe(Effect.provide(layer), Effect.scoped);
+    yield* body(hub, out, dir).pipe(Effect.provide(layer), Effect.scoped);
     NodeFS.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -276,6 +282,25 @@ describe("when an R1 updates", () => {
         { url: "https://example.test/list.json", publicKey: point },
       );
     },
+  );
+
+  it.effect("keeps an offline R1's hold when another R1's hold changes", () =>
+    withUpdates(
+      PIN,
+      () => new Uint8Array(),
+      [],
+      (_hub, _out, dir) =>
+        Effect.gen(function* () {
+          const updates = yield* R1Updates;
+          yield* updates.hold("r1-a", "0.3.7");
+          const kept = JSON.parse(
+            NodeFS.readFileSync(NodePath.join(dir, "r1-firmware", "holds.json"), "utf8"),
+          ) as Record<string, string>;
+          expect(kept).toEqual({ "r1-a": "0.3.7", "r1-b": "0.3.8" });
+        }),
+      undefined,
+      { "r1-b": "0.3.8" },
+    ),
   );
 
   it.effect("ignores a release list whose signature does not check", () =>

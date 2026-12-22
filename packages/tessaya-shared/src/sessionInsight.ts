@@ -2,8 +2,6 @@
  * Session insight (M-104): which of his sessions he means, what of it a model may read, and the line his steering
  * goes with. Pure, so the server and its tests share it.
  */
-import type { TessayaSessionSummary } from "@t3tools/tessaya-contracts";
-
 import { redactSecretLines, sharesPrivateText } from "./memory.ts";
 
 const words = (text: string): ReadonlyArray<string> =>
@@ -15,10 +13,18 @@ const FILLER = new Set(["the", "session", "my", "on", "pr", "a", "an", "of", "fo
 const RANK: Readonly<Record<string, number>> = { waiting: 0, working: 1, idle: 2 };
 
 /** The session he means: its key, or the most words of its name and project, then the liveliest and newest. */
-export const pickSession = (
-  rows: ReadonlyArray<TessayaSessionSummary>,
+export const pickSession = <
+  R extends {
+    readonly key: string;
+    readonly session: string;
+    readonly project: string;
+    readonly state: string;
+    readonly updatedAt: string | null;
+  },
+>(
+  rows: ReadonlyArray<R>,
   said: string,
-): TessayaSessionSummary | null => {
+): R | null => {
   const exact = rows.find((r) => r.key === said.trim());
   if (exact !== undefined) return exact;
   const asked = words(said);

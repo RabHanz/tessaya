@@ -14,6 +14,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { makeUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 
+import { scopedWindow } from "../provider/claudeUsageLimits.ts";
 import { makePoolReader } from "./AccountPoolService.ts";
 
 const WINDOW_SHAPE: Readonly<
@@ -27,7 +28,7 @@ export function limitsFromAccount(
   account: TessayaAccount | undefined,
 ): ServerProviderUsageLimits | undefined {
   if (account === undefined || account.usageCheckedAt === null) return undefined;
-  const windows = account.windows.flatMap((window) => {
+  const sharedWindows = account.windows.flatMap((window) => {
     const shape = WINDOW_SHAPE[window.id];
     return shape === undefined
       ? []
@@ -42,6 +43,12 @@ export function limitsFromAccount(
           },
         ];
   });
+  const windows = [
+    ...sharedWindows,
+    ...(account.modelWindows ?? []).map((window) =>
+      scopedWindow(window.label, window.usedPercent, window.resetsAt ?? undefined),
+    ),
+  ];
   return windows.length === 0
     ? undefined
     : {
@@ -96,3 +103,24 @@ export const withProbeLimits = <
     ),
   );
 };
+
+type UsageProbe = {
+  readonly usageLimits: ServerProviderUsageLimits;
+  readonly auth?: { readonly email?: string | undefined };
+};
+
+/**
+ * The same fill for the usage-only refresh, which T3 runs when a client opens its limits. Without it
+ * that refresh read `unsupported` and replaced the bars the full check had just published.
+ */
+export const withProbeUsage = <E, R>(
+  instanceId: string,
+  check: Effect.Effect<ServerProviderUsageLimits | UsageProbe | undefined, E, R>,
+) =>
+  Effect.flatMap(check, (result) => {
+    if (result === undefined) return Effect.succeed(result);
+    const probe = "usageLimits" in result ? result : { usageLimits: result };
+    return withProbeLimits(instanceId, { ...probe, auth: probe.auth ?? {} }).pipe(
+      Effect.map(({ usageLimits, auth }): UsageProbe => ({ usageLimits, auth })),
+    );
+  });

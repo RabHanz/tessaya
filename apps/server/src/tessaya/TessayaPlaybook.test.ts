@@ -16,7 +16,14 @@ import {
   layer as memoryLayer,
 } from "./TessayaMemoryService.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
-import { jobPlaybook, learnFromOutcome, playbookDomain, runCheck } from "./TessayaPlaybook.ts";
+import {
+  changePlaybook,
+  jobPlaybook,
+  learnFromOutcome,
+  playbookDomain,
+  playbooks,
+  runCheck,
+} from "./TessayaPlaybook.ts";
 
 /** The writer's answers, in order: a fresh queue per test file run, read by the fake model. */
 const answers: unknown[] = [];
@@ -138,6 +145,49 @@ layer("BatonPlaybook", (it) => {
         assert.include(
           yield* jobPlaybook("template:ship-a-change"),
           "[L1] (trial) Run the type check",
+        );
+      }),
+  );
+
+  it.effect(
+    "by voice he hears what a playbook taught and makes a lesson his rule, kept with its history",
+    () =>
+      Effect.gen(function* () {
+        answers.push({ add: ["Invoices round hours up to the quarter."] });
+        yield* learnFromOutcome(
+          job({
+            domain: playbookDomain({ template: "invoice" })!,
+            job: "job-9",
+            why: "",
+            his: false,
+          }),
+        );
+        const listed = (yield* playbooks()).find((b) => b.playbook.domain === "template:invoice");
+        assert.deepStrictEqual(
+          listed?.playbook.lessons.map((l) => [l.id, l.by]),
+          [["L1", "outcome"]],
+        );
+        assert.strictEqual(
+          yield* changePlaybook("template:invoice", { op: "rule", id: "L1" }),
+          "L1 in template:invoice is your rule now; jobs there always follow it.",
+        );
+        assert.include(yield* jobPlaybook("template:invoice"), "- [L1] Invoices round hours up");
+        // His word for the kind of job finds its playbook.
+        assert.strictEqual(
+          yield* changePlaybook("invoices", {
+            op: "edit",
+            id: "L1",
+            text: "Invoices round hours to the minute.",
+          }),
+          "Kept as yours: L1 in template:invoice.",
+        );
+        assert.strictEqual(
+          yield* changePlaybook("template:invoice", { op: "forget", id: "L7" }),
+          "I can't do that: there is no lesson L7 in template:invoice.",
+        );
+        assert.strictEqual(
+          yield* changePlaybook("gardening", { op: "forget", id: "L1" }),
+          "I haven't learned anything about gardening yet.",
         );
       }),
   );

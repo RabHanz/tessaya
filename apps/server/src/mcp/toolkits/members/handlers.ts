@@ -1,7 +1,8 @@
 /** The members tools' handlers: thin; TessayaHousehold decides, by who is speaking on this turn. */
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
-import { memberOfSpeaker, voiceAssurance } from "@t3tools/tessaya-shared/household";
+import { bornFromAge, memberOfSpeaker, voiceAssurance } from "@t3tools/tessaya-shared/household";
 import { TessayaHouseholdCallInput } from "@t3tools/tessaya-contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -47,13 +48,20 @@ export const make = Effect.gen(function* () {
   return {
     members_list: McpToolAccess.reads(() => run({ op: "list" })),
     member_invite: McpToolAccess.writes((input: Args) =>
-      run({
-        op: "invite",
-        name: String(input["name"] ?? ""),
-        role: input["role"] as "adult",
-        ...(typeof input["born"] === "string" ? { born: input["born"] } : {}),
-        ...(typeof input["until"] === "string" ? { until: input["until"] } : {}),
-      }),
+      Effect.flatMap(Clock.currentTimeMillis, (now) =>
+        run({
+          op: "invite",
+          name: String(input["name"] ?? ""),
+          role: input["role"] as "adult",
+          // An age said aloud ("she's nine") is her birth date for growing up; a date said wins.
+          ...(typeof input["born"] === "string"
+            ? { born: input["born"] }
+            : typeof input["age"] === "number"
+              ? { born: bornFromAge(input["age"], now) }
+              : {}),
+          ...(typeof input["until"] === "string" ? { until: input["until"] } : {}),
+        }),
+      ),
     ),
     member_whoami: McpToolAccess.reads(() => run({ op: "whoAmI" })),
     member_limit: McpToolAccess.writes((input: Args) =>

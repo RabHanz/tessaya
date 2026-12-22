@@ -22,6 +22,8 @@ import { buildPhoneState } from "@t3tools/tessaya-shared/phone";
 import { AuthTessayaHandsHostScope } from "@t3tools/contracts";
 import { watchFleet } from "@t3tools/tessaya-shared/watch";
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
+import * as Redacted from "effect/Redacted";
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
@@ -30,6 +32,7 @@ import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import { requestUrl } from "../requestUrl.ts";
 import { HomeAssistantService, r1ByKey } from "../home/HomeAssistantService.ts";
 import { DeskTools } from "../home/R1Tools.ts";
 import type { RoomToolSet } from "../home/R1Brain.ts";
@@ -365,7 +368,7 @@ export const routes = HttpRouter.use((router) =>
     // What the desktop did on its own (a hands step, an app command, a Settings save): names and outcomes, no content.
     const decodeDeskAction = Schema.decodeUnknownOption(
       Schema.Struct({
-        kind: Schema.Literals(["desk.tool", "desk.look", "settings.changed"]),
+        kind: Schema.Literals(["desk.tool", "desk.look", "desk.use", "settings.changed"]),
         subject: Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/)),
         outcome: Schema.optional(Schema.Literals(["ok", "fail"])),
         ms: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3_600_000 }))),
@@ -468,9 +471,9 @@ export const routes = HttpRouter.use((router) =>
         yield* emitAction({
           ...action,
           ...(ms === undefined ? {} : { data: { ms } }),
-          // A hands step or look is hers; a Settings save is whoever signed this desktop in.
+          // A hands step or look is hers; a Settings save or a feature he used is whoever signed this desktop in.
           actor:
-            action.kind !== "settings.changed"
+            action.kind === "desk.tool" || action.kind === "desk.look"
               ? { kind: "persona", certainty: 1 }
               : {
                   kind: member === null ? "owner" : "member",
@@ -836,6 +839,17 @@ export const routes = HttpRouter.use((router) =>
  * none and registers nothing. The host verifies a layer's step-up through the household, on the request's own session.
  */
 /** What the desktop app reports to the layers: its device key (32 bytes, base64) and what just happened on it. */
+/** The touch op's answer as a layer says it: her words, else her sound, and the soul whose voice says it. */
+export const touchSaid = (value: unknown) => {
+  const v = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  const said = (k: string) => (typeof v[k] === "string" ? v[k] : "");
+  return {
+    text: said("text"),
+    sound: said("sound"),
+    ...(typeof v["persona"] === "string" ? { persona: v["persona"] } : {}),
+  };
+};
+
 export const deskReport = (body: unknown) => {
   const b = (body ?? {}) as { key?: unknown; signals?: unknown; world?: unknown };
   const key = typeof b.key === "string" ? Buffer.from(b.key, "base64") : null;
@@ -883,6 +897,45 @@ export const layerVessel = (
   session: string | null,
   reported: string,
 ): string => (session === null ? reported : (layer.windowOf?.(session) ?? reported));
+
+/**
+ * A phone's private page runs in a WebView, which can't sign each request's DPoP proof: the app trades a media ticket
+ * for this cookie (`_page`), scoped to the layer's routes, so the page's own scripts, calls and push socket carry it.
+ * The ticket is checked against its session on every request, so a revoked phone loses the page at once.
+ */
+export const LAYER_PAGE_COOKIE = "tessaya-layer-page";
+export const LAYER_PAGE_TTL = Duration.hours(8);
+
+/** Where a page exchange may send the phone: a layer's own page on this server, never another origin. */
+export const layerPageTarget = (to: string | null): string | null =>
+  to !== null &&
+  /^\/tessaya\/layer\/[A-Za-z0-9_-]+([/?][^\\\s]*)?$/.test(to) &&
+  !to.includes("//") &&
+  !to.includes("..")
+    ? to
+    : null;
+
+/** The session behind a layer request: its own credentials, else the page cookie a phone's WebView carries. */
+export const layerRequestSession = (
+  auth: Pick<
+    EnvironmentAuth.EnvironmentAuth["Service"],
+    "authenticateHttpRequest" | "authenticateWebSocketUpgrade"
+  >,
+  request: HttpServerRequest.HttpServerRequest,
+) =>
+  auth.authenticateHttpRequest(request).pipe(
+    Effect.catch((error) => {
+      const ticket = request.cookies[LAYER_PAGE_COOKIE];
+      if (ticket === undefined || ticket === "") return Effect.fail(error);
+      // the ticket check reads `wsTicket` from the URL; the cookie stands in for it
+      const url = new URL(request.url, "http://local");
+      url.searchParams.set("wsTicket", ticket);
+      return auth.authenticateWebSocketUpgrade(
+        request.modify({ url: `${url.pathname}${url.search}` }),
+        "media",
+      );
+    }),
+  );
 
 const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
   router: HttpRouter.HttpRouter,
@@ -1014,10 +1067,10 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
     touched: ({ self, ...touch }) =>
       run(
         self === true
-          ? Effect.asVoid(feel({ vessel: "desktop", ...touch, self }))
-          : // the layer has no way to say her line yet, so it asks for none
-            Effect.asVoid(
-              serveVoiceCall({ kind: "act", op: "touch", args: { ...touch, words: false } }),
+          ? Effect.as(feel({ vessel: "desktop", ...touch, self }), null)
+          : // her words wait until the private body can say them; her own sound comes back for it to play
+            serveVoiceCall({ kind: "act", op: "touch", args: { ...touch, words: false } }).pipe(
+              Effect.map((r) => (r.ok ? touchSaid(r.value) : null)),
             ),
       ),
     bodyForm: () => run(webBodyForm()),
@@ -1062,13 +1115,43 @@ const personaLayerRoutes = Effect.fn("TessayaRoutes.personaLayers")(function* (
     { message: "Not here." },
     { status: 404, headers: PAGE_HEADERS },
   );
+  /** A phone's WebView opens its page here with a short media ticket, and leaves with the layer-only cookie. */
+  const pageExchange = Effect.fn("TessayaRoutes.layerPage")(function* (
+    request: HttpServerRequest.HttpServerRequest,
+  ) {
+    const url = new URL(request.url, "http://local");
+    const to = layerPageTarget(url.searchParams.get("to"));
+    const session = yield* auth.authenticateWebSocketUpgrade(request, "media").pipe(Effect.option);
+    if (to === null || Option.isNone(session) || householdRefusal(session.value) !== null)
+      return notHere;
+    const caller = householdCallerOf(session.value);
+    if (caller.service || caller.member === null) return notHere;
+    const issued = yield* auth
+      .issueWebSocketTicket(session.value, { use: "media", ttl: LAYER_PAGE_TTL })
+      .pipe(Effect.option);
+    if (Option.isNone(issued)) return notHere;
+    return yield* HttpServerResponse.empty({
+      status: 303,
+      headers: { location: to, "cache-control": "no-store" },
+    }).pipe(
+      HttpServerResponse.setCookie(LAYER_PAGE_COOKIE, Redacted.value(issued.value.ticket), {
+        httpOnly: true,
+        secure: Option.exists(requestUrl(request), (u) => u.protocol === "https:"),
+        sameSite: "strict",
+        path: "/tessaya/layer",
+        maxAge: LAYER_PAGE_TTL,
+      }),
+      Effect.orElseSucceed(() => notHere),
+    );
+  });
   const serve = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const [id = "", ...rest] = new URL(request.url, "http://local").pathname
       .replace(/^\/tessaya\/layer\//, "")
       .split("/");
     const target = registry.value.all.find((l) => l.id === id);
-    const session = yield* auth.authenticateHttpRequest(request).pipe(Effect.option);
+    if (id === "_page") return yield* pageExchange(request);
+    const session = yield* layerRequestSession(auth, request).pipe(Effect.option);
     if (Option.isNone(session) || householdRefusal(session.value) !== null) return notHere;
     const caller = {
       ...householdCallerOf(session.value),

@@ -7,6 +7,7 @@
 import { TessayaHomeCallResult } from "@t3tools/tessaya-contracts";
 import { DEVICE_TOOL_TEXT, VOLUME_INPUT_SCHEMA } from "@t3tools/tessaya-shared/deviceTools";
 import { foldSpelling, spellOut } from "@t3tools/tessaya-shared/spelling";
+import { NO_ALARMS } from "@t3tools/tessaya-shared/alarms";
 import {
   type Assurance,
   type MemberRole,
@@ -109,6 +110,8 @@ const ROOM_TOOLS = [
   "tessaya_cast",
   // Her pulse (B-003): "what have you noticed?", "that was helpful", "stop telling me about X".
   "tessaya_pulse",
+  // What his jobs taught (REQ-06-104): "what have you learned about releases?", "forget lesson five".
+  "tessaya_lessons",
   "tessaya_preference_set",
   "tessaya_persona_handoff",
   "tessaya_job_lead",
@@ -177,6 +180,8 @@ const ROOM_TOOLS = [
   // His day, lists and reminders in The Margin: "what's on my Margin today", "add milk to the shopping list".
   "margin_read",
   "margin_write",
+  // His mock job interview with the coach he connected: "interview me for <job>", then his answers and its controls.
+  "interview",
   // Messages and announcements between the people here (COMMS-DESIGN C-1).
   "comms_send",
   "comms_inbox",
@@ -186,6 +191,9 @@ const ROOM_TOOLS = [
   "comms_emergency",
   "comms_emergency_ok",
   "comms_false_alarm",
+  "comms_call",
+  "comms_answer",
+  "comms_hangup",
   // His jobs (BatonJobFlow): the desktop assistant's job tools, judged by the same table (judgeToolCall).
   "job_start",
   "job_agree",
@@ -420,6 +428,9 @@ const SELF_DRY: ReadonlySet<string> = new Set([
   "comms_emergency",
   "comms_emergency_ok",
   "comms_false_alarm",
+  "comms_call",
+  "comms_answer",
+  "comms_hangup",
   "home_do",
   "home_undo",
   "home_automation_save",
@@ -566,7 +577,7 @@ const alarmRehearsal = (input: Readonly<Record<string, unknown>>): string =>
     : input["op"] === "snooze"
       ? `Snoozed for ${typeof input["minutes"] === "number" ? input["minutes"] : 9} minutes.`
       : input["op"] === "list"
-        ? "No alarms are set."
+        ? NO_ALARMS
         : typeof input["clock"] === "string"
           ? `Waking you at ${input["clock"]}.`
           : typeof input["inMinutes"] === "number"

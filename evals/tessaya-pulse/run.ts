@@ -42,6 +42,7 @@ const SCHEMA = JSON.stringify({
     why: { type: "string" },
     about: { type: "array", items: { type: "string" } },
     remindInMinutes: { type: ["number", "null"] },
+    persona: { type: ["string", "null"] },
   },
   required: ["action", "category", "member", "text", "why", "about", "remindInMinutes"],
 });

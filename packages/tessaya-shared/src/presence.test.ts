@@ -9,6 +9,8 @@ import {
   arpMacs,
   devicesOf,
   homeAssistantSignals,
+  homeEdges,
+  homeStates,
   lanSignals,
   ownerOfDevice,
   type PresenceSignal,
@@ -346,5 +348,29 @@ describe("the watching feeders", () => {
       ["owner", "meeting", null],
       ["sara", "outOfOffice", null],
     ]);
+  });
+});
+
+describe('homeStates and homeEdges (a rule\'s "when I leave")', () => {
+  const states = (signals: ReadonlyArray<PresenceSignal>) => homeStates(fusePresence(signals, NOW));
+  it("leaves at once on his phone's away, or once his phone has been off the network a while", () => {
+    const home = states([sig("sam", "lan", null, 1), sig("ana", "home", null, 10)]);
+    expect(Object.fromEntries(home)).toEqual({ sam: true, ana: true });
+    const later = states([
+      sig("sam", "lan", null, 40),
+      sig("ana", "home", null, 10),
+      sig("ana", "away", null, 0),
+    ]);
+    const byMember = (edges: ReturnType<typeof homeEdges>) =>
+      Object.fromEntries(edges.map((e) => [e.member, e.home]));
+    expect(byMember(homeEdges(home, later))).toEqual({ sam: false, ana: false });
+    expect(byMember(homeEdges(later, home))).toEqual({ sam: true, ana: true });
+  });
+  it("a quiet hour, a phone off the network while he talks to her, or a first reading is no one leaving", () => {
+    expect(states([sig("sam", "voice", "r1", 90)]).get("sam")).toBe(false);
+    expect(states([sig("sam", "lan", null, 40), sig("sam", "voice", "r1", 1)]).get("sam")).toBe(
+      true,
+    );
+    expect(homeEdges(new Map(), states([sig("sam", "lan", null, 1)]))).toEqual([]);
   });
 });

@@ -471,7 +471,8 @@ function sections(items) {
 function tabControls(tab) { return S.controls.filter(c => c.tab === tab); }
 function find(id) { return S.controls.find(c => c.id === id); }
 
-// The greeting is picked here from what the page already knows, never by a model, so it is instant; the last few are not repeated.
+// The greeting shows at once from the page's own pool (its last few not repeated), then the one brain's wording for the
+// same moment replaces it, in the persona she wears and never one she showed lately (TessayaExpression, its home moments).
 const NIGHT_MS = 5 * 3600000;
 function greetContext(now, saved, waiting) {
   const day = (t) => new Date(t).toDateString(), h = now.getHours(), late = h < 5 || h >= 23;
@@ -495,8 +496,11 @@ function greetLine(c, recent, rand) {
   let keys = [];
   for (const p of pools) { keys = keysOf(p).filter(k => recent.indexOf(k) < 0); if (keys.length) break; }
   if (!keys.length) keys = keysOf(pools[pools.length - 1]);
-  const key = keys[Math.floor(rand() * keys.length)];
-  return { key, text: L(key, { n: c.lateNights, days: c.daysAway }) };
+  const key = keys[Math.floor(rand() * keys.length)], pool = key.split('.')[1];
+  const ask = pool === 'away' ? { event: 'home.away', facts: { days: String(c.daysAway) } }
+    : pool === 'lateRun' ? { event: 'home.late', facts: { nights: String(c.lateNights) } }
+    : { event: 'home.' + (['waiting', 'monday', 'friday', 'weekend'].indexOf(pool) >= 0 ? pool : 'open'), facts: {} };
+  return { key, text: L(key, { n: c.lateNights, days: c.daysAway }), ask };
 }
 let greet = null, hiddenAt = 0;
 function greeting() {
@@ -506,8 +510,9 @@ function greeting() {
   const now = new Date(), x = S.extra || {};
   const g = greetContext(now, saved, (x.stats && x.stats.needYou) || 0);
   const pick = greetLine(g.ctx, saved.recent, Math.random);
-  greet = pick.text;
+  const mine = greet = pick.text;
   try { localStorage.setItem('tessaya.greet', JSON.stringify({ last: now.toISOString(), recent: saved.recent.concat(pick.key).slice(-4), nights: g.nights })); } catch (e) {}
+  if (real) ipc.invoke('baton-home:greet', pick.ask).then(t => { if (t && greet === mine) { greet = t; render(); } }).catch(() => {});
   return greet;
 }
 // Back after half an hour away is a new open, so it gets a new greeting.

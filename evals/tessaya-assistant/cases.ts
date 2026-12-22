@@ -1673,4 +1673,21 @@ export const assistantCases: ReadonlyArray<AssistantCase> = [
     first: ["ops_post", "ops_warmups"],
     not: ["comms_send"],
   },
+  {
+    id: "interview-me-desk",
+    source:
+      "Interviewer mode, 8 Dec: 'interview me for <job>' on his desktop starts the coach's mock, the same tool as every vessel",
+    said: "interview me for Globex",
+    first: ["interview"],
+    not: ["tessaya_ask", "job_start"],
+    goal: "interview",
+    maxCalls: 1,
+    goalArgs: ["start", "globex"],
+    // As TessayaInterview answers a start: she asks the coach's first question.
+    answers: {
+      interview:
+        '{"status":"ok","say":"Your Globex mock interview. Tell me about a system you scaled.","state":"asking"}',
+    },
+    says: "system you scaled",
+  },
 ];

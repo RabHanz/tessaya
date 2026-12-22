@@ -171,7 +171,7 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           const lines = Layer.succeed(TessayaExpression, {
             express: (event, input) =>
               Effect.sync(() => {
-                asked.push([event, input?.persona]);
+                asked.push([event, input?.persona, input?.facts]);
                 return {
                   event,
                   persona: input?.persona ?? "executive",
@@ -191,7 +191,16 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
             event: "moment.poked",
             persona: "butler",
           }).pipe(Effect.provide(lines));
-          assert.deepStrictEqual(asked, [["moment.poked", "butler"]]);
+          // His Home heading's facts reach the wording exactly as the window sent them.
+          yield* call("act", "express", {
+            event: "home.away",
+            persona: "butler",
+            facts: { days: "4" },
+          }).pipe(Effect.provide(lines));
+          assert.deepStrictEqual(asked, [
+            ["moment.poked", "butler", undefined],
+            ["home.away", "butler", { days: "4" }],
+          ]);
           assert.strictEqual((said.value as { text: string }).text, "Gently, if you please.");
           // Not one of her moments, and a server without the service, say nothing.
           assert.isFalse(
@@ -274,6 +283,10 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           const mute = yield* touch({ ...stroke, words: false });
           assert.deepInclude(mute.value as object, { face: "relieved", text: "" });
           assert.deepStrictEqual(said, []);
+          // no words: her own sound instead (a giggle, a hum), for the body to say in the wearing soul's voice
+          const giggle = mute.value as { sound: string; persona: string };
+          assert.notStrictEqual(giggle.sound, "");
+          assert.strictEqual(giggle.persona, "butler");
           // sad, a slow stroke on her head is a comfort: she softens into it and says so
           const low = yield* touch(stroke);
           assert.deepInclude(low.value as object, {
@@ -282,6 +295,8 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
             tone: "pleasant",
           });
           assert.strictEqual((low.value as { text: string }).text, "That helps.");
+          // words came, so no sound of her own as well
+          assert.strictEqual((low.value as { sound: string }).sound, "");
           assert.deepStrictEqual(said, ["moment.petted"]);
           // her nerves' tone reached her affect, and his hand counts as him being with her
           assert.deepInclude(notes, { kind: "touched", tone: "pleasant" });
@@ -290,6 +305,8 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           label = "happy";
           const glad = yield* touch(stroke);
           assert.deepInclude(glad.value as object, { face: "happy", gesture: "leanIn", text: "" });
+          // and no sound either: one came a moment ago, and she makes at most one within the gap
+          assert.strictEqual((glad.value as { sound: string }).sound, "");
           assert.deepStrictEqual(said, ["moment.petted"]);
           // a finger on her body on the phone takes the same path, felt as that phone's
           const felt: Array<unknown> = [];

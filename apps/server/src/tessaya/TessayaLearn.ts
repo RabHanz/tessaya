@@ -7,15 +7,20 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import type { TessayaLearnCallInput, TessayaLearnCallResult } from "@t3tools/tessaya-contracts";
+import { FEATURE_PROOFS, featuresProvenBy } from "@t3tools/tessaya-shared/docs";
 import {
   applyLearnOp,
   readLearnProgress,
   type LearnOp,
   type LearnProgress,
 } from "@t3tools/tessaya-shared/learn";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
 import * as ServerConfig from "../config.ts";
+import { ActionLog, onAction } from "../provenance/ActionLog.ts";
 
 const read = (file: string): LearnProgress => {
   try {
@@ -54,3 +59,67 @@ export const serveLearnCall = Effect.fn("BatonLearn.call")(function* (
     })),
   );
 });
+
+const BACKFILL_DAYS = 30;
+
+/**
+ * Lesson steps tick on use (D-036): each action the log records that proves a Help feature (docs.ts FEATURE_PROOFS)
+ * adds it to `proven`, whichever vessel it came from. Once proven, a feature's later actions cost one Set lookup.
+ * The first start also reads the last month of the log, so what he already did is not asked of him again.
+ */
+export const proofsLayer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const file = NodePath.join(config.stateDir, "tessaya-learn.json");
+    const proven = new Set(read(file).proven);
+    const prove = (features: ReadonlyArray<string>) => {
+      const fresh = features.filter((f) => !proven.has(f));
+      if (fresh.length === 0) return;
+      for (const f of fresh) proven.add(f);
+      try {
+        const now = read(file);
+        write(file, { ...now, proven: [...new Set([...now.proven, ...fresh])] });
+      } catch {
+        // Unsaved now; the next action that proves it tries again.
+        for (const f of fresh) proven.delete(f);
+      }
+    };
+    // A test playing his cloned voice into the room wakes the Tessel; that is not him.
+    const testing = new Set<string>();
+    const stop = onAction((e) => {
+      if (e.kind === "room.test.playback") {
+        if (e.outcome === "open") testing.add(e.subject);
+        else testing.delete(e.subject);
+        return;
+      }
+      if (e.kind.startsWith("room.") && testing.has(e.subject)) return;
+      prove(featuresProvenBy(e));
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(stop));
+
+    const log = yield* Effect.serviceOption(ActionLog);
+    const marker = `${file}.backfilled`;
+    if (Option.isNone(log) || NodeFS.existsSync(marker)) return;
+    const since = (yield* Clock.currentTimeMillis) - BACKFILL_DAYS * 86_400_000;
+    yield* Effect.gen(function* () {
+      for (const [feature, proofs] of Object.entries(FEATURE_PROOFS))
+        for (const p of proofs) {
+          if (proven.has(feature)) break;
+          const rows = yield* log.value.list({
+            since,
+            kindPrefix: p.kind,
+            text: p.subject,
+            outcome: p.outcome,
+            limit: 200,
+          });
+          for (const e of rows) prove(featuresProvenBy(e));
+        }
+      NodeFS.writeFileSync(marker, "");
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("learn: backfill of proofs failed", { cause }),
+      ),
+      Effect.forkScoped,
+    );
+  }),
+);

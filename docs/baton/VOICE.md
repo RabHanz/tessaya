@@ -116,7 +116,6 @@ Parakeet and paste; `record` piped in as the wake path's microphone.
 | `enabled`                                  | `false`: listening is opt-in                                                                                                   | Always listening        |
 | `sounds`                                   | `true`                                                                                                                         | Sounds                  |
 | `pillAtRest`                               | `false`                                                                                                                        | Pill                    |
-| `pillEdge`                                 | `bottom`; `top`                                                                                                                | Pill                    |
 | `pronounce`                                | `{}`; his own word → how to say it (`{"Kiro": "Keer-oh"}`), over the built-in respellings in `tessaya-shared/src/pronounce.ts` |                         |
 
 Tray → Edit voice settings opens the file; saved edits apply within two seconds. Dictation works with

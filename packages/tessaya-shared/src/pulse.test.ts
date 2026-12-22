@@ -11,7 +11,9 @@ import {
   noticePatterns,
   patternEvents,
   PULSE_CATEGORIES,
+  pulsePrompt,
   reviewDue,
+  speakerOf,
   nextReviewMs,
   type GateInput,
   type PulseDecision,
@@ -121,6 +123,35 @@ describe("digest", () => {
     );
     expect(d.map((e) => e.id).toSorted()).toEqual(["b", "c"]);
     expect(addToDigest([ev({ id: "a" })], [ev({ id: "a", text: "newer" })])[0]?.text).toBe("newer");
+  });
+});
+
+describe("every soul's pulse (REQ-04-101, REQ-07-012)", () => {
+  const plan = ev({ id: "p1", category: "people", persona: "companion", weight: 55 });
+  const fail = ev({ id: "s1", weight: 85 });
+  const said = (about: ReadonlyArray<string>, persona?: string | null): PulseDecision => ({
+    ...NOTHING(""),
+    action: "speak",
+    about,
+    ...(persona === undefined ? {} : { persona }),
+  });
+  it("shows whose plan an event is, and the plan's soul says it whatever the model chose", () => {
+    const prompt = pulsePrompt({
+      digest: [plan, fail],
+      world: { localTime: "Mon 11:00", quiet: false, here: [], mood: null },
+      level: "calm",
+      categories: PULSE_CATEGORIES,
+      recent: [],
+    });
+    expect(prompt).toContain("id=p1 people w=55 soul=companion:");
+    expect(prompt).not.toContain("id=s1 sessions w=85 soul=");
+    expect(speakerOf(said(["p1"], null), [plan, fail])).toBe("companion");
+    expect(speakerOf(said(["p1"], "butler"), [plan, fail])).toBe("companion");
+  });
+  it("the household's notice stays the household's; a soul no event holds is never made up", () => {
+    expect(speakerOf(said(["s1"]), [plan, fail])).toBeNull();
+    expect(speakerOf(said(["s1"], "butler"), [plan, fail])).toBeNull();
+    expect(speakerOf(said([], "companion"), [plan, fail])).toBe("companion");
   });
 });
 

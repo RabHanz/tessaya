@@ -497,8 +497,11 @@ export interface RoomDeps {
   /** Her name with no session open (`voice/wake`): voiced segments only, never recognised beyond the wake check. */
   readonly wake?: {
     readonly frame: (deviceId: string, pcm: Uint8Array) => void;
-    readonly end: (deviceId: string, seg?: number, sent?: number) => void;
+    /** `keep` false: a call's audio (CallBridge), scored and then forgotten, never captured or learned from. */
+    readonly end: (deviceId: string, seg?: number, sent?: number, keep?: boolean) => void;
     readonly kws?: (deviceId: string, event: KwsEvent) => void;
+    /** A session opened on this Tessel, for the wake capture's mark. */
+    readonly session?: (deviceId: string) => void;
   };
 }
 
@@ -639,10 +642,12 @@ const DEVICE_ACTS = /^(voice\/(intent\/eye|stepup|say|ask|persona|enrol)|cmd\/vo
 
 /**
  * One loop drives a Tessel (18 Nov: a standby loop ran her eye moods and a step-up while she was on another hub).
- * `tail` is the topic after `freya/r1/<id>/`; `here` is whether the Tessel is online on this loop's bus.
+ * `tail` is the topic after `freya/r1/<id>/`; `online` is whether the Tessel is online on this loop's bus, `talking` whether
+ * this loop holds a session with it now. A phone bound as its own vessel never says `state/online`, so only its open
+ * session puts it here (13 Dec: three step-ups on the Sleeve dropped, and the question she promised never came).
  */
-export const routeForDevice = (tail: string, here: boolean): "room" | "drop" =>
-  !here && DEVICE_ACTS.test(tail) ? "drop" : "room";
+export const routeForDevice = (tail: string, online: boolean, talking = false): "room" | "drop" =>
+  !online && !talking && DEVICE_ACTS.test(tail) ? "drop" : "room";
 
 /**
  * The loop's one bus: the hub of the server whose brain it calls, so its acts and the device's events meet on one bus
@@ -750,6 +755,8 @@ export interface TurnMetrics {
   readonly asrMs: number;
   /** From the text to the server's first words. */
   readonly brainFirstMs: number | null;
+  /** From the text to asking her brain (this loop's own waits: his sentence, Voice ID, several voices); absent for a guess. */
+  readonly askedMs?: number;
   /** From the first sentence to its first audio. */
   readonly ttsFirstMs: number | null;
   /** From his last voiced window to the first frame sent to the R1. */
@@ -2477,6 +2484,12 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       // Ignoring him is the worst failure: a voice just under the bar in his own session is answered as likely him.
       const identity =
         sessionVoice ?? likelyHis(speaker ?? UNVERIFIED(deps.now()), session, continuing);
+      // A guess begun on his held voice is his only when this turn's own verdict is (13 Dec: another voice on his phone
+      // was answered, kept and named as him): asked again below with the verdict it has.
+      if (known !== null && kept?.unjudged === true && speakerPath(identity) !== "his") {
+        kept.control.abort();
+        kept = null;
+      }
       const voicesAt = deps.now();
       const voices = (await voicesP) ?? { kind: "one" };
       if (voices.kind === "one-at-a-time") {
@@ -2670,6 +2683,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       const control = kept?.control ?? new AbortController();
       reply = control;
       let brainFirst: number | null = null;
+      let askedAt: number | null = null;
       let reasked = false;
       let ttsFirst: number | null = null;
       let firstSound: number | null = null;
@@ -2750,11 +2764,13 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
             (ok) => ok && deps.confirmed?.(callId),
           );
         }
-        const brainOn = (t: Tessaya, signal: AbortSignal) =>
-          deps.brain(
+        const brainOn = (t: Tessaya, signal: AbortSignal) => {
+          askedAt ??= deps.now();
+          return deps.brain(
             { deviceId: id, messages: history.slice(-config.historyTurns * 2), tessaya: t },
             signal,
           );
+        };
         const pending =
           known === null && sessionVoice === null && speakerP !== undefined ? speakerP : undefined;
         const reopened = async function* (verdict: NonNullable<typeof pending>) {
@@ -2902,6 +2918,7 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
         endpointMs: Math.round(decidedAt - lastVoice),
         asrMs: Math.round(textAt - decidedAt),
         brainFirstMs: brainFirst === null ? null : Math.round(brainFirst),
+        ...(askedAt === null ? {} : { askedMs: Math.round(askedAt - textAt) }),
         ttsFirstMs: ttsFirst === null ? null : Math.round(ttsFirst),
         firstSoundMs: firstSound === null ? null : Math.round(firstSound),
         text,
@@ -3373,6 +3390,11 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
       },
       /** Back after the R1 rebooted mid-conversation: one short line, and the session stays open for him to go on. */
       restarted: () => speakNow(own("err.restart", "Sorry, I just restarted. Go on.")),
+      /** Her own sound for a touch (a giggle, a hum): said only while neither of them is speaking, else let go. */
+      react: (text: string) => {
+        const quiet = reply === null && rec === null && deps.now() - lastVoiceAt > 1_500;
+        if (quiet && deps.now() >= playUntil) speakNow(text);
+      },
       /** `mood` is the eyes' look for her own words (the brain's expression); none keeps the eyes as they are. */
       say: (text: string, mood?: string | null, tone?: string | null) => {
         if (reply !== null) interrupt("a line of hers from the server");
@@ -3743,6 +3765,9 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           return {};
         }
       };
+      // A session opens on cmd/voice/start (her wake, or his button); the Tessel sends no event/session/start then.
+      if (tail === "cmd/voice/start" || tail === "event/session/start" || tail === "event/wake")
+        deps.wake?.session?.(id);
       // `{"minutes": 120}` or `{"off": true}`: the test lane's switch, on this host's broker only.
       if (tail === "voice/testmode") {
         const body = json();
@@ -4005,7 +4030,9 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
           const mood = eyeClipOf(String(json()["mood"] ?? ""));
           const tone = typeof json()["tone"] === "string" ? String(json()["tone"]) : null;
           // The R1 plays her voice only inside its own session (r1bt_voice_play drops it otherwise, 13 Nov).
-          if (open !== undefined) open.say(text.trim().slice(0, 500), mood, tone);
+          // A touch's sound (ifFree) never cuts in and never opens a session.
+          if (json()["ifFree"] === true) open?.react(text.trim().slice(0, 60));
+          else if (open !== undefined) open.say(text.trim().slice(0, 500), mood, tone);
           else startOnR1(id, (s) => s.sayOnly(text.trim().slice(0, 500), mood, tone));
         }
       } else if (tail === "voice/persona") {
@@ -4092,11 +4119,12 @@ export const createRoomVoice = (deps: RoomDeps, config: RoomConfig = ROOM_CONFIG
             s.restarted();
           });
       } else if (tail === "voice/wake/end") {
-        const { seg, sent } = json();
+        const { seg, sent, call } = json();
         deps.wake?.end(
           id,
           typeof seg === "number" ? seg : undefined,
           typeof sent === "number" ? sent : undefined,
+          call !== true,
         );
       } else if (tail === "event/wake/kws") {
         deps.wake?.kws?.(id, json() as KwsEvent);

@@ -7,7 +7,7 @@
 import * as NodePath from "node:path";
 
 import type { TessayaTeamBoardInput, TessayaTeamMember } from "@t3tools/tessaya-contracts";
-import { trackOf } from "@t3tools/tessaya-shared/jobs";
+import { boardLines, trackOf } from "@t3tools/tessaya-shared/jobs";
 import { mayRecall, type Persona } from "@t3tools/tessaya-shared/osPack";
 import * as Effect from "effect/Effect";
 
@@ -126,9 +126,13 @@ export const teamBoard = Effect.fn("BatonTeamBoard.read")(function* (
       return title === undefined ? all : may(title);
     });
     const episode = episodes.find((e) => e.sourceRef?.startsWith(`conversation:${persona.id}:`));
-    const recent = (yield* record.query({ actor: persona.name, limit: 20 }))
-      .filter((r) => may(r.project ?? null))
-      .slice(0, RECENT_LINES);
+    // Her pulse logs a row every few minutes: read deep enough that its rows cannot crowd out the real ones.
+    const recent = boardLines(
+      (yield* record.query({ actor: persona.name, limit: 200 })).filter((r) =>
+        may(r.project ?? null),
+      ),
+      RECENT_LINES,
+    );
     members.push({
       ...base,
       // Busy only with work this caller may see: a walled job must not show through as "busy".

@@ -1,3 +1,4 @@
+import { createOpenWakeWordScorer, createSileroScorer } from "@t3tools/tessaya-voice";
 import { describe, expect, it } from "vite-plus/test";
 
 import { endCueOn, PILL_SOUNDS, renderSound, soundMs, type PillSound } from "./pillSounds.ts";
@@ -51,5 +52,66 @@ describe("the end cue", () => {
     ["listening", "thinking", false],
   ] as const)("%s to %s: %s", (before, now, sounds) => {
     expect(endCueOn(before, now)).toBe(sounds);
+  });
+});
+
+describe("no cue can wake her or read as speech, through the real wake heads and Silero", () => {
+  const model = (file: string) =>
+    new URL(`../../../../../native/baton-dictation/models/${file}`, import.meta.url).pathname;
+  const RATE = 16_000;
+  // A lively turn: a second of quiet, then the cue six times half a second apart, at normal level and 3x and 8x louder.
+  const clip = (wave: Float32Array, gain: number) => {
+    const out = new Int16Array(RATE * 2 + 6 * (wave.length + RATE / 2));
+    for (let n = 0; n < 6; n++)
+      wave.forEach(
+        (v, i) =>
+          (out[RATE + n * (wave.length + RATE / 2) + i] =
+            Math.max(-1, Math.min(1, v * gain)) * 32767),
+      );
+    return out;
+  };
+  // The highest score, and the longest run of chunks at or over `line`, in ms.
+  const scan = async (
+    scorer: {
+      score: (c: Int16Array) => Promise<number | ReadonlyArray<number>>;
+      chunkSamples: number;
+    },
+    pcm: Int16Array,
+    line: number,
+  ) => {
+    let top = 0;
+    let run = 0;
+    let longest = 0;
+    for (let at = 0; at + scorer.chunkSamples <= pcm.length; at += scorer.chunkSamples) {
+      const s = await scorer.score(pcm.subarray(at, at + scorer.chunkSamples));
+      const score = Math.max(...(typeof s === "number" ? [s] : s));
+      top = Math.max(top, score);
+      run = score >= line ? run + 1 : 0;
+      longest = Math.max(longest, run);
+    }
+    return { top, ms: (longest * scorer.chunkSamples * 1000) / RATE };
+  };
+
+  it("never comes near a wake, and never reads as speech long enough to act on, at 1x, 3x and 8x", async () => {
+    const words = ["tessaya", "sebastian", "alfred", "freya", "onyx"];
+    const wake = await createOpenWakeWordScorer({
+      melspectrogram: model("melspectrogram.onnx"),
+      embedding: model("embedding_model.onnx"),
+      wakes: words.map((word) => ({ word, path: model(`${word}.onnx`), threshold: 0.5 })),
+    });
+    const vad = await createSileroScorer(model("silero_vad.onnx"));
+    for (const name of Object.keys(PILL_SOUNDS) as PillSound[]) {
+      const wave = renderSound(PILL_SOUNDS[name], RATE);
+      for (const gain of [1, 3, 8]) {
+        const pcm = clip(wave, gain);
+        wake.reset();
+        vad.reset();
+        const w = await scan(wake, pcm, 0.5);
+        const v = await scan(vad, pcm, 0.5);
+        expect(w.top, `${name} x${gain} wake`).toBeLessThan(0.1);
+        // Silero's 0.5 is the speech line; the shortest speech the core acts on is a 120 ms stop word.
+        expect(v.ms, `${name} x${gain} speech run`).toBeLessThan(120);
+      }
+    }
   });
 });

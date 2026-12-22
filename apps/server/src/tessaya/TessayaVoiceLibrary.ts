@@ -37,6 +37,8 @@ import { ServerSettingsService } from "../serverSettings.ts";
 import { AffectCause } from "./AffectCause.ts";
 import { setPersonaField } from "@t3tools/tessaya-shared/personaFile";
 import { pronounce } from "@t3tools/tessaya-shared/pronounce";
+import { hasDirection } from "@t3tools/tessaya-shared/interjections";
+import { SPLICE_RATE, pocketSpeech, samplesOf } from "@t3tools/tessaya-shared/speechSplice";
 import {
   commercialBuild,
   isLibraryVoice,
@@ -51,6 +53,7 @@ import {
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Random from "effect/Random";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
@@ -78,7 +81,7 @@ import { Consent, readGrants, setGrant } from "./consent.ts";
 import { readPack } from "./OperatingSystemPack.ts";
 import { TessayaExpression } from "./TessayaExpression.ts";
 import { TessayaMood } from "./TessayaMood.ts";
-import { feel, type Felt, wearerOf } from "./TessayaBody.ts";
+import { feel, type Felt, touchSoundNow, wearerOf } from "./TessayaBody.ts";
 import { browsFor, propStateFor } from "./propState.ts";
 import { SessionMember, TessayaTurn } from "./TessayaTurn.ts";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
@@ -273,6 +276,23 @@ const pocketSay = async (
   if (files === null) throw new Error("Tessaya's voice is not installed on this machine.");
   return pocketRun(files, await ensureEmbedding(files.english, voice), text);
 };
+
+/** A line with a stage direction ("*giggles*"): the voice's own sound spliced in, as every vessel says it, never read. */
+const pocketSpliced = async (
+  files: PocketFiles | null,
+  voice: string,
+  text: string,
+): Promise<Buffer> =>
+  Buffer.from(
+    writeWav({
+      rate: SPLICE_RATE,
+      samples: await samplesOf(
+        pocketSpeech(text, voice, async function* (words) {
+          yield await pocketSay(files, voice, pronounce(words));
+        }),
+      ),
+    }),
+  );
 
 /** The gated cloning weights, fetched once with his token and checked; the installed model has none (a silent clone). */
 const ensureCloneWeights = async (english: string, token: string | null): Promise<string> => {
@@ -776,8 +796,11 @@ export const make = Effect.gen(function* () {
             try: () =>
               atOneLevel(
                 `pocket:${input.voice}`,
-                (line) => pocketSay(pocketAt(), input.voice, line),
-                pronounce(text),
+                (line) =>
+                  hasDirection(line)
+                    ? pocketSpliced(pocketAt(), input.voice, line)
+                    : pocketSay(pocketAt(), input.voice, pronounce(line)),
+                text,
               ),
             catch: refuse,
           }),
@@ -1155,7 +1178,14 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
     );
   switch (input.op) {
     case "express": {
-      const a = decode(Schema.Struct({ event: Text(16), persona: Schema.optionalKey(Text(60)) }));
+      const a = decode(
+        Schema.Struct({
+          event: Text(16),
+          persona: Schema.optionalKey(Text(60)),
+          // the moment's slot values ({days}), filled into her wording exactly, never by a model
+          facts: Schema.optionalKey(Schema.Record(Text(16), Text(24))),
+        }),
+      );
       if (Option.isNone(a) || !isLineEvent(a.value.event)) return bad;
       // what he did to her desktop body is felt by the one system: provenance and every vessel's next turns
       const felt = DESK_FELT[a.value.event];
@@ -1164,7 +1194,10 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
       const lines = yield* Effect.serviceOption(TessayaExpression);
       const said = Option.isNone(lines)
         ? null
-        : yield* lines.value.express(a.value.event, { persona: a.value.persona });
+        : yield* lines.value.express(a.value.event, {
+            persona: a.value.persona,
+            facts: a.value.facts,
+          });
       return { ok: true, value: said };
     }
     case "touch": {
@@ -1242,9 +1275,21 @@ export const serveVoiceCall = Effect.fn("baton.voice.call")(function* (
           ? yield* lines.value.express(event, { persona })
           : null;
       if (said !== null && said.text !== "") touchWordsAt.set(key, now);
+      // no words: her own sound, which the body's vessel says in her voice only while neither of them is speaking
+      const sound =
+        said !== null && said.text !== ""
+          ? null
+          : touchSoundNow(key, felt.tone, view.label, now, yield* Random.next);
       return {
         ok: true,
-        value: { ...reaction, tone: felt.tone, mood: view.label, text: said?.text ?? "" },
+        value: {
+          ...reaction,
+          tone: felt.tone,
+          mood: view.label,
+          text: said?.text ?? "",
+          sound: sound ?? "",
+          ...(persona === undefined ? {} : { persona }),
+        },
       };
     }
     case "mood": {

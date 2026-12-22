@@ -25,6 +25,7 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsUpcoming",
   "SettingsCast",
   "SettingsPulse",
+  "SettingsHelp",
   "SettingsBrainUsage",
   "SettingsActivity",
   "SettingsMood",

@@ -434,6 +434,9 @@ export const LIST_CUE =
 const NEXT_ITEM =
   /^(?:and\s+)?(?:also|secondly|second|thirdly|third|the other(?: one)?(?: is)?|finally|lastly|plus|number (?:two|three|four|five))\b,?\s*/i;
 const FIRST_ITEM = /^(?:first(?:ly)?|number one|one is)\b,?\s*/i;
+const RAN_ON_INTRO = /^(?:(?:so|and|okay|ok)\s+)?(?:i(?:\s+have|'ve got|\s+got)\s+)?$/i;
+const QUESTION_OPENER =
+  /^(?:will|won't|would|can|can't|could|should|is|isn't|are|aren't|do|does|did|don't|how|what|why|where|when|which|who|have|has)\b/i;
 
 const sentencesOf = (text: string) => text.split(/(?<=[.?!])\s+(?=\S)/).filter((s) => s.length > 0);
 const itemText = (item: string) => {
@@ -453,12 +456,19 @@ export const buildList = (text: string): string => {
   const cueSentence = sentences[at]!;
   const cue = LIST_CUE.exec(cueSentence)!;
   const count = LIST_COUNTS[cue[1]!.toLowerCase()];
-  const colon = cueSentence.indexOf(":", cue.index + cue[0].length);
+  const cueEnd = cue.index + cue[0].length;
+  const colon = cueSentence.indexOf(":", cueEnd);
+  // "Two questions will it scratch the screen?": no pause was heard after the cue, so the first item ran into it.
+  const ranOn =
+    colon < 0 &&
+    cueSentence.endsWith("?") &&
+    RAN_ON_INTRO.test(cueSentence.slice(0, cue.index)) &&
+    QUESTION_OPENER.test(cueSentence.slice(cueEnd).trimStart());
   const [intro, rest] =
-    colon >= 0
+    colon >= 0 || ranOn
       ? [
-          cueSentence.slice(0, colon),
-          [cueSentence.slice(colon + 1).trim(), ...sentences.slice(at + 1)],
+          cueSentence.slice(0, ranOn ? cueEnd : colon),
+          [cueSentence.slice(ranOn ? cueEnd : colon + 1).trim(), ...sentences.slice(at + 1)],
         ]
       : [cueSentence.replace(/[.?!]$/, ""), sentences.slice(at + 1)];
   if (rest.length === 0 || rest[0] === "") return text;

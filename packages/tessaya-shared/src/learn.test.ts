@@ -77,6 +77,7 @@ describe("applyLearnOp", () => {
     p = applyLearnOp(p, { op: "whatsNew", since: "2026-11-12" });
     expect(p).toEqual({
       used: ["snippets"],
+      proven: [],
       seen: { wake: 2 },
       dismissed: ["vault"],
       days: ["2026-11-12"],
@@ -86,8 +87,10 @@ describe("applyLearnOp", () => {
     });
     expect(applyLearnOp(p, { op: "mode", mode: "loud" } as never)).toBe(p);
     expect(applyLearnOp(p, { op: "day", day: "today" })).toBe(p);
-    expect(applyLearnOp(p, { op: "reset" })).toMatchObject({
+    // what he really used stays through a reset of the tips
+    expect(applyLearnOp({ ...p, proven: ["wake"] }, { op: "reset" })).toMatchObject({
       used: [],
+      proven: ["wake"],
       seen: {},
       dismissed: [],
       mode: "all",

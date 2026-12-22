@@ -428,6 +428,11 @@ export interface TessayaHomeInput {
   readonly embed?: { readonly url: string; readonly preload: string };
   /** His tips' progress on this machine's server (`baton.learn.call`); absent, the window keeps it alone. */
   readonly learn?: (call: TessayaLearnCallInput) => Promise<unknown>;
+  /** Her heading for this open, worded by the one brain in the persona she wears (`express`); null keeps the window's own. */
+  readonly greet?: (
+    event: string,
+    facts: Readonly<Record<string, string>>,
+  ) => Promise<string | null>;
   /** The window moved to this tab. */
   readonly onTab?: (tab: string) => void;
   /** System, Light or Dark, as he chose it in Settings. */
@@ -486,6 +491,13 @@ const STING = "baton-home:sting";
 const EMBED = "baton-home:embed";
 const LEARN = "baton-home:learn";
 const decodeLearnCall = Schema.decodeUnknownOption(TessayaLearnCallInput);
+const GREET = "baton-home:greet";
+const decodeGreet = Schema.decodeUnknownOption(
+  Schema.Struct({
+    event: Schema.String.check(Schema.isPattern(/^home\.[a-z]{1,11}$/)),
+    facts: Schema.Record(Schema.String, Schema.String),
+  }),
+);
 const GO = "baton-home:go";
 const T3_PATH = /^\/(settings|tessaya)\/[a-z-]+$/;
 /** Tessaya's palette art: the app's resources when packaged, the source tree when run from it. */
@@ -529,6 +541,12 @@ export const createTessayaHome = (input: TessayaHomeInput): TessayaHome => {
     const decoded = decodeLearnCall(call);
     return decoded._tag === "Some" && input.learn !== undefined
       ? input.learn(decoded.value).catch(() => null)
+      : null;
+  });
+  Electron.ipcMain.handle(GREET, (_event, ask: unknown) => {
+    const decoded = decodeGreet(ask);
+    return decoded._tag === "Some" && input.greet !== undefined
+      ? input.greet(decoded.value.event, decoded.value.facts).catch(() => null)
       : null;
   });
   // BATON_TEST_DIR: a PNG of the window's own page when it shows and at each tab change, from inside the app;

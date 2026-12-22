@@ -17,7 +17,7 @@ export const R1_SETUP_CHARS = {
   claim: base("0008"),
 } as const;
 
-/** `T3R1:<DEVICE-ID>:<32 hex>` from the right eye: the id as stored (lower case) and the one-time key. */
+/** `T3R1:<DEVICE-ID>:<32 hex>` from the left eye in setup mode: the id as stored (lower case) and the one-time key. */
 export const parsePairingQr = (
   text: string,
 ): { readonly deviceId: string; readonly oneTimeKey: string } | null => {

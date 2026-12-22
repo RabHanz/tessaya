@@ -109,6 +109,9 @@ describe("the room voice loop", () => {
     // Stamped, so an old line is never read as a new turn.
     expect(m.at).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
     expect(m.firstSoundMs).not.toBeNull();
+    // The loop's own wait before asking her brain is apart from the brain's answer time.
+    expect(m.askedMs).toBeGreaterThanOrEqual(0);
+    expect(m.askedMs!).toBeLessThanOrEqual(m.brainFirstMs!);
     expect(t.brainCalls[0]!.messages).toEqual([
       { role: "user", content: "turn on the study light" },
     ]);
@@ -512,19 +515,24 @@ describe("the room voice loop", () => {
       await t.feed(true, 20);
       await t.feed(false, 30);
     }
-    // Every turn of his is answered, never "a guest voice"; his soft turns carry his held session's verdict (26 Nov)
-    // until one is clearly another voice (0.06), which is answered unverified, so it grants nothing.
+    // Every turn is answered, never "a guest voice"; a soft turn matching no one at the listen bar is answered
+    // unverified, never as his, so it grants nothing (the owner, 14 Dec: other voices were carried as theirs).
     expect(t.brainCalls.map((c) => c.tessaya.speaker?.kind)).toEqual([
       "owner",
-      "owner",
-      "owner",
+      "unverified",
+      "unverified",
       "unverified",
       "saved",
     ]);
     // Sara is answered as herself, and after her a low score is no longer presumed his.
     expect(logs.filter((l) => l.includes("a guest voice; not answered"))).toHaveLength(1);
-    // His soft turns are kept apart as unverified (the far centroid's data); Sara's and the stranger's never are.
-    expect(kept).toEqual(["owner:undefined", "owner:false", "owner:false", "unverified:false"]);
+    // Only his own turn is kept as his; the soft ones are kept as unverified, never his; Sara's never is.
+    expect(kept).toEqual([
+      "owner:undefined",
+      "unverified:false",
+      "unverified:false",
+      "unverified:false",
+    ]);
   });
 
   it("never lets a turn it drops as not a voice end his verified session (26 Nov, 20:13 GMT+5)", async () => {
@@ -1630,6 +1638,9 @@ describe("waking by name with no session open", () => {
     ];
     for (const [tail, here, want] of cases)
       expect([tail, here, routeForDevice(tail, here)]).toEqual([tail, here, want]);
+    // 13 Dec: a phone bound as its own vessel is never "online", but the session this loop holds with it is here.
+    expect(routeForDevice("voice/stepup", false, true)).toBe("room");
+    expect(routeForDevice("voice/say", false, true)).toBe("room");
     // 18 Nov: a loop on one server's hub called another's brain, whose acts went to a hub she was not on.
     expect(busOfBrain("https://brain.example/api/devices/r1/v1/chat/completions")).toBe(
       "wss://brain.example/api/tessel/mqtt",
@@ -2291,6 +2302,29 @@ describe("what Tessaya's Devices page can ask of the room", () => {
     await t.feed(true, 20).catch(() => undefined);
     expect(t.room.session(DEV)).toBeUndefined();
     expect(t.brainCalls).toEqual([]);
+  });
+
+  it("says a touch's sound only into a quiet open session, and never opens one for it", async () => {
+    const spoken: string[] = [];
+    const t = setup({
+      speak: async function* (text) {
+        spoken.push(text);
+        yield new Int16Array(3_200);
+      },
+    });
+    const touch = (text: string) =>
+      t.room.message(
+        `freya/r1/${DEV}/voice/say`,
+        Buffer.from(JSON.stringify({ text, ifFree: true })),
+      );
+    touch("Hey!");
+    expect(t.published).toEqual([]);
+    t.s2();
+    // he has only just been heard: she keeps it to herself
+    touch("Mm.");
+    t.advance(2_000);
+    touch("*giggles*");
+    await vi.waitFor(() => expect(spoken).toEqual(["*giggles*"]));
   });
 
   it("shows the mood of her own line on the eyes, and leaves them for a plain one", async () => {
@@ -3694,6 +3728,47 @@ describe("Voice ID never fails open to him (Director, 16 Nov)", () => {
     const late = await run(false);
     expect(late).toHaveLength(2);
     expect(late[1]).toMatchObject({ kind: "owner", inherited: true, verified: false });
+  });
+
+  it("never answers as him on a guess begun on his held voice when this turn's verdict is another voice (13 Dec)", async () => {
+    // His first turn verified; the next speaker's pause starts a guess on his held session before its own verdict.
+    const other: SpeakerIdentity = { ...UNVERIFIED(0), kind: "unverified", confidence: 0.05 };
+    let turns = 0;
+    const listeners: Array<(t: string) => void> = [];
+    let release: () => void = () => undefined;
+    const done = new Promise<void>((r) => (release = r));
+    const t = setup({
+      recognise: () => {
+        const n = turns++;
+        return {
+          feed: () => undefined,
+          finish: async () => {
+            if (n === 0) return "What time is it?";
+            await done;
+            return "Turn on the bedroom fan.";
+          },
+          cancel: () => undefined,
+          onPartial: (l: (w: string) => void) => void (n === 0 ? undefined : listeners.push(l)),
+        };
+      },
+      smartTurn: async () => 0.2,
+      speaker: async () => (turns <= 1 ? him : other),
+    });
+    t.s2();
+    await t.feed(true, 20);
+    await t.feed(false, 40);
+    await t.feed(true, 10);
+    listeners.forEach((l) => l("Turn on the bedroom fan."));
+    await t.feed(true, 6);
+    await t.feed(false, 5);
+    const guess = t.brainCalls.at(-1)!;
+    expect(guess.tessaya).toMatchObject({ speculative: true, speaker: { kind: "owner" } });
+    await t.feed(false, 30);
+    release();
+    await t.feed(false, 30);
+    const answered = t.brainCalls.at(-1)!;
+    expect(answered).not.toBe(guess);
+    expect(answered.tessaya.speaker.kind).not.toBe("owner");
   });
 
   it("gives his late verdict the closed answer once her words have begun, never his path", async () => {

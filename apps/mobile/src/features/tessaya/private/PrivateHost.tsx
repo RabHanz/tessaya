@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
 import { AppText as Text } from "../../../components/ui/AppText";
+import { mediaTicket } from "../../../state/environmentRequest";
 import { UnlockSheet } from "../lock/UnlockSheet";
 import { privateSoundAllowed } from "./privateOutput.logic";
 import {
@@ -23,13 +24,9 @@ import {
 
 const REPORT_MS = 10_000;
 
-/** Same-origin requests from the layer's page carry this phone's token; her sound is gated from here, not the page. */
-const pageScript = (token: string) => `(function(){
-var T=${JSON.stringify(token)},O=location.origin,sound=false,ctxs=[];
-var f=window.fetch;window.fetch=function(i,o){try{var u=new URL(typeof i==="string"?i:i.url,location.href);if(u.origin===O){o=Object.assign({},o||{});var h=new Headers(o.headers||(typeof i!=="string"?i.headers:undefined));if(!h.has("authorization"))h.set("authorization","Bearer "+T);o.headers=h;}}catch(e){}return f.call(this,i,o);};
-var op=XMLHttpRequest.prototype.open,sd=XMLHttpRequest.prototype.send;
-XMLHttpRequest.prototype.open=function(m,u){try{this.__t3=new URL(u,location.href).origin===O;}catch(e){}return op.apply(this,arguments);};
-XMLHttpRequest.prototype.send=function(){if(this.__t3)try{this.setRequestHeader("authorization","Bearer "+T);}catch(e){}return sd.apply(this,arguments);};
+/** Her sound is gated from here, not the page. */
+const PAGE_SCRIPT = `(function(){
+var sound=false,ctxs=[];
 var AC=window.AudioContext||window.webkitAudioContext;
 if(AC){var W=function(o){var c=new AC(o);ctxs.push(c);if(!sound)c.suspend();return c;};W.prototype=AC.prototype;window.AudioContext=W;window.webkitAudioContext=W;}
 document.addEventListener("play",function(e){if(!sound&&e.target)e.target.muted=true;},true);
@@ -44,7 +41,7 @@ export function PrivateHost() {
   useEffect(() => {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- report closes over this server
     void layer.report();
-  }, [layer.base, layer.token]);
+  }, [layer.base, layer.environmentId]);
   // every way out unmounts the flow, so the next open asks again
   return shown ? <PrivateFlow layer={layer} /> : null;
 }
@@ -116,22 +113,37 @@ function PrivateView(props: { readonly layer: ReturnType<typeof usePrivateLayer>
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- one clock while the screen is open
   }, []);
   const page = answer?.page;
+  // the WebView can't sign the session's requests: it opens through the layer's page exchange with a short media
+  // ticket, which leaves it a cookie for the layer's routes only (its scripts, calls and push socket)
+  const [source, setSource] = useState<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mints the page's ticket once the layer names its page
+  useEffect(() => {
+    if (page == null || layer.base === null || layer.environmentId === null) return;
+    const soul = phoneSoul();
+    const to = `${page}/chat?surface=phone${soul === null ? "" : `&soul=${encodeURIComponent(soul)}`}`;
+    const base = layer.base;
+    let live = true;
+    void mediaTicket(layer.environmentId).then((ticket) => {
+      if (!live || ticket === null) return;
+      const url = new URL("/tessaya/layer/_page", base);
+      url.searchParams.set("wsTicket", ticket);
+      url.searchParams.set("to", to);
+      setSource(url.href);
+    });
+    return () => {
+      live = false;
+    };
+  }, [page, layer.base, layer.environmentId]);
   return (
     <View className="absolute inset-0 bg-black">
       <StatusBar hidden />
-      {page != null && layer.base !== null && layer.token !== null ? (
+      {source !== null ? (
         <WebView<object>
           ref={view}
-          source={{
-            uri: new URL(
-              `${page}/chat?surface=phone${phoneSoul() === null ? "" : `&soul=${encodeURIComponent(phoneSoul()!)}`}`,
-              layer.base,
-            ).href,
-            headers: { authorization: `Bearer ${layer.token}` },
-          }}
+          source={{ uri: source }}
           incognito
           cacheEnabled={false}
-          injectedJavaScriptBeforeContentLoaded={pageScript(layer.token)}
+          injectedJavaScriptBeforeContentLoaded={PAGE_SCRIPT}
           mediaPlaybackRequiresUserAction={false}
           // his PIN pad focuses itself as it shows: iOS raises the keyboard for that only with this off (4 Dec)
           keyboardDisplayRequiresUserAction={false}

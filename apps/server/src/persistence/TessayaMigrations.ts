@@ -95,6 +95,7 @@ import Migration0063 from "./Migrations/Baton/063_ExportLink.ts";
 import Migration0064 from "./Migrations/Baton/064_ProfileLinks.ts";
 import Migration0065 from "./Migrations/Baton/065_AskPersona.ts";
 import Migration0066 from "./Migrations/Baton/066_AskVessel.ts";
+import Migration0067 from "./Migrations/Baton/067_MemoryImportance.ts";
 
 /**
  * Baton's own tracking table. Upstream's `effect_sql_migrations` is left to
@@ -170,6 +171,7 @@ const tessayaMigrationEntries = [
   [64, "ProfileLinks", Migration0064],
   [65, "AskPersona", Migration0065],
   [66, "AskVessel", Migration0066],
+  [67, "MemoryImportance", Migration0067],
 ] as const;
 
 export const tessayaMigrationManifest = tessayaMigrationEntries.map(

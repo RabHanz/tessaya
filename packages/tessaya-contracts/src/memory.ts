@@ -53,6 +53,7 @@ export const TessayaMemorySource = Schema.Literals([
   "import",
   "sync",
   "felt",
+  "reflection",
 ]);
 export const TessayaMemoryScope = Schema.Literals(["global", "project", "person"]);
 
@@ -78,6 +79,8 @@ export const TessayaMemoryItem = Schema.Struct({
   /** The vessel kind that heard it, and the voice that told it. */
   surface: Schema.optionalKey(Schema.NullOr(Schema.String)),
   speaker: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** How much a soul's lived moment weighs, 0 to 1 (REQ-04-097). */
+  importance: Schema.optionalKey(Schema.NullOr(Schema.Number)),
 });
 export type TessayaMemoryItem = typeof TessayaMemoryItem.Type;
 

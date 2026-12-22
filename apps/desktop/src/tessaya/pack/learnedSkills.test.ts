@@ -141,6 +141,67 @@ describe("learning from a turn", () => {
   });
 });
 
+describe("one skill per kind of request (M-114 maintainer)", () => {
+  it("files a draft for a request it already has a skill for as that skill's next version, tested against it", async () => {
+    const dir = tmp();
+    const slow = [
+      ...Array.from({ length: 10 }, () => "mcp__baton__screen_capture"),
+      "mcp__baton__type_text",
+    ];
+    await learnFromTurn({
+      dir,
+      turn,
+      ask: async () => SKILL,
+      replay: async (_c, extra) => (extra === undefined ? slow : ["x", "mcp__baton__type_text"]),
+      now,
+    });
+    const [first] = readSkills(dir);
+    // The same kind of request in other words: compared with the filed skill, not with no skill at all.
+    const again = JSON.stringify({
+      when: "type text into the notepad window",
+      tools: ["type_text"],
+      body: "Call type_text with the window named, and nothing else.",
+    });
+    const baselines: Array<string | undefined> = [];
+    const better = await learnFromTurn({
+      dir,
+      turn,
+      ask: async () => again,
+      replay: async (_c, extra) => {
+        baselines.push(extra);
+        return extra?.includes("and nothing else") === true
+          ? ["mcp__baton__type_text"]
+          : ["x", "mcp__baton__type_text"];
+      },
+      now,
+    });
+    expect(better).toContain("better version");
+    expect(baselines.filter((e) => e?.includes("Do not take screenshots"))).toHaveLength(3);
+    const skills = readSkills(dir);
+    expect(skills).toHaveLength(1);
+    expect(skills[0]).toMatchObject({
+      slug: first!.slug,
+      body: expect.stringContaining("and nothing else"),
+    });
+    // A version that does no better leaves the filed one as it was.
+    const worse = await learnFromTurn({
+      dir,
+      turn,
+      ask: async () =>
+        JSON.stringify({
+          when: "type text in notepad",
+          tools: ["type_text"],
+          body: "Use type_text on Notepad.",
+        }),
+      replay: async () => ["mcp__baton__type_text"],
+      now,
+    });
+    expect(worse).toContain("kept that one");
+    expect(readSkills(dir)).toEqual(skills);
+    NodeFS.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe("learning at night", () => {
   it("learns from the day's slow turn the Record names, counts its replays, leaves it for his yes, and never tries it again", async () => {
     const dir = tmp();

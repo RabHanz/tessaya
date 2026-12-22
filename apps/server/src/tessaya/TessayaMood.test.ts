@@ -9,7 +9,11 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import { TessayaMemoryLearning } from "./TessayaMemoryLearning.ts";
-import { layer as memoryLayer } from "./TessayaMemoryService.ts";
+import {
+  layer as memoryLayer,
+  MemoryViewer,
+  TessayaMemoryService,
+} from "./TessayaMemoryService.ts";
 import { TessayaPrivateMemoryService } from "./TessayaPrivateMemoryService.ts";
 import { layer as MemberPreferencesLayer } from "./MemberPreferences.ts";
 import { layer as expressionLayer, TessayaExpression } from "./TessayaExpression.ts";
@@ -18,6 +22,7 @@ import { TessayaTurn, layer as turnLayer, type TurnEnvelope } from "./TessayaTur
 import { ServerSettingsService } from "../serverSettings.ts";
 import { TessayaMood, layer as moodLayer } from "./TessayaMood.ts";
 import { AffectCause } from "./AffectCause.ts";
+import { reflectSouls } from "./SoulReflection.ts";
 import { TurnOrigin } from "./TurnOrigin.ts";
 import { TessayaPeople } from "./TessayaPeople.ts";
 import { TessayaPresence, layer as presenceLayer } from "./TessayaPresence.ts";
@@ -233,6 +238,72 @@ it.effect(
     }).pipe(Effect.provide(setup())),
 );
 
+it.effect(
+  "a moment past the twelve she keeps lands in Freya's own stream; Alfred never recalls it (REQ-04-097, REQ-06-048)",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2027-01-02T09:00:00.000Z"));
+      const mood = yield* TessayaMood;
+      const memory = yield* TessayaMemoryService;
+      yield* mood.note(
+        "companion",
+        { kind: "shared", what: "milestone", text: "they got the lighthouse keeper job" },
+        OWNER_MEMBER_ID,
+      );
+      for (let i = 0; i < 12; i++) {
+        yield* TestClock.adjust("1 minute");
+        yield* mood.note(
+          "companion",
+          { kind: "shared", what: "joke", text: `running joke number ${i} about socks` },
+          OWNER_MEMBER_ID,
+        );
+      }
+      const hers = yield* memory.search({ text: "lighthouse keeper job", agent: "companion" });
+      assert.strictEqual(hers.length, 1);
+      assert.include(hers[0]!.item.text, "they got the lighthouse keeper job");
+      assert.strictEqual(hers[0]!.item.persona, "companion");
+      assert.strictEqual(hers[0]!.item.visibility, "persona");
+      assert.strictEqual(hers[0]!.item.speaker, OWNER_MEMBER_ID);
+      assert.strictEqual(hers[0]!.item.importance, 0.9);
+      // a milestone keeps its weight: no 90-day end
+      assert.isNull(hers[0]!.item.expiresAt);
+      // felt in the conversation: her turn with him recalls it, Alfred's and her turn with Sara do not
+      const ask = { ...his, text: "Do you remember the lighthouse keeper job?" };
+      assert.include(yield* blockOf(ask), "lighthouse keeper job");
+      assert.notInclude(yield* blockOf({ ...ask, persona: "butler" }), "lighthouse");
+      assert.notInclude(yield* blockOf({ ...ask, member: "sara" }), "lighthouse");
+      // the twelve still kept are not written twice
+      assert.deepStrictEqual(
+        yield* memory.search({ text: "running joke socks", agent: "companion" }),
+        [],
+      );
+    }).pipe(Effect.provideService(MemoryViewer, "desktop"), Effect.provide(setup())),
+);
+
+it.effect("a soul's important moment outranks a newer trivial one in recall (REQ-04-097)", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2027-01-02T09:00:00.000Z"));
+    const memory = yield* TessayaMemoryService;
+    const soul = { persona: "companion", visibility: "persona" as const, speaker: OWNER_MEMBER_ID };
+    yield* memory.add({
+      kind: "episode",
+      text: "Saturday, we made up after the argument about the garden shed",
+      source: "thread",
+      ...soul,
+      importance: 0.8,
+    });
+    yield* TestClock.adjust("3 days");
+    yield* memory.add({
+      kind: "episode",
+      text: "Tuesday, he asked about the garden shed key",
+      source: "thread",
+      ...soul,
+    });
+    const hits = yield* memory.search({ text: "garden shed", agent: "companion" });
+    assert.include(hits[0]!.item.text, "made up");
+  }).pipe(Effect.provideService(MemoryViewer, "desktop"), Effect.provide(setup())),
+);
+
 it.effect("off: no line, a neutral face, and the state is cleared", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(Date.parse("2027-01-02T09:00:00.000Z"));
@@ -348,6 +419,8 @@ it.effect(
       assert.include(yield* mood.atDevice("tessel-1", "companion"), {
         label: "hurt",
         faceFor: OWNER_MEMBER_ID,
+        // shown for him with nobody placed there: never proof he is there
+        faceAssumed: true,
       });
       const guest: TurnEnvelope = {
         vessel: { kind: "device", id: "tessel-1" },
@@ -597,4 +670,113 @@ it.effect(
       ).pipe(Effect.provideContext(worker));
       assert.isTrue(inner.people.some((p) => p.member === OWNER_MEMBER_ID));
     }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a soul that lived enough reflects once a night; what it keeps is its own, capped, felt in its talk and undoable (REQ-06-064)",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2027-01-02T22:00:00.000Z"));
+      const mood = yield* TessayaMood;
+      const memory = yield* TessayaMemoryService;
+      const soul = (persona: string) => ({
+        persona,
+        visibility: "persona" as const,
+        speaker: OWNER_MEMBER_ID,
+      });
+      const ids: Array<string> = [];
+      for (const text of [
+        "Monday, he told me he has felt alone since the move",
+        "Wednesday, his first client signed",
+        "Friday, he asked how my day was",
+      ])
+        ids.push(
+          (yield* memory.add({
+            kind: "episode",
+            text,
+            source: "thread",
+            ...soul("companion"),
+            importance: 0.7,
+          })).id,
+        );
+      // Alfred lived little today: he does not reflect.
+      const alfred = yield* memory.add({
+        kind: "episode",
+        text: "Tuesday, a parcel collected",
+        source: "thread",
+        ...soul("butler"),
+        importance: 0.5,
+      });
+      const prompts: Array<string> = [];
+      const oneShot = TessayaOneShot.of({
+        run: ({ prompt }) => {
+          prompts.push(prompt);
+          return Effect.succeed({
+            souls: [
+              {
+                persona: "companion",
+                proposals: [
+                  {
+                    kind: "opinion",
+                    about: OWNER_MEMBER_ID,
+                    lean: 0.9,
+                    text: "I've grown fond of him",
+                    why: "he lets me in now",
+                    cites: [ids[0], ids[2]],
+                  },
+                  {
+                    kind: "thought",
+                    about: OWNER_MEMBER_ID,
+                    lean: null,
+                    text: "he opens up once the day's work is done",
+                    why: "",
+                    cites: [ids[0], ids[2]],
+                  },
+                  // Cites Alfred's memory: never kept.
+                  {
+                    kind: "self",
+                    about: null,
+                    lean: null,
+                    text: "I wait now",
+                    why: "",
+                    cites: [ids[0], alfred.id],
+                  },
+                ],
+              },
+              { persona: "butler", proposals: [] },
+            ],
+          }) as never;
+        },
+      });
+      const reflect = reflectSouls(Date.parse("2027-01-02T22:00:00.000Z")).pipe(
+        Effect.provideService(TessayaOneShot, oneShot),
+        Effect.provideService(MemoryViewer, "server"),
+      );
+      assert.strictEqual(yield* reflect, 2);
+      assert.strictEqual(prompts.length, 1);
+      assert.include(prompts[0]!, 'name="Freya"');
+      assert.notInclude(prompts[0]!, "parcel");
+      // one night moves her opinion by 0.2 at most
+      const view = yield* mood.view("companion", "UTC", OWNER_MEMBER_ID);
+      assert.closeTo(view.impression!.lean, 0.2, 1e-9);
+      assert.strictEqual(view.impression!.text, "I've grown fond of him");
+      // felt in her talk with him, and never in Alfred's
+      const ask = { ...his, text: "what have you come to think about me, when do I open up?" };
+      assert.include(yield* blockOf(ask), "he opens up once the day's work is done");
+      assert.notInclude(yield* blockOf({ ...ask, persona: "butler" }), "opens up");
+      // once a night
+      assert.strictEqual(yield* reflect, 0);
+      assert.strictEqual(prompts.length, 1);
+      // undone by its cause, as "that wasn't me" undoes a turn
+      yield* mood.reassign({
+        from: OWNER_MEMBER_ID,
+        to: null,
+        ref: "reflect:2027-01-02:companion",
+      });
+      assert.isNull((yield* mood.view("companion", "UTC", OWNER_MEMBER_ID)).impression ?? null);
+    }).pipe(
+      Effect.provideService(AffectCause, null),
+      Effect.provideService(MemoryViewer, "desktop"),
+      Effect.provide(setup()),
+    ),
 );

@@ -253,7 +253,7 @@ import {
   styleControls,
 } from "../writing/styleRows.ts";
 import { createJsonStore, writeJsonFile } from "../writing/jsonStore.ts";
-import { settingsSaved } from "../deskAction.ts";
+import { deskAction, settingsSaved } from "../deskAction.ts";
 import { createTransformStore } from "../writing/transformStore.ts";
 import { transformAction, transformControls } from "../writing/transformRows.ts";
 import { createSnippetStore } from "../writing/snippetStore.ts";
@@ -370,7 +370,7 @@ import {
   type HouseholdCall,
 } from "../memory/householdTab.ts";
 import { windowsHello } from "../vault/hello.ts";
-import { desktopState, type DesktopStateInput } from "../phone/desktopState.ts";
+import { createStatePublisher, type DesktopStateInput } from "../phone/desktopState.ts";
 import { createPhoneRelay, guardedPhoneCall, nextPollMs } from "../phone/phoneRelay.ts";
 import type { PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
 import { createNightlyCache, runGh } from "../presence/nightlyRead.ts";
@@ -584,6 +584,7 @@ import {
   type MascotSound,
   type PersonaBody,
   type PrivateBodySize,
+  sayOf,
 } from "../companion/desktopMascot.ts";
 import {
   type CharacterPlace,
@@ -931,7 +932,6 @@ interface VoiceSettings {
   readonly needsFeeds: ReadonlyArray<string>;
   /** Sources he expects; one with no readable feed is listed as not connected. */
   readonly needsExpect: ReadonlyArray<string>;
-  readonly pillEdge: "bottom" | "top";
   readonly dictation: "baton" | "wispr";
   /**
    * "v3" is many languages at 740 MB; "fast" is English only, 229 MB, 3.4x quicker; "personal" is his own fine-tune,
@@ -1108,7 +1108,6 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   needsDeadlinesFile: null,
   needsFeeds: [],
   needsExpect: [],
-  pillEdge: "bottom",
   dictation: "baton",
   speechModel: "v3",
   holdKey: HOLD_KEY,
@@ -2361,6 +2360,9 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
   const snippets = createSnippetStore(input.stateDir);
   const transforms = createTransformStore(input.stateDir);
   const styles = createStyleStore(input.stateDir);
+  /** A feature he used here, for Help's lesson ticks (D-036): its name only. */
+  const used = (feature: "wake" | "dictation" | "style" | "snippets") =>
+    deskAction(input.direct, { kind: "desk.use", subject: feature });
   // His Scratchpad is her brain's, through this machine's server; the file is its cache.
   const scratch = createScratchStore(
     input.stateDir,
@@ -2431,7 +2433,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         expiresMs: 120_000,
       }) ?? Promise.resolve(GUIDE_BUTTONS.length - 1));
       const style = guideAnswer(index);
-      if (style !== null) styles.set(c, style);
+      if (style !== null) {
+        styles.set(c, style);
+        used("style");
+      }
       render();
     }
   };
@@ -2553,6 +2558,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         ? out.text
         : applyStyle(out.text, styles.read()[categoryForApp(app)]);
     let text = expandSnippets(styled, snippets.list(), app.exe);
+    if (text !== styled) used("snippets");
     // Transforms: one chosen rewrite after every dictation, if he asked. A failure inserts the cleaned text.
     const tcfg = transforms.read();
     const auto = tcfg.enabled ? transforms.all().find((t) => t.id === tcfg.autoApply) : undefined;
@@ -3217,7 +3223,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       ghost.stop();
       composer.cancel();
     }
-    if (result.status === "pasted") dictationTimer?.pasted();
+    if (result.status === "pasted") {
+      dictationTimer?.pasted();
+      used("dictation");
+    }
     if (result.status === "empty") return showDictation(null);
     landed(result.text);
     // A secret that came in a later chunk, or only in the cleaned words, is offered to the vault like one at the start.
@@ -3553,10 +3562,12 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     }
     return value;
   };
-  // The phone relay: the desktop assistant answers what the phone page asked. It only talks while the app's own window is
-  // already open (it never opens one to ask), so a tray-only app is "not connected" to the phone, and the ask waits.
+  // The phone relay: the desktop assistant answers what the phone page asked. The inbox is this machine's server's
+  // (`serverOnly`), so with its door the relay talks with T3's window closed; without one it waits for the window,
+  // since asking through a closed one would open it.
+  const windowUp = async () => (await input.mainWindowUp?.()) === true;
   const phoneCall = guardedPhoneCall({
-    windowUp: async () => (await input.mainWindowUp?.()) === true,
+    windowUp: async () => input.direct !== undefined || (await windowUp()),
     request: (op, args) =>
       request({ kind: "phone", op: op as TessayaPhoneBridgeRequest["op"], args }),
     mark: markPhase,
@@ -3571,36 +3582,43 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
   });
   input.extras?.setPhoneMirror?.(phoneRelay.mirror);
   let phoneQuiet = 0;
-  // Its account of itself for `tessaya_state`, sent when it changes and at least every few minutes.
-  let statePublished = { json: "", at: 0 };
-  const publishState = async (): Promise<void> => {
-    const own = input.extras?.stateForServer?.();
-    if (own === undefined) return;
-    // Asking the window never reopens it: with it closed there is nothing new to say.
-    if ((await input.mainWindowUp?.()) !== true) return;
-    const peers = ((await request({ kind: "cloud", op: "environments", args: {} }).catch(
-      () => [],
-    )) ?? []) as ReadonlyArray<{ label?: unknown; state?: unknown }>;
-    const state = desktopState({
-      ...own,
-      voice: settings,
-      appVersion: Electron.app.getVersion(),
-      environments: peers.map((p) => ({
+  // Its account of itself for `tessaya_state`, sent when it changes, at least every few minutes, and whether or not
+  // T3's window is open.
+  const statePublisher = createStatePublisher({
+    own: () => {
+      const own = input.extras?.stateForServer?.();
+      return own === undefined
+        ? undefined
+        : { ...own, voice: settings, appVersion: Electron.app.getVersion() };
+    },
+    windowUp,
+    environments: async () =>
+      (
+        ((await request({ kind: "cloud", op: "environments", args: {} })) ?? []) as ReadonlyArray<{
+          label?: unknown;
+          state?: unknown;
+        }>
+      ).map((p) => ({
         label: String(p.label ?? ""),
         state: typeof p.state === "string" ? p.state : "unknown",
       })),
-    });
-    const json = JSON.stringify(state);
-    if (json === statePublished.json && Date.now() - statePublished.at < STATE_REFRESH_MS) return;
-    await phoneCall("state", { state });
-    statePublished = { json, at: Date.now() };
-  };
+    send: (state) => phoneCall("state", { state }),
+    now: Date.now,
+    refreshMs: STATE_REFRESH_MS,
+  });
+  let away = false;
   const phoneLoop = async (): Promise<void> => {
     markPhase("phone-tick:begin");
     const began = Date.now();
     const outcome = await phoneRelay.tick().finally(() => markPhase("phone-tick:end"));
     const held = outcome === "idle" ? Date.now() - began : 0;
-    if (outcome !== "away") void publishState().catch(() => undefined);
+    // A server back from away may have restarted and lost the account: it goes again at once.
+    if (outcome === "away") away = true;
+    else {
+      if (away) statePublisher.forget();
+      away = false;
+      void statePublisher.publish().catch(() => undefined);
+    }
     phoneQuiet = outcome === "idle" || outcome === "away" ? phoneQuiet + 1 : 0;
     setTimeout(() => void phoneLoop(), nextPollMs(phoneQuiet, held)).unref();
   };
@@ -5568,7 +5586,6 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       playing: (ms) => core?.playingCue(ms),
     },
     rest: () => restWanted(),
-    edge: () => settings.pillEdge,
     stateDir: input.stateDir,
     holdEscape: input.holdEscape,
     onDictation: dictationAction,
@@ -5822,10 +5839,12 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     return target === null ? null : { type: "target", name: `to ${target}` };
   };
   let voiceDictated = "";
+  let woke = false;
   const onCoreEvent = (event: VoiceCoreEvent) => {
     const turn = ((): TurnEvent | null => {
       switch (event.type) {
         case "wake":
+          woke = true;
           // Read before anything of ours shows: what he had in front of him when he said the name.
           if (!dictatingByVoice && sidecar !== null)
             dictationHold.setTarget(noteWork(sidecar.foreground().catch(() => null)));
@@ -5842,6 +5861,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         case "nothing":
           return { type: "failed", message: "Didn't catch that" };
         case "dropped":
+          woke = false;
           // Set aside over her voice: the pill keeps saying she is speaking.
           if (OVER_HER_VOICE.has(event.reason)) return null;
           // A wake nothing showed was him (no words, and not the name to the recogniser): gone without a sound.
@@ -5898,6 +5918,9 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
             keepText("Not pasted", voiceDictated);
           voiceDictated = "";
           const said = "reply" in event.outcome ? event.outcome.reply : "";
+          // Called by name and answered: the first lesson's "say hello" (D-036).
+          if (woke && said.length > 0) used("wake");
+          woke = false;
           if (said.length > 0 && !dictatingByVoice) {
             lastReply = said;
             if (spokenTurnId !== null) history?.update(spokenTurnId, { cleaned: said });
@@ -7124,6 +7147,18 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
               .load()
               .runs.findLast((r) => r.id === "morning_brief" && r.outcome === "ran")?.at ??
             now - 24 * 3_600_000;
+          // the lead's own words around the facts, worded by the one brain; unreachable, the plain ones
+          const own = (event: "brief.open" | "brief.quiet") =>
+            (
+              input.direct?.(
+                BATON_VOICE_WS_METHODS.call,
+                { kind: "act", op: "express", args: { event } },
+                3_000,
+              ) ?? Promise.resolve(null)
+            )
+              .then((r) => sayOf(r)?.text || undefined)
+              .catch(() => undefined);
+          const [opener, quiet] = await Promise.all([own("brief.open"), own("brief.quiet")]);
           const text = morningBrief({
             jobs,
             findings,
@@ -7133,6 +7168,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
             now,
             guide: await guideNotes(),
             extra: briefExtra(),
+            opener,
+            quiet,
           });
           if (settings.briefMode !== "off" && !signal.aborted)
             input.extras?.announce(text, settings.briefMode === "spoken");
@@ -8646,7 +8683,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         label: "Pill position",
         hint: "Or drag it: it lines up on a grid and snaps to centre, top and bottom. Hold Alt or Shift to place it freely. Right-click it for the same places.",
         kind: "choice",
-        value: pill.placed() ? pill.place() : settings.pillEdge === "top" ? "top" : "taskbar",
+        value: pill.placed() ? pill.place() : "taskbar",
         options: [
           ...PLACES.map((p) => ({ value: p.id, label: p.label })),
           { value: "taskbar", label: "Above the taskbar" },
@@ -9181,6 +9218,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       const act = snippetAction(id, value);
       if (act?.kind === "put") {
         snippetNote = snippets.put(act.snippet) ? "" : "The list is full (500).";
+        if (snippetNote === "") used("snippets");
       } else if (act?.kind === "bad") {
         snippetNote = "That is not a snippet. Write it as cue = the text it expands to.";
       } else if (act?.kind === "remove") snippets.remove(act.cue);
@@ -9275,8 +9313,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       }
     } else if (id.startsWith("st.")) {
       const act = styleAction(id, value);
-      if (act?.kind === "style") styles.set(act.category, act.style);
-      else if (act?.kind === "level") {
+      if (act?.kind === "style") {
+        styles.set(act.category, act.style);
+        used("style");
+      } else if (act?.kind === "level") {
         save({ dictationCleanupChosen: true, dictationCleanup: cleanupSettingOf(act.level) });
         syncCleanupSession();
       } else if (act?.kind === "guide") void runStyleGuide();
@@ -9696,16 +9736,16 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
       recordingSpace.reset();
       render();
     } else if (id === "v.pillPlace" && value === "taskbar") {
-      save({ pillEdge: "bottom" });
       pill.reposition();
       pill.putBack();
+      pushHome();
     } else if (
       id === "v.pillPlace" &&
       typeof value === "string" &&
       PLACES.some((p) => p.id === value)
     ) {
-      save({ pillEdge: value === "top" ? "top" : "bottom" });
       pill.moveTo(value as PlaceId);
+      pushHome();
     } else if (id === "v.pillHide") {
       save({
         pillHiddenUntil: Date.now() < settings.pillHiddenUntil ? 0 : Date.now() + HIDE_FOR_MS,
@@ -9971,7 +10011,16 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     ...(input.embed === undefined ? {} : { embed: input.embed }),
     ...(learnDoor === undefined
       ? {}
-      : { learn: (call) => learnDoor(BATON_LEARN_WS_METHODS.call, call, 5_000) }),
+      : {
+          learn: (call) => learnDoor(BATON_LEARN_WS_METHODS.call, call, 5_000),
+          // her Home heading, worded by the one brain (TessayaExpression) in the persona on his desktop
+          greet: (event, facts) =>
+            learnDoor(
+              BATON_VOICE_WS_METHODS.call,
+              { kind: "act", op: "express", args: { event, facts, ...mascotPersonaArg() } },
+              3_000,
+            ).then((r) => sayOf(r)?.text || null),
+        }),
     onTab: (tab) => {
       if (tab === "jobs" || tab === "approvals") wantJobs();
       if (tab === "intercom") void intercomTab?.load();

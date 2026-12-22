@@ -14,8 +14,12 @@ import { speechLevel } from "./audio.ts";
 import type { WakeCapture } from "./wakeCapture.ts";
 
 const RATE = 16_000;
-/** The R1 caps a wake segment at 6 s; a little more never needs keeping. */
-const KEEP_SAMPLES = 7 * RATE;
+/**
+ * A Tessel's longest wake segment: 1.5 s of preroll and 6 s after the onset (firmware WAKE_PRE 25 + WAKE_MAX 100 frames,
+ * 7.5 s). Kept whole: a 7 s cap cut the preroll's first 0.5 s from every full segment, so its kws clip lost its place
+ * and its capture read as frames lost (875 of 877 "incomplete" records, 3-5 Dec, were exactly 7.0 s).
+ */
+const KEEP_SAMPLES = 8 * RATE;
 /**
  * openWakeWord scores nothing until it has 16 embeddings (1.28 s). The R1's segments are often shorter (his name alone
  * with 300 ms before and 480 ms after is 1.0-1.3 s), so each starts after this much silence, and ends with a little
@@ -249,6 +253,10 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
       seg: Int16Array;
       /** When its last frame came. */
       at: number;
+      /** Her session opened while it was open: the Tessel then sends no `voice/wake/end` for it (3 Dec, seg 221). */
+      cut: boolean;
+      /** Its number, from an early kws verdict: frames carry none. */
+      no: number | undefined;
     }
   >();
   /** Per R1 and segment number: the R1's on-device verdict and ours, whichever came first, until both are in. */
@@ -303,6 +311,8 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
         woke: false,
         seg: new Int16Array(0),
         at: Number.NEGATIVE_INFINITY,
+        cut: false,
+        no: undefined,
       };
       devices.set(id, d);
     }
@@ -315,6 +325,33 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
     return out;
   };
   type Device = ReturnType<typeof of>;
+  const outcomeOf = (d: Device) =>
+    d.outcome !== ""
+      ? d.outcome
+      : `no fire, best ${d.words.map((w, i) => `${w.word} ${(d.best[i] ?? 0).toFixed(3)}`).join(", ")}`;
+  /** Captures a segment, marked as the one her session followed when it opened inside it. */
+  const keepSegment = (
+    id: string,
+    d: Device,
+    seg: number | undefined,
+    outcome: string,
+    sent?: number,
+  ) => {
+    if (deps.capture === undefined || d.seg.length === 0) return;
+    deps.capture.segment(
+      id,
+      seg,
+      d.seg,
+      {
+        outcome,
+        woke: d.woke,
+        best: Object.fromEntries(d.words.map((w, i) => [w.word, d.best[i] ?? 0])),
+      },
+      seg === undefined ? undefined : pairs.get(`${id}#${seg}`)?.kws,
+      sent,
+    );
+    if (d.cut) deps.capture.session(id);
+  };
   const drop = (d: Device) => {
     d.heard = new Int16Array(0);
     d.pending = new Int16Array(0);
@@ -327,6 +364,8 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
     d.seg = new Int16Array(0);
     d.samples = 0;
     d.best = [];
+    d.cut = false;
+    d.no = undefined;
     drop(d);
     d.done = false;
     scorer.reset();
@@ -525,7 +564,14 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
       d.chain = d.chain.then(async () => {
         // A Tessel that counts its frames: a gap inside a segment is a stalled link, not a lost end (16 Nov: 2.5 s
         // segments heard as 0.1-0.4 s after a 10 s hole), and the end's count drops what came before it.
-        if (lost && (d.done || (d.samples > 0 && !sentSeen.has(id)))) restart(d, await d.scorer);
+        if (d.cut) {
+          // The first frame after a session that cut a segment starts a new one; the cut one is kept now.
+          const ours = outcomeOf(d);
+          keepSegment(id, d, d.no, ours);
+          if (d.no !== undefined) pair(id, d.no, { ours });
+          restart(d, await d.scorer);
+        } else if (lost && (d.done || (d.samples > 0 && !sentSeen.has(id))))
+          restart(d, await d.scorer);
         d.seg = join(d.seg, pcm).slice(-KEEP_SAMPLES);
         if (d.done) return;
         // A new segment on an old word list takes the reloaded one; a segment in progress keeps its own.
@@ -564,14 +610,32 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
             });
         }
         pair(id, event.seg, { kws: event });
+        const d = devices.get(id);
+        const seg = event.seg;
+        if (event.early === true && d !== undefined)
+          d.chain = d.chain.then(() => {
+            d.no = seg;
+          });
       }
       deps.capture?.kws(id, event);
     },
     /**
-     * The segment ended (`seg`: the R1's number for it, `sent`: its frame count): forget it, and listen afresh on the
-     * next one.
+     * A session opened on this Tessel: the capture marks the segment it followed. One still open was cut by it and gets
+     * no end, so it is kept, marked, at the next frame (or an end, if one comes).
      */
-    end: (id: string, seg?: number, sent?: number) => {
+    session: (id: string) => {
+      const d = devices.get(id);
+      if (d === undefined) return void deps.capture?.session(id);
+      d.chain = d.chain.then(() => {
+        if (d.seg.length > 0) d.cut = true;
+        else deps.capture?.session(id);
+      });
+    },
+    /**
+     * The segment ended (`seg`: the R1's number for it, `sent`: its frame count): forget it, and listen afresh on the
+     * next one. `keep` false (a call's audio): nothing of it is captured or heard for presence.
+     */
+    end: (id: string, seg?: number, sent?: number, keep = true) => {
       const d = devices.get(id);
       if (d === undefined) return;
       const endedAt = now();
@@ -591,23 +655,8 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
               .map((w, i) => `${w.word} ${(d.best[i] ?? 0).toFixed(3)}/${w.threshold}`)
               .join(", ")}`,
           );
-        const ours =
-          d.outcome !== ""
-            ? d.outcome
-            : `no fire, best ${d.words.map((w, i) => `${w.word} ${(d.best[i] ?? 0).toFixed(3)}`).join(", ")}`;
-        if (deps.capture !== undefined && d.seg.length > 0)
-          deps.capture.segment(
-            id,
-            seg,
-            d.seg,
-            {
-              outcome: ours,
-              woke: d.woke,
-              best: Object.fromEntries(d.words.map((w, i) => [w.word, d.best[i] ?? 0])),
-            },
-            seg === undefined ? undefined : pairs.get(`${id}#${seg}`)?.kws,
-            sent,
-          );
+        const ours = outcomeOf(d);
+        if (keep) keepSegment(id, d, seg, ours, sent);
         if (seg !== undefined && (deps.kwsWake?.length ?? 0) > 0) {
           const early = pairs.get(`${id}#${seg}`)?.kws;
           if (early !== undefined) await kwsDecide(id, early, d.seg, d.woke, endedAt);
@@ -617,7 +666,7 @@ export const createWakeStream = (deps: WakeStreamDeps) => {
           }
         }
         if (seg !== undefined) pair(id, seg, { ours });
-        if (d.seg.length > 0) deps.ambient?.(id, d.seg);
+        if (keep && d.seg.length > 0) deps.ambient?.(id, d.seg);
         restart(d, scorer);
       });
     },

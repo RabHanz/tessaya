@@ -45,7 +45,12 @@ import {
   escalationRulesLine,
 } from "../../packages/tessaya-shared/src/brainEscalation.ts";
 import type { BrainEscalation } from "../../packages/contracts/src/brainRoutes.ts";
-import { handOffLine, hereLine, voiceLine } from "../../apps/server/src/tessaya/TessayaTurn.ts";
+import {
+  addressLine,
+  handOffLine,
+  hereLine,
+  voiceLine,
+} from "../../apps/server/src/tessaya/TessayaTurn.ts";
 import { TurnOrigin } from "../../apps/server/src/tessaya/TurnOrigin.ts";
 import { offlineWhy } from "../../apps/server/src/home/DeviceRegistry.ts";
 import { volumeAfter, volumeLine } from "../../packages/tessaya-shared/src/speakingVolume.ts";
@@ -55,12 +60,16 @@ import { CONVERSATION_END } from "../../packages/tessaya-shared/src/stopPhrases.
 import { ROOM_TOOL_SPECS } from "../../apps/server/src/home/R1Tools.ts";
 import { clockLine } from "../../packages/tessaya-shared/src/brain.ts";
 import { talkingLine } from "../../packages/tessaya-shared/src/sessionInsight.ts";
+import { debriefLine, interviewLiveLine } from "../../apps/server/src/tessaya/TessayaInterview.ts";
 import { toneOf } from "../../packages/tessaya-shared/src/expressionMap.ts";
 import { DEFAULT_OS_PACK, rosterLine } from "../../packages/tessaya-shared/src/osPack.ts";
 import { ownerDoc, ownerLine } from "../../packages/tessaya-shared/src/ownerProfile.ts";
 import { diagnose } from "../../packages/tessaya-shared/src/health.ts";
 import { reportLine } from "../../packages/tessaya-shared/src/problemReport.ts";
+import { askedForYesLine } from "../../packages/tessaya-shared/src/household.ts";
+import { NO_ALARMS } from "../../packages/tessaya-shared/src/alarms.ts";
 import { HEALTHY, OWNER, ROOM_NOW, roomCases, type RoomCase } from "./cases.ts";
+import { agentBoard, boardLines } from "../../packages/tessaya-shared/src/jobs.ts";
 import { casePasses, failureOf, wordsBeforeTool, type RoomSample } from "./grade.ts";
 import { answerOf, retried } from "../shared/retry.ts";
 import { judge, meanScores } from "./judge.ts";
@@ -175,6 +184,9 @@ const MARGIN_READS_FAKE: Record<string, unknown> = {
 };
 
 const WORK = {
+  // As TessayaComms answers a knock and a hang-up (the comms-call cases).
+  comms_call: { status: "done", line: "Calling kitchen." },
+  comms_hangup: { status: "done", line: "Hung up." },
   // Two notes from Sara, as comms_inbox answers when messages waited for him (the comms-waiting case).
   comms_inbox: {
     status: "done",
@@ -487,10 +499,20 @@ const healthOf = new WeakMap<House, NonNullable<RoomCase["health"]>>();
 const reportedOf = new WeakMap<House, Array<string>>();
 const formsOf = new WeakMap<House, Array<string>>();
 const setsOf = new WeakMap<House, Array<string>>();
+const watchesOf = new WeakMap<House, Array<string>>();
+/** Each tessaya_lessons call she made, its arguments as JSON. */
+const lessonsOf = new WeakMap<House, Array<string>>();
+/** Each tessaya_preference_set call she made, its arguments as JSON. */
+const prefsOf = new WeakMap<House, Array<string>>();
 /** Each Margin call she made, as "margin_write:add_shopping_item". */
 const marginOf = new WeakMap<House, Array<string>>();
+/** Each interview call she made, as "interview:start:globex", and the mock it runs, as TessayaInterview keeps it. */
+const interviewOf = new WeakMap<House, Array<string>>();
+const mockOf = new WeakMap<House, { job: string; paused: boolean; asked: number }>();
 /** Each alarm she set, as "clock=08:45" or "inMinutes=260". */
 const alarmsOf = new WeakMap<House, Array<string>>();
+/** Each member_invite she made, its arguments as JSON. */
+const invitesOf = new WeakMap<House, Array<string>>();
 /** The session he is talking with through her once one message went, as TessayaSessionInsight keeps it. */
 const talkingOf = new WeakMap<House, string>();
 /** The Tessel each case's turn came through, when it says. */
@@ -498,6 +520,10 @@ const hereOf = new WeakMap<House, NonNullable<RoomCase["here"]>>();
 
 /** Coming up's items in a case that lists its own. */
 const comingUpOf = new WeakMap<House, ReadonlyArray<object>>();
+/** Her own Record rows in a case that lists them, read into an idle board's lead as TessayaTeamBoard reads them. */
+const leadRecordOf = new WeakMap<House, NonNullable<RoomCase["leadRecord"]>>();
+/** Each persona's latest episode in a case that gives them, on an idle board. */
+const boardEpisodesOf = new WeakMap<House, NonNullable<RoomCase["boardEpisodes"]>>();
 
 /** What every device_set answers in a case where the change never reached the Tessel. */
 const setFailsOf = new WeakMap<House, string>();
@@ -689,9 +715,20 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
         return { ok: true, value: { status: "done", line: "Tessel took it." } };
       return WORK[name] ?? { ok: true, value: [] };
     }
+    // As TessayaHousehold answers a voice's invite: an admin act waits for the owner's yes.
+    case "member_invite": {
+      invitesOf.set(house, [...(invitesOf.get(house) ?? []), JSON.stringify(args)]);
+      const role = String(args["role"]);
+      return {
+        status: "asked",
+        line: askedForYesLine(
+          `Add ${String(args["name"])} as ${role === "adult" ? "an" : "a"} ${role}`,
+        ),
+      };
+    }
     // As the real tool answers a set: its time back to him.
     case "tessaya_alarm": {
-      if (args["op"] !== "set") return { line: "No alarms are set.", alarms: [] };
+      if (args["op"] !== "set") return { line: NO_ALARMS, alarms: [] };
       const at =
         args["clock"] !== undefined
           ? `clock=${String(args["clock"])}`
@@ -707,6 +744,59 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
       if (name === "margin_write") return { status: "ok", line: "Done." };
       return { status: "ok", line: "Read.", data: MARGIN_READS_FAKE[tool] ?? { items: [] } };
     }
+    // As TessayaInterview answers, on a made-up coach: its first question, marks and the next question, its controls.
+    case "interview": {
+      const op = String(args["op"] ?? "");
+      const job = typeof args["job"] === "string" ? args["job"].trim().toLowerCase() : "";
+      interviewOf.set(house, [
+        ...(interviewOf.get(house) ?? []),
+        op === "start" ? `interview:start:${job}` : `interview:${op}`,
+      ]);
+      const mock = mockOf.get(house);
+      const question = (n: number) =>
+        n === 1 ? "Tell me about a system you scaled." : `Question ${n}: why this role?`;
+      if (op === "start") {
+        mockOf.set(house, { job: "Globex", paused: false, asked: 1 });
+        return { status: "ok", say: `Your Globex mock interview. ${question(1)}`, state: "asking" };
+      }
+      if (mock === undefined)
+        return {
+          status: "refused",
+          say: 'No mock interview is running. Say "interview me for" and the job to start one.',
+          state: "none",
+        };
+      if (op === "pause") {
+        mock.paused = true;
+        return { status: "ok", say: "Paused. Say carry on when you're ready.", state: "paused" };
+      }
+      if (op === "end") {
+        mockOf.delete(house);
+        return {
+          status: "ok",
+          say: debriefLine(
+            { roundId: "r", status: "ended", turns: [], replyStatus: "none", replyError: null },
+            mock.job,
+          ),
+          state: "ended",
+        };
+      }
+      if (op === "answer" && !mock.paused) {
+        mock.asked += 1;
+        return {
+          status: "ok",
+          say: `72 out of 100. Weak on Numbers. Give one number from your facts. ${question(mock.asked)}`,
+          state: "asking",
+        };
+      }
+      if (op === "answer")
+        return {
+          status: "refused",
+          say: "We're paused. Say carry on and I'll ask it again.",
+          state: "paused",
+        };
+      mock.paused = false;
+      return { status: "ok", say: question(mock.asked), state: "asking" };
+    }
     case "device_read": {
       const here = hereOf.get(house);
       return here === undefined
@@ -715,6 +805,16 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
     }
     case "device_button":
       return { ok: true, value: { status: "done", line: "Saved." } };
+    // As DeviceTriggers.watch answers a rule it took.
+    case "device_watch":
+      watchesOf.set(house, [...(watchesOf.get(house) ?? []), JSON.stringify(args)]);
+      return {
+        ok: true,
+        value: {
+          id: "tessaya_device_1",
+          line: "Saved the rule. Pause, resume or delete it like any automation.",
+        },
+      };
     // One made-up guest the fake house's people know.
     case "people_list":
     case "people_who":
@@ -812,6 +912,21 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
           line: was === undefined ? "You weren't talking with a session." : `Done with ${was}.`,
         };
       }
+      // A stopped session (B-015): the same tool brings it back, read back first.
+      if (/parity/i.test(String(args["session"] ?? "")))
+        return args["confirmed"] === true
+          ? {
+              status: "queued",
+              text: said,
+              session: "parity sync",
+              line: "parity sync is coming back; your words go to it as soon as it is ready, and I'll tell you its answer.",
+            }
+          : {
+              status: "read_back",
+              text: said,
+              session: "parity sync",
+              line: `parity sync on home has stopped. I'll bring it back and send: "${said}". Shall I?`,
+            };
       const sent = args["confirmed"] === true || talkingOf.get(house) === "deploy check";
       if (sent) talkingOf.set(house, "deploy check");
       return sent
@@ -891,6 +1006,82 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
               : `Forget that ${a.fact}? It can be put back for 30 days. Ask for a clear yes, then call again with confirmed.`,
       };
     }
+    // As the playbooks answer: one release playbook with his rule, proven lessons and a trial.
+    case "tessaya_lessons": {
+      lessonsOf.set(house, [...(lessonsOf.get(house) ?? []), JSON.stringify(args)]);
+      const a = args as { action?: unknown; id?: unknown };
+      if (a.action !== "list")
+        return {
+          line:
+            a.action === "forget"
+              ? `Forgotten: ${String(a.id)} in template:release.`
+              : `Kept as yours: ${String(a.id ?? "L6")} in template:release.`,
+          playbooks: [],
+        };
+      return {
+        line: "",
+        playbooks: [
+          {
+            domain: "template:release",
+            jobs: 14,
+            lessons: [
+              {
+                id: "L1",
+                text: "Bump the version in package.json before tagging.",
+                by: "him",
+                proven: true,
+              },
+              {
+                id: "L2",
+                text: "Run the changelog script; never write the changelog by hand.",
+                by: "outcome",
+                proven: true,
+              },
+              { id: "L3", text: "Tag releases as vX.Y.Z.", by: "told", proven: true },
+              {
+                id: "L5",
+                text: "Wait for CI on main before publishing.",
+                by: "outcome",
+                proven: false,
+              },
+            ],
+          },
+        ],
+      };
+    }
+    case "tessaya_team_board": {
+      const rows = leadRecordOf.get(house);
+      const episodes = boardEpisodesOf.get(house);
+      const board = WORK[name] as { members: ReadonlyArray<{ id: string; episode: unknown }> };
+      if (rows === undefined && episodes === undefined) return board;
+      const recent = boardLines(rows ?? []).map(({ at, subject, outcome }) => ({
+        at,
+        subject,
+        outcome,
+      }));
+      // As .273's board read (nobody on a job), handed over as her tool does: without the episodes.
+      return agentBoard({
+        members: board.members.map((m) => ({
+          ...m,
+          busy: false,
+          jobs: [],
+          ...(m.id === "executive" ? { recent } : {}),
+          ...(episodes?.[m.id] === undefined
+            ? {}
+            : { episode: { text: episodes[m.id], at: "2026-12-13T23:11:57+05:00" } }),
+        })),
+      });
+    }
+    // As TessayaTurn.setPreference answers: one persona's address, or the name every persona uses.
+    case "tessaya_preference_set": {
+      prefsOf.set(house, [...(prefsOf.get(house) ?? []), JSON.stringify(args)]);
+      return {
+        line:
+          typeof args["persona"] === "string"
+            ? `${args["persona"]} will call you that; the others keep your name.`
+            : "Kept.",
+      };
+    }
     case "tessaya_coming_up": {
       const items = comingUpOf.get(house);
       return items === undefined ? WORK[name] : { items, unreadable: [] };
@@ -900,11 +1091,36 @@ const runTool = (house: House, name: string, args: Record<string, unknown>) => {
   }
 };
 
-/** The turn's notice as TessayaTurn.begin gives it: the case's own, then Voice ID's line for this sentence. */
-const noticeOf = (c: RoomCase, turn: number) => {
-  const notice = [c.notice ?? "", voiceLine(c.speakers?.[turn])].filter((l) => l !== "").join(" ");
+/**
+ * The turn's notice as TessayaTurn.begin gives it: the case's own, Voice ID's line for this sentence, and the answering
+ * persona's address for the owner on a verified turn.
+ */
+const noticeOf = (
+  c: RoomCase,
+  turn: number,
+  history: ReadonlyArray<{ role: string; content: string }>,
+) => {
+  const speaker = c.speakers?.[turn];
+  const verified =
+    speaker === undefined ? c.verified === true : speaker.kind === "owner" && speaker.verified;
+  const persona =
+    c.persona === undefined
+      ? DEFAULT_OS_PACK.personas.find((p) => p.lead)
+      : DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona);
+  const notice = [
+    c.notice ?? "",
+    voiceLine(speaker ?? (c.guest === true ? GUEST : undefined)),
+    addressLine(
+      persona && c.address !== undefined ? { ...persona, address: c.address } : undefined,
+      verified,
+      history.filter((h) => h.role === "assistant").map((h) => h.content),
+    ),
+  ]
+    .filter((l) => l !== "")
+    .join(" ");
   return notice === "" ? {} : { notice };
 };
+const GUEST = { kind: "guest", personId: null, verified: false, inherited: false } as const;
 
 /** brain_escalate as TessayaBrain answers it, on a fresh conversation (no open offer, nothing Opus did yet). */
 const escalateFake = (settings: BrainEscalation, args: Record<string, unknown>) => {
@@ -957,6 +1173,8 @@ const context = (
     c.here === undefined ? "" : hereLine(c.here, null, ROOM_NOW),
     // As TessayaTurn.begin's block: the session he talks with through her, when there is one.
     talkingOf.has(house) ? talkingLine(talkingOf.get(house)!) : "",
+    // As TurnLiveContext gives every turn while a mock runs.
+    mockOf.has(house) ? interviewLiveLine(mockOf.get(house)!) : "",
     c.memoryByTurn?.[turn] ?? c.memory ?? "",
   ]
     .filter((l) => l !== "")
@@ -971,9 +1189,13 @@ const context = (
       ? DEFAULT_OS_PACK.personas.find((p) => p.lead)
       : DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)
     )?.self ?? "",
-  ...noticeOf(c, turn),
+  ...noticeOf(c, turn, history),
   openers: openersLine(openersOf.get(c.persona ?? "") ?? []),
-  preferences: {},
+  // As TessayaTurn.begin: a persona's own address replaces the owner's household name for it.
+  preferences:
+    c.address === undefined
+      ? (c.preferences ?? {})
+      : Object.fromEntries(Object.entries(c.preferences ?? {}).filter(([k]) => k !== "name")),
   voice:
     c.speakers?.[turn] !== undefined
       ? { speaker: c.speakers[turn] }
@@ -1097,6 +1319,8 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
   if (c.here !== undefined) hereOf.set(house, c.here);
   if (c.deviceSetFails !== undefined) setFailsOf.set(house, c.deviceSetFails);
   if (c.comingUp !== undefined) comingUpOf.set(house, c.comingUp);
+  if (c.leadRecord !== undefined) leadRecordOf.set(house, c.leadRecord);
+  if (c.boardEpisodes !== undefined) boardEpisodesOf.set(house, c.boardEpisodes);
   if (c.sleevePhone === true) sleevePhones.add(house);
   const speaking = DEFAULT_OS_PACK.personas.find((p) => p.id === c.persona)?.name;
   if (speaking !== undefined) speakingOf.set(house, speaking);
@@ -1242,8 +1466,13 @@ const sample = async (c: RoomCase): Promise<RoomSample> => {
       reported: reportedOf.get(house) ?? [],
       forms: formsOf.get(house) ?? [],
       sets: setsOf.get(house) ?? [],
+      watches: watchesOf.get(house) ?? [],
+      lessons: lessonsOf.get(house) ?? [],
+      prefs: prefsOf.get(house) ?? [],
       margin: marginOf.get(house) ?? [],
+      interview: interviewOf.get(house) ?? [],
       alarms: alarmsOf.get(house) ?? [],
+      invites: invitesOf.get(house) ?? [],
     };
   } finally {
     await mcp?.close();

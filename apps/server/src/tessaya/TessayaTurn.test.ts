@@ -17,7 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { onAction } from "../provenance/ActionLog.ts";
 import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
-import { TessayaMemoryLearning } from "./TessayaMemoryLearning.ts";
+import { TessayaMemoryLearning, type EpisodeInput } from "./TessayaMemoryLearning.ts";
 import {
   MemoryViewer,
   TessayaMemoryService,
@@ -31,18 +31,22 @@ import type {
   DeviceItem,
   RegisteredDevice,
 } from "@t3tools/tessaya-contracts";
-import { layer as MemberPreferencesLayer } from "./MemberPreferences.ts";
+import { MemberPreferences, layer as MemberPreferencesLayer } from "./MemberPreferences.ts";
 import { TurnLiveContext, layer as liveLayer } from "./TurnLiveContext.ts";
 import { TessayaUnderstanding } from "./TessayaUnderstanding.ts";
 import { TessayaCast } from "./TessayaCast.ts";
 import { TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
+import { TessayaInterview } from "./TessayaInterview.ts";
 import type { PhonePrompt } from "@t3tools/tessaya-shared/phoneRelay";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import {
   NOT_HIS_VOICE_TO_FORGET,
+  addressLine,
   boardLine,
   hereLine,
+  NOT_OWNER_LINE,
   PRIVATE_LINE,
+  inMockTurn,
   SessionMember,
   TessayaTurn,
   TurnOrigin,
@@ -64,11 +68,17 @@ const setup = () => {
   recalledFor.length = 0;
 };
 
+const episodes: Array<EpisodeInput> = [];
 const learning = Layer.mock(TessayaMemoryLearning)({
   learn: (input) =>
     Effect.sync(() => {
       learned.push(input);
       return { stored: 1, held: 0 };
+    }),
+  episode: (input) =>
+    Effect.sync(() => {
+      episodes.push(input);
+      return { outcome: "kept" as const, item: null };
     }),
 });
 /** What went into a member's own store, by person; "nostore" has none. */
@@ -138,8 +148,16 @@ const inbox = Layer.mock(TessayaPhoneInbox)({
   cardLife: Effect.succeed(600_000),
 });
 
+/** The words of turns that belong to a mock interview (TessayaInterview's own test runs the mock). */
+const mockWords = new Set<string>();
+const interview = Layer.mock(TessayaInterview)({
+  running: () => false,
+  inMock: (member, said) => member === "owner" && mockWords.has(said),
+});
+
 const layer = it.layer(
   turnLayer.pipe(
+    Layer.provideMerge(interview),
     Layer.provideMerge(cast),
     Layer.provideMerge(inbox),
     Layer.provideMerge(MemberPreferencesLayer),
@@ -182,6 +200,7 @@ it.effect("a turn's tools know which vessel heard it", () =>
       persona: null,
       rehearsal: false,
       said: "hi",
+      saidKey: "hi",
     });
     assert.strictEqual(originOf({ vessel: { kind: "phone", id: "p" }, text: "hi" }).label, "phone");
     // His voice verified on this turn's own audio is his yes (identity A2); carried over or unverified is not.
@@ -195,26 +214,32 @@ it.effect("a turn's tools know which vessel heard it", () =>
     assert.isFalse(said({ inherited: true }));
     assert.isFalse(said({ verified: false }));
     assert.isFalse(said({ kind: "guest" }));
-    // His own signed-in desktop (28 Nov): a mic that misses his voice never makes him a guest there; a Tessel does.
+    // The owner's own desktop or phone never makes a voice theirs: only their voice does (the owner, 14 Dec).
     const heard = (vessel: TurnEnvelope["vessel"], s: Partial<SpeakerLike>) => {
       const o = originOf({ vessel, text: "hi", speaker: owner({ verified: false, ...s }) });
       return [o.member, o.assurance, o.hisVoice] as const;
     };
     const guest = { kind: "guest", personId: null } as const;
-    assert.deepStrictEqual(heard(desktop, guest), ["owner", 2, false]);
-    assert.deepStrictEqual(heard(desktop, { kind: "unverified", personId: null }), [
-      "owner",
-      2,
-      false,
-    ]);
+    const phone = { kind: "phone", id: "his-phone" } as const;
+    for (const on of [desktop, phone, device]) {
+      assert.deepStrictEqual(heard(on, guest), [null, 0, false]);
+      assert.deepStrictEqual(heard(on, { kind: "unverified", personId: null }), [null, 0, false]);
+    }
+    // His own voice short of verified stays his there (a listen-level match), never verified.
     assert.deepStrictEqual(heard(desktop, { lifted: true }), ["owner", 2, false]);
+    // Where Voice ID cannot run at all, the device is still his.
+    assert.deepStrictEqual(
+      heard(desktop, { kind: "unverified", personId: null, voiceIdOff: true }),
+      ["owner", 2, false],
+    );
+    // Another member enrolled: her voice is hers on his devices, verified or only near her print, never his.
     assert.deepStrictEqual(heard(desktop, { kind: "saved", personId: "sara", verified: true }), [
       "sara",
       2,
       false,
     ]);
-    assert.deepStrictEqual(heard(device, guest), [null, 0, false]);
-    assert.include(
+    assert.deepStrictEqual(heard(phone, { kind: "saved", personId: "sara" }), ["sara", 1, false]);
+    assert.notInclude(
       voiceLine(
         originOf({ vessel: desktop, text: "hi", speaker: owner({ ...guest, verified: false }) })
           .speaker,
@@ -225,6 +250,68 @@ it.effect("a turn's tools know which vessel heard it", () =>
 );
 
 layer("TessayaTurn", (it) => {
+  it.effect(
+    "the owner's name and forms reach only their verified voice; anyone else is told so",
+    () =>
+      // Tumble, 13 Dec 19:35-19:36 UTC: a child said "I'm a girl", and two turns later was "sir" again.
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        yield* (yield* MemberPreferences).set("owner", "name", "Sam");
+        const voice = (s: Partial<SpeakerLike>) =>
+          turn.begin({ vessel: device, text: "hi", speaker: owner({ verified: true, ...s }) });
+        const sure = yield* voice({});
+        assert.strictEqual(sure.preferences.name, "Sam");
+        assert.notInclude(sure.notice ?? "", NOT_OWNER_LINE);
+        const unsure = yield* voice({ verified: false });
+        assert.isUndefined(unsure.preferences.name);
+        assert.include(unsure.notice ?? "", "use no form of address the owner asked for");
+        const stranger = yield* voice({ kind: "guest", personId: null, verified: false });
+        assert.isUndefined(stranger.preferences.name);
+        assert.include(stranger.notice ?? "", NOT_OWNER_LINE);
+        // Another member enrolled is not the owner either, verified or not.
+        assert.include(voiceLine(owner({ kind: "saved", personId: "sara" })), NOT_OWNER_LINE);
+        assert.strictEqual(
+          voiceLine(owner({ kind: "unverified", personId: null, voiceIdOff: true })),
+          "",
+        );
+        yield* (yield* MemberPreferences).set("owner", "name", null);
+      }),
+  );
+
+  it("one persona's address is told only to the owner's verified voice, as a touch rather than an opener", () => {
+    const alfred = { name: "Alfred", address: "sir" };
+    assert.include(addressLine(alfred, true), '"sir"');
+    assert.include(addressLine(alfred, true), "never to open it");
+    assert.include(addressLine(alfred, false), 'Never call the person speaking "sir"');
+    assert.strictEqual(addressLine({ name: "Freya" }, true), "");
+    // One reply in three: said, then held while either of the last two replies used it.
+    const call = "once in this reply";
+    assert.include(addressLine(alfred, true, ["Very good.", "Quite so."]), call);
+    assert.include(addressLine(alfred, true, ["Yes, sir.", "Quite so."]), "Do not say");
+    assert.include(addressLine(alfred, true, ["Yes.", "Quite so, Sir."]), "Do not say");
+    assert.include(addressLine(alfred, true, ["Yes, sir.", "Quite.", "Indeed."]), call);
+    assert.include(addressLine(alfred, true, ["A sirloin, then.", "Indeed."]), call);
+  });
+
+  it.effect("only the owner's verified voice sets how one persona addresses them", () =>
+    Effect.gen(function* () {
+      const turn = yield* TessayaTurn;
+      const asked = (s: Partial<SpeakerLike>) =>
+        Effect.flip(
+          turn
+            .setPreference("name", "sir", "Alfred")
+            .pipe(
+              Effect.provideService(
+                TurnOrigin,
+                originOf({ vessel: device, text: "", speaker: owner({ verified: true, ...s }) }),
+              ),
+            ),
+        );
+      for (const s of [{ verified: false }, { kind: "guest" as const, personId: null }])
+        assert.include((yield* asked(s)).reason, "Only the owner's own verified voice");
+    }),
+  );
+
   it.effect("what his memories say is coming up this week reaches every vessel", () =>
     Effect.gen(function* () {
       const memory = yield* TessayaMemoryService;
@@ -283,6 +370,23 @@ layer("TessayaTurn", (it) => {
         // A voice Voice ID judged someone else's is never placed as him.
         const guest = { ...unsure, kind: "guest" as const };
         assert.deepStrictEqual((yield* turn.place({ ...room, speaker: guest })).speaker, guest);
+        // 13 Dec 18:03 UTC, the owner's phone: "turn off the bedroom fan" at 0.18 was placed as the owner and acted.
+        // A second of speech matching no one at the listen bar is nobody's, his device nearby or not.
+        const other = { ...unsure, own: { score: 0.18, ms: 2_500 } };
+        assert.deepStrictEqual((yield* turn.place({ ...room, speaker: other })).speaker, other);
+        // His own quietest turn too (0.212 over 1.2 s, 13 Dec 18:28 UTC): answered as someone, an owner-only act asks.
+        for (const score of [0.21, 0.35]) {
+          const low = { ...unsure, own: { score, ms: 1_200 } };
+          assert.deepStrictEqual((yield* turn.place({ ...room, speaker: low })).speaker, low);
+        }
+        const near = { ...unsure, own: { score: 0.4, ms: 1_200 } };
+        assert.deepInclude((yield* turn.place({ ...room, speaker: near })).speaker, {
+          kind: "owner",
+        });
+        const brief = { ...unsure, own: { score: 0.05, ms: 600 } };
+        assert.deepInclude((yield* turn.place({ ...room, speaker: brief })).speaker, {
+          kind: "owner",
+        });
       }),
   );
 
@@ -1013,6 +1117,71 @@ layer("TessayaTurn", (it) => {
     }),
   );
 
+  it.effect(
+    "each soul reads the shared conversation with the others' lines under their names",
+    () =>
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        const him = owner();
+        const env = (persona: string, text: string) => ({
+          vessel: desktop,
+          persona,
+          speaker: him,
+          text,
+        });
+        yield* turn.end(env("butler", "book the train"), { reply: "Booked the 9:40." });
+        // Freya reads Alfred's line as his, never as her own (souls design §2.1).
+        const freya = yield* turn.begin(env("companion", "what did you just book?"));
+        assert.deepEqual(
+          freya.conversation.turns.map((t) => `${t.role}: ${t.content}`),
+          ["user: book the train", "assistant: Alfred: Booked the 9:40."],
+        );
+        // Alfred reads his own line as his.
+        const alfred = yield* turn.begin(env("butler", "and?"));
+        assert.strictEqual(alfred.conversation.turns[1]?.content, "Booked the 9:40.");
+        // The lead (a turn naming no persona) is a soul too: Alfred's line is his there as well.
+        const lead = yield* turn.begin({ vessel: desktop, speaker: him, text: "and?" });
+        assert.strictEqual(lead.conversation.turns[1]?.content, "Alfred: Booked the 9:40.");
+      }),
+  );
+
+  it.effect(
+    "a talk on a Tessel gone quiet leaves the soul its own line of it, with the others' lines under their names",
+    () =>
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        const env = (persona: string, text: string) => ({
+          vessel: { kind: "device" as const, id: "tumble-ep" },
+          persona,
+          speaker: owner(),
+          text,
+        });
+        episodes.length = 0;
+        yield* turn.begin(env("butler", "book the train"));
+        yield* turn.end(env("butler", "book the train"), { reply: "Booked the 9:40." });
+        yield* turn.begin(env("companion", "I'm nervous about the trip"));
+        yield* turn.end(env("companion", "I'm nervous about the trip"), {
+          reply: "That's natural. I'll be here.",
+        });
+        yield* turn.threads();
+        assert.lengthOf(episodes, 0);
+        yield* TestClock.adjust("11 minutes");
+        yield* turn.threads();
+        const freya = episodes.find((e) => e.soul?.persona === "companion");
+        assert.isDefined(freya);
+        assert.strictEqual(freya!.soul!.speaker, "owner");
+        assert.include(freya!.transcript, "Alfred: Booked the 9:40.");
+        assert.include(freya!.transcript, "Freya: That's natural.");
+        assert.match(freya!.sourceRef, /^conversation:companion:\d+-\d+$/);
+        // written once
+        yield* turn.threads();
+        assert.lengthOf(
+          episodes.filter((e) => e.soul?.persona === "companion"),
+          1,
+        );
+      }),
+  );
+
   it.effect("a hand-off on a Tessel wears the persona there, or says plainly it could not", () =>
     Effect.gen(function* () {
       const turn = yield* TessayaTurn;
@@ -1146,6 +1315,41 @@ layer("TessayaTurn", (it) => {
   );
 
   it.effect(
+    "the turn that ends a mock interview keeps its debrief out of the transcript and memory",
+    () =>
+      Effect.gen(function* () {
+        setup();
+        const turn = yield* TessayaTurn;
+        const before = (yield* turn.transcript(0, Number.MAX_SAFE_INTEGER)).length;
+        mockWords.add("end the interview");
+        const learnt = yield* turn.end(
+          { vessel: device, text: "end the interview", speaker: owner() },
+          { reply: "That's the Globex mock done: 1 answer, averaging 58, best 58." },
+        );
+        mockWords.clear();
+        assert.isNull(learnt);
+        assert.lengthOf(learned, 0);
+        const lines = (yield* turn.transcript(0, Number.MAX_SAFE_INTEGER)).slice(before);
+        assert.deepStrictEqual(
+          lines.map((l) => [l.text, l.private]),
+          [
+            [PRIVATE_LINE, 1],
+            [PRIVATE_LINE, 1],
+          ],
+        );
+        // The vessels' Record rows ask the same: his words in a mock are not kept there either.
+        const ended = { vessel: device, text: "end the interview", speaker: owner() };
+        assert.isFalse(yield* inMockTurn(ended));
+        mockWords.add("end the interview");
+        assert.isTrue(yield* inMockTurn(ended));
+        assert.isFalse(
+          yield* inMockTurn({ ...ended, speaker: owner({ kind: "guest", personId: null }) }),
+        );
+        mockWords.clear();
+      }),
+  );
+
+  it.effect(
     "remember keeps his verified words as his, an unknown voice's as told, an agent's for his yes, and no guest's",
     () =>
       Effect.gen(function* () {
@@ -1217,6 +1421,15 @@ layer("TessayaTurn", (it) => {
           "Put back:",
         );
         assert.isDefined((yield* memory.list({ limit: 50 })).find((i) => i.id === id));
+        // In his private layer the words stay off the origin, and his yes on a later turn still forgets.
+        const hushed = (text: string) =>
+          originOf({ vessel: device, origin: "R1", text, speaker: owner(), private: true });
+        yield* as(hushed("forget where the spare key is"), turn.forget(id));
+        assert.strictEqual(
+          yield* as(hushed("yes"), turn.forget(id, false, true)),
+          "Forgotten. It can be put back for 30 days.",
+        );
+        yield* as(on(owner()), turn.understandingFact({ fact: "spare key", restore: true }));
         // Its words passed as a fact are looked up and go the same way: voice, read-back, his later yes (.267 gate).
         const fact = { fact: "The spare key is under the blue pot" };
         assert.strictEqual(

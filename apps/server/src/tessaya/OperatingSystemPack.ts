@@ -16,6 +16,7 @@ import { mergeTemplates, type JobTemplate } from "@t3tools/tessaya-shared/jobTem
 import { leadsProject, mergePack, packPrompt, type OsPack } from "@t3tools/tessaya-shared/osPack";
 import type { TrustAgent } from "@t3tools/tessaya-shared/trust";
 import { OWNER_DIR, ownerLine, type OwnerFiles } from "@t3tools/tessaya-shared/ownerProfile";
+import { setPersonaField } from "@t3tools/tessaya-shared/personaFile";
 import { parseWakeStore, wakeModelOf } from "@t3tools/tessaya-shared/wakeModels";
 import * as Clock from "effect/Clock";
 
@@ -140,6 +141,30 @@ export const trustAgentOf = Effect.fn("OperatingSystemPack.trustAgentOf")(functi
   return found === undefined
     ? undefined
     : ({ ...found, leadsProject: (ref) => leadsProject(found, ref, []) } satisfies TrustAgent);
+});
+
+/**
+ * What the owner asked one persona alone to call them ("Alfred, call me sir"), kept in its own file's `address:` so the
+ * household name every persona uses stays as it was. The persona by name or id; null when this pack has none such.
+ */
+export const setPersonaAddress = Effect.fn("OperatingSystemPack.setPersonaAddress")(function* (
+  persona: string,
+  address: string | null,
+) {
+  const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  if (Option.isNone(config)) return null;
+  const userdata = NodePath.dirname(config.value.dbPath);
+  const said = persona.trim().toLowerCase();
+  const found = readPack(userdata).personas.find(
+    (p) => p.id === said || p.name.toLowerCase() === said,
+  );
+  if (found === undefined) return null;
+  const value = address?.trim().slice(0, 40) || null;
+  const written = yield* Effect.try({
+    try: () => setPersonaField(NodePath.join(userdata, PACK_DIR_NAME), found.id, "address", value),
+    catch: () => false,
+  }).pipe(Effect.orElseSucceed(() => false));
+  return written ? { name: found.name, address: value } : null;
 });
 
 /** The persona's line about him for a server turn (`ownerLine`); the lead's when the turn names no persona. */

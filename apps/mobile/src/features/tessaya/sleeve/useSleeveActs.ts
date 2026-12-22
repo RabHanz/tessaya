@@ -5,7 +5,7 @@
  */
 /* oxlint-disable t3code/no-untranslated-copy -- these answers go to her brain, which words them for him */
 import { useAtomValue } from "@effect/atom-react";
-import type { CastBody, DeviceWrite } from "@t3tools/tessaya-contracts";
+import type { CastBody, CastView, DeviceWrite } from "@t3tools/tessaya-contracts";
 import { fromUpcoming } from "@t3tools/tessaya-shared/island";
 import { readStageAsk, stageCard, type StageFeed } from "@t3tools/tessaya-shared/sleeveEstate";
 import * as Notifications from "expo-notifications";
@@ -130,7 +130,10 @@ const run = async (
  * `come` hears each change of this phone's body in the Cast: who it wears (a persona called here, or back to its own),
  * and where she is (gone to another body, or just brought here).
  */
-export function useSleeveActs(on: boolean, come: (body: CastBody | null) => void) {
+export function useSleeveActs(
+  on: boolean,
+  come: (body: CastBody | null, personas: CastView["personas"]) => void,
+) {
   const environmentId = useAtomValue(tessayaEnvironmentIdAtom);
   const devicesCall = useAtomCommand(tessayaWorkSessions.devicesCall, { reportFailure: false });
   const castCall = useAtomCommand(tessayaWorkSessions.castCall, { reportFailure: false });
@@ -156,7 +159,7 @@ export function useSleeveActs(on: boolean, come: (body: CastBody | null) => void
           const key = JSON.stringify([body?.wearing, body?.away, body?.cameAt, body?.form]);
           if (key !== seen) {
             seen = key;
-            come(body);
+            come(body, cast.value.personas);
           }
         }
         const manifest = thisPhoneManifest();

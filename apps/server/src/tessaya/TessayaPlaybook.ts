@@ -5,6 +5,7 @@
  */
 import { emitAction } from "../provenance/ActionLog.ts";
 import {
+  changeLesson,
   citedIn,
   instructionLike,
   learnFromJob,
@@ -15,6 +16,7 @@ import {
   verdictOf,
   WRITER_SYSTEM,
   writerInput,
+  type LessonChange,
 } from "@t3tools/tessaya-shared/playbook";
 import type { ThreadId, WorkSessionId } from "@t3tools/tessaya-contracts";
 import * as Effect from "effect/Effect";
@@ -198,6 +200,64 @@ export const learnFromOutcome = Effect.fn("BatonPlaybook.learn")(function* (inpu
       .add({ kind: "learning", text: held, source: "job", sourceRef: `${ref}:held`, tainted: true })
       .pipe(Effect.ignoreCause({ log: true }));
   return learned;
+});
+
+/** Every playbook this reader may see (walls hold for a client), the "What I've learned" list (REQ-17-050). */
+export const playbooks = Effect.fn("BatonPlaybook.list")(function* () {
+  const items = yield* (yield* TessayaMemoryService).list({ kinds: ["skill"], limit: 500 });
+  return items.flatMap((item) =>
+    item.sourceRef?.startsWith(PLAYBOOK_REF)
+      ? [{ item, playbook: parsePlaybook(item.text, item.sourceRef.slice(PLAYBOOK_REF.length)) }]
+      : [],
+  );
+});
+
+/**
+ * His change to a lesson, by voice on any vessel (REQ-06-104): kept through the memory door as a new wording, so the
+ * memory's history can put it back. shortcut: only a domain that has taught something takes a new lesson; a new one
+ * starts with its first job, when its template or project scope is known.
+ */
+export const changePlaybook = Effect.fn("BatonPlaybook.change")(function* (
+  domain: string,
+  change: LessonChange,
+) {
+  const books = yield* playbooks();
+  // He names the kind of job in his words ("releases"); one playbook whose domain holds that word is the one he means.
+  const word = domain
+    .toLowerCase()
+    .replace(/^template:/, "")
+    .replace(/s$/, "");
+  const loose = books.filter((b) => b.playbook.domain.toLowerCase().includes(word));
+  const found =
+    books.find((b) => b.playbook.domain === domain) ?? (loose.length === 1 ? loose[0] : undefined);
+  if (found === undefined)
+    return loose.length > 1
+      ? `Which one: ${loose.map((b) => b.playbook.domain).join(", ")}?`
+      : `I haven't learned anything about ${domain} yet.`;
+  const result = changeLesson(found.playbook, change);
+  const book = found.playbook.domain;
+  if ("refused" in result) return `I can't do that: ${result.refused}.`;
+  const refused = yield* (yield* TessayaMemoryService)
+    .rewrite(found.item.id, playbookText(result.playbook))
+    .pipe(
+      Effect.as(null),
+      Effect.catch((e) => Effect.succeed(e.reason)),
+    );
+  if (refused !== null) return `I can't keep that: ${refused}.`;
+  yield* emitAction({
+    kind: "lesson.changed",
+    actor: { kind: "owner", certainty: 1 },
+    subject: `${book}: ${change.op}${"id" in change ? ` ${change.id}` : ""}`,
+    outcome: "done",
+    evidence: [{ kind: "memory", ref: found.item.id }],
+  });
+  const said = "text" in change ? change.text.replace(/\s+/g, " ").trim() : "";
+  const id = "id" in change ? change.id : result.playbook.lessons.find((l) => l.text === said)?.id;
+  return change.op === "forget"
+    ? `Forgotten: ${id} in ${book}.`
+    : change.op === "rule"
+      ? `${id} in ${book} is your rule now; jobs there always follow it.`
+      : `Kept as yours: ${id} in ${book}.`;
 });
 
 /** A job's latest report and what it learns under, or null when it has not reported since the go-ahead. */

@@ -183,7 +183,6 @@ void Electron.app.whenReady().then(async () => {
     cueGain: () => 1,
     onCuePlayed: (name, result) => note("cue.played", { name, result }),
     rest: () => false,
-    edge: () => "bottom",
     stateDir,
     holdEscape: () => () => undefined,
     onDismiss: () => undefined,

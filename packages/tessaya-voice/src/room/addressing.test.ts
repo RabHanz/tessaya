@@ -51,6 +51,13 @@ describe("whether he was talking to her", () => {
     // A call at the end still is one.
     expect(heard("Thanks, Freya.")).toBe("Freya");
     expect(heard("What do you think Alfred?")).toBe("Alfred");
+    // Her name as its own sentence, or opening one, in the middle of what was said (13 Dec).
+    expect(
+      heard("What have you been doing? It's Freya I want. Freya. Can you turn on the lamp?"),
+    ).toBe("Freya");
+    expect(heard("Tell me again. Alfred, can you check the door?")).toBe("Alfred");
+    expect(heard("I spoke to Freya. She said yes.")).toBeNull();
+    expect(heard("Is it done? Freya is busy, I think.")).toBeNull();
   });
 
   it("hears which persona he asked for, as the Tessel misheard his four tries for Tessaya (15 Nov)", () => {

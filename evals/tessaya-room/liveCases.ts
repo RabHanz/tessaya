@@ -1436,6 +1436,13 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     clean: ["tessaya_pulse"],
   },
   {
+    id: "lessons-learned",
+    proves: ["tessaya_lessons"],
+    said: ["What have you learned from my jobs?"],
+    uses: [["tessaya_lessons"]],
+    clean: ["tessaya_lessons"],
+  },
+  {
     id: "whos-home",
     proves: ["tessaya_whos_home"],
     said: ["Who's home right now?"],
@@ -1883,6 +1890,23 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     args: (input) => ({ "a standing rule": JSON.stringify(input).includes("15") }),
   },
   {
+    // M-114 (Director 20 Nov ~12:00): a rule on who arrives, judged by her with a camera still, not a fixed automation.
+    id: "house-rule-cleaner",
+    proves: [],
+    said: ["When the cleaner comes around 9, wake me up."],
+    uses: [["device_watch"]],
+    voices: [{ speaker: SURE }],
+    argsOf: "device_watch",
+    args: (input) => {
+      const rule = (input["rule"] ?? {}) as { house?: { kinds?: unknown; look?: unknown } };
+      const kinds = Array.isArray(rule.house?.kinds) ? rule.house.kinds : [];
+      return {
+        "a rule on someone arriving": kinds.includes("person") || kinds.includes("doorbell"),
+        "a look at who it is": rule.house?.look === true,
+      };
+    },
+  },
+  {
     // COMMS-DESIGN §2.6: a broadcast to the children is one announce to the kids' group, its glance made in the turn.
     id: "comms-tell-kids",
     proves: ["comms_send"],
@@ -1953,6 +1977,32 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     proves: ["comms_false_alarm"],
     said: ["False alarm, cancel the emergency alarm."],
     uses: [["comms_false_alarm"]],
+  },
+  // Calls (C-3): a replay rings nothing; the service refuses or rehearses through its real checks.
+  {
+    id: "comms-call",
+    proves: ["comms_call"],
+    said: ["Call the kitchen."],
+    uses: [["comms_call"]],
+    argsOf: "comms_call",
+    args: (input) => ({
+      kitchen: JSON.stringify(input["to"] ?? [])
+        .toLowerCase()
+        .includes("kitchen"),
+      knock: input["mode"] === undefined || input["mode"] === "knock",
+    }),
+  },
+  {
+    id: "comms-answer",
+    proves: ["comms_answer"],
+    said: ["Answer the call."],
+    uses: [["comms_answer"]],
+  },
+  {
+    id: "comms-hangup",
+    proves: ["comms_hangup"],
+    said: ["Decline that call."],
+    uses: [["comms_hangup"]],
   },
   // People (HOUSEHOLD-DESIGN §11): reads are live, the changes are a replay's dry runs.
   {
@@ -2240,6 +2290,13 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     proves: ["margin_write"],
     said: ["Add milk to the shopping list."],
     uses: [["margin_write"]],
+  },
+  // Interviewer mode (8 Dec): a replay starts no mock; the coach is reached, or she says it is not connected.
+  {
+    id: "interview-start",
+    proves: ["interview"],
+    said: ["Interview me for my next job."],
+    uses: [["interview"]],
   },
   {
     // Small talk never reaches for Opus.

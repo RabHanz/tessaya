@@ -63,6 +63,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Random from "effect/Random";
 import * as Layer from "effect/Layer";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
@@ -88,7 +89,13 @@ import { DeviceRefusedError, DeviceRegistry, offlineWhy } from "./DeviceRegistry
 import { HomeAssistantService, type R1Device } from "./HomeAssistantService.ts";
 import { connectMqtt } from "@t3tools/tessaya-shared/mqtt";
 import { expressOr } from "../tessaya/TessayaExpression.ts";
-import { type Felt, feel, interruptBody, noteTesselHandled } from "../tessaya/TessayaBody.ts";
+import {
+  type Felt,
+  feel,
+  interruptBody,
+  noteTesselHandled,
+  touchSoundNow,
+} from "../tessaya/TessayaBody.ts";
 import { AffectCause } from "../tessaya/AffectCause.ts";
 import { CurrentPersona } from "../tessaya/CurrentPersona.ts";
 import { type CastWhere, TessayaCast } from "../tessaya/TessayaCast.ts";
@@ -146,6 +153,8 @@ export interface DeviceActor {
   readonly his?: boolean;
   /** The suite's pretend vessel: judged and answered as for real, and nothing is sent to a device. */
   readonly dryRun?: boolean;
+  /** A press on the device itself or a tag held to it: whoever is there, as the firmware's own mute key is. */
+  readonly inPerson?: boolean;
 }
 
 export type DeviceCommand =
@@ -252,6 +261,9 @@ const RISKY_OPS: ReadonlySet<DeviceCommand["op"]> = new Set([
   "kws",
   "kwsClear",
 ]);
+const isUnmute = (c: DeviceCommand): boolean =>
+  (c.op === "mute" && !c.muted) ||
+  (c.op === "item" && c.itemId === "mic.mute" && c.value !== true && c.value !== "true");
 /** Lines of state and events kept per device for the Developer log. */
 const TAIL_LINES = 200;
 /** How long a private item's live light shows after it is used. */
@@ -555,6 +567,11 @@ const outputItem = (out: string | null) => (out === "onboard" ? "speaker" : out)
 export const PHONE = "phone:";
 /** A phone with no Tessel near is a vessel of its own on the hub under this id prefix (PhoneLink.ts). */
 export const PHONE_VESSEL = "phone-";
+/** Whose motion sensor felt a handling, as the Record says it: a phone's is the phone's, never a Tessel's (13 Dec). */
+export const motionSensorOf = (id: string) =>
+  id.startsWith(PHONE_VESSEL)
+    ? { who: "the phone's motion sensor", answered: "her body answered" }
+    : { who: `the ${DEVICE}'s motion sensor`, answered: "her eyes answered" };
 /** Tumble's pad gestures in every body's touch words: a tap a pat, a long touch a hand resting, a slide across pads a stroke. */
 const TUMBLE_FELT = { tap: "pat", long: "rest", stroke: "stroke" } as const;
 /** Handled whole, as a phone's or Tumble's motion sensor says: set down and turned over are where she is, not a touch. */
@@ -858,7 +875,9 @@ export const applyMessage = (
       break;
     }
     case "state/mic":
-      if (typeof body?.["mute"] === "boolean") item("mic.mute", body["mute"]);
+      // the firmware says {"muted":…,"src"}; "mute" is the older word
+      if (typeof (body?.["muted"] ?? body?.["mute"]) === "boolean")
+        item("mic.mute", (body?.["muted"] ?? body?.["mute"]) as boolean);
       break;
     case "state/imu/present":
       if (typeof body?.["present"] === "boolean") item("imu.present", body["present"]);
@@ -1523,7 +1542,7 @@ const make = Effect.gen(function* () {
   const runTag = Effect.fn("HomeDevices.runTag")(function* (id: string, uid: string) {
     const entry = (yield* readSaved).tags[uid];
     if (entry === undefined) return;
-    const by: DeviceActor = { who: `NFC tag ${entry.label}`, surface: "agent" };
+    const by: DeviceActor = { who: `NFC tag ${entry.label}`, surface: "agent", inPerson: true };
     const action = entry.action;
     switch (action.kind) {
       case "mute":
@@ -1567,7 +1586,11 @@ const make = Effect.gen(function* () {
     // did:"none" says the device did nothing, whatever its last ack said.
     const bind = tessayaOf(yield* readSaved, id, slot as R1KeySlot);
     if (bind === null) return;
-    const by: DeviceActor = { who: `the ${DEVICE}'s ${slot} button`, surface: "agent" };
+    const by: DeviceActor = {
+      who: `the ${DEVICE}'s ${slot} button`,
+      surface: "agent",
+      inPerson: true,
+    };
     const say = (text: string) => publish(id, "voice/say", { text });
     switch (bind.kind) {
       case "device":
@@ -1583,11 +1606,9 @@ const make = Effect.gen(function* () {
       case "prompt":
         return yield* publish(id, "voice/ask", { text: bind.text });
       case "mute":
-        return yield* command(
-          id,
-          { op: "mute", muted: (yield* readSaved).muted[id] !== true },
-          by,
-        ).pipe(Effect.ignore);
+        return yield* command(id, { op: "mute", muted: !(yield* mutedNow(id)) }, by).pipe(
+          Effect.ignore,
+        );
       case "home": {
         const domain = bind.entityId.split(".")[0] ?? "";
         const outcome = yield* home
@@ -1654,11 +1675,14 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * The R1 reached this server through an entry other than home's first one: with away off, his phone gets a card to
-   * turn it on. One card at a time.
+   * The R1 reached this server through an entry other than home's first one: with away off, the owner's phone gets a
+   * card to turn it on. Asked once: a yes, a no or no answer is kept (the toggle stays in Settings), so an outage that
+   * moves her between hubs does not ask again on every move (13 Dec: asked at 23:13 and 01:21 GMT+5).
    */
   const offerAway = Effect.fn("HomeDevices.offerAway")(function* (id: string) {
-    if (reach._tag === "None" || (yield* reach.value.status).away) return;
+    if (reach._tag === "None") return;
+    const st = yield* reach.value.status;
+    if (st.away || st.offered) return;
     if ([...asks.values()].some((a) => a.command.op === "away")) return;
     yield* command(
       id,
@@ -1809,7 +1833,7 @@ const make = Effect.gen(function* () {
       mood._tag === "Some" ? yield* mood.value.atDevice(id, persona ?? undefined, undefined) : null;
     const member =
       face === null || face.faceFor === "room" || face.faceFor === "general" ? null : face.faceFor;
-    yield* feel({
+    const felt = yield* feel({
       vessel: id,
       part: "head",
       kind: TUMBLE_FELT[gesture],
@@ -1819,6 +1843,17 @@ const make = Effect.gen(function* () {
     }).pipe(
       Effect.provideService(AffectCause, { ref: `touch-${id}-${now}`, vessel: id, assumed: true }),
     );
+    // her own sound for it, only into a conversation already open here (a sound never opens one); the room loop says it
+    // only while neither of them is speaking
+    if (motionSeen.get(id)?.live !== true || (yield* quietNow(now))) return;
+    const sound = touchSoundNow(
+      persona ?? "",
+      felt.tone,
+      face?.label ?? "neutral",
+      now,
+      yield* Random.next,
+    );
+    if (sound !== null) yield* publish(id, "voice/say", { text: sound, ifFree: true });
   });
   const moved = Effect.fn("HomeDevices.moved")(function* (
     id: string,
@@ -1833,11 +1868,16 @@ const make = Effect.gen(function* () {
     if (!m.strong && now - last.at < 4_000) return;
     const quiet = yield* quietNow(now);
     if (quiet && m.how !== "dropped") return;
-    // the persona this body wears, toward whoever its face is for here (one person, else no one in particular)
+    // the persona this body wears, toward the one person placed here (an owner's face shown by default is no one)
     const persona = (cast._tag === "Some" ? yield* cast.value.wearing(id) : null) ?? undefined;
     const face = mood._tag === "Some" ? yield* mood.value.atDevice(id, persona, undefined) : null;
     const member =
-      face === null || face.faceFor === "room" || face.faceFor === "general" ? null : face.faceFor;
+      face === null ||
+      face.faceAssumed === true ||
+      face.faceFor === "room" ||
+      face.faceFor === "general"
+        ? null
+        : face.faceFor;
     if (mood._tag === "Some")
       yield* mood.value.note(persona, { kind: "handled", how: m.how }, member);
     // her whole body handled is felt like any touch: provenance, and a felt memory for the soul wearing it
@@ -1885,11 +1925,12 @@ const make = Effect.gen(function* () {
       busy: m.busy,
       said: said?.text ?? null,
     });
+    const sensor = motionSensorOf(id);
     yield* audit(
-      { who: `the ${DEVICE}'s motion sensor`, surface: "agent" },
+      { who: sensor.who, surface: "agent" },
       id,
       m.forMin === undefined ? `moved: ${m.how}` : `moved: ${m.how} for ${m.forMin} min`,
-      said === null ? "her eyes answered" : `she said "${said.text}"`,
+      said === null ? sensor.answered : `she said "${said.text}"`,
     );
   });
 
@@ -3424,6 +3465,9 @@ const make = Effect.gen(function* () {
       needsYes = false;
     // His "Always allow" for this act, in the one grant store (B-034): it holds from his own turn, never an agent's.
     if (needsYes && by.surface === "assistant" && (yield* alwaysAllowed(key))) needsYes = false;
+    // Anyone may mute her; only the owner's verified voice or yes turns her microphone back on (Director, 14 Dec).
+    if (isUnmute(c) && by.surface !== "settings" && by.inPerson !== true && by.approved !== true)
+      needsYes = true;
     if (c.op !== "away" && c.op !== "item" && c.op !== "forget" && c.op !== "hubs") yield* live(id);
     if (needsYes && by.surface !== "settings" && by.approved !== true) {
       if (by.dryRun === true)
@@ -3602,6 +3646,15 @@ const make = Effect.gen(function* () {
     };
   };
 
+  /** The mic as the Tessel reports it (mic.mute; a key or face-down mute never reaches `saved`), else the last mute sent. */
+  const mutedOf = (values: ReadonlyMap<string, unknown>, saved: Saved, id: string) => {
+    const v = values.get("mic.mute");
+    return typeof v === "boolean" ? v : saved.muted[id] === true;
+  };
+  const mutedNow = Effect.fn("HomeDevices.mutedNow")(function* (id: string) {
+    const values = new Map((yield* registry.get(id))?.values.map((v) => [v.itemId, v.value]) ?? []);
+    return mutedOf(values, yield* readSaved, id);
+  });
   const viewOf = (
     id: string,
     d: Heard,
@@ -3633,7 +3686,7 @@ const make = Effect.gen(function* () {
       firmware: t("system.firmware"),
       mode: "satellite",
       mood: t("eye.mood"),
-      muted: saved.muted[id] === true,
+      muted: mutedOf(values, saved, id),
       earcons: saved.earconsOff[id] !== true,
       eyeStyle: saved.eyeStyle[id] ?? R1_EYE_STYLE_DEFAULT,
       talkOver: saved.talkOverKeyword[id] !== true,
@@ -3723,6 +3776,9 @@ const make = Effect.gen(function* () {
       } else {
         if (inbox._tag === "Some") yield* inbox.value.closePrompt(askId);
         yield* audit(ask.by, ask.id, ask.line, picked === null ? "expired" : "denied");
+        // setAway keeps that it was asked; off stays off, and a yes given in Settings meanwhile is not undone
+        if (ask.command.op === "away" && reach._tag === "Some" && !(yield* reach.value.status).away)
+          yield* reach.value.setAway(false).pipe(Effect.ignore);
       }
     }
   });
@@ -3875,7 +3931,7 @@ const make = Effect.gen(function* () {
       })(
         Effect.gen(function* () {
           // A phone away from home, or a muted Tessel, starts nothing: no one is there to hear her.
-          if (!link.near || (yield* readSaved).muted[id] === true) return;
+          if (!link.near || (yield* mutedNow(id))) return;
           yield* publish(id, "cmd/voice/start", {});
         }),
       ),

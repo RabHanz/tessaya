@@ -23,6 +23,8 @@ export interface EditPorts {
   readonly setClipboard: (text: string) => void;
   readonly ask: (system: string, user: string) => Promise<string>;
   readonly now: () => number;
+  /** A rewrite of his selection landed (Help's lesson ticks, D-036). */
+  readonly applied?: () => void;
 }
 
 export const createTextEdit = (ports: EditPorts) => {
@@ -49,6 +51,7 @@ export const createTextEdit = (ports: EditPorts) => {
   const apply = async (selected: string, text: string, done: string): Promise<string> => {
     await ports.replaceSelection(text);
     slot = { original: selected, applied: text, at: ports.now() };
+    ports.applied?.();
     return `${done} Say "undo that" to put it back.`;
   };
 

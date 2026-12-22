@@ -41,6 +41,7 @@ import { emitAction, type TurnAction } from "./turnActions.ts";
 import { TessayaSessionInsight } from "./TessayaSessionInsight.ts";
 import { talkingLine } from "@t3tools/tessaya-shared/sessionInsight";
 import { make as makeLive, TurnLiveContext } from "./TurnLiveContext.ts";
+import { TessayaInterview } from "./TessayaInterview.ts";
 import { recordText } from "@t3tools/tessaya-shared/audit";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -57,6 +58,7 @@ import { TessayaMemoryLearning, type LearnResult } from "./TessayaMemoryLearning
 import { MemberPreferences } from "./MemberPreferences.ts";
 import { HOME_KEY, makeBrainLink } from "./BrainHost.ts";
 import * as ServerConfig from "../config.ts";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { HouseholdCaller, TessayaHousehold } from "./TessayaHousehold.ts";
@@ -90,7 +92,8 @@ import {
 import { understandingLine } from "@t3tools/tessaya-shared/understanding";
 import { DeviceRegistry } from "../home/DeviceRegistry.ts";
 import { SpeechService } from "../speech/SpeechService.ts";
-import { ownerLineFor, personasList } from "./OperatingSystemPack.ts";
+import { CAMPLUS_POLICY, CHANGE_MIN_MS } from "@t3tools/tessaya-voice/speaker";
+import { ownerLineFor, personasList, setPersonaAddress } from "./OperatingSystemPack.ts";
 import { TessayaJobService } from "./TessayaJobService.ts";
 import { WorkSessionService } from "./WorkSessionService.ts";
 import { leadFitLine } from "@t3tools/tessaya-shared/jobs";
@@ -200,7 +203,24 @@ export interface ConversationTurn {
   readonly content: string;
   /** The vessel it was said through. */
   readonly vessel: string;
+  /** The soul that said it (its pack id), on its own replies: the conversation is shared, the words are its own. */
+  readonly persona?: string | undefined;
 }
+
+/**
+ * The shared conversation as one soul reads it (souls design §2.1, Director 21 Nov): another soul's replies carry its
+ * name, so Freya never reads what Alfred said as her own. Lines kept before souls were named stay as they were.
+ */
+export const asReadBy = (
+  turns: ReadonlyArray<ConversationTurn>,
+  persona: string | undefined,
+  nameOf: (id: string) => string | undefined,
+): Array<ConversationTurn> =>
+  turns.map((t) =>
+    t.role === "assistant" && t.persona !== undefined && t.persona !== persona
+      ? { ...t, content: `${nameOf(t.persona) ?? t.persona}: ${t.content}` }
+      : t,
+  );
 
 /** His own voice on this very turn's audio: kept as his, forgets for him, gives a standing yes or a signed approval. */
 const hisVoice = (speaker: SpeakerLike | null) =>
@@ -236,6 +256,13 @@ export const turnIdentity = (
             : 0,
       };
 
+/** A mock interview's turn: her Record keeps that a mock happened (TessayaInterview), never his answers or the marks. */
+export const inMockTurn = (turn: TurnEnvelope) =>
+  Effect.map(
+    Effect.serviceOption(TessayaInterview),
+    (i) => Option.isSome(i) && i.value.inMock(turnIdentity(turn).member, turn.text),
+  );
+
 /**
  * The member a turn shows and moves her relationship with (EMOTION-SYSTEM §4, Director 16 Nov): their verified voice or
  * their own device, said to her, alone, never a replay. Null (a guest, an unsure voice, a shared room) is the general
@@ -251,6 +278,9 @@ export const moodMember = (turn: TurnEnvelope): string | null => {
     ? member
     : null;
 };
+
+// keyed per process, so a private turn's digest on its origin never gives back short words like "yes"
+const PRIVATE_SAID_KEY = NodeCrypto.randomBytes(32);
 
 /**
  * The origin a turn's tool calls run under. A verdict his session carries (`session`, lifted) reads and talks as him but
@@ -272,6 +302,10 @@ export const originOf = (turn: TurnEnvelope) => {
     persona: turn.persona ?? null,
     rehearsal: turn.rehearsal === true,
     ...(turn.private === true ? {} : { said: turn.text }),
+    saidKey:
+      turn.private === true
+        ? NodeCrypto.createHmac("sha256", PRIVATE_SAID_KEY).update(turn.text).digest("hex")
+        : turn.text,
   };
 };
 
@@ -363,17 +397,51 @@ export const UNSURE_LINE =
 const VOICE_FRESH =
   "Voice ID judges every turn afresh, so a turn it verifies and the next it does not are both right: if you speak of whether it is him, say only what this line says of this turn, never that an earlier turn was wrong, never that it is settled from now on, and never its score as a percentage or a chance.";
 
+/**
+ * Anyone but the owner (Tumble, 13 Dec 19:33-19:39 UTC): she called a child "sir" after the child said "I'm a girl",
+ * because earlier replies in the conversation had. What a speaker says of themselves holds; the owner's forms do not.
+ * Speaking of the owner to them in character stays (the owner liked "I had taken the voice for the master of the house").
+ */
+export const NOT_OWNER_LINE =
+  "The person speaking now is not the owner, or not verified as the owner. Never call them by the owner's name or by a form of address the owner asked for (sir, Master or the like), even where earlier replies in this conversation did; speaking of the owner to them in your own character is fine. Call them by the name they gave you in this conversation, or by none. What they told you about themselves in this conversation (that they are a girl or a boy, a child, their name, their age) holds for every reply until a clearly different voice speaks. When their words reach you as fragments that make no sense, ask kindly, in plain words a child would follow, what they meant, and never take a fragment as an ask to do something in the house or to hand you to someone else.";
+
+/** The owner's forms of address belong to their verified voice only (the owner, 14 Dec). */
+const NO_FORMS_YET =
+  "Until Voice ID verifies the owner, use no form of address the owner asked for (sir, Master or the like) and not their name; say nothing about why.";
+
 /** What Voice ID says of this turn, in her words: the only ground she has for saying whether it is him. */
 export const voiceLine = (speaker: SpeakerLike | null | undefined): string => {
-  if (speaker?.kind !== "owner" || speaker.voiceIdOff === true) return "";
+  if (speaker == null || speaker.voiceIdOff === true) return "";
+  if (speaker.kind !== "owner") return NOT_OWNER_LINE;
   if (!speaker.verified && speaker.placed !== undefined)
-    return `Voice ID could not tell this voice, but ${speaker.placed}: answer him as him, and never say you don't recognise him or ask him to say more. An owner-only act still waits for his quiet yes. ${VOICE_FRESH}`;
-  if (!speaker.verified) return `${UNSURE_LINE} ${VOICE_FRESH}`;
+    return `Voice ID could not tell this voice, but ${speaker.placed}: answer him as him, and never say you don't recognise him or ask him to say more. An owner-only act still waits for his quiet yes. ${NO_FORMS_YET} ${VOICE_FRESH}`;
+  if (!speaker.verified) return `${UNSURE_LINE} ${NO_FORMS_YET} ${VOICE_FRESH}`;
   const how =
     speaker.session === true
       ? "Voice ID holds this voice verified as him on this turn, by his session's recent turns."
       : "Voice ID verified this voice as him on this turn's own audio.";
   return `${how} ${VOICE_FRESH}`;
+};
+
+/**
+ * How the answering persona addresses the owner (its file's `address:`), told only on the owner's verified turn: it
+ * outranks their household name for this persona alone. "About one reply in three" left to the model came out as never
+ * or nearly always (14 Dec evals: 0 to 5 of 6), so the turn decides: once, then not while either of the last two replies
+ * used it. Any other voice is told never to get it: Alfred's formal manner gave an unknown visitor "sir" (14 Dec proof).
+ */
+export const addressLine = (
+  persona: { readonly name: string; readonly address?: string } | undefined,
+  verifiedOwner: boolean,
+  lastReplies: ReadonlyArray<string> = [],
+): string => {
+  if (persona?.address === undefined) return "";
+  const said = `"${persona.address}"`;
+  if (!verifiedOwner)
+    return `Never call the person speaking ${said}: the owner asked you for that alone, and this voice is not known to be theirs. Use their own name, or none.`;
+  const word = new RegExp(`\\b${persona.address.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+  return lastReplies.slice(-2).some((r) => word.test(r))
+    ? `Do not say ${said} anywhere in this reply: you called the owner that lately, and they want it only now and then. Their name neither.`
+    : `The owner asked you, ${persona.name}, and only you, to call them ${said}: call them that once in this reply, after its first words, never to open it, and not by their name.`;
 };
 
 /** The line the brain gets when a vessel first recognises who it is talking to this session. */
@@ -781,10 +849,11 @@ export class TessayaTurn extends Context.Service<
       subject: string,
       limit?: number,
     ) => Effect.Effect<ReadonlyArray<{ readonly id: string; readonly line: string }>>;
-    /** The speaking member's own preference (TurnOrigin's member), set or cleared with null. */
+    /** The speaking member's own preference (TurnOrigin's member), set or cleared with null; `persona` for its address alone. */
     readonly setPreference: (
       key: string,
       value: string | null,
+      persona?: string,
     ) => Effect.Effect<
       {
         readonly member: string;
@@ -834,6 +903,7 @@ export type ThreadAct =
 export const make = Effect.gen(function* () {
   const memory = yield* TessayaMemoryService;
   const learning = yield* TessayaMemoryLearning;
+  const interview = yield* Effect.serviceOption(TessayaInterview);
   const stores = yield* Effect.serviceOption(TessayaPrivateMemoryService);
   const jobService = yield* Effect.serviceOption(TessayaJobService);
   const workSessionService = yield* Effect.serviceOption(WorkSessionService);
@@ -921,6 +991,7 @@ export const make = Effect.gen(function* () {
   const setPreference = Effect.fn("TessayaTurn.setPreference")(function* (
     key: string,
     value: string | null,
+    persona?: string,
   ) {
     const origin = yield* TurnOrigin;
     if (!isPreferenceKey(key))
@@ -928,6 +999,29 @@ export const make = Effect.gen(function* () {
         reason: `There is no preference called ${key}.`,
       });
     const member = origin === null ? OWNER_MEMBER_ID : origin.member;
+    // "Alfred, call me sir" is Alfred's alone: his file's address, never the name every persona uses (13 Dec 18:28 UTC).
+    if (persona !== undefined && key === "name") {
+      if (member !== OWNER_MEMBER_ID || (origin !== null && (origin.assurance ?? 0) < 2))
+        return yield* new BatonMemoryRefusedError({
+          reason: "Only the owner's own verified voice can set how one persona addresses them.",
+        });
+      if (origin?.rehearsal === true)
+        return { member, key, value, line: value === null ? "Cleared." : "Kept." };
+      const set = yield* setPersonaAddress(persona, value);
+      if (set === null)
+        return yield* new BatonMemoryRefusedError({
+          reason: `There is no persona called ${persona}.`,
+        });
+      return {
+        member,
+        key,
+        value: set.address,
+        line:
+          set.address === null
+            ? `${set.name} will use your name again.`
+            : `${set.name} will call you ${set.address}; the others keep your name.`,
+      };
+    }
     if (member === null || member === undefined)
       return yield* new BatonMemoryRefusedError({
         reason: "I can keep preferences only for people in this household.",
@@ -1020,13 +1114,16 @@ export const make = Effect.gen(function* () {
     const key = keyOf(turn, now);
     const held = conversations.get(key);
     const turns = held === undefined || now - held.at > CONVERSATION_IDLE_MS ? [] : held.turns;
+    const { personas } = yield* personasList;
+    const nameOf = (id: string) => personas.find((p) => p.id === id)?.name;
     return {
       key,
       // Carried over, only what was said aloud through this vessel: its room heard that already.
-      turns:
-        key === conversationKey(turn)
-          ? [...turns]
-          : turns.filter((t) => t.vessel === turn.vessel.id),
+      turns: asReadBy(
+        key === conversationKey(turn) ? turns : turns.filter((t) => t.vessel === turn.vessel.id),
+        turn.persona ?? personas.find((p) => p.lead)?.id,
+        nameOf,
+      ),
     };
   });
   /**
@@ -1115,8 +1212,9 @@ export const make = Effect.gen(function* () {
         : [
             {
               role: "assistant" as const,
-              content: turn.group === undefined ? reply : `${turn.group.name}: ${reply}`,
+              content: reply,
               vessel: turn.vessel.id,
+              persona: turn.persona ?? (yield* personasList).personas.find((p) => p.lead)?.id,
             },
           ]),
     ];
@@ -1247,7 +1345,12 @@ export const make = Effect.gen(function* () {
           ? turn.member
           : null;
     if (persona !== null && Option.isSome(current)) yield* current.value.set(conversation, persona);
-    if (Option.isSome(cast)) yield* cast.value.touch(turn.vessel.id);
+    // a group's speakers and a private moment never change who the body wears
+    if (Option.isSome(cast))
+      yield* cast.value.touch(
+        turn.vessel.id,
+        turn.group === undefined && turn.private !== true ? persona : null,
+      );
     const fresh = held === undefined || now - held.lastAt > CONVERSATION_IDLE_MS;
     yield* keepThread(id, {
       persona,
@@ -1274,9 +1377,13 @@ export const make = Effect.gen(function* () {
     if (!topicMoved(held.gist, turn.text)) return;
     const oneShot = yield* Effect.serviceOption(TessayaOneShot);
     if (Option.isNone(oneShot)) return;
+    const { personas } = yield* personasList;
     const lines = (conversations.get(conversationKey(turn))?.turns ?? [])
       .slice(-6)
-      .map((t) => `${t.role === "user" ? "He" : "She"}: ${t.content.slice(0, 300)}`)
+      .map(
+        (t) =>
+          `${t.role === "user" ? "He" : ((t.persona === undefined ? undefined : personas.find((p) => p.id === t.persona)?.name) ?? "Reply")}: ${t.content.slice(0, 300)}`,
+      )
       .join("\n");
     const out = yield* oneShot.value
       .run({
@@ -1353,9 +1460,24 @@ export const make = Effect.gen(function* () {
     if (Option.isSome(current)) yield* current.value.set(conversation, target.id);
     const fromName = personas.find((p) => p.id === from)?.name ?? "the persona before";
     if (from !== null) handedFrom.set(conversation, from);
+    // Both souls feel the hand-over (REQ-04-099): a little warmth and a moment, each in its row with the other.
+    const feel = yield* Effect.serviceOption(TessayaMood);
+    if (from !== null && from !== target.id && Option.isSome(feel)) {
+      const about = mine?.gist == null ? "" : ` (${mine.gist.slice(0, 80)})`;
+      for (const [soul, other, text] of [
+        [target.id, from, `${fromName} handed me his conversation${about}`],
+        [from, target.id, `I handed his conversation to ${target.name}${about}`],
+      ] as const) {
+        yield* feel.value.note(soul, { kind: "warmth" }, `persona:${other}`);
+        yield* feel.value.note(soul, { kind: "shared", what: "moment", text }, `persona:${other}`);
+      }
+    }
     // On a Tessel the persona must be worn there too, or "Alfred has it from here" is not what he hears (18 Nov).
     const body =
-      origin.kind !== "device" || Option.isNone(cast) || origin.persona === target.id
+      // a phone ask names its body; the web bar's (id "phone") has none to switch
+      !(origin.kind === "device" || (origin.kind === "phone" && origin.id !== "phone")) ||
+      Option.isNone(cast) ||
+      origin.persona === target.id
         ? null
         : yield* cast.value
             .call(
@@ -1379,6 +1501,41 @@ export const make = Effect.gen(function* () {
       line: `${target.name} has this conversation now: say so in a few words.`,
       persona: target.id,
     };
+  });
+  /**
+   * A talk on a Tessel gone quiet (REQ-04-097): the house's diary line and the soul's own first-person line of it, in
+   * the one episode call the desktop's talks already get. The desktop writes its own window's talks; a Tessel's live
+   * only here. Each soul reads the talk with the others' lines under their names (asReadBy).
+   */
+  const talkEpisode = Effect.fn("TessayaTurn.talkEpisode")(function* (t: LiveThread) {
+    const held = conversations.get(t.conversation);
+    if (t.persona === null || held === undefined || !held.turns.some((x) => x.role === "user"))
+      return;
+    const { personas } = yield* personasList;
+    const name = personas.find((p) => p.id === t.persona)?.name;
+    if (name === undefined) return;
+    const nameOf = (id: string) => personas.find((p) => p.id === id)?.name;
+    const transcript = asReadBy(held.turns, t.persona, nameOf)
+      .map((x) =>
+        x.role === "user"
+          ? `He: ${x.content}`
+          : x.persona !== undefined && x.persona !== t.persona
+            ? x.content
+            : `${name}: ${x.content}`,
+      )
+      .join("\n");
+    yield* learning
+      .episode({
+        origin: "conversation",
+        title: `with ${name}`,
+        transcript,
+        sourceRef: `conversation:${t.persona}:${t.openedAt}-${t.lastAt}`,
+        project: null,
+        tainted: false,
+        atMs: t.lastAt,
+        ...(t.person === null ? {} : { soul: { persona: t.persona, name, speaker: t.person } }),
+      })
+      .pipe(Effect.ignoreCause({ log: true }));
   });
   /**
    * What crosses back when a private moment ends (architecture §2b.4, D5): one content-free episode her own everyday
@@ -1426,6 +1583,7 @@ export const make = Effect.gen(function* () {
       if (now - t.lastAt > CONVERSATION_IDLE_MS) {
         yield* dropThread(id);
         if (t.tier === "private" && t.person === OWNER_MEMBER_ID) yield* privateTrace(t);
+        else if (t.tier === "public" && t.vessel.kind === "device") yield* talkEpisode(t);
       }
     return [...live.values()]
       .filter((t) => persona === undefined || t.persona === persona)
@@ -1603,6 +1761,13 @@ export const make = Effect.gen(function* () {
         ? null
         : yield* household.value.grantsOf(member);
     const child = grants?.role === "child" ? childModeLine(preferences.name ?? grants.name) : "";
+    // The owner's name and forms of address go to their verified voice only (the owner, 14 Dec).
+    const verifiedOwner = member === OWNER_MEMBER_ID && turnIdentity(turn).assurance >= 2;
+    const { name: _ownerName, ...unnamed } = preferences;
+    const pack = yield* personasList;
+    const answering = pack.personas.find((p) =>
+      turn.persona === undefined ? p.lead : p.id === turn.persona,
+    );
     return {
       // An instruction, not remembered data: the brain reads `notice` as hers to act on, the block as his data.
       notice: [
@@ -1610,6 +1775,11 @@ export const make = Effect.gen(function* () {
         inputLine(turn.input),
         waiting,
         voiceLine(turn.speaker),
+        addressLine(
+          answering,
+          verifiedOwner,
+          conversation.turns.filter((t) => t.role === "assistant").map((t) => t.content),
+        ),
         child,
       ]
         .filter((l) => l !== "")
@@ -1633,7 +1803,11 @@ export const make = Effect.gen(function* () {
       privateBlock: turn.sharedRoom === true ? "" : yield* privateFor(turn),
       conversation,
       ...(repair === null ? {} : { repair }),
-      preferences,
+      // The persona's own address replaces the household name for it alone: the name beside "Master" won.
+      preferences:
+        member === OWNER_MEMBER_ID && (!verifiedOwner || answering?.address !== undefined)
+          ? unnamed
+          : preferences,
       who: {
         member,
         name: preferences.name ?? (yield* memberName(member)) ?? person?.name ?? null,
@@ -1709,9 +1883,17 @@ export const make = Effect.gen(function* () {
     const zone = turn.timeZone ?? (yield* memory.meta("timeZone")) ?? undefined;
     const spoken = turn.vessel.kind === "device";
     const room = yield* roomOf(turn);
+    // Another soul's lines already carry its name (asReadBy); only this soul's own are "assistant".
+    const me = turn.persona ?? (yield* personasList).personas.find((p) => p.lead)?.id;
     const before = (yield* conversationOf(turn)).turns
       .slice(-4)
-      .map((t) => `${t.role === "user" ? "them" : "her"}: ${t.content.slice(0, 150)}`)
+      .map((t) =>
+        t.role === "user"
+          ? `them: ${t.content.slice(0, 150)}`
+          : t.persona !== undefined && t.persona !== me
+            ? t.content.slice(0, 150)
+            : `assistant: ${t.content.slice(0, 150)}`,
+      )
       .join("\n");
     // The face a device shows at rest (R1Device.publishRestMood) can be another person's or persona's mood: whoever
     // asks about it hears it in general words, so she never disowns what is on her face.
@@ -1974,6 +2156,14 @@ export const make = Effect.gen(function* () {
     if (s == null || s.voiceIdOff === true || s.test === true || turn.rehearsal === true)
       return turn;
     if (!(s.kind === "unverified" || (s.kind === "owner" && !s.verified))) return turn;
+    // A second or more that matches no one at the listen bar is nobody's: the owner's phone nearby never makes it
+    // theirs (the owner, 14 Dec, after other voices on it were answered as the owner's).
+    if (
+      s.own !== undefined &&
+      s.own.ms >= CHANGE_MIN_MS &&
+      s.own.score < CAMPLUS_POLICY.single.listen
+    )
+      return turn;
     const evidence = placedBy(yield* presence.estimate(), OWNER_MEMBER_ID);
     if (evidence === null) return turn;
     const placed = presenceReason(evidence, null);
@@ -2078,7 +2268,11 @@ export const make = Effect.gen(function* () {
     raw: TurnEnvelope,
     done: { readonly reply: string; readonly previous?: string | null | undefined },
   ) {
-    const turn = yield* withMember(raw);
+    const member = yield* withMember(raw);
+    // A mock interview's answers and marks stay in the coach's debrief: no transcript here, and nothing learned.
+    const coached =
+      Option.isSome(interview) && interview.value.inMock(turnIdentity(member).member, raw.text);
+    const turn = coached ? { ...member, private: true } : member;
     if (turn.addressed !== false && turn.rehearsal !== true) {
       yield* addExchange(turn, done.reply);
       const gist = gistFor(turn);
@@ -2087,6 +2281,7 @@ export const make = Effect.gen(function* () {
         ? gist
         : pools.value.run("learn", { vessel: turn.vessel.id, class: "background" }, gist);
     }
+    if (coached) return null;
     const unsure = unsureOf(turn);
     if (notLearnable(turn) !== null && unsure === null) return null;
     // His own voice verified: what a voice near his said on this vessel lately is now his.
@@ -2374,17 +2569,23 @@ export const make = Effect.gen(function* () {
     const yes =
       confirmed &&
       asked?.id === id &&
-      origin.said !== undefined &&
-      origin.said !== asked.said &&
+      origin.saidKey !== undefined &&
+      origin.saidKey !== asked.said &&
       now - asked.at < FORGET_YES_MS;
     if (!yes) {
-      forgetAsked.set(vessel, { id, said: origin.said, at: now });
+      forgetAsked.set(vessel, { id, said: origin.saidKey, at: now });
       return `Forget this memory: "${item.text.replace(/\s+/g, " ")}"? It can be put back for ${days} days. Say it back to him and ask whether it is what he meant; only when he answers yes, call again with confirmed. If it is not what he named, nothing is forgotten.`;
     }
     forgetAsked.delete(vessel);
     if (origin.rehearsal === true) return "Forgotten.";
     if (!(yield* memory.forget(id, ownerVoice(origin.assurance ?? 0))))
       return "There is no memory by that id.";
+    // "Forget what you decided about him": a night's thought goes with what that night did to her opinion of him.
+    if (item.source === "reflection" && item.sourceRef !== null && item.speaker != null) {
+      const mood = yield* Effect.serviceOption(TessayaMood);
+      if (Option.isSome(mood))
+        yield* mood.value.reassign({ from: item.speaker, to: null, ref: item.sourceRef });
+    }
     return `Forgotten. It can be put back for ${days} days.`;
   });
 

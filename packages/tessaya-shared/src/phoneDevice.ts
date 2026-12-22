@@ -97,7 +97,7 @@ const SLEEVE_ITEMS: DeviceManifest["items"] = [
     report: "on-change",
     group: "phone",
     description:
-      "holds up a live thing beside her on his phone's screen, whenever he asks to see one there (\"show me my timer\"): set it, rather than only saying what it reads. 'timer' (his running timer, counting down), 'today' (the rest of today from Coming up), or 'note: <text>', 'weather: <what it is like>', 'music: <what is playing>', 'call: <who>' from what your tools read; 'clear' puts away the one she holds as soon as he says so (\"put that away\")",
+      "holds up a live thing beside her on his phone's screen, whenever he asks to see one there (\"show me my timer\"): set it this turn, with no need to read it first, rather than only saying what it reads or offering to. 'timer' (his running timer, counting down), 'today' (the rest of today from Coming up), or 'note: <text>', 'weather: <what it is like>', 'music: <what is playing>', 'call: <who>' from what your tools read; 'clear' puts away the one she holds as soon as he says so (\"put that away\")",
   },
 ];
 
@@ -218,6 +218,17 @@ export const phoneManifest = (facts: PhoneFacts): DeviceManifest => ({
       report: "on-change",
       group: "body",
       description: "the body tag the phone was last seated on, read by its own NFC",
+    },
+    // a call leg on the home's call bridge (PhoneLink's call contract), as a Tessel in call mode
+    {
+      id: "call.state",
+      label: "Call",
+      type: "enum",
+      values: ["idle", "ringing", "live"],
+      access: "read",
+      safety: "free",
+      group: "comms",
+      description: "whether a call is ringing or live on this phone",
     },
     ...(facts.sleeve === true ? SLEEVE_SETTINGS : []),
     ...(facts.sleeve === true ? SLEEVE_ITEMS : []),

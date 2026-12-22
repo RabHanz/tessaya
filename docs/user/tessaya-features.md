@@ -1,7 +1,7 @@
 # Everything Tessaya does
 
 One short page per feature: what it is for, what to say, and where it lives. Tessaya's **Help** reads this page, so
-the same words show in her window, in the browser and in her own answers. The longer guides are linked from each one.
+the same words show in her window, in the browser, on your phone and in her own answers. The longer guides are linked from each one.
 
 ## Use Help
 
@@ -9,10 +9,10 @@ Press **Ctrl+K** in Tessaya's window and type what you want to do. Pages, settin
 type; pick one with Enter. Type a question instead ("how do I insert my address?") and choose **Ask Tessaya**: she
 answers from this page and says which feature it came from. If nothing here covers it, she says so rather than
 guessing. **F1** opens Help beside the page you are on, already showing what that page is for. In a browser, Help is
-under Settings → Tessaya → Help. You can always just ask her out loud: "how do I make a snippet?"
+under Settings → Tessaya → Help, and on your phone under Settings → Help. You can always just ask her out loud: "how do I make a snippet?"
 
-**Lessons** in Help walk you through a few steps each. A step ticks itself once you have used the
-page it teaches, on any device: a step done from your phone shows as done on your computer.
+**Lessons** in Help walk you through a few steps each. A step ticks itself once you have done it, not
+just opened its page, on any device: a step done from your phone shows as done on your computer.
 
 Each feature says **Live** (on your devices now), **Beta** (works, still changing) or **Coming** (planned, not here
 yet).
@@ -658,6 +658,19 @@ Try saying: "play through my headphones" · "turn the volume up"
 Check the battery. On battery she stays quiet, and tells you once when it is low.
 
 Try saying: "how's your battery?"
+
+## Turn a Tessel off and on
+
+<!-- id: tessel-power | task: turn the Tessel off or on | status: beta | area: devices | place: hardware | on: desktop, web, tessel, voice | for: home -->
+
+Turn a Tessel fully off, so it neither listens nor lights up, and back on.
+
+Try saying: "turn the Tumble off"
+
+1. To turn it off, hold its right button for 8 seconds (it sleeps at 3 seconds; keep holding), ask her from another device, or use **Turn off** under Tessels → your Tessel.
+2. To turn it on, hold its middle button for 3 seconds, or plug in its charger.
+
+Good to know: On the charger, off is a sleep that still hears her name. When it cannot reach home it says so once, then stays quiet; hold the left button for 3 seconds to mute it.
 
 ## Tessel room
 

@@ -14,6 +14,8 @@ export type SleeveMoment = "lifted" | "raised" | "facedown" | "faceup" | "shaken
 const STILL_MS = 2_000;
 /** A move this far from 1 g is a hand on her. */
 const MOVED_G = 0.15;
+/** At rest off its back, she is this close to 1 g: a hand holding her is never this steady. */
+const RESTING_G = 0.02;
 /** After a lift, this long to come up facing him. */
 const RAISE_MS = 1_500;
 /** Lying screen-down this long. */
@@ -52,7 +54,9 @@ export const makeMotionReader = () => {
     }
     if (down) return null;
     if (!moving) {
-      stillSince ??= now;
+      // at rest is lying on her back, or on a stand as steady as a table; a hand holding her still is not
+      if (a.z < -0.85 || Math.abs(g - 1) < RESTING_G) stillSince ??= now;
+      else stillSince = null;
       // up and facing him after the lift: raised to talk
       if (liftedAt !== null && now - liftedAt <= RAISE_MS && a.y < -0.5) {
         liftedAt = null;

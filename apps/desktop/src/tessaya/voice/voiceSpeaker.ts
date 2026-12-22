@@ -54,18 +54,6 @@ export const wavFormat = (
   return data < 0 || head.length < 28 ? null : { rate: head.readUInt32LE(24), start: data + 8 };
 };
 
-/** Loudness of a run of mono 16-bit samples, 0..1. */
-export const pcmLevel = (pcm: Buffer): number => {
-  let sum = 0;
-  let count = 0;
-  for (let i = 0; i + 2 <= pcm.length; i += 16) {
-    const v = pcm.readInt16LE(i) / 32768;
-    sum += v * v;
-    count += 1;
-  }
-  return count === 0 ? 0 : Math.min(1, Math.sqrt(sum / count) * 3.2);
-};
-
 /**
  * The sound of one short frame of her voice, for her mouth's shape (the Character Studio's lipsync.js reads the same
  * from an analyser): how often it crosses zero (hiss: s, t, f) and how much of it is high frequency (bright: e, i;

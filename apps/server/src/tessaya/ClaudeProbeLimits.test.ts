@@ -3,9 +3,26 @@ import {
   setClaudeAccountInstances,
   type TessayaAccount,
 } from "@t3tools/tessaya-contracts";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { it as effectIt } from "@effect/vitest";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import { ChildProcessSpawner } from "effect/process";
 import { describe, expect, it } from "vite-plus/test";
 
-import { accountDisplayName, limitsFromAccount, withAccount } from "./ClaudeProbeLimits.ts";
+import {
+  accountDisplayName,
+  limitsFromAccount,
+  withAccount,
+  withProbeLimits,
+  withProbeUsage,
+} from "./ClaudeProbeLimits.ts";
+import { makePoolReader } from "./AccountPoolService.ts";
 
 const account = (overrides: Partial<TessayaAccount>): TessayaAccount => ({
   key: "4",
@@ -97,4 +114,120 @@ describe("withAccount", () => {
   it("changes nothing without a reading", () => {
     expect(withAccount(provider, account({ usageCheckedAt: null }))).toBe(provider);
   });
+});
+
+describe("limitsFromAccount with model limits", () => {
+  it("shows a per-model weekly limit such as Fable as its own weekly bar", () => {
+    const limits = limitsFromAccount(
+      account({
+        modelWindows: [{ id: "seven_day_fable", label: "Fable", usedPercent: 31, resetsAt: null }],
+      }),
+    );
+    expect(limits?.windows.map((window) => [window.id, window.label, window.usedPercent])).toEqual([
+      ["five_hour", "Session", 4],
+      ["seven_day", "Weekly", 23],
+      ["seven_day_fable", "Weekly · Fable", 31],
+    ]);
+  });
+});
+
+/** `cswap list --json` as it prints a setup-token slot that has a Fable limit. */
+const cswapList = JSON.stringify({
+  schemaVersion: 1,
+  activeAccountNumber: 4,
+  accounts: [
+    {
+      number: 5,
+      alias: "optima",
+      usageStatus: "ok",
+      usageFetchedAt: "2026-12-09T07:34:13Z",
+      usage: {
+        sevenDay: { pct: 57, resetsAt: "2026-12-14T13:00:00Z" },
+        scoped: [{ name: "Fable", pct: 100, resetsAt: "2026-12-14T13:00:00Z" }],
+      },
+    },
+  ],
+});
+
+const cswap = ChildProcessSpawner.make(() =>
+  Effect.succeed(
+    ChildProcessSpawner.makeHandle({
+      pid: ChildProcessSpawner.ProcessId(900_000_004),
+      exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+      exitStatus: Effect.succeed({
+        _tag: "Exited" as const,
+        code: ChildProcessSpawner.ExitCode(0),
+      }),
+      isRunning: Effect.succeed(false),
+      kill: () => Effect.void,
+      unref: Effect.succeed(Effect.void),
+      stdin: Sink.drain,
+      stdout: Stream.succeed(new TextEncoder().encode(cswapList)),
+      stderr: Stream.empty,
+      all: Stream.empty,
+      getInputFd: () => Sink.drain,
+      getOutputFd: () => Stream.empty,
+    }),
+  ),
+);
+
+const withCswap = Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, cswap);
+
+describe("a setup-token instance's limits", () => {
+  const unsupported = {
+    checkedAt: "2026-12-09T07:40:00.000Z",
+    windows: [],
+    unavailable: { reason: "unsupported" as const },
+  };
+  const checked: ServerProvider = {
+    instanceId: ProviderInstanceId.make("claudeAgent_optima"),
+    driver: ProviderDriverKind.make("claudeAgent"),
+    enabled: true,
+    installed: true,
+    version: "2.1.337",
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-12-09T07:40:00.000Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+    usageLimits: unsupported,
+  };
+
+  effectIt.effect("keep a spent model limit out of the account's headroom", () =>
+    makePoolReader(cswap)(ProviderDriverKind.make("claudeAgent")).pipe(
+      Effect.map((pool) => {
+        expect(pool.accounts[0]?.headroomPercent).toBe(43);
+        expect(pool.accounts[0]?.modelWindows?.map((window) => window.label)).toEqual(["Fable"]);
+      }),
+    ),
+  );
+
+  effectIt.effect("stay up when a client opens them and the usage-only refresh runs", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const provider = yield* makeManagedServerProvider({
+          resolveMaintenance: () => Effect.die("unused"),
+          getSettings: Effect.succeed({ enabled: true }),
+          streamSettings: Stream.empty,
+          haveSettingsChanged: () => false,
+          initialSnapshot: () => Effect.succeed({ ...checked, status: "warning" as const }),
+          checkProvider: withProbeLimits("claudeAgent_optima", checked).pipe(withCswap),
+          checkUsageLimits: withProbeUsage(
+            "claudeAgent_optima",
+            Effect.succeed({ usageLimits: unsupported, auth: {} }),
+          ).pipe(withCswap),
+          refreshOnInterval: false,
+        });
+        yield* Stream.take(provider.streamChanges, 1).pipe(Stream.runDrain);
+        yield* provider.refreshUsage!;
+        const limits = (yield* provider.getSnapshot).usageLimits;
+        expect(limits?.unavailable).toBeUndefined();
+        expect(limits?.windows.map((window) => [window.label, window.usedPercent])).toEqual([
+          ["Weekly", 57],
+          ["Weekly · Fable", 100],
+        ]);
+      }),
+    ).pipe(Effect.provide(TestProviderHost.layer().pipe(Layer.provideMerge(NodeServices.layer)))),
+  );
 });

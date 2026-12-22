@@ -22,8 +22,19 @@ export type MemoryKind = (typeof MEMORY_KINDS)[number];
 /** Kinds read only by asking for them: never a sentence's recall, a default list, or the meaning index. */
 export const ASKED_FOR_ONLY: ReadonlyArray<MemoryKind> = ["skill", "understanding"];
 
-/** "felt": a moment her body felt (REQ-05-115), its `sourceRef` the `body.felt` event. */
-export const MEMORY_SOURCES = ["user", "thread", "job", "import", "sync", "felt"] as const;
+/**
+ * "felt": a moment her body felt (REQ-05-115), its `sourceRef` the `body.felt` event. "reflection": what a soul came to
+ * think overnight (REQ-06-064), its `sourceRef` the reflection run.
+ */
+export const MEMORY_SOURCES = [
+  "user",
+  "thread",
+  "job",
+  "import",
+  "sync",
+  "felt",
+  "reflection",
+] as const;
 export type MemorySource = (typeof MEMORY_SOURCES)[number];
 
 export const MEMORY_SCOPES = ["global", "project", "person"] as const;
@@ -60,6 +71,8 @@ export interface MemoryItem {
   /** The vessel kind that heard it ("device", "desktop", ...), and the voice that told it ("owner", a person id). */
   readonly surface?: string | null;
   readonly speaker?: string | null;
+  /** How much a soul's lived moment weighs, 0 to 1 (REQ-04-097): recall ranks by it; at HIGH_IMPORTANCE it does not fade. */
+  readonly importance?: number | null;
   /** Learned from a voice not verified: held ("not sure who") until it is placed with a person, never lost. */
   readonly unsure?: MemoryUnsure | null;
 }
@@ -99,6 +112,7 @@ export interface MemoryDraft {
   readonly visibility?: MemoryVisibility;
   readonly surface?: string | null;
   readonly speaker?: string | null;
+  readonly importance?: number;
   readonly unsure?: MemoryUnsure;
 }
 
@@ -357,7 +371,6 @@ const HALF_LIFE_DAYS: Record<MemoryKind, number | null> = {
   skill: null,
   understanding: null,
 };
-export const DECAY_FLOOR = 0.1;
 export const EPISODE_TTL_DAYS = 90;
 export const MODEL_START_CONFIDENCE = 0.5;
 export const REPEAT_BOOST = 0.15;
@@ -366,24 +379,34 @@ export const MODEL_CONFIDENCE_CAP = 0.95;
 export const startingConfidence = (draft: MemoryDraft): number =>
   draft.confidence ?? (draft.source === "user" ? 1 : MODEL_START_CONFIDENCE);
 
-/** Confidence after decay. Pinned items and his own words do not decay. */
+/** A soul's moment this important keeps its weight, as a pin does: the first "I missed you" outlives a hundred lamp asks. */
+export const HIGH_IMPORTANCE = 0.8;
+
+/** Confidence after decay. Pinned items, his own words and a soul's most important moments do not decay. */
 export const effectiveConfidence = (item: MemoryItem, nowMs: number): number => {
   const half = HALF_LIFE_DAYS[item.kind];
-  if (item.pinned || half === null) return item.confidence;
+  if (item.pinned || half === null || (item.importance ?? 0) >= HIGH_IMPORTANCE)
+    return item.confidence;
   const since = Date.parse(item.lastUsedAt ?? item.updatedAt);
   const days = Math.max(0, (nowMs - since) / DAY_MS);
   return item.confidence * 0.5 ** (days / half);
 };
 
-/** Expired, or faded under the floor; pinned items stay. */
-export const shouldDelete = (item: MemoryItem, nowMs: number): boolean =>
-  !item.pinned &&
-  ((item.expiresAt !== null && Date.parse(item.expiresAt) <= nowMs) ||
-    effectiveConfidence(item, nowMs) < DECAY_FLOOR);
+/** How strongly an item is recalled beside its match: its confidence after decay, and a soul's moment by how much it mattered (REQ-04-097, Generative Agents' importance). */
+export const recallWeight = (item: MemoryItem, nowMs: number): number =>
+  (0.5 + 0.5 * effectiveConfidence(item, nowMs)) * (1 + 0.5 * (item.importance ?? 0));
 
-/** A repeat raises a model's confidence, never his own, and never to 1. */
-export const reinforced = (item: MemoryItem): number =>
-  item.source === "user"
+/** Expired; pinned items stay. A faded item is never deleted for fading: it only ranks lower (`recallWeight`). */
+export const shouldDelete = (item: MemoryItem, nowMs: number): boolean =>
+  !item.pinned && item.expiresAt !== null && Date.parse(item.expiresAt) <= nowMs;
+
+/**
+ * A repeat raises a model's confidence only on new evidence: a source other than the one it was learned from.
+ * Never his own, never to 1; the same thread, job or file saying it again is repetition, not evidence.
+ * shortcut: compared with the one held `sourceRef`, so A, B, A rises twice; the evidence list (MEMORY.md, "The row contract") ends that.
+ */
+export const reinforced = (item: MemoryItem, evidenceRef: string | null | undefined): number =>
+  item.source === "user" || evidenceRef == null || evidenceRef === item.sourceRef
     ? item.confidence
     : Math.min(MODEL_CONFIDENCE_CAP, item.confidence + REPEAT_BOOST);
 
@@ -607,6 +630,7 @@ const WHERE: Record<MemorySource, string> = {
   import: "This was imported from a file",
   sync: "This came from another of your computers",
   felt: "I felt this in my body",
+  reflection: "I came to think this, thinking over our days",
 };
 
 /** The plain answer to "why do you remember this", from what the item itself records. */
@@ -616,7 +640,7 @@ export const whyRemembered = (item: MemoryItem): string => {
     `${WHERE[item.source]} on ${day(item.createdAt)}.`,
     item.source === "user"
       ? "It is in your words."
-      : `I am ${Math.round(item.confidence * 100)}% sure of it; hearing it again raises that and time lowers it.`,
+      : `I am ${Math.round(item.confidence * 100)}% sure of it; hearing it from somewhere new raises that, and time unused lowers how readily it comes to mind.`,
     item.proposed ? "It came from something I read, so it waits for your yes." : null,
     item.pinned ? "You pinned it, so it stays." : null,
     item.lastUsedAt === null

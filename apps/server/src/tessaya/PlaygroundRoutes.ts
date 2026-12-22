@@ -11,6 +11,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import type * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -64,6 +65,7 @@ const modelOf = (v: unknown): DirectModel | null => DIRECT_MODELS.find((m) => m 
 let runCount = 0;
 const ratingsFile = (userdata: string) =>
   NodePath.join(userdata, "tessaya", "body-playground-ratings.json");
+const rating = Semaphore.makeUnsafe(1);
 
 // Each character's public, modest body (a persona's `character:` names its body) and its cartoon's and animal's files
 // (tessaya-shared PERSONA_FORMS), kept by whoever runs this server outside its data (not shipped: the files' licences
@@ -227,18 +229,29 @@ export const playgroundCall = Effect.fn("PlaygroundRoutes.call")(function* (
       const note = typeof body["note"] === "string" ? body["note"].slice(0, 500) : "";
       const row = ratedRow(id, run, good, note, yield* Clock.currentTimeMillis);
       const file = ratingsFile(who.userdata);
-      const text = yield* Effect.promise(() =>
-        NodeFS.promises.readFile(file, "utf8").catch(() => "[]"),
+      yield* rating.withPermit(
+        Effect.gen(function* () {
+          const text = yield* Effect.promise(() =>
+            NodeFS.promises.readFile(file, "utf8").catch(() => "[]"),
+          );
+          const decoded = yield* decodeRows(text).pipe(Effect.option);
+          // an unreadable file is his past ratings: set it aside rather than overwrite it
+          if (decoded._tag === "None")
+            yield* Effect.promise(() =>
+              NodeFS.promises.rename(file, `${file}.unreadable-${row.ratedAt}`),
+            );
+          const kept = decoded._tag === "Some" ? decoded.value : [];
+          const next = yield* encodeJson([
+            ...kept.filter((r) => (r as { id?: unknown } | null)?.id !== row.id),
+            row,
+          ]);
+          yield* Effect.promise(async () => {
+            await NodeFS.promises.mkdir(NodePath.dirname(file), { recursive: true });
+            await NodeFS.promises.writeFile(`${file}.tmp`, next);
+            await NodeFS.promises.rename(`${file}.tmp`, file);
+          });
+        }),
       );
-      const kept = yield* decodeRows(text).pipe(Effect.orElseSucceed(() => []));
-      const next = yield* encodeJson([
-        ...kept.filter((r) => (r as { id?: unknown } | null)?.id !== row.id),
-        row,
-      ]);
-      yield* Effect.promise(async () => {
-        await NodeFS.promises.mkdir(NodePath.dirname(file), { recursive: true });
-        await NodeFS.promises.writeFile(file, next);
-      });
       yield* emitAction({
         kind: "body.playground.rated",
         actor: { kind: "owner", certainty: 1 },

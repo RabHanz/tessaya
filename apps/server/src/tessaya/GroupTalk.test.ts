@@ -1,10 +1,13 @@
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { Persona } from "@t3tools/tessaya-shared/osPack";
 
 import * as CurrentPersona from "./CurrentPersona.ts";
 import { changeGroup, groupFor, groupTurn, HIS_GROUP, type GroupChange } from "./GroupTalk.ts";
+import { BrainUsage } from "./BrainUsage.ts";
+import { TessayaMemoryService } from "./TessayaMemoryService.ts";
+import { TessayaMood } from "./TessayaMood.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import type { TurnEnvelope } from "./TessayaTurn.ts";
 
@@ -108,5 +111,119 @@ it.layer(CurrentPersona.layer)("changeGroup", (it) => {
         "Alfred left, so the group is over.",
       ]);
     }),
+  );
+});
+
+describe("every present soul takes the turn in (REQ-05-030, REQ-04-102)", () => {
+  const notes: Array<{
+    readonly soul: string;
+    readonly kind: string;
+    readonly row: string | null;
+    readonly most?: number;
+  }> = [];
+  const kept: Array<{ readonly persona: string; readonly text: string }> = [];
+  const calls: Array<string> = [];
+  const moodMock = Layer.mock(TessayaMood)({
+    view: () =>
+      Effect.succeed({
+        impression: { text: "kind", why: "", lean: 0.3, tentative: false, misjudged: null },
+      } as never),
+    heard: (soul, _tz, row) =>
+      Effect.sync(() => void notes.push({ soul: soul!, kind: "heard", row })),
+    note: (soul, event, row) =>
+      Effect.sync(
+        () =>
+          void notes.push({
+            soul: soul!,
+            kind: event.kind,
+            row: row ?? null,
+            ...("most" in event ? { most: event.most } : {}),
+          }),
+      ),
+  });
+  const memoryMock = Layer.mock(TessayaMemoryService)({
+    origin: "test",
+    meta: () => Effect.succeed(null),
+    add: (draft) =>
+      Effect.sync(() => (kept.push({ persona: draft.persona!, text: draft.text }), {}) as never),
+  });
+  const views = Layer.succeed(TessayaOneShot, {
+    run: (input: { readonly feature: string }) =>
+      Effect.sync(() => {
+        calls.push(input.feature);
+        return input.feature === "soul-appraise"
+          ? {
+              views: [
+                {
+                  persona: "luna",
+                  view: "I think he was braver than he lets on",
+                  lean: 0.9,
+                  why: "he said it out loud",
+                },
+              ],
+            }
+          : { next: "freya", confidence: 0.9 };
+      }),
+  } as never);
+  const spent = (n: number) =>
+    Layer.mock(BrainUsage)({
+      totals: () =>
+        Effect.succeed([
+          { feature: "soul-appraise", calls: n, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
+        ] as never),
+    });
+  const turnWith = (text: string, said: string) =>
+    Effect.gen(function* () {
+      notes.length = 0;
+      kept.length = 0;
+      calls.length = 0;
+      return yield* groupTurn({
+        turn: { ...hisKeyboard, text: `Freya, ${text}` },
+        group: { mode: "answer", members: [{ id: "freya" }, { id: "luna" }] },
+        private: false,
+        personas,
+        speak: () => Effect.succeed(said),
+      });
+    });
+
+  it.effect("a plain turn: the listener feels it by rule, with no model call", () =>
+    Effect.gen(function* () {
+      yield* turnWith("turn the lamp on", "Done. Thanks for the reminder earlier, Luna.");
+      assert.deepEqual(calls, []);
+      assert.deepInclude(notes, { soul: "luna", kind: "heard", row: "owner" });
+      assert.deepInclude(notes, { soul: "luna", kind: "heard", row: "persona:freya" });
+      // Freya thanked Luna by name: Luna takes it as praise from Freya, in her row with Freya only
+      assert.deepInclude(notes, { soul: "luna", kind: "praise", row: "persona:freya" });
+      assert.isFalse(notes.some((n) => n.soul === "freya"));
+    }).pipe(
+      Effect.provide(Layer.mergeAll(CurrentPersona.layer, moodMock, memoryMock, views, spent(0))),
+    ),
+  );
+
+  it.effect(
+    "a salient turn: one batched call; the silent soul keeps its own view and leans 0.1 at most",
+    () =>
+      Effect.gen(function* () {
+        yield* turnWith("I finally told my dad I'm proud of him", "That took courage.");
+        assert.deepEqual(calls, ["soul-appraise"]);
+        assert.deepEqual(
+          kept.map((k) => k.persona),
+          ["luna"],
+        );
+        assert.include(kept[0]!.text, "braver than he lets on");
+        assert.deepInclude(notes, { soul: "luna", kind: "reflected", row: "owner", most: 0.1 });
+      }).pipe(
+        Effect.provide(Layer.mergeAll(CurrentPersona.layer, moodMock, memoryMock, views, spent(0))),
+      ),
+  );
+
+  it.effect("past the day's cap the listeners feel by rule alone", () =>
+    Effect.gen(function* () {
+      yield* turnWith("I finally told my dad I'm proud of him", "That took courage.");
+      assert.deepEqual(calls, []);
+      assert.deepInclude(notes, { soul: "luna", kind: "heard", row: "owner" });
+    }).pipe(
+      Effect.provide(Layer.mergeAll(CurrentPersona.layer, moodMock, memoryMock, views, spent(30))),
+    ),
   );
 });

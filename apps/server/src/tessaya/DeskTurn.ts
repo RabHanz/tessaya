@@ -27,7 +27,7 @@ import { MemoryViewer } from "./TessayaMemoryService.ts";
 import { TessayaRecordService } from "./TessayaRecordService.ts";
 import { readPack, readTemplates } from "./OperatingSystemPack.ts";
 import { brainTurn, type ActOutcome, type TurnNotes } from "./TessayaBrain.ts";
-import { TessayaTurn, originOf, type TurnEnvelope } from "./TessayaTurn.ts";
+import { TessayaTurn, inMockTurn, originOf, type TurnEnvelope } from "./TessayaTurn.ts";
 import { Consent } from "./consent.ts";
 import { VesselHands, vesselTools } from "./VesselHands.ts";
 import { layerPresence, replyFor } from "./PersonaLayers.ts";
@@ -125,7 +125,7 @@ const deskData = (input: {
     input.conversation.length === 0
       ? ""
       : `The conversation so far: ${JSON.stringify(input.conversation.slice(-12))}`,
-    `He just said: ${JSON.stringify(input.body.text)}`,
+    `Said to you just now: ${JSON.stringify(input.body.text)}`,
   ]
     .filter((line) => line !== "")
     .join("\n");
@@ -279,7 +279,7 @@ export const deskTurnStream = (
                 ) {
                   yield* pipeline.end(done, { reply }).pipe(Effect.ignore, Effect.forkDetach);
                   const record = yield* Effect.serviceOption(TessayaRecordService);
-                  if (Option.isSome(record))
+                  if (Option.isSome(record) && !(yield* inMockTurn(done)))
                     yield* record.value
                       .append({
                         kind: from.kind,

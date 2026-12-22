@@ -1,10 +1,11 @@
 // @effect-diagnostics globalDate:off
 /**
- * The Intercom page (COMMS-DESIGN §5, Devices area): messages on or off, your do-not-disturb, the
- * emergencies the owner defines (and one sounding now), and who may drop in on you. The server owns every rule; this
+ * The Intercom page (COMMS-DESIGN §5, Devices area): calls ringing or live now (each can be ended here), messages on
+ * or off, your do-not-disturb, the emergencies the owner defines (and one sounding now), and who may drop in on you. The server owns every rule; this
  * only asks `/tessaya/comms` and draws.
  */
 import type {
+  CommsCall as Call,
   CommsCallResult,
   CommsConsent,
   CommsEmergency,
@@ -59,6 +60,8 @@ export const intercomControls = (s: {
   readonly owner: boolean;
   readonly kinds: ReadonlyArray<CommsEmergencyKind>;
   readonly alarm: CommsEmergency | null;
+  /** Calls ringing or live now that this member may see. */
+  readonly calls?: ReadonlyArray<Call>;
   readonly people: ReadonlyArray<Pick<TessayaHouseholdMember, "id" | "name">>;
   readonly consents: ReadonlyArray<CommsConsent>;
   readonly me: string | null;
@@ -79,6 +82,21 @@ export const intercomControls = (s: {
       secondary: text("ic.alarm.false"),
       lead: true,
     });
+  // A live call always shows, with its way out (§5.4: nothing listens unseen).
+  for (const c of s.calls ?? []) {
+    const legs = c.legs.filter((l) => l.state !== "left");
+    rows.push({
+      id: `ic.call:${c.id}`,
+      section,
+      label: `📞 ${legs.map((l) => l.name ?? l.vessel).join(" · ")}`,
+      hint: text(legs.some((l) => l.state === "live") ? "ic.call.live" : "ic.call.ringing", {
+        by: c.hostLabel,
+      }),
+      kind: "action",
+      button: text("ic.call.end"),
+      lead: true,
+    });
+  }
   if (set === null) {
     rows.push({
       id: "ic.loading",
@@ -186,6 +204,7 @@ export const createIntercomTab = (input: {
   let settings: CommsSettings | null = null;
   let kinds: ReadonlyArray<CommsEmergencyKind> = [];
   let alarm: CommsEmergency | null = null;
+  let calls: ReadonlyArray<Call> = [];
   let consents: ReadonlyArray<CommsConsent> = [];
   let people: ReadonlyArray<TessayaHouseholdMember> = [];
   let who: (typeof WHO)[number] = "any";
@@ -194,12 +213,14 @@ export const createIntercomTab = (input: {
 
   const load = async () => {
     try {
-      const [s, k, c, m] = await Promise.all([
+      const [s, k, c, m, now] = await Promise.all([
         input.call("settings"),
         input.call("emergencyKinds"),
         input.call("consents"),
         input.members(),
+        input.call("calls"),
       ]);
+      calls = now.calls ?? [];
       settings = s.settings ?? null;
       alarm = s.emergency ?? null;
       kinds = k.emergencyKinds ?? [];
@@ -232,6 +253,7 @@ export const createIntercomTab = (input: {
         owner: me()?.role === "owner" || me()?.role === "admin",
         kinds,
         alarm,
+        calls,
         people: people.filter((m) => !m.you && m.state === "active" && m.role !== "guest"),
         consents,
         me: me()?.id ?? null,
@@ -246,6 +268,7 @@ export const createIntercomTab = (input: {
       else if (kind === "dnd" && typeof value === "string")
         run("dnd", { until: dndUntil(value, input.now?.() ?? new Date()) });
       else if (kind === "alarm") run(rest === "later" ? "emergencyCancel" : "emergencyAck");
+      else if (kind === "call" && rest !== "") run("hangup", { call: rest });
       else if (kind === "who" && WHO.includes(value as (typeof WHO)[number]))
         who = value as (typeof WHO)[number];
       else if (kind === "kinds" && rest === "add" && typeof value === "string") {

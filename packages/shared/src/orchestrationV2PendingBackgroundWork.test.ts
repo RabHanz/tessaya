@@ -62,6 +62,31 @@ describe("derivePendingBackgroundWork", () => {
     expect(tasks).toEqual([{ taskId: "roster-item", kind: "subagent", providerInstanceId: owner }]);
   });
 
+  it("lists the earlier provider's roster after a hand-off, the active thread's entry first", () => {
+    const tasks = derivePendingBackgroundWork({
+      latestRun: { id: "run-2" as never, ordinal: 2, status: "completed" },
+      providerThreads: [
+        {
+          id: ProviderThreadId.make("pt-claude"),
+          pendingBackgroundTasks: [
+            { taskId: "dev-server", description: "vp run dev", kind: "command" },
+            { taskId: "shared", description: "earlier", kind: "command" },
+          ],
+        },
+        {
+          id: ProviderThreadId.make("pt-codex"),
+          pendingBackgroundTasks: [{ taskId: "shared", description: "active", kind: "command" }],
+        },
+      ],
+      turnItems: [],
+      activeProviderThreadId: "pt-codex",
+    });
+    expect(tasks).toEqual([
+      { taskId: "shared", description: "active", kind: "command" },
+      { taskId: "dev-server", description: "vp run dev", kind: "command" },
+    ]);
+  });
+
   it("returns empty while the latest run is not settled", () => {
     const tasks = derivePendingBackgroundWork({
       latestRun: { id: "run-1" as never, ordinal: 1, status: "running" },

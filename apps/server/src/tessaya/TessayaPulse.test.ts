@@ -13,6 +13,9 @@ import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { TessayaPeople } from "./TessayaPeople.ts";
 import { TessayaPhoneInbox } from "./TessayaPhoneInbox.ts";
 import { TessayaRecordService, layer as recordLayer } from "./TessayaRecordService.ts";
+import { TessayaCast } from "./TessayaCast.ts";
+import { TessayaMood } from "./TessayaMood.ts";
+import { TessayaPresence } from "./TessayaPresence.ts";
 
 /** Which model each review asked ("haiku" first, undefined for the role's own), and what the fake answers. */
 const asked: Array<string | undefined> = [];
@@ -255,6 +258,57 @@ it.effect(
       assert.deepStrictEqual(
         offline.map((e) => e.text.replace(/\d\d:\d\d/, "HH:MM")),
         ["Tumble has been offline since HH:MM"],
+      );
+    }).pipe(Effect.provide(base)),
+);
+
+it.effect(
+  "his return after a plan he told Freya is Freya's to follow up, not the lead's (REQ-04-101, REQ-07-012)",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOON);
+      const souls = Layer.mergeAll(
+        Layer.mock(TessayaCast)({
+          view: Effect.succeed({
+            personas: [
+              { id: "tessaya", name: "Tessaya" },
+              { id: "companion", name: "Freya" },
+            ],
+            bodies: [],
+          }),
+        }),
+        Layer.mock(TessayaMood)({
+          view: (persona: string | undefined) =>
+            Effect.succeed({
+              shared:
+                persona === "companion"
+                  ? [
+                      {
+                        kind: "plan",
+                        text: "they went for a run by the river",
+                        at: NOON - 3_600_000,
+                      },
+                    ]
+                  : [],
+            } as never),
+        }),
+        Layer.mock(TessayaPresence)({
+          estimate: () =>
+            Effect.succeed({
+              members: [
+                { member: "owner", confidence: 0.9, nearest: { vessel: "tessel-1" }, guest: false },
+              ],
+            } as never),
+        }),
+      );
+      const state = yield* sense({ ...emptyPulseState(NOON - 60_000), near: { owner: null } }).pipe(
+        Effect.provide(souls),
+      );
+      const back = state.digest.find((e) => e.id.startsWith("presence:owner:"));
+      assert.strictEqual(back?.persona, "companion");
+      assert.include(
+        back?.text ?? "",
+        'back after their plan they told Freya: "they went for a run',
       );
     }).pipe(Effect.provide(base)),
 );

@@ -17,6 +17,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodePath from "node:path";
 
 import { setClaudeAccountInstances } from "@t3tools/tessaya-contracts";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { ThreadId } from "@t3tools/contracts";
 import * as Layer from "effect/Layer";
@@ -61,14 +62,18 @@ import * as TurnLiveContext from "./TurnLiveContext.ts";
 import * as TessayaPulse from "./TessayaPulse.ts";
 import * as TessayaBody from "./TessayaBody.ts";
 import * as ProblemReports from "./ProblemReports.ts";
+import * as TessayaLearn from "./TessayaLearn.ts";
 import * as StepUps from "../home/StepUps.ts";
 import * as TessayaTurn from "./TessayaTurn.ts";
 import * as TurnPools from "./TurnPools.ts";
 import * as PersonaOps from "./PersonaOps.ts";
 import * as TessayaMargin from "./TessayaMargin.ts";
+import * as TessayaInterview from "./TessayaInterview.ts";
+import * as Connectors from "./Connectors.ts";
 import * as R1Device from "../home/R1Device.ts";
 import * as HomeDevices from "../home/HomeDevices.ts";
 import * as R1Hub from "../home/R1Hub.ts";
+import * as CallBridge from "../home/CallBridge.ts";
 import * as R1Pairing from "../home/R1Pairing.ts";
 import * as R1Loop from "../home/R1Loop.ts";
 import * as R1Reach from "../home/R1Reach.ts";
@@ -234,6 +239,21 @@ const homeDevicesLayer = HomeDevices.layer.pipe(
   ),
   Layer.provide(TessayaPhoneInbox.layer),
 );
+// Alarms and spoken wake-ups (M-108): her commitments, rung on the Tessel nearest him by her brain. One instance (it
+// rings on its own clock), shared by the house rules that wake him.
+const alarmsLayer = TessayaAlarms.layer.pipe(
+  Layer.provide(homeDevicesLayer),
+  Layer.provide(TessayaCommitmentService.layer),
+  Layer.provide(homeLayer),
+);
+
+// One Connectors service for every outside app she reaches (PRD §29): The Margin and the interview coach.
+const connectorsLayer = Layer.unwrap(
+  Effect.map(
+    Config.String("TESSAYA_MARGIN_URL").pipe(Config.withDefault(TessayaMargin.MARGIN_URL)),
+    (url) => Connectors.layerWith([TessayaMargin.marginManifest(url), TessayaInterview.COACH]),
+  ),
+);
 
 // Her pulse (B-003) beside the intent surface, so every service provided below reaches it.
 const servicesInner = Layer.mergeAll(
@@ -248,6 +268,8 @@ const servicesInner = Layer.mergeAll(
   TessayaPulse.layer,
   TessayaBody.wishLayer,
   FindingsReactor.layer,
+  // Lesson steps tick when the log shows he used the feature (D-036).
+  TessayaLearn.proofsLayer,
 ).pipe(
   // The intent surface consumes the reactor, the rule service and the same narrow effects a
   // rule uses, rather than reaching the engine on its own: one sentence and one rule cause work
@@ -269,7 +291,8 @@ const servicesInner = Layer.mergeAll(
       PresenceFeeds.layer,
       PersonaOps.layer.pipe(Layer.provide(TessayaPhoneInbox.layer)),
       TessayaMargin.layer.pipe(Layer.provide(TessayaPhoneInbox.layer)),
-    ),
+      TessayaInterview.layer,
+    ).pipe(Layer.provideMerge(connectorsLayer)),
   ),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -289,20 +312,17 @@ const servicesInner = Layer.mergeAll(
       // One responder per utterance across every vessel that heard him (R1-P7).
       // Her brain holds the one arbiter, other servers claim there; the registry says which vessels are online.
       VoiceArbiter.layer.pipe(Layer.provide(homeLayer), Layer.provide(DeviceRegistry.layer)),
-      // Rules on device state, fired on each registry change; their actions go through the devices and the house.
+      // Rules on device state and house events, fired on each change; their actions go through the devices, the house
+      // and the one alarm clock.
       DeviceTriggers.layer.pipe(
         Layer.provide(homeDevicesLayer),
         Layer.provide(DeviceRegistry.layer),
         Layer.provide(homeLayer),
         Layer.provide(TessayaOneShot.layer),
+        Layer.provide(alarmsLayer),
       ),
       homeDevicesLayer,
-      // Alarms and spoken wake-ups (M-108): her commitments, rung on the Tessel nearest him by her brain.
-      TessayaAlarms.layer.pipe(
-        Layer.provide(homeDevicesLayer),
-        Layer.provide(TessayaCommitmentService.layer),
-        Layer.provide(homeLayer),
-      ),
+      alarmsLayer,
       vesselBodiesLayer,
       // The engine is provided here: a sibling in this mergeAll is not visible to it, and without it a new session
       // on a machine with no Herdr found no way to start a thread.
@@ -455,6 +475,8 @@ const servicesInner = Layer.mergeAll(
       reachLayer,
       syncLayer,
       hubLayer,
+      // Live call audio between the vessels on this hub (COMMS-DESIGN §4.3); comms says who is in which call.
+      CallBridge.layer.pipe(Layer.provide(hubLayer)),
       // The household's one front door (TessayaDoor.ts); its names travel in the shared records.
       TessayaDoor.layer.pipe(Layer.provide(syncLayer)),
     ),
@@ -483,6 +505,8 @@ export const workers = Layer.effectDiscard(
     yield* (yield* TessayaJobReactor.TessayaJobReactor).start();
     yield* (yield* TessayaMemoryReactor.TessayaMemoryReactor).start();
     // His fixes to a phone or web dictation, in the message he then sends, teach his one dictionary as the desktop's do.
+    // Calls move on each vessel's word (answered, declined, hung up), with every vessel's adapter in reach.
+    yield* forkParked((yield* TessayaComms.TessayaComms).watchCalls);
     const engine = yield* TessayaEngine.TessayaEngine;
     const vocabulary = yield* TessayaVocabulary.TessayaVocabulary;
     yield* forkParked(

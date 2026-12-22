@@ -248,15 +248,24 @@ export const findGaps = (events: ReadonlyArray<ActionEnvelope>): ReadonlyArray<F
       );
   }
 
-  // Two turn verdicts on one vessel closer than any one loop can finish a turn: two room loops answered it.
+  // Two turn verdicts on one vessel closer than any one loop can finish a turn: two room loops answered it. One loop's
+  // next turn (same host, turn n+1) is a cut-in, not a twin (13 Dec: his barge-ins on the Sleeve read as two loops).
   const verdicts = sorted.filter((e) => e.kind === "room.voice_id");
+  type Verdict = { vessel?: string; host?: string; turn?: number } | null;
+  const sameLoopNext = (a: Verdict, b: Verdict) =>
+    a?.host !== undefined &&
+    a.host === b?.host &&
+    typeof a.turn === "number" &&
+    b.turn === a.turn + 1;
   for (const [i, e] of verdicts.entries()) {
-    const vessel = (e.data as { vessel?: string } | null)?.vessel;
+    const vessel = (e.data as Verdict)?.vessel;
     const twin = verdicts
       .slice(i + 1)
       .find(
         (o) =>
-          o.at - e.at < DOUBLE_TURN_MS && (o.data as { vessel?: string } | null)?.vessel === vessel,
+          o.at - e.at < DOUBLE_TURN_MS &&
+          (o.data as Verdict)?.vessel === vessel &&
+          !sameLoopNext(e.data as Verdict, o.data as Verdict),
       );
     if (vessel !== undefined && twin !== undefined)
       add(

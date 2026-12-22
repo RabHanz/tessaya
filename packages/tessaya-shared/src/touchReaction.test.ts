@@ -2,7 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { FACE_LIBRARY } from "./expressionMap.ts";
 import { TOUCH_KINDS } from "./bodyMotion.ts";
-import { TOUCH_WORDS_GAP_MS, touchOpKind, touchReaction } from "./touchReaction.ts";
+import { hasDirection, withoutDirections } from "./interjections.ts";
+import {
+  TOUCH_SOUND_GAP_MS,
+  TOUCH_WORDS_GAP_MS,
+  touchOpKind,
+  touchReaction,
+  touchSound,
+} from "./touchReaction.ts";
 
 const stroke = (label: string, over: Partial<Parameters<typeof touchReaction>[0]> = {}) =>
   touchReaction({
@@ -61,5 +68,44 @@ describe("touchReaction", () => {
   it("turns her eyes to the hand only when her reflex did", () => {
     expect(stroke("happy").look).toBe(false);
     expect(stroke("happy", { reflexes: ["turnToward"] }).look).toBe(true);
+  });
+});
+
+describe("touchSound", () => {
+  const sound = (over: Partial<Parameters<typeof touchSound>[0]> = {}) =>
+    touchSound({
+      tone: "pleasant",
+      mood: "happy",
+      last: null,
+      sinceSoundMs: Infinity,
+      rand: 0,
+      ...over,
+    });
+
+  it("answers in tone with her mood: a stroke when glad is not a poke when cross", () => {
+    expect(sound()).toBe("*giggles*");
+    expect(sound({ tone: "hurt", mood: "annoyed" })).toBe("Ow! Hey!");
+    expect(sound({ tone: null, mood: "excited" })).toBe("Whoa!");
+  });
+
+  it("never says the same sound twice running, and keeps quiet within the gap", () => {
+    let last: string | null = null;
+    for (const rand of [0, 0, 0, 0.99, 0.99, 0.5]) {
+      const next = sound({ last, rand });
+      expect(next).not.toBeNull();
+      expect(next).not.toBe(last);
+      last = next;
+    }
+    expect(sound({ sinceSoundMs: TOUCH_SOUND_GAP_MS - 1 })).toBeNull();
+  });
+
+  it("is made only of sounds a Pocket voice can make: its clips' directions or a few short words", () => {
+    for (const tone of ["pleasant", "firm", "hurt", null] as const)
+      for (const mood of ["happy", "shy", "calm", "sad", "angry", "neutral"])
+        for (const rand of [0, 0.3, 0.6, 0.99]) {
+          const s = sound({ tone, mood, rand })!;
+          if (hasDirection(s)) expect(withoutDirections(s)).toBe("");
+          else expect(s.split(" ").length).toBeLessThanOrEqual(4);
+        }
   });
 });

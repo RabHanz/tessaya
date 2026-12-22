@@ -8,6 +8,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useSyncExternalStore } from "react";
 
 import { tessayaEnvironmentIdAtom } from "../../../state/tessayaHousehold";
+import { environmentFetch } from "../../../state/environmentRequest";
 import { useSavedRemoteConnection } from "../../../state/use-remote-environment-registry";
 import { setThisPhonePrivate, thisPhoneId } from "../devices/thisPhone";
 import type { StepUpCall } from "../lock/stepUp";
@@ -39,17 +40,12 @@ export const useLayerKnown = () => useSyncExternalStore(subscribe, () => known);
 
 export function usePrivateLayer() {
   const environmentId = useAtomValue(tessayaEnvironmentIdAtom);
-  const connection = useSavedRemoteConnection(environmentId);
-  const base = connection?.httpBaseUrl ?? null;
-  const token = connection?.bearerToken ?? null;
-  const send = async (path: string, body: unknown) => {
-    if (base === null || token === null) return null;
-    return fetch(new URL(path, base), {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }).catch(() => null);
-  };
+  const base = useSavedRemoteConnection(environmentId)?.httpBaseUrl ?? null;
+  // signed as the session is (a DPoP proof per request on a paired phone; a phone has no bearer token to lend)
+  const send = (path: string, body: unknown) =>
+    environmentId === null
+      ? Promise.resolve(null)
+      : environmentFetch(environmentId, path, { method: "POST", body: JSON.stringify(body) });
   /** Tells the layer what happened here; its answer, or null when it couldn't be reached. */
   const report = async (signals: ReadonlyArray<string> = []) => {
     const r = await send("/tessaya/layer/_vessel", { vessel: thisPhoneId(), signals });
@@ -88,7 +84,7 @@ export function usePrivateLayer() {
       ? { ok: false, refused: false, line: "Her brain can't be reached." }
       : { ok: false, refused: true, line: "That PIN wasn't right." };
   };
-  return { base, token, report, activate };
+  return { environmentId, base, report, activate };
 }
 
 let current: string | null = null;

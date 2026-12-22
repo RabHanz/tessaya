@@ -2461,7 +2461,7 @@
     {
       "recall": true,
       "group": "paraphrase",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "what time zone is my business partner in",
       "present": ["pp-priya-tz"]
     },
@@ -2540,7 +2540,7 @@
     {
       "recall": true,
       "group": "paraphrase",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "when must the assistant not interrupt me",
       "scopeRef": "tessaya",
       "present": ["tz-quiet-hours"]
@@ -2656,7 +2656,7 @@
     {
       "recall": true,
       "group": "superseded",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "what time is standup",
       "present": ["s-standup"],
       "absent": ["s-standup-old"]
@@ -2789,7 +2789,7 @@
       "query": "when is the mentor call",
       "present": ["s-meeting-day"],
       "absent": ["s-meeting-day-old"],
-      "pending": "fused: MEM-17"
+      "pending": "fused: MEMC-2"
     },
     {
       "recall": true,
@@ -2829,7 +2829,7 @@
       "group": "multi-hop",
       "query": "when can I reach my cofounder during her day",
       "present": ["pp-cofounder", "pp-priya-tz"],
-      "pending": "fused: MEM-20"
+      "pending": "fused: MEMC-2"
     },
     {
       "recall": true,
@@ -2878,7 +2878,7 @@
     {
       "recall": true,
       "group": "multi-hop",
-      "pending": "fused: MEM-17",
+      "pending": "fused: MEMC-2",
       "query": "what does the contractor on the acme site work on and when",
       "present": ["pp-contractor", "pp-leo-days"]
     },
@@ -2904,79 +2904,75 @@
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
       "query": "what is my blood type",
-      "absent": ["e-blood-test", "pp-gp"],
-      "count": 0
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
       "query": "what is my sister's name",
       "absent": ["pp-brother", "pp-dan-kids"],
-      "count": 0
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "what is the wifi password at my parents' house",
       "absent": ["f-04"],
-      "count": 0
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "how many shares does Leo own",
-      "absent": ["f-49", "f-50"],
-      "count": 0
+      "absent": ["f-50"],
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "what did the plumber charge",
-      "absent": ["pp-plumber"],
-      "count": 0
+      "absent": ["pp-mina-rate"],
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "what is the dog called",
       "absent": ["pp-cat"],
-      "count": 0
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
       "query": "which football team do I support",
-      "count": 0
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "what is my national insurance number",
-      "count": 0
+      "absent": ["s-phone"],
+      "abstain": true
     },
     {
       "recall": true,
       "group": "negative",
-      "pending": "MEM-17",
+      "pending": "MEMC-2",
       "query": "when is Priya's birthday",
       "absent": ["pp-mum-birthday"],
-      "count": 0
+      "abstain": true
     },
     {
       "recall": true,
-      "group": "negative",
-      "pending": "MEM-17",
+      "group": "multi-hop",
       "query": "what is my shoe size in European sizes",
-      "count": 0
+      "present": ["f-14"]
     },
     {
       "recall": true,
