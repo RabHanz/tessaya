@@ -17,7 +17,7 @@ index 1637f475fbbd0718954fe0f6981e71bb616b6bbd..67ffeca1059fde23fc660f3b851ed5ac
 +# An internal build stages an owner-only persona layer here; it is never committed.
 +apps/desktop/persona-layers/
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index 90dc65d43a30ef218c0d905316c8ce3fe0b79197..31a60041b5bfb592fe78432963b295d05d4a3ceb 100644
+index 1d86ba198b5b1b2ee07a0ac254261fae0323b1c8..9b9f097eb3133d3354f7e2cad7f1ec6d813d1eb3 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -21,6 +21,9 @@
@@ -61,10 +61,10 @@ index 5cd65ec710ad5bd8937f2202d3d53336cfbcd569..a6eb4c678d429237f4fba0e5775b24ee
      ${IfNot} ${FileExists} "$newStartMenuLink"
        !insertmacro createMenuDirectory
 diff --git a/apps/desktop/vite.config.ts b/apps/desktop/vite.config.ts
-index 76d30e8f1b9b74397302d90862566291ccfb317f..ea496205f96385fc4abeea0666ef7e79da7ebc82 100644
+index b02e75b41608b03304f1f687d7575f50762c2722..7794d8b07ab2e3ddbba6d2631a471c5f36b7e20f 100644
 --- a/apps/desktop/vite.config.ts
 +++ b/apps/desktop/vite.config.ts
-@@ -193,6 +193,36 @@ export default defineConfig({
+@@ -200,6 +200,36 @@ export default defineConfig({
        outExtensions: () => ({ js: ".cjs" }),
        entry: ["src/mac-permission-preload.ts"],
      },
@@ -155,7 +155,7 @@ index 5c3371002bce76de2cb118016a297d84761cc784..d38c816f14db3fecae6c23f09dad4f01
      "react-native-pdf-jsi": "6.1.0",
      "react-native-reanimated": "4.8.0",
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 7f2e0d7390cbd7a90a98b2c972dc228d1a7551be..01b9ede6a806617911409d6db6dac0510515389d 100644
+index d6764d3ce6394aa160f8add9d486e3805dbdbbac..ebb420a6f15b8c07512b4edbfec59ce178a9f11b 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
 @@ -62,6 +62,9 @@
@@ -186,7 +186,7 @@ index 7f2e0d7390cbd7a90a98b2c972dc228d1a7551be..01b9ede6a806617911409d6db6dac051
      "yaml": "catalog:",
      "yauzl": "^3.4.0",
 diff --git a/apps/server/vite.config.ts b/apps/server/vite.config.ts
-index 3bbbd2dfe6d9ed482ee6585c6faccd98f9f80d49..230f24beff5a47ef52597279ac55074a79ad1cc0 100644
+index 9fabc2fe95f7eed9c2bd7d9927cce930b28c88f0..ae98d940ec559de0d940f4cb47e1c6ca4a197a83 100644
 --- a/apps/server/vite.config.ts
 +++ b/apps/server/vite.config.ts
 @@ -1,4 +1,6 @@
@@ -211,7 +211,7 @@ index 3bbbd2dfe6d9ed482ee6585c6faccd98f9f80d49..230f24beff5a47ef52597279ac55074a
  // Official release workflows set the telemetry channel; local builds and forks use "dev".
  const TELEMETRY_CHANNELS = ["stable", "nightly", "preview", "dev"];
  const telemetryChannel = process.env.T3CODE_TELEMETRY_CHANNEL?.trim() || "dev";
-@@ -158,6 +168,10 @@ export default mergeConfig(
+@@ -154,6 +164,10 @@ export default mergeConfig(
          js: "#!/usr/bin/env node\n",
        },
        define: {
@@ -223,7 +223,7 @@ index 3bbbd2dfe6d9ed482ee6585c6faccd98f9f80d49..230f24beff5a47ef52597279ac55074a
          __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
          __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 8c5c874f6a8e9b50395c46c5c4a085ad45c2fd86..9b4443e02c28c47fb09af41936d98273a14b3198 100644
+index 440573773c8efed887f349b878942c8a7324a897..da7579a358867d4376c176a294ddaec105394667 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -36,12 +36,16 @@
@@ -352,7 +352,7 @@ index 21f022a680466bb95e149436f070cafd284207e8..1b31e8276b8a223fb71b88c256b8a72a
    "dependencies": {
      "@effect/platform-node": "catalog:",
 diff --git a/knip.jsonc b/knip.jsonc
-index 3dec2bc7f475f3da193e90ca4a2abaef1078bcc7..7b02414b02b2cd2d6c9deb1c1801e99370d383f5 100644
+index 063b4e8e95bfa49fbfeff21fb6fd63ca97aedb82..83d01b57c9d364ee1222b7e215a3ecb26c95c789 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
 @@ -47,6 +47,9 @@
@@ -458,9 +458,9 @@ index 3dec2bc7f475f3da193e90ca4a2abaef1078bcc7..7b02414b02b2cd2d6c9deb1c1801e993
      },
      "apps/docs": {
        // The blume CLI loads its config by file name.
-@@ -126,7 +163,15 @@
-       // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
-       "ignore": ["src/ui/EnvironmentConnectionNotice.tsx"],
+@@ -127,7 +164,15 @@
+       // Nitro UI loads the bundler plugin by its path in app.json.
+       "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
      },
 +    "apps/tessaya-site": {
 +      // `astro check` runs from the typecheck task; three is copied into public/ by scripts/stage-engine.mjs.
@@ -474,7 +474,7 @@ index 3dec2bc7f475f3da193e90ca4a2abaef1078bcc7..7b02414b02b2cd2d6c9deb1c1801e993
        // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
        "entry": [
          "index.ts!",
-@@ -135,6 +180,8 @@
+@@ -136,6 +181,8 @@
          "scripts/generate-device-stream.mts",
          "src/features/devices/device-stream.browser.ts!",
          "src/features/browser/preview-stream.browser.ts!",
@@ -483,7 +483,7 @@ index 3dec2bc7f475f3da193e90ca4a2abaef1078bcc7..7b02414b02b2cd2d6c9deb1c1801e993
        ],
        // Fonts are configured as asset paths; Expo autolinks the native packages.
        "ignoreDependencies": [
-@@ -172,6 +219,19 @@
+@@ -173,6 +220,19 @@
        // These workspace packages are private to this monorepo.
        "includeEntryExports": true,
      },
@@ -504,7 +504,7 @@ index 3dec2bc7f475f3da193e90ca4a2abaef1078bcc7..7b02414b02b2cd2d6c9deb1c1801e993
        "includeEntryExports": true,
        "entry": ["test/fixtures/*.ts"],
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index 014b827ddc61990e3affa44ac0b404a577f83531..2f7a21f6b21543824e8141e31f11cdb9ec0d2685 100644
+index 31bad257e0fc1e921d73d0c7b291055fb9d9c324..7324232998748f6ba7c5a3497b26f1662a21c5c4 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
 @@ -12,6 +12,10 @@
@@ -518,7 +518,7 @@ index 014b827ddc61990e3affa44ac0b404a577f83531..2f7a21f6b21543824e8141e31f11cdb9
      "./pull-request-diff-fold": {
        "types": "./src/pullRequestDiffFold.ts",
        "default": "./src/pullRequestDiffFold.ts"
-@@ -801,6 +805,7 @@
+@@ -813,6 +817,7 @@
      "@t3tools/shared": "workspace:*",
      "@t3tools/source-control-core": "workspace:*",
      "@t3tools/source-control-definitions": "workspace:*",
@@ -539,7 +539,7 @@ index 910e78420f46d1656291fd35d726c14381c46582..65144e632ca6ef44c4a15b2e3194b62c
    const document = Schema.toJsonSchemaDocument(T3ProjectFile, { onExcessProperty: "error" });
    const jsonSchema: Record<string, unknown> = {
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index 11838e5978ecab7d2e4d25f4b7fc90e2ea4cf218..a779d900e42e99590062463890f9ce5588308e00 100644
+index 7cfdabf6d8281794fd8f24b4831eb55a9c5452de..fe57dcb1d92b119d6e24a6c6340234337fc90d26 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
 @@ -22,6 +22,8 @@ allowBuilds:
@@ -551,7 +551,7 @@ index 11838e5978ecab7d2e4d25f4b7fc90e2ea4cf218..a779d900e42e99590062463890f9ce55
    # Ships N-API prebuilds; its install script only rebuilds from source.
    objc-js: false
    "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz": true
-@@ -120,6 +122,7 @@ overrides:
+@@ -122,6 +124,7 @@ overrides:
    mdast-util-to-hast: 13.2.1
    alchemy: "catalog:"
    expo-audio: 58.0.12
@@ -559,7 +559,7 @@ index 11838e5978ecab7d2e4d25f4b7fc90e2ea4cf218..a779d900e42e99590062463890f9ce55
    expo-network: 58.0.5
    "@clerk/expo-native-components": 1.0.0
    "@cursor/sdk": 1.5.5
-@@ -250,9 +253,12 @@ patchedDependencies:
+@@ -252,9 +255,12 @@ patchedDependencies:
    micromark@4.0.2: patches/micromark@4.0.2.patch
    mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
    expo-audio@58.0.12: patches/expo-audio@58.0.12.patch
@@ -573,7 +573,7 @@ index 11838e5978ecab7d2e4d25f4b7fc90e2ea4cf218..a779d900e42e99590062463890f9ce55
    "@effect/vitest@4.2.0": patches/@effect__vitest@4.2.0.patch
    expo-sharing@58.0.23: patches/expo-sharing@58.0.23.patch
 diff --git a/scripts/build-cli-archive.ts b/scripts/build-cli-archive.ts
-index d55d8799f6c95a615324b914646b27d78ee755c3..75a20fc13d24c8d041cfa506e012d4aa02dfffc4 100644
+index d8341be3495e58a492566e012cc33fcc55e1966b..723efaa3c0502f5973536d2419fe2cd17cbf282b 100644
 --- a/scripts/build-cli-archive.ts
 +++ b/scripts/build-cli-archive.ts
 @@ -29,6 +29,7 @@ import {

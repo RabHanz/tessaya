@@ -3,30 +3,30 @@ that failed while another answered starts late, and each answer may run the link
 the peer advertises, retire what keeps failing). A new or removed link clears its address health.
 
 diff --git a/apps/server/src/environment/ServerEnvironment.ts b/apps/server/src/environment/ServerEnvironment.ts
-index 53794ec6ce382bda55c5ce321e3a5a0646a42c9a..92d31487370e0166bf6e75f4826b8eabaedb6808 100644
+index 863d696c0f36908d436f9892374894342e0fbb02..72e7bcd85c88277c8dfea18c8b3e777b38627f39 100644
 --- a/apps/server/src/environment/ServerEnvironment.ts
 +++ b/apps/server/src/environment/ServerEnvironment.ts
-@@ -311,6 +311,7 @@ export const make = Effect.gen(function* () {
+@@ -314,6 +314,7 @@ export const make = Effect.gen(function* () {
        linkThreadStream: true,
        linkClientPairing: true,
        linkPairingForLink: true,
 +      linkEndpoints: true,
        threadImport: true,
+       runScopedThreadWait: true,
        mcpApprovalCodes: true,
-       peerLinkPairingCodes: true,
 diff --git a/apps/server/src/peer/PeerLinks.ts b/apps/server/src/peer/PeerLinks.ts
-index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbdce8311df 100644
+index c9035296cfd624c1fdb128f80d992ddacfe9ba21..42b67fbd8b27c3e7352b1049f88ea81df2969416 100644
 --- a/apps/server/src/peer/PeerLinks.ts
 +++ b/apps/server/src/peer/PeerLinks.ts
-@@ -42,6 +42,7 @@ import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassifi
+@@ -43,6 +43,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
  import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
  import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
  import * as ServerSettings from "../serverSettings.ts";
 +import * as PeerLinkUrls from "./PeerLinkUrls.ts";
+ import * as PeerNameLookup from "./PeerNameLookup.ts";
  
  const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
-   .add(EnvironmentHttpApi.groups.metadata)
-@@ -339,6 +340,32 @@ const make = Effect.gen(function* () {
+@@ -347,6 +348,32 @@ const make = Effect.gen(function* () {
        Effect.map((rows) => Option.fromNullishOr(rows[0])),
      );
  
@@ -59,7 +59,7 @@ index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbd
    /** Signs in to the peer's `/mcp` with a pairing code: register, decide, exchange. */
    const signIn = Effect.fn("PeerLinks.signIn")(
      function* (origin: string, input: PeerLinkCreateInput, clientName: string) {
-@@ -613,6 +640,7 @@ const make = Effect.gen(function* () {
+@@ -621,6 +648,7 @@ const make = Effect.gen(function* () {
        `.pipe(Effect.catch(failStorage));
        return previous;
      }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
@@ -67,7 +67,7 @@ index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbd
      // Linking again replaces the old token. A racing link may leave its own
      // behind; it is unused either way.
      if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
-@@ -642,13 +670,12 @@ const make = Effect.gen(function* () {
+@@ -650,13 +678,12 @@ const make = Effect.gen(function* () {
      if (DateTime.isLessThanOrEqualTo(link.expiresAt, now)) return { ...link, status: "expired" };
      // A race over no addresses never settles.
      if (link.urls.length === 0) return { ...link, status: "unreachable" };
@@ -86,7 +86,7 @@ index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbd
    });
  
    const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
-@@ -722,6 +749,7 @@ const make = Effect.gen(function* () {
+@@ -729,6 +756,7 @@ const make = Effect.gen(function* () {
          DELETE FROM peer_environment_links WHERE environment_id = ${environmentId}
          RETURNING secret_name, urls_json
        `.pipe(Effect.catch(failStorage));
@@ -94,7 +94,7 @@ index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbd
        let endedThere = false;
        for (const row of deleted) {
          // Unreadable only skips the revocation; the secret is still removed below.
-@@ -781,14 +809,7 @@ const make = Effect.gen(function* () {
+@@ -787,14 +815,7 @@ const make = Effect.gen(function* () {
        const answered =
          link.urls.length === 0
            ? Option.none()
@@ -110,7 +110,7 @@ index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbd
        if (Option.isNone(answered)) {
          return yield* new PeerLinkError({
            reason: "unreachable",
-@@ -796,6 +817,7 @@ const make = Effect.gen(function* () {
+@@ -802,6 +823,7 @@ const make = Effect.gen(function* () {
          });
        }
        const { url, peer } = answered.value;
@@ -119,13 +119,13 @@ index 188e073fc9f5d16d873f4dd0ac27319926ea5d16..6f80bb521a7649d8ba8a85441c92adbd
        // back to such a version, would carry work past those limits.
        if (!linkLimitsHold(peer)) {
 diff --git a/packages/contracts/src/environment.ts b/packages/contracts/src/environment.ts
-index 4a1b269307684d212f48959c148f60fff232b633..2e27784fd43c1607b06d00a80fcfc9717c36e764 100644
+index 2fe21a64aec0fef30b2749f7defaf7c05cbfd356..c0691cb0e1d63d9b0663d09800d455b05a0eb7d5 100644
 --- a/packages/contracts/src/environment.ts
 +++ b/packages/contracts/src/environment.ts
-@@ -209,6 +209,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
-   linkClientPairing: Schema.optionalKey(Schema.Boolean),
-   /** The same route also mints a pairing code for a link from another environment. */
-   linkPairingForLink: Schema.optionalKey(Schema.Boolean),
+@@ -220,6 +220,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
+   /** `t3_thread_wait` with `untilDelegatedWorkSettled` names the waited run's own answer as
+       `resultRun`, never a run another send started or its restart. */
+   runScopedThreadWait: Schema.optionalKey(Schema.Boolean),
 +  /** Tells a link's session the addresses it advertises to its own clients (`peer/PeerLinkUrls.ts`). */
 +  linkEndpoints: Schema.optionalKey(Schema.Boolean),
    /** Accepts `t3_thread_import`, for threads handed off here from a linked environment. */

@@ -2,10 +2,10 @@ Tessaya: lists that re-render on every streamed update reuse what has not change
 keybindings config, and saved pull-request summaries per thread link (B-041).
 
 diff --git a/apps/web/src/keybindings.test.ts b/apps/web/src/keybindings.test.ts
-index b2b955a0d77d565ad1b69382ee5825bc4e86bfbf..4d003c5b9b52b2d328a463b695b63fb08eab5494 100644
+index 7a2b7a9348bb2ad9e4bdd515ccfc191161bd5ff8..1bd7e2ea5f88147b009413475a3fd230d9f1bef5 100644
 --- a/apps/web/src/keybindings.test.ts
 +++ b/apps/web/src/keybindings.test.ts
-@@ -673,3 +673,18 @@ describe("composer and pull request shortcuts", () => {
+@@ -686,3 +686,18 @@ describe("composer and pull request shortcuts", () => {
      assert.isAbove(reads, 0);
    });
  });
@@ -25,10 +25,10 @@ index b2b955a0d77d565ad1b69382ee5825bc4e86bfbf..4d003c5b9b52b2d328a463b695b63fb0
 +  });
 +});
 diff --git a/apps/web/src/keybindings.ts b/apps/web/src/keybindings.ts
-index cec8b87c45ce44a565adc3dfa4ee4f6ad93b4eb5..6d2d7935c7861047d709dad16cd1e4f9f645888c 100644
+index f0c18d8bc17e1283e3ed41bcb148ea93fc4c96cd..e6b8eee39a9f3cec37d1f5dfcce43cb40fba5b1e 100644
 --- a/apps/web/src/keybindings.ts
 +++ b/apps/web/src/keybindings.ts
-@@ -373,12 +373,29 @@ export function formatShortcutLabel(
+@@ -379,12 +379,29 @@ export function formatShortcutLabel(
    return isMacPlatform(platform) ? parts.join("") : parts.join("+");
  }
  

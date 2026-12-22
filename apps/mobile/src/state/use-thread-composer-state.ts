@@ -16,7 +16,10 @@ import { pinnedLiveSelection } from "@t3tools/tessaya-shared/liveThread";
 import {
   announcedRun,
   isDetailBehindShell,
+  offeredPromptSuggestion,
 } from "@t3tools/client-runtime/state/thread-activity-announcement";
+import { orchestrationEnvironment } from "./orchestration";
+import { useEnvironmentQuery } from "./query";
 import {
   canResumeThread,
   deriveProviderSubagentStatus,
@@ -65,6 +68,7 @@ import { makeQueuedMessageMetadata } from "../lib/commandMetadata";
 import {
   describeUnavailableModelSelection,
   isModelSelectionUnavailable,
+  resolveThreadModelSelection,
 } from "../lib/modelOptions";
 
 import {
@@ -359,20 +363,25 @@ export function useThreadComposerState(input: {
   const threadDraftSettings = useComposerDraftSettings(selectedThreadKey);
   const selectedThreadQueueCount = selectedThreadQueuedMessages.length;
   const selectedThread = selectedThreadShell;
-  const modelSelection = selectedThread
-    ? pinnedLiveSelection(
-        selectedThread.id,
-        selectedDraft.modelSelection ?? selectedThread.modelSelection,
-        selectedThread.modelSelection,
-      )
-    : (selectedDraft.modelSelection ?? null);
   const serverConfig = selectedEnvironmentRuntime?.serverConfig;
+  const threadModelSelection = selectedThread
+    ? resolveThreadModelSelection(serverConfig, selectedThread)
+    : null;
+  const modelSelection =
+    selectedThread && threadModelSelection
+      ? pinnedLiveSelection(
+          selectedThread.id,
+          selectedDraft.modelSelection ?? threadModelSelection,
+          selectedThread.modelSelection,
+        )
+      : (selectedDraft.modelSelection ?? null);
   const pendingHandoff = resolvePendingHandoff(
     selectedThreadProjection?.projection,
     isModelSelectionUnavailable(serverConfig, modelSelection, selectedThread?.projectId ?? null)
       ? null
       : modelSelection,
     serverConfig?.providers ?? [],
+    selectedDraft.freshContext === true,
   );
   const runtimeMode = threadDraftSettings.runtimeMode ?? selectedThread?.runtimeMode ?? null;
   // Plan mode is not offered to users; every send runs in build mode.
@@ -496,6 +505,28 @@ export function useThreadComposerState(input: {
           now,
         })
       : null;
+  // Older servers decode the missing setting as false, so true also proves the method exists.
+  const latestRun = selectedThread?.latestRun ?? null;
+  const promptSuggestionQuery = useEnvironmentQuery(
+    selectedThread && latestRun !== null && serverConfig?.settings.promptSuggestionsEnabled === true
+      ? orchestrationEnvironment.v2.promptSuggestion({
+          environmentId: selectedThread.environmentId,
+          input: { threadId: selectedThread.id },
+        })
+      : null,
+  );
+  // A fresh session cannot see what the suggestion refers to; a queued edit owns the composer.
+  const promptSuggestion =
+    activeThreadBusy ||
+    isCompacting ||
+    queuedRunEdit !== null ||
+    selectedDraft.freshContext === true
+      ? null
+      : (offeredPromptSuggestion(
+          promptSuggestionQuery.data,
+          latestRun,
+          selectedThreadProjection?.projection.runs ?? [],
+        )?.text ?? null);
   const nowMinuteMs = useNowMinuteMs();
   const compactTokens =
     selectedDraft.freshContext === true
@@ -683,8 +714,9 @@ export function useThreadComposerState(input: {
     if (text.length === 0 && attachments.length === 0) {
       return null;
     }
-    const modelSelection = draft.modelSelection ?? thread.modelSelection;
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
+    const modelSelection =
+      draft.modelSelection ?? resolveThreadModelSelection(serverConfig, thread);
     const modelUnavailable =
       selectedEnvironmentRuntime?.connectionState === "connected" &&
       isModelSelectionUnavailable(serverConfig, modelSelection, thread.projectId);
@@ -1003,8 +1035,8 @@ export function useThreadComposerState(input: {
     }
     const thread = selectedThreadShell;
     // Goal commands belong to the thread itself, not the model or modes picked in the draft.
-    const modelSelection = thread.modelSelection;
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
+    const modelSelection = resolveThreadModelSelection(serverConfig, thread);
     if (
       selectedEnvironmentRuntime?.connectionState === "connected" &&
       isModelSelectionUnavailable(serverConfig, modelSelection, thread.projectId)
@@ -1065,6 +1097,7 @@ export function useThreadComposerState(input: {
   };
 
   return {
+    promptSuggestion,
     feedbackSubmissions,
     dismissFeedback,
     selectedThreadFeed,

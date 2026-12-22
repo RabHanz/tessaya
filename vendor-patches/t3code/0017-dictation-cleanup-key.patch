@@ -145,10 +145,10 @@ index 00c2c66652cf2befea04de58e3d9af6c734f8b3a..952d0e1d21f7eb7415239d7316ec9aca
      Effect.orElseSucceed(() => undefined),
    );
 diff --git a/apps/server/src/speech/http.test.ts b/apps/server/src/speech/http.test.ts
-index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898560b04a0 100644
+index 344c4ad70fbcca5c94183367ef1d2515a74eaee1..e6aa9a374798895c47bd7e0e0df86eed088198ec 100644
 --- a/apps/server/src/speech/http.test.ts
 +++ b/apps/server/src/speech/http.test.ts
-@@ -34,6 +34,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+@@ -33,6 +33,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
  import type * as NetAddress from "effect/net/NetAddress";
  import * as SpeechService from "./SpeechService.ts";
  import * as CloudSpeech from "./CloudSpeech.ts";
@@ -156,7 +156,7 @@ index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898
  import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
  import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
  import * as ServerSettings from "../serverSettings.ts";
-@@ -61,6 +62,7 @@ const principal = (...scopes: AuthEnvironmentScope[]) => principalWith(new Set(s
+@@ -60,6 +61,7 @@ const principal = (...scopes: AuthEnvironmentScope[]) => principalWith(new Set(s
  
  const dependencies = Layer.mergeAll(
    Layer.mock(CloudSpeech.CloudSpeech)({}),
@@ -164,7 +164,7 @@ index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898
    Layer.mock(SpeechSynthesisStreams.SpeechSynthesisStreams)({}),
    Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
    Layer.mock(ServerSettings.ServerSettingsService)({
-@@ -204,6 +206,7 @@ effectIt.live("rejects oversized chunked audio without invoking transcription",
+@@ -203,6 +205,7 @@ effectIt.live("transcribes chunked audio longer than five minutes", () =>
            status: Effect.succeed({ supported: false as const, reason: "test" }),
            prepareModel: Effect.void,
            unloadModel: () => Effect.die("Settings write scope is required"),
@@ -172,7 +172,7 @@ index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898
            models: () => Effect.succeed({ models: [] }),
            downloadModel: () => Effect.succeed({ models: [], cancelled: false }),
            linkModels: () => Effect.succeed({ models: [] }),
-@@ -339,6 +342,14 @@ effectIt.effect(
+@@ -337,6 +340,14 @@ effectIt.effect(
          state: "installed",
          linkedFrom: "/home/someone/models/fixture.gguf",
        };
@@ -187,7 +187,7 @@ index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898
        const { handler, dispose } = HttpRouter.toWebHandler(
          HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
            Layer.provide(speechHttpApiLayer),
-@@ -354,6 +365,7 @@ effectIt.effect(
+@@ -352,6 +363,7 @@ effectIt.effect(
              }),
            ),
            Layer.provide(cloud),
@@ -195,7 +195,7 @@ index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898
            Layer.provide(dependencies),
            Layer.provide(HttpServer.layerServices),
            Layer.provide(NodeServices.layer),
-@@ -392,6 +404,23 @@ effectIt.effect(
+@@ -390,6 +402,23 @@ effectIt.effect(
        });
        expect(save).toHaveBeenCalledTimes(1);
        scopes.add(AuthProvidersManageScope);
@@ -219,7 +219,7 @@ index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898
        expect((yield* setReference(reference)).status).toBe(204);
        expect(save).toHaveBeenLastCalledWith("xai", reference);
        expect((yield* setReference(reference.reference)).status).toBe(400);
-@@ -494,6 +523,7 @@ effectIt.effect.each([
+@@ -492,6 +521,7 @@ effectIt.effect.each([
          status: Effect.succeed({ supported: false as const, reason: "test" }),
          prepareModel: Effect.void,
          unloadModel: () => Effect.fail(error),
@@ -228,10 +228,10 @@ index c1e1b557ae83aca1a7f4c23e36a703bd073ffd4e..c03eb99906aa3d10490121afa7744898
          downloadModel: () => Effect.fail(error),
          linkModels: () => Effect.fail(error),
 diff --git a/apps/server/src/speech/http.ts b/apps/server/src/speech/http.ts
-index 49b10382dbf83ed1da96e37d5c088fda42bac19a..c78955e8f1e694a65e289dc103992d63655dce0b 100644
+index cc49aba40f72186bda26461ecd5738c200c5cd8f..21941ad40f06ee52cab8b0ba12c00dd07c66f9f4 100644
 --- a/apps/server/src/speech/http.ts
 +++ b/apps/server/src/speech/http.ts
-@@ -35,6 +35,7 @@ import * as CloudSpeech from "./CloudSpeech.ts";
+@@ -34,6 +34,7 @@ import * as CloudSpeech from "./CloudSpeech.ts";
  import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
  import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
  import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
@@ -239,7 +239,7 @@ index 49b10382dbf83ed1da96e37d5c088fda42bac19a..c78955e8f1e694a65e289dc103992d63
  import * as SpeechService from "./SpeechService.ts";
  import * as MathSpeech from "./MathSpeech.ts";
  import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
-@@ -160,6 +161,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
+@@ -162,6 +163,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
            LocalSynthesisInstallFailed: (error) => failEnvironmentInternal("internal_error", error),
          }),
        );
@@ -247,7 +247,7 @@ index 49b10382dbf83ed1da96e37d5c088fda42bac19a..c78955e8f1e694a65e289dc103992d63
      const postProcessing = yield* SpeechPostProcessing.SpeechPostProcessing;
      const guard = Effect.fnUntraced(function* (
        endpoint: string,
-@@ -361,6 +363,35 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
+@@ -363,6 +365,35 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
            );
          }),
        )
@@ -502,18 +502,18 @@ index f606dfba000a5e031d44e74fdb4539e1c8a120c9..9c615d0a63e661777269e51ab293a152
    ];
  }
 diff --git a/apps/web/src/components/settings/SettingsSidebarNav.tsx b/apps/web/src/components/settings/SettingsSidebarNav.tsx
-index 70c0d9eb062dfab1e975fe19fd70c56fb3028605..ec53caeb3e35b25ba63d18f13b8cb64598434946 100644
+index 1fd58b2ac8cdd382701e34f5ab727e04708e0d81..7d8131e8fdda2f7fe6cad34ef9bb867b8f590fec 100644
 --- a/apps/web/src/components/settings/SettingsSidebarNav.tsx
 +++ b/apps/web/src/components/settings/SettingsSidebarNav.tsx
-@@ -8,6 +8,7 @@ import {
-   type KeyboardEvent,
+@@ -9,6 +9,7 @@ import {
  } from "react";
+ import { flushSync } from "react-dom";
  import {
 +  AppWindowIcon,
    ArchiveIcon,
    FlaskConicalIcon,
    BotIcon,
-@@ -25,6 +26,8 @@ import {
+@@ -26,6 +27,8 @@ import {
    KeyboardIcon,
    KeyRoundIcon,
    MicIcon,
@@ -522,7 +522,7 @@ index 70c0d9eb062dfab1e975fe19fd70c56fb3028605..ec53caeb3e35b25ba63d18f13b8cb645
    PaletteIcon,
    SearchIcon,
    ServerIcon,
-@@ -116,6 +119,10 @@ const SETTINGS_SECTION_ICONS: Readonly<
+@@ -117,6 +120,10 @@ const SETTINGS_SECTION_ICONS: Readonly<
    "/settings/connections": ServerIcon,
    "/settings/access": ShieldCheckIcon,
    "/settings/secrets": KeyRoundIcon,
@@ -533,7 +533,7 @@ index 70c0d9eb062dfab1e975fe19fd70c56fb3028605..ec53caeb3e35b25ba63d18f13b8cb645
    "/settings/maintenance": WrenchIcon,
    "/settings/labs": FlaskConicalIcon,
    "/settings/about": InfoIcon,
-@@ -126,6 +133,9 @@ const SETTINGS_SECTION_ICONS: Readonly<
+@@ -127,6 +134,9 @@ const SETTINGS_SECTION_ICONS: Readonly<
  const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
    "/settings/diagnostics": "/settings/maintenance",
    "/settings/open-source-licenses": "/settings/about",
@@ -947,10 +947,10 @@ index adae0ab0915696172116e1cda060d39dfb71617e..8cf4162e3f88b0db5fab2eb270b62a8c
  }
  export const routeTree = rootRouteImport
 diff --git a/apps/web/src/routes/_chat.settings.tsx b/apps/web/src/routes/_chat.settings.tsx
-index 6be120f3dac7912bd750439c5f36ac5f14c6bd21..bd06a3b5270c4e458c473dc50aeb26943d3afdf5 100644
+index 76a921a0b8bb4ffeeb99fbc492a735319da7819c..4350081f03b9281d151a146c95feef85e6beb2bd 100644
 --- a/apps/web/src/routes/_chat.settings.tsx
 +++ b/apps/web/src/routes/_chat.settings.tsx
-@@ -188,7 +188,8 @@ function SettingsRouteLayout() {
+@@ -193,7 +193,8 @@ function SettingsRouteLayout() {
        singleEnvironment={
          pathname === "/settings/providers" ||
          pathname === "/settings/secrets" ||
@@ -961,10 +961,10 @@ index 6be120f3dac7912bd750439c5f36ac5f14c6bd21..bd06a3b5270c4e458c473dc50aeb2694
        deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
        onChange={(next) => {
 diff --git a/packages/client-runtime/src/voice-input/environment.ts b/packages/client-runtime/src/voice-input/environment.ts
-index 0789f7fa07e9bfa88ee3ab538f711a31d0c639c3..ee468cef559f40a0de288001b8a89994b8a5e00c 100644
+index 85947306e42f337f02af0871006c71f5044bdef2..3630cfcb33dcf69d257e5d61cb9c3d681936a1fd 100644
 --- a/packages/client-runtime/src/voice-input/environment.ts
 +++ b/packages/client-runtime/src/voice-input/environment.ts
-@@ -177,6 +177,37 @@ export const getOpenRouterSignInStatus = (prepared: PreparedConnection, state: s
+@@ -185,6 +185,37 @@ export const getOpenRouterSignInStatus = (prepared: PreparedConnection, state: s
      run: ({ client, headers }) => client.openRouterSignInStatus({ headers, payload: { state } }),
    });
  
@@ -1002,7 +1002,7 @@ index 0789f7fa07e9bfa88ee3ab538f711a31d0c639c3..ee468cef559f40a0de288001b8a89994
  export const transcribeCloudPcm = (
    prepared: PreparedConnection,
    provider: CloudSpeechProvider,
-@@ -317,6 +348,24 @@ export const transcribeEnvironmentPcm = (
+@@ -325,6 +356,24 @@ export const transcribeEnvironmentPcm = (
        }),
    });
  
@@ -1028,10 +1028,10 @@ index 0789f7fa07e9bfa88ee3ab538f711a31d0c639c3..ee468cef559f40a0de288001b8a89994
  export const postProcessEnvironmentTranscript = (
    prepared: PreparedConnection,
 diff --git a/packages/contracts/src/environmentHttp.ts b/packages/contracts/src/environmentHttp.ts
-index 540ea48f33dd6ebc0cc9145ef12e7df927c9b5b5..0b26a8d08e951a9c840ae4fef2284bdd689e3e67 100644
+index ef75e5892d85e03e65ad996f5620295038c15f41..ddbcdb001dbe1025121eed452373a564d1120fb4 100644
 --- a/packages/contracts/src/environmentHttp.ts
 +++ b/packages/contracts/src/environmentHttp.ts
-@@ -79,6 +79,8 @@ import {
+@@ -80,6 +80,8 @@ import {
    OpenRouterSignInRequest,
    OpenRouterSignInStatus,
    OpenRouterSignInStatusRequest,
@@ -1040,7 +1040,7 @@ index 540ea48f33dd6ebc0cc9145ef12e7df927c9b5b5..0b26a8d08e951a9c840ae4fef2284bdd
    EnvironmentSpeechAccelerationRequest,
    EnvironmentSpeechModelLinkRequest,
    EnvironmentSpeechModelRequest,
-@@ -984,6 +986,32 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
+@@ -1000,6 +1002,32 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
        error: EnvironmentScopedOperationErrors,
      }).middleware(EnvironmentAuthenticatedAuth),
    )
@@ -1074,10 +1074,10 @@ index 540ea48f33dd6ebc0cc9145ef12e7df927c9b5b5..0b26a8d08e951a9c840ae4fef2284bdd
      HttpApiEndpoint.post("startOpenRouterSignIn", "/api/voice/cloud/openrouter/sign-in", {
        headers: OptionalBearerHeaders,
 diff --git a/packages/contracts/src/speech.ts b/packages/contracts/src/speech.ts
-index 5b9a0161fa8c94aef5cc8bf4abdaeeb35f3f2534..81e00f15ac2e99bbc3af248215066a625014d303 100644
+index 04ae9445bfc2188558954318078140114146450c..aced5342ef68d46428cba4c3312162fa772204ac 100644
 --- a/packages/contracts/src/speech.ts
 +++ b/packages/contracts/src/speech.ts
-@@ -426,3 +426,24 @@ export const SpeechStreamEvent = Schema.Union([
+@@ -425,3 +425,24 @@ export const SpeechStreamEvent = Schema.Union([
    Schema.Struct({ type: Schema.Literal("error"), message: Schema.String }),
  ]);
  export type SpeechStreamEvent = typeof SpeechStreamEvent.Type;

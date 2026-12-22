@@ -3,10 +3,10 @@ while the window is untouched for a minute or hidden, so a long turn does not re
 second (MA-017, B-041).
 
 diff --git a/apps/web/src/index.css b/apps/web/src/index.css
-index aaba2410082409e3e17f5a0f191f0576dd0e27c7..5f847f2f0ba41f6d52c444481f807a8fd1dc6084 100644
+index 470d9ed66fee5e4a90eaaf026de240b73cc3a72e..0b09c10092380c0a8f3def7e93b8df170b36a0e7 100644
 --- a/apps/web/src/index.css
 +++ b/apps/web/src/index.css
-@@ -2834,3 +2834,8 @@ code {
+@@ -2864,3 +2864,8 @@ code {
  .messages-timeline-scroll:focus-visible {
    outline: none;
  }

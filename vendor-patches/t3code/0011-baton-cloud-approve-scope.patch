@@ -1,7 +1,7 @@
 Approving a cloud task is its own permission (baton:cloud-approve): not in the standard client scopes, held by the desktop app session and by a client paired for it.
 
 diff --git a/apps/server/src/auth/McpOAuth.test.ts b/apps/server/src/auth/McpOAuth.test.ts
-index 508d45f25843ecfdeae080782743db889e32ad78..fe0b90f620c738f6e5cfde882495d7fa09c38387 100644
+index 2d7c423574c402e2bafd80c5baadca99e692630d..d63148f4a6147f0a984e3bc8a6caab2f712ed71b 100644
 --- a/apps/server/src/auth/McpOAuth.test.ts
 +++ b/apps/server/src/auth/McpOAuth.test.ts
 @@ -1,6 +1,9 @@
@@ -257,7 +257,7 @@ index cc359d08fd25fc30f31facc8e8e330ce496eed58..fb2bf3d2b0a6df88dc9063ddab18bb8d
  
  it.effect(
 diff --git a/packages/contracts/src/auth.test.ts b/packages/contracts/src/auth.test.ts
-index d18a827c14228c32d19c9fbef9511422fc1e706f..fb1e8105cea2c0cc4c81de34e4ab50053fa3ae74 100644
+index 7eb9f2c360258e0094051ecbf625942f2f4dbf91..ba3dd5e180119121a2631acfc97466c50110bf89 100644
 --- a/packages/contracts/src/auth.test.ts
 +++ b/packages/contracts/src/auth.test.ts
 @@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
@@ -269,9 +269,9 @@ index d18a827c14228c32d19c9fbef9511422fc1e706f..fb1e8105cea2c0cc4c81de34e4ab5005
    AuthEnvironmentScopes,
    AuthEnvironmentScope,
    authScopeRequiredResponse,
-@@ -12,6 +14,11 @@ import {
-   sessionGrantsScope,
+@@ -13,6 +15,11 @@ import {
  } from "./auth.ts";
+ import { EnvironmentAuthInvalidError } from "./environmentHttp.ts";
  
 +const StoredScopes = Schema.fromJsonString(AuthEnvironmentScopes);
 +const decodeStoredScopes = Schema.decodeUnknownSync(StoredScopes);
@@ -281,7 +281,7 @@ index d18a827c14228c32d19c9fbef9511422fc1e706f..fb1e8105cea2c0cc4c81de34e4ab5005
  describe("authorization grants", () => {
    it("decodes legacy review credentials without offering them in new grants", () => {
      const decodeAuthEnvironmentScopes = Schema.decodeSync(AuthEnvironmentScopes);
-@@ -23,6 +30,43 @@ describe("authorization grants", () => {
+@@ -24,6 +31,43 @@ describe("authorization grants", () => {
      expect(AuthStandardClientScopes).not.toContain("review:write");
    });
  
@@ -325,7 +325,7 @@ index d18a827c14228c32d19c9fbef9511422fc1e706f..fb1e8105cea2c0cc4c81de34e4ab5005
    // Keep the pre-granular vocabulary frozen to expose compatibility regressions.
    const oldScopes = Schema.Array(
      Schema.Literals([
-@@ -39,7 +83,7 @@ describe("authorization grants", () => {
+@@ -40,7 +84,7 @@ describe("authorization grants", () => {
  
    const decodeOldScopes = Schema.decodeUnknownSync(oldScopes);
  
@@ -334,7 +334,7 @@ index d18a827c14228c32d19c9fbef9511422fc1e706f..fb1e8105cea2c0cc4c81de34e4ab5005
      "keeps %s permission errors decodable by old clients",
      (scope) => {
        const response = authScopeRequiredResponse(scope);
-@@ -48,6 +92,32 @@ describe("authorization grants", () => {
+@@ -49,6 +93,32 @@ describe("authorization grants", () => {
      },
    );
  
@@ -368,7 +368,7 @@ index d18a827c14228c32d19c9fbef9511422fc1e706f..fb1e8105cea2c0cc4c81de34e4ab5005
      const response = authScopeResponse(AuthStandardClientScopes);
      expect(decodeOldScopes(response.scopes)).toEqual(response.scopes);
 diff --git a/packages/contracts/src/auth.ts b/packages/contracts/src/auth.ts
-index f995c27fb6a94bcc3fa1b2e9ce9d432006ade0a1..bb0196b2978b2d8a43e7b0fb7b50df44d081f42e 100644
+index b4969a84fbd1420b4fbd5c794e33a7cae18bdcf7..aae57b76ae8f3e8eb846ec9c9f000f35b81aaf07 100644
 --- a/packages/contracts/src/auth.ts
 +++ b/packages/contracts/src/auth.ts
 @@ -1,4 +1,5 @@

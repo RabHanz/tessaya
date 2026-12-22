@@ -32,7 +32,7 @@ index c4581bf678c1b558a3dfdfa178f713dec4fd5d2b..4c1048ecc86598aaec32060ecf99daab
      </SettingsScreen>
    );
 diff --git a/apps/server/src/serverSettings.ts b/apps/server/src/serverSettings.ts
-index 64e25538a6a310dded42985da841070eb40314b0..04e58e709d2db2953f7c555c522659f3344e85f1 100644
+index c260c6a93f6a2ab4d99d47b998a07538bf858c77..bf52f58b40b16852486417775df750b667312058 100644
 --- a/apps/server/src/serverSettings.ts
 +++ b/apps/server/src/serverSettings.ts
 @@ -21,6 +21,7 @@ import {
@@ -43,7 +43,7 @@ index 64e25538a6a310dded42985da841070eb40314b0..04e58e709d2db2953f7c555c522659f3
    isSecretReference,
    type SecretReference,
    withIdleCompaction,
-@@ -805,6 +806,8 @@ const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
+@@ -821,6 +822,8 @@ const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
    "textGenerationModelSelection",
    "fallbackModelSelection",
    "pullRequestMergeMethod",
@@ -52,7 +52,7 @@ index 64e25538a6a310dded42985da841070eb40314b0..04e58e709d2db2953f7c555c522659f3
    // Empty by default, these hold one whole value, which a managed policy can default.
    ...Object.entries(DEFAULT_SERVER_SETTINGS).flatMap(([key, value]) =>
      value === null ? [key] : [],
-@@ -1083,6 +1086,7 @@ const make = Effect.gen(function* () {
+@@ -1099,6 +1102,7 @@ const make = Effect.gen(function* () {
      // it to `idleCompaction`, so that switch goes to clients as a boolean. The
      // defaults gain the field too, which tells clients this server reads modes.
      settings = withIdleCompaction(settings, globalIdleCompaction(settings));
@@ -61,7 +61,7 @@ index 64e25538a6a310dded42985da841070eb40314b0..04e58e709d2db2953f7c555c522659f3
      // A file that failed to decode must stay on disk for the user to repair.
      const settingsFileTrusted = Option.isNone(parseFailure);
 diff --git a/apps/web/src/appInit.tsx b/apps/web/src/appInit.tsx
-index 4f638948216a9b365035a700540aea0c452524cb..080ba4ba5d1db93a768ce78605fbc53ba4e45359 100644
+index 2c043cd8e4fbc26edf822e9a181cb01c704e87a3..b6b48d2f7373f9b1700025c06ab85a31eb34fab4 100644
 --- a/apps/web/src/appInit.tsx
 +++ b/apps/web/src/appInit.tsx
 @@ -48,6 +48,7 @@ import {
@@ -72,7 +72,7 @@ index 4f638948216a9b365035a700540aea0c452524cb..080ba4ba5d1db93a768ce78605fbc53b
  import { syncBrowserChromeTheme } from "./hooks/useTheme";
  import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
  import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
-@@ -66,6 +67,7 @@ import { startWorkspaceFocus } from "./lib/workspaceFocus";
+@@ -67,6 +68,7 @@ import { startWorkspaceFocus } from "./lib/workspaceFocus";
  import { m } from "./i18n/messages";
  import { startI18n } from "./i18n/runtime";
  import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
@@ -80,18 +80,22 @@ index 4f638948216a9b365035a700540aea0c452524cb..080ba4ba5d1db93a768ce78605fbc53b
  import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
  import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
  import { environmentThreadShells, threadEnvironment } from "./state/threads";
-@@ -180,8 +182,8 @@ function startDocumentTitle(router: AppRouter): void {
+@@ -181,8 +183,12 @@ function startDocumentTitle(router: AppRouter): void {
          primaryServerVersion:
            appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
        }),
--      projectTitle: project?.title ?? null,
+-      projectTitle: project?.isScratch ? m(msg("No project")) : (project?.title ?? null),
 -      threadTitle: thread?.title ?? null,
-+      projectTitle: getClientSettings().stageMode ? null : (project?.title ?? null),
++      projectTitle: getClientSettings().stageMode
++        ? null
++        : project?.isScratch
++          ? m(msg("No project"))
++          : (project?.title ?? null),
 +      threadTitle: getClientSettings().stageMode ? null : (thread?.title ?? null),
        ...(getClientSettings().screenReaderWindowTitle && {
          screenReader: {
            threadStatus: windowTitleThreadStatus(thread),
-@@ -277,6 +279,7 @@ export function startAppServices(): AppRouter {
+@@ -279,6 +285,7 @@ export function startAppServices(): AppRouter {
    guardDomAgainstPageTranslation();
  
    startClientAppearance();
@@ -99,7 +103,7 @@ index 4f638948216a9b365035a700540aea0c452524cb..080ba4ba5d1db93a768ce78605fbc53b
    startI18n();
    startDocumentTitle(router);
    startHostEnvironmentLookup();
-@@ -289,6 +292,7 @@ export function startAppServices(): AppRouter {
+@@ -291,6 +298,7 @@ export function startAppServices(): AppRouter {
    startDefaultThemeAdoption();
    startModelPreferencesMigration();
    startGitHubStarPromptSync();
@@ -323,7 +327,7 @@ index 3fb287eea49b4c6c713e0aa538d778e9087bdab5..815f310a47c37fd0e3e65e542e1a273c
    );
  }
 diff --git a/apps/web/src/speech/voiceInputSession.ts b/apps/web/src/speech/voiceInputSession.ts
-index b6cda6d238febe48a2ab52bdab6141507b45a3e9..b391e31cd28156daf34de78affc34f37a37df38f 100644
+index d2958564d4cf7efc833b26c879eaf1ef563860e7..92874e4f573a65c27c8468d86af5dd9c561bae56 100644
 --- a/apps/web/src/speech/voiceInputSession.ts
 +++ b/apps/web/src/speech/voiceInputSession.ts
 @@ -1,4 +1,5 @@
@@ -351,7 +355,7 @@ index b6cda6d238febe48a2ab52bdab6141507b45a3e9..b391e31cd28156daf34de78affc34f37
  /**
   * The browser has one microphone, so every editor shares one dictation per destination. The
   * recording belongs to the target that started it, not to whichever editor is mounted now.
-@@ -211,7 +200,7 @@ export class VoiceInputSession {
+@@ -210,7 +199,7 @@ export class VoiceInputSession {
          postProcessEnvironmentTranscript(
            preferences.cleanupPrepared,
            transcript,
@@ -374,10 +378,10 @@ index 77dbddadb6bbbb4eede94b66bb423aacbc659326..476f2edf5a8d179817864197b0622dd3
  
  const SHARED_KEY_SET = new Set<string>(SHARED_SERVER_SETTING_KEYS);
 diff --git a/packages/client-runtime/src/voice-input/index.ts b/packages/client-runtime/src/voice-input/index.ts
-index a2fa36c879e02ec5bb8be7dfcbadb0e794463392..da51976df5e36dda68abce507c4cf88981be2b0c 100644
+index 9bad92b06a7e97d2d8a71d79d01bfc207e018762..0bb3362a7686a8dd9fd8c7ebd95c2174d8759e1b 100644
 --- a/packages/client-runtime/src/voice-input/index.ts
 +++ b/packages/client-runtime/src/voice-input/index.ts
-@@ -22,12 +22,16 @@ export {
+@@ -21,12 +21,16 @@ export {
    startOpenRouterSignIn,
    finishOpenRouterSignIn,
    getOpenRouterSignInStatus,
@@ -395,7 +399,7 @@ index a2fa36c879e02ec5bb8be7dfcbadb0e794463392..da51976df5e36dda68abce507c4cf889
    removeEnvironmentSpeechModel,
    selectEnvironmentSpeechModel,
 diff --git a/packages/shared/src/serverSettings.test.ts b/packages/shared/src/serverSettings.test.ts
-index 01e0b67fe84b3b292a23253d255750e92dcbad95..27b1392d41a050da02d8af3d00df4b431d7af734 100644
+index 3ae58cfa3db76f0257497d8531d60c8beb53098e..42e616cd3a5e15cc402cfc601e5dd3fce2ad032d 100644
 --- a/packages/shared/src/serverSettings.test.ts
 +++ b/packages/shared/src/serverSettings.test.ts
 @@ -1,5 +1,7 @@
@@ -416,7 +420,7 @@ index 01e0b67fe84b3b292a23253d255750e92dcbad95..27b1392d41a050da02d8af3d00df4b43
      });
      // A text generator has no provider snapshot; an empty list must not read as unusable.
      const on = settings(true);
-@@ -680,7 +683,8 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
+@@ -704,7 +707,8 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
      ]);
      const base = { ...DEFAULT_SERVER_SETTINGS, textGenerationModelSelection: textGeneration };
      expect(resolveSpeechPostProcessingModelSelection(base)).toBe(textGeneration);
@@ -426,7 +430,7 @@ index 01e0b67fe84b3b292a23253d255750e92dcbad95..27b1392d41a050da02d8af3d00df4b43
      expect(resolveSpeechPostProcessingModelSelection(pinned)).toEqual(cleanup);
      expect(
        resolveSpeechPostProcessingModelSelection({
-@@ -705,8 +709,57 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
+@@ -729,8 +733,57 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
        ] as never),
      ).toBe(textGeneration);
      expect(
@@ -487,7 +491,7 @@ index 01e0b67fe84b3b292a23253d255750e92dcbad95..27b1392d41a050da02d8af3d00df4b43
 +  });
  });
 diff --git a/packages/shared/src/serverSettings.ts b/packages/shared/src/serverSettings.ts
-index 693a8b7ed8b07e0603503910cea14c1355976374..14917b9f41e2c2ac28454fa4e96364e7b1a703c4 100644
+index 85872aaa8b572d22d9049bdcb0d071d036cd476c..15f7c9e622ff9224e6d319e1ead9f631c577a04c 100644
 --- a/packages/shared/src/serverSettings.ts
 +++ b/packages/shared/src/serverSettings.ts
 @@ -12,6 +12,7 @@ import {

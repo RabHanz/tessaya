@@ -260,7 +260,7 @@ index c1e37bb347e805573ebd9cb5ceae2c2a9aad0170..95d610ef734299d738ca508f158882b9
          return yield* migrateLegacyCatalog;
        }
 diff --git a/apps/desktop/src/settings/DesktopAppSettings.ts b/apps/desktop/src/settings/DesktopAppSettings.ts
-index e81da706606481dc9e86b924a81d247ac9cb9763..3d4cc1568b33df67f497437170df1089d6dd1abd 100644
+index 086cdf146a6d3ffc9979da4f0567e456d12166db..939a2bd803ef2ab67f22c3480649af59ea6cab74 100644
 --- a/apps/desktop/src/settings/DesktopAppSettings.ts
 +++ b/apps/desktop/src/settings/DesktopAppSettings.ts
 @@ -5,6 +5,7 @@ import {
@@ -271,7 +271,7 @@ index e81da706606481dc9e86b924a81d247ac9cb9763..3d4cc1568b33df67f497437170df1089
  import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
  import * as Context from "effect/Context";
  import * as SecureRandom from "effect/crypto/SecureRandom";
-@@ -458,7 +459,7 @@ const writeSettings = Effect.fn("desktop.settings.writeSettings")(function* (inp
+@@ -472,7 +473,7 @@ const writeSettings = Effect.fn("desktop.settings.writeSettings")(function* (inp
      ),
    );
    yield* Effect.gen(function* () {
@@ -280,7 +280,7 @@ index e81da706606481dc9e86b924a81d247ac9cb9763..3d4cc1568b33df67f497437170df1089
        Effect.mapError(
          (cause) =>
            new DesktopSettingsWriteError({
-@@ -478,6 +479,7 @@ const writeSettings = Effect.fn("desktop.settings.writeSettings")(function* (inp
+@@ -492,6 +493,7 @@ const writeSettings = Effect.fn("desktop.settings.writeSettings")(function* (inp
            }),
        ),
      );

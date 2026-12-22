@@ -57,7 +57,7 @@ index 3af49ceee034d5f9019789855d3aaaeacf7144ed..ac0c7c66daf1b4791c5692d5ab025c3e
    const ids = new Set<string>();
    const filenames = new Set<string>();
 diff --git a/apps/server/src/speech/SpeechService.test.ts b/apps/server/src/speech/SpeechService.test.ts
-index 82d9b4434847427306acba8c22b856591fbc3bc6..08f687db0d0ef9e2605e0294cf722350396220c4 100644
+index 9f76a1cc5cceff5a8d54cf9f1711ccc66cac377d..de8e381dfe0af9630e930329c51cce233d3dc2f7 100644
 --- a/apps/server/src/speech/SpeechService.test.ts
 +++ b/apps/server/src/speech/SpeechService.test.ts
 @@ -1,3 +1,7 @@
@@ -115,7 +115,7 @@ index 82d9b4434847427306acba8c22b856591fbc3bc6..08f687db0d0ef9e2605e0294cf722350
  const pcm = () => new Uint8Array(new Float32Array([0.25]).buffer);
  
  beforeEach(() => {
-@@ -466,6 +486,71 @@ it.effect("honors exact aliases and phrase boundaries in batch and streamed text
+@@ -473,6 +493,71 @@ it.effect("honors exact aliases and phrase boundaries in batch and streamed text
    }).pipe(Effect.scoped, Effect.provide(layer)),
  );
  

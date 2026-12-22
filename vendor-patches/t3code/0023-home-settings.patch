@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/Stack.tsx b/apps/mobile/src/Stack.tsx
-index a01df3f78f4ac1bc9bfe5f34e002ad3375bedcd1..9c70a760a118d825e183221fb54cfcd155359544 100644
+index 9d6ce8a2eaacf6e9ddd1f4fb93f3656dd4fec4ed..f053411b6bea363aa9036194f3b66f06498e085a 100644
 --- a/apps/mobile/src/Stack.tsx
 +++ b/apps/mobile/src/Stack.tsx
 @@ -109,6 +109,22 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
@@ -47,7 +47,7 @@ index a01df3f78f4ac1bc9bfe5f34e002ad3375bedcd1..9c70a760a118d825e183221fb54cfcd1
 +  Approvals: msg("Approvals"),
  };
  
- // Thread settings keep the Duo's vertical bar so close, search and filter sit in the
+ // Thread settings keep the Duo's vertical bar so cancel, search, filter and confirm sit in the
 @@ -298,6 +330,81 @@ const SETTINGS_SCREENS = {
      linking: "settings/provider-accounts",
      options: settingsPage(),
@@ -154,7 +154,7 @@ index a01df3f78f4ac1bc9bfe5f34e002ad3375bedcd1..9c70a760a118d825e183221fb54cfcd1
      NotFound: createNativeStackScreen({
        screen: NotFoundScreen,
 diff --git a/apps/mobile/src/components/ui/AppSymbol.android.tsx b/apps/mobile/src/components/ui/AppSymbol.android.tsx
-index 6513dd3471a49f6c3a8be09c0c4732c7148a0563..c42b7608b405527829a7bb8ee915b5c7ecfe808f 100644
+index 8f54dde03397452518ad672a7c099148cc307437..83730cf7d4d20539aa245eebfac9e1d40baa6822 100644
 --- a/apps/mobile/src/components/ui/AppSymbol.android.tsx
 +++ b/apps/mobile/src/components/ui/AppSymbol.android.tsx
 @@ -30,6 +30,7 @@ import IconBrain from "@tabler/icons-react-native/IconBrain";
@@ -165,7 +165,7 @@ index 6513dd3471a49f6c3a8be09c0c4732c7148a0563..c42b7608b405527829a7bb8ee915b5c7
  import IconCheck from "@tabler/icons-react-native/IconCheck";
  import IconCloud from "@tabler/icons-react-native/IconCloud";
  import IconChevronDown from "@tabler/icons-react-native/IconChevronDown";
-@@ -186,6 +187,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
+@@ -188,6 +189,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
    camera: IconCamera,
    car: IconCar,
    "chart.bar.xaxis": IconChartBar,
@@ -404,10 +404,10 @@ index 26cc7cfb783db0a937768b01271e725e6d54556f..6bfe2bf6c6aa0a36a569410998cdcef7
    "SettingsVoice",
    "SettingsFollowUp",
 diff --git a/apps/mobile/src/features/settings/settings-search.ts b/apps/mobile/src/features/settings/settings-search.ts
-index 8834492a31a1aadd7d9c6d389e689f2fdc179fb6..4aa05fa631cae43a854f079142498b6b5cca93ec 100644
+index 038e31447974ed9544087e4e9233ad79d014026f..5c9d38ea20177b6a44a44db2d199484cfcfd5af1 100644
 --- a/apps/mobile/src/features/settings/settings-search.ts
 +++ b/apps/mobile/src/features/settings/settings-search.ts
-@@ -192,6 +192,11 @@ const SETTINGS_SEARCH_TERMS = {
+@@ -207,6 +207,11 @@ const SETTINGS_SEARCH_TERMS = {
      msg({ context: "settings search keyword" })`restart`,
      msg({ context: "settings search keyword" })`manage environments`,
    ],
