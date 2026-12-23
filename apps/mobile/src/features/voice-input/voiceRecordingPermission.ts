@@ -1,6 +1,8 @@
 import { requestRecordingPermissionsAsync } from "expo-audio";
 import { AppState, Platform } from "react-native";
 
+import { beginForegroundHandoff } from "../../lib/foreground-handoff";
+
 export function createVoiceRecordingPermission(onBackground: () => void) {
   let requesting = false;
   let disposed = false;
@@ -14,6 +16,7 @@ export function createVoiceRecordingPermission(onBackground: () => void) {
       if (Platform.OS !== "android") return requestRecordingPermissionsAsync();
       // Android's permission activity backgrounds the app; resume before preparing Google's model.
       requesting = true;
+      const endHandoff = beginForegroundHandoff();
       try {
         const permission = await requestRecordingPermissionsAsync();
         if (!disposed && AppState.currentState !== "active") {
@@ -25,6 +28,7 @@ export function createVoiceRecordingPermission(onBackground: () => void) {
       } finally {
         requesting = false;
         resume = null;
+        endHandoff();
       }
     },
     dispose: () => {

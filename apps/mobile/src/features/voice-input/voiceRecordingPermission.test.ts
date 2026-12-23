@@ -20,6 +20,7 @@ vi.mock("react-native", () => ({
   },
 }));
 
+import { isForegroundHandoffActive } from "../../lib/foreground-handoff";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 
 function changeAppState(state: string) {
@@ -39,12 +40,15 @@ it("keeps dictation alive while Android's permission activity backgrounds the ap
   });
 
   changeAppState("background");
+  // A downloaded update restarts the app in the background, except during a handoff.
+  expect(isForegroundHandoffActive()).toBe(true);
   permission.resolve({ granted: true, canAskAgain: true });
   await Promise.resolve();
   expect(settled).toBe(false);
   changeAppState("active");
   expect(await result).toMatchObject({ granted: true });
   expect(interrupted).not.toHaveBeenCalled();
+  expect(isForegroundHandoffActive()).toBe(false);
 
   changeAppState("background");
   expect(interrupted).toHaveBeenCalledOnce();

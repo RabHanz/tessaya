@@ -61,6 +61,7 @@ import {
   disposeAudioPlayer,
   releaseAudioSession,
 } from "../../../lib/audioSession";
+import { duringForegroundHandoff } from "../../../lib/foreground-handoff";
 import {
   askOutcome,
   askRefused,
@@ -186,7 +187,7 @@ export function TalkView(props: {
     );
   }, [active]);
   const allowMic = async () => {
-    const p = await requestRecordingPermissionsAsync().catch(() => null);
+    const p = await duringForegroundHandoff(requestRecordingPermissionsAsync).catch(() => null);
     setMic(p?.granted === true ? "granted" : "denied");
   };
   // she shows as her face at once, until her body has loaded and drawn
