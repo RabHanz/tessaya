@@ -127,6 +127,18 @@ describe("the room's tools for a replay", () => {
       request: "warn me under 15 percent",
     };
     expect(replayDryRun("device_watch", rule, "replay-1")?.text).toContain("Saved the rule");
+    // A message to a session is read back first, sent only on the yes; "it waits for his answer" is not its line.
+    const steer = { session: "deploy check", text: "Run the tests." };
+    expect(replayDryRun("tessaya_session_steer", steer, "replay-1")?.text).toContain(
+      "Shall I send it?",
+    );
+    expect(
+      replayDryRun("tessaya_session_steer", { ...steer, confirmed: true }, "replay-1")?.text,
+    ).toContain("Sent to deploy check");
+    expect(replayDryRun("tessaya_session_steer", steer, "r1-3d57b3")).toBeNull();
+    expect(
+      replayDryRun("member_invite", { name: "Maya", role: "adult" }, "replay-1")?.text,
+    ).toContain("Waiting for the owner's yes: Add Maya as an adult");
     // A job is opened as for real in words, and nothing starts.
     const job = { title: "Fix login", goal: "fix the login bug", project: "acme" };
     expect(replayDryRun("job_start", job, "replay-1")?.text).toContain("nothing was started");

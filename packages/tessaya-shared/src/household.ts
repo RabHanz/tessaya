@@ -282,6 +282,10 @@ export const bornFromAge = (age: number, now: number): string => {
 export const askedForYesLine = (what: string): string =>
   `Waiting for the owner's yes: ${what}. It is a card in Approvals in the Tessaya phone app, which asks for Face ID or the phone's PIN; on Windows, the owner can instead confirm with Windows Hello or the PIN in Household and ask again there. Nothing changes until then, and no voice, however sure, stands in for that yes.`;
 
+/** What an invite asks a yes for; the real one and its rehearsal say it alike. */
+export const inviteWhat = (name: string, role: string): string =>
+  `Add ${name} as ${role === "adult" || role === "admin" ? "an" : "a"} ${role}`;
+
 /** A child's limits a guardian set (identity I-5); each is lifted by setting it to null. */
 export interface ChildLimits {
   /** "21:00-07:00": in these hours (the home's clock) she only talks with them. */

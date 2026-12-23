@@ -6,6 +6,7 @@
 import {
   ADMIN_ASSURANCE,
   askedForYesLine,
+  inviteWhat,
   OWNER_MEMBER_ID,
   type Assurance,
   adultOn,
@@ -1254,7 +1255,7 @@ export const make = Effect.gen(function* () {
         )
           return refused("Only a guest pass has an end day, given as a date.");
         if (Option.isSome(prefs)) yield* prefs.value.teach(spelled.names);
-        const what = `Add ${name} as ${input.role === "adult" || input.role === "admin" ? "an" : "a"} ${input.role}`;
+        const what = inviteWhat(name, input.role);
         return yield* adminAct(
           manageRefusal(role, null, input.role),
           what,

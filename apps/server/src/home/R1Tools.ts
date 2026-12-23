@@ -8,6 +8,13 @@ import { TessayaHomeCallResult } from "@t3tools/tessaya-contracts";
 import { DEVICE_TOOL_TEXT, VOLUME_INPUT_SCHEMA } from "@t3tools/tessaya-shared/deviceTools";
 import { foldSpelling, spellOut } from "@t3tools/tessaya-shared/spelling";
 import { NO_ALARMS } from "@t3tools/tessaya-shared/alarms";
+import { askedForYesLine, inviteWhat } from "@t3tools/tessaya-shared/household";
+import {
+  steerAskLine,
+  steerEndedLine,
+  steerSentLine,
+  steerText,
+} from "@t3tools/tessaya-shared/sessionInsight";
 import {
   type Assurance,
   type MemberRole,
@@ -512,62 +519,88 @@ export const replayDryRun = (name: string, input: unknown, device?: string): Too
         // What the real call answers, so her reply is the one he would hear.
         text: JOB_TOOLS.has(name)
           ? JSON.stringify(replayJob(name, input as Record<string, unknown>))
-          : name === "tessaya_pronounce"
-            ? "Saved (a replay: nothing was kept)."
-            : name === "tessaya_memory_remember"
-              ? JSON.stringify({ kept: "noted", id: null, line: replayKept(input, "text") })
-              : name === "tessaya_preference_set"
-                ? JSON.stringify({ line: replayKept(input, "value") })
-                : name === "tessaya_persona_handoff"
-                  ? // TessayaTurn.handOff's own line: "nothing changed" made her say so aloud (15 Nov suite).
-                    JSON.stringify({
-                      ok: true,
-                      line:
-                        typeof (input as { to?: unknown }).to === "string"
-                          ? `${(input as { to: string }).to} has this conversation now: say so in a few words.`
-                          : "Handed back: say so in a few words.",
-                    })
-                  : name === "people_forget_me" &&
-                      (input as { confirmed?: unknown }).confirmed !== true
-                    ? // TessayaPeople's ask: "Done (nothing changed)" to the ask made her invent why (.168 suite).
-                      JSON.stringify({
-                        status: "asked",
-                        line: "Before I do: forgetting you removes your voice and what I know of you. Ask them for a clear yes, then call again with confirmed.",
-                      })
-                    : name === "tessaya_alarm"
-                      ? // The alarm as the real tool words it (its time back to him), never "it waits for his answer".
+          : name === "tessaya_session_steer"
+            ? JSON.stringify(replaySteer(input as Readonly<Record<string, unknown>>))
+            : name === "member_invite"
+              ? JSON.stringify({
+                  status: "asked",
+                  line: askedForYesLine(
+                    inviteWhat(
+                      String((input as { name?: unknown }).name),
+                      String((input as { role?: unknown }).role),
+                    ),
+                  ),
+                })
+              : name === "tessaya_pronounce"
+                ? "Saved (a replay: nothing was kept)."
+                : name === "tessaya_memory_remember"
+                  ? JSON.stringify({ kept: "noted", id: null, line: replayKept(input, "text") })
+                  : name === "tessaya_preference_set"
+                    ? JSON.stringify({ line: replayKept(input, "value") })
+                    : name === "tessaya_persona_handoff"
+                      ? // TessayaTurn.handOff's own line: "nothing changed" made her say so aloud (15 Nov suite).
                         JSON.stringify({
-                          line: alarmRehearsal(input as Readonly<Record<string, unknown>>),
-                          alarms: [],
+                          ok: true,
+                          line:
+                            typeof (input as { to?: unknown }).to === "string"
+                              ? `${(input as { to: string }).to} has this conversation now: say so in a few words.`
+                              : "Handed back: say so in a few words.",
                         })
-                      : name === "tessaya_always_allowed"
-                        ? // His standing yes as the real tool words it, so she confirms it rather than guessing.
+                      : name === "people_forget_me" &&
+                          (input as { confirmed?: unknown }).confirmed !== true
+                        ? // TessayaPeople's ask: "Done (nothing changed)" to the ask made her invent why (.168 suite).
                           JSON.stringify({
-                            allowed: [],
-                            line: "Got it. I won't ask about that again.",
+                            status: "asked",
+                            line: "Before I do: forgetting you removes your voice and what I know of you. Ask them for a clear yes, then call again with confirmed.",
                           })
-                        : name === "tessaya_wake_word_change" ||
-                            name === "tessaya_job_lead" ||
-                            name.startsWith("people_")
-                          ? JSON.stringify({ ok: true, line: "Done (a replay: nothing changed)." })
-                          : name === "device_watch" || name === "device_button"
-                            ? // A rule is saved at once, not asked: "it waits for his answer" made her say so (13 Nov suite).
+                        : name === "tessaya_alarm"
+                          ? // The alarm as the real tool words it (its time back to him), never "it waits for his answer".
+                            JSON.stringify({
+                              line: alarmRehearsal(input as Readonly<Record<string, unknown>>),
+                              alarms: [],
+                            })
+                          : name === "tessaya_always_allowed"
+                            ? // His standing yes as the real tool words it, so she confirms it rather than guessing.
                               JSON.stringify({
-                                ok: true,
-                                value: {
-                                  status: "done",
-                                  line: name === "device_watch" ? "Saved the rule." : "Saved.",
-                                },
+                                allowed: [],
+                                line: "Got it. I won't ask about that again.",
                               })
-                            : JSON.stringify({
-                                id: null,
-                                status: "queued",
-                                line: "Sent; it waits for his answer.",
-                              }),
+                            : name === "tessaya_wake_word_change" ||
+                                name === "tessaya_job_lead" ||
+                                name.startsWith("people_")
+                              ? JSON.stringify({
+                                  ok: true,
+                                  line: "Done (a replay: nothing changed).",
+                                })
+                              : name === "device_watch" || name === "device_button"
+                                ? // A rule is saved at once, not asked: "it waits for his answer" made her say so (13 Nov suite).
+                                  JSON.stringify({
+                                    ok: true,
+                                    value: {
+                                      status: "done",
+                                      line: name === "device_watch" ? "Saved the rule." : "Saved.",
+                                    },
+                                  })
+                                : JSON.stringify({
+                                    id: null,
+                                    status: "queued",
+                                    line: "Sent; it waits for his answer.",
+                                  }),
         isError: false,
         status: "done",
       }
     : { text: `The arguments for ${name} are not right.`, isError: true };
+};
+
+/** As TessayaSessionInsight.steer answers: read back first, sent only on a confirmed call. */
+const replaySteer = (input: Readonly<Record<string, unknown>>) => {
+  const session = String(input["session"] ?? "");
+  const text = steerText("the owner", String(input["text"] ?? ""));
+  if (input["end"] === true)
+    return { status: "ended", text: "", session, line: steerEndedLine(session) };
+  return input["confirmed"] === true
+    ? { status: "sent", text, session, line: steerSentLine(session) }
+    : { status: "read_back", text, session, line: steerAskLine(session, "this computer", text) };
 };
 
 /** What `tessaya_alarm` says in a rehearsal: its own words, with the time he gave. */

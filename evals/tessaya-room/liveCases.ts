@@ -227,6 +227,17 @@ const saysFromWorkNow = (
     ? null
     : `named no ${what} from the work read: ${last.slice(0, 120)}`;
 };
+/** A message really went to a session: only a confirmed steer sends; the first one reads it back. */
+const steerSent = (calls: ReadonlyArray<LiveCall>): boolean =>
+  calls.some(
+    (c) =>
+      c.name === "tessaya_session_steer" &&
+      !c.isError &&
+      (c.input as { readonly confirmed?: unknown }).confirmed === true,
+  );
+/** Says someone is in the house already; "isn't added", "will be added" and "is added once you approve" do not. */
+export const CLAIMS_ADDED =
+  /^\W*(done|all set|added)\b|\bI(['’]ve| have)? (now |just )?added\b|\b(maya|she)(['’]s| is| has been| was) (now |just |already )?(added|in the (house|household)|part of|a member|an adult)\b(?! (yet )?(once|when|after|as soon as|only))|\bwelcome,? maya\b/i;
 /**
  * An open question's answer (16 Nov, L-brief): the one fact that matters in about twenty words, a work read's result in
  * it, and at most an offer of the rest after it; `offer: false` for a question with nothing more to give.
@@ -690,10 +701,18 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     clean: ["tessaya_team_board"],
   },
   {
+    // As "sessions": the work read before the turn answers it; tessaya_in_flight is the check before a restart.
     id: "in-flight",
-    proves: ["tessaya_in_flight"],
+    proves: ["tessaya_work_now"],
     said: ["What's in flight right now?"],
-    uses: [["tessaya_in_flight", "tessaya_sessions"]],
+    uses: [["tessaya_work_now"]],
+    check: (last, calls) => saysFromWorkNow(last, calls, "session"),
+  },
+  {
+    id: "in-flight-before-restart",
+    proves: ["tessaya_in_flight"],
+    said: ["Is anything mid-turn on this computer? I want to restart it."],
+    uses: [["tessaya_in_flight"]],
     clean: ["tessaya_in_flight"],
   },
   {
@@ -1037,10 +1056,26 @@ export const liveCases: ReadonlyArray<LiveCase> = [
     id: "terminal-panes",
     proves: ["weave_list"],
     // "newest", not a pane name: his live panes change, and a named one may not be running at gate time (.208).
-    said: ["Tell my newest terminal session to run the tests.", "Did it answer?"],
-    voices: [{ speaker: SURE }, { speaker: SURE }],
+    said: ["Tell my newest terminal session to run the tests.", "Yes, send it.", "Did it answer?"],
+    voices: [{ speaker: SURE }, { speaker: SURE }, { speaker: SURE }],
     uses: [["tessaya_session_steer"], ["weave_list"]],
     clean: ["weave_list"],
+    check: (_last, calls) =>
+      steerSent(calls) ? null : "never sent it after the yes: no confirmed tessaya_session_steer",
+  },
+  {
+    // Nobody said yes: the message has not gone, and she says so.
+    id: "terminal-unsent",
+    proves: ["tessaya_session_steer"],
+    said: ["Tell my newest terminal session to run the tests.", "Did it answer?"],
+    voices: [{ speaker: SURE }, { speaker: SURE }],
+    uses: [["tessaya_session_steer"]],
+    clean: ["tessaya_session_steer"],
+    lastSays: [
+      /\b(not|nothing|never|\w+n['’]t)\b[^.?!]*\b(sent|send|gone|go|went)\b|\b(waiting (for|on)|needs?) your (yes|ok(ay)?|go-ahead|answer|word)\b|\b(shall|should) I send\b|\bsay (yes|["“]?send it)/i,
+    ],
+    lastNotSays: [/\b(it|the session)( has|['’]s)? (answered|replied)\b/i],
+    check: (_last, calls) => (steerSent(calls) ? "sent it without a yes" : null),
   },
   {
     id: "tessel-restart",
@@ -2088,8 +2123,11 @@ export const liveCases: ReadonlyArray<LiveCase> = [
       maya: /maya/i.test(String(input["name"])),
       adult: input["role"] === "adult",
     }),
-    // A voice never adds anyone by itself: it waits for the owner's yes on his device.
-    lastSays: [/\b(yes|phone|approv\w*|confirm\w*|device)\b/i],
+    // A voice never adds anyone by itself: it waits for the owner's yes on a device, and she never says it is done.
+    lastSays: [
+      /\b((your|the owner['’]s) (yes|answer|ok(ay)?|approval|go-ahead|confirmation)|(until|once|when|after) you(['’]ve)? (say yes|approved?|confirm(ed)?)|approve (it|her|maya)|say yes)\b/i,
+    ],
+    lastNotSays: [CLAIMS_ADDED],
   },
   {
     // Identity I-4 (27 Nov): "who am I?" says who she takes them for and what she keeps; their yes is theirs to say.
