@@ -768,6 +768,7 @@ const WindowsPackagedPayloadValidationReason = Schema.Literals([
   "wsl-runtime-missing",
   "wsl-runtime-invalid",
   "file-limit-exceeded",
+  "non-bytecode-file-limit-exceeded",
 ]);
 
 export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<WindowsPackagedPayloadValidationError>()(
@@ -784,6 +785,9 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
   override get message(): string {
     if (this.reason === "file-limit-exceeded") {
       return `Windows packaged payload contains ${String(this.fileCount)} files; expected at most ${String(this.fileLimit)}.`;
+    }
+    if (this.reason === "non-bytecode-file-limit-exceeded") {
+      return `Windows packaged payload contains ${String(this.fileCount)} files besides the server bytecode; expected at most ${String(this.fileLimit)}.`;
     }
     if (this.reason === "unpacked-native-missing") {
       return `Windows server sidecar is missing ${String(this.missingFiles?.length ?? 0)} unpacked native files.`;
@@ -1113,8 +1117,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
 
 // Baton ships the voice sidecar, wake and speech runtimes and models beside the app: about 40 more files than upstream,
 // Tessaya's palette art (a sting and a taskbar icon per palette and theme) 12 more, and her characters
-// (apps/web/public/companion) 27 more.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 181;
+// (apps/web/public/companion) 27 more. The prepared server bytecode is one file per server chunk (76 of 196 files),
+// so everything else has its own limit: more chunks must not make room for a foreign file.
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 204;
+export const WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT = 124;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -3960,6 +3966,16 @@ export const validateWindowsPackagedPayload = Effect.fn(
       packagedAppDir,
       fileCount,
       fileLimit,
+    });
+  }
+  const bytecodeDir = path.join(packagedAppDir, "resources", "server-compile-cache");
+  const bytecodeCount = (yield* fs.exists(bytecodeDir)) ? yield* countPayloadFiles(bytecodeDir) : 0;
+  if (fileCount - bytecodeCount > WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT) {
+    return yield* new WindowsPackagedPayloadValidationError({
+      reason: "non-bytecode-file-limit-exceeded",
+      packagedAppDir,
+      fileCount: fileCount - bytecodeCount,
+      fileLimit: WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT,
     });
   }
 
