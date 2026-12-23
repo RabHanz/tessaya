@@ -695,7 +695,7 @@ index dfbd0fd565a63993b1915a629b0cfcdd878c8396..09922954a7b3e4eed6830410991135c0
      // There the thread's parent is here, so only this side can make a follow-up a task.
      (input, environmentId, sent) =>
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.ts b/apps/server/src/orchestration-v2/Orchestrator.ts
-index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f16560b13927 100644
+index bcb4504e5fb25bb02f8a8b9007d5446d13115685..7ed083983e34fdcc0d63eab2e329d9a5175f83f9 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.ts
 @@ -1,3 +1,9 @@
@@ -997,7 +997,22 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
        );
        // The picker may already have moved ahead of the native conversation.
        const switchFromActiveProvider =
-@@ -3498,16 +3683,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -3067,11 +3252,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+         ),
+         ...(freshContext ? sessionsReleasedByFreshContext(projection, activeProviderThread) : []),
+       ]);
+-      // A busy session left behind by a user's fresh run would wake on its background work and
+-      // take turns outside the new conversation, so it ends; its release reports that work.
+-      const endsBusySessions = freshContext && queuedMessage.scheduledTaskId === undefined;
++      // Tessaya: a fresh run never ends the old session's background agents; upstream (#51118) ends
++      // them, because that session can wake later and take a turn outside the new conversation.
+       const busySessionIds = new Set<ProviderSessionId>();
+-      for (const session of endsBusySessions ? [] : releasableSessions) {
++      for (const session of releasableSessions) {
+         if (yield* sessionHasBackgroundWork(session, projection.providerThreads)) {
+           busySessionIds.add(session.id);
+         }
+@@ -3498,16 +3682,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              ? [
                  {
                    type:
@@ -1018,7 +1033,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
                      updatedAt: now,
                    },
                  },
-@@ -3637,6 +3822,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -3637,6 +3821,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            },
          ],
          [
@@ -1035,7 +1050,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
            ...sessionsToDetach.map((session) => ({
              id: `effect:${commandId}:provider-session.detach:${session.id}`,
              commandId,
-@@ -5247,9 +5442,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5247,9 +5441,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            )
            .pipe(mapDispatchError(command))
        : null;
@@ -1074,7 +1089,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
              yield* providerAdapters.get(command.modelSelection.instanceId).pipe(
                Effect.mapError(
                  (cause) =>
-@@ -5270,7 +5494,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5270,7 +5493,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                const projection = yield* loadProjectionForCommand(command, ["runs"], {
                  turnItemTypes: [],
                });
@@ -1094,7 +1109,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
                  return yield* new OrchestratorProviderSelectionBusyError({
                    commandId: command.commandId,
                    threadId: command.threadId,
-@@ -5281,6 +5516,47 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5281,6 +5515,47 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            })
          : null;
  
@@ -1142,7 +1157,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
      // Archive and settle stop idle background work; serialized commands prevent starts racing detach.
      // Settlement rejects active or blocked runs.
      const detachSessionIds = new Set(
-@@ -5296,7 +5572,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5296,7 +5571,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                  .map((session) => session.id)
              : toolOverridesChanged
                ? (providerContext?.providerSessions ?? []).map((session) => session.id)
@@ -1153,7 +1168,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
      );
      const liveSessions = (providerContext?.providerSessions ?? []).filter(
        (session) =>
-@@ -5343,6 +5621,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -5343,6 +5620,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          }
        }
      }
@@ -1171,7 +1186,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
  
      const now = yield* DateTime.now;
      if (toolOverridesChanged) {
-@@ -8276,7 +8565,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -8276,7 +8564,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        ]);
        projection = applyToProjection(projection, event);
      }
@@ -1211,7 +1226,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
      // Native goal commands must not steer an existing turn.
      const parsedGoalCommand = parseGoalCommand(command);
      const goalCommand =
-@@ -9234,9 +9554,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9234,9 +9553,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        projection.thread.historyOrigin === "v1_import" && contextBoundary === 0
          ? yield* readHandoffItems(command.threadId, [null])
          : [];
@@ -1236,7 +1251,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
      // Account overlays share native history. Selection commands may already
      // have updated the app thread, so classify against the native thread's owner.
      const providerSwitchPlan = isProviderSwitch
-@@ -9252,7 +9586,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9252,7 +9585,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                  },
                },
              },
@@ -1245,7 +1260,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
            })
            .pipe(mapDispatchError(command))
        : null;
-@@ -9296,12 +9630,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9296,12 +9629,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
        (!isProviderSwitch || freshContext)
      ) {
        const reusableProviderThread = freshContext ? undefined : activeProviderThread;
@@ -1260,7 +1275,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
                cause,
              }),
          ),
-@@ -9311,7 +9645,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9311,7 +9644,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          (yield* mapDispatchError(command)(
            providerSessionIdFor({
              adapter,
@@ -1269,7 +1284,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
              threadId: command.threadId,
            }),
          ));
-@@ -9327,13 +9661,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9327,13 +9660,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          historyOrigin: projection.thread.historyOrigin,
          hasCompletedRun: latestCompletedRun !== undefined,
          legacyImportItemCount: legacyImportItems.length,
@@ -1285,7 +1300,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
                items: legacyImportItems,
                createdAt: now,
              })
-@@ -9344,7 +9679,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9344,7 +9678,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            ? {
                id: providerThreadId,
                driver: adapter.driver,
@@ -1294,7 +1309,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
                providerSessionId,
                appThreadId: command.threadId,
                ownerNodeId: null,
-@@ -9376,7 +9711,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9376,7 +9710,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            : yield* runtimePolicy
                .resolve({
                  thread: projection.thread,
@@ -1303,7 +1318,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
                })
                .pipe(
                  mapDispatchError(command),
-@@ -9397,8 +9732,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9397,8 +9731,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          id: runId,
          threadId: command.threadId,
          ordinal,
@@ -1314,7 +1329,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          providerThreadId,
          userMessageId: command.messageId,
          rootNodeId,
-@@ -9433,7 +9768,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9433,7 +9767,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          runId,
          attemptOrdinal: 1,
          rootNodeId,
@@ -1323,7 +1338,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          providerThreadId,
          providerTurnId: null,
          reason: "initial",
-@@ -9543,7 +9878,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9543,7 +9877,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          type: "provider-thread.updated",
          threadId: command.threadId,
          driver: adapter.driver,
@@ -1332,7 +1347,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          occurredAt: now,
          payload: providerThread,
        });
-@@ -9552,7 +9887,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9552,7 +9886,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            type: "context-handoff.updated",
            threadId: command.threadId,
            runId,
@@ -1341,7 +1356,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
            occurredAt: now,
            payload: legacyImportHandoff,
          });
-@@ -9562,7 +9897,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9562,7 +9896,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1350,7 +1365,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          occurredAt: now,
          payload: run,
        });
-@@ -9585,7 +9920,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9585,7 +9919,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1359,7 +1374,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          occurredAt: now,
          payload: attempt,
        });
-@@ -9594,7 +9929,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9594,7 +9928,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1368,7 +1383,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          occurredAt: now,
          payload: rootNode,
        });
-@@ -9604,7 +9939,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9604,7 +9938,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            threadId: command.threadId,
            runId,
            nodeId: rootNodeId,
@@ -1377,7 +1392,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
            occurredAt: now,
            payload: checkpointScope,
          });
-@@ -9614,7 +9949,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9614,7 +9948,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1386,7 +1401,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          occurredAt: now,
          payload: message,
        });
-@@ -9623,7 +9958,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9623,7 +9957,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
          threadId: command.threadId,
          runId,
          nodeId: rootNodeId,
@@ -1395,7 +1410,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
          occurredAt: now,
          payload: notificationTurnItem(
            turnItem,
-@@ -9637,7 +9972,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9637,7 +9971,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            threadId: command.threadId,
            runId,
            nodeId: rootNodeId,
@@ -1404,7 +1419,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..dd321a96c2011a0eac9a7f414ee5f165
            occurredAt: now,
            payload: preparationTurnItem,
          });
-@@ -9670,6 +10005,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9670,6 +10004,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            } satisfies PendingOrchestrationEffectV2,
          ]);
        }

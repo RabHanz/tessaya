@@ -4725,7 +4725,7 @@ describe("orchestration v2 provider switching", () => {
         const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
         const closedSessions = yield* Ref.make<ReadonlyArray<string>>([]);
         const runtimeStarts = yield* Ref.make<ReadonlyArray<string>>([]);
-        // A queued start has nobody to refuse, and it still ends the busy session.
+        // A queued start has nobody to refuse, and it leaves the busy session running.
         const backgroundWork = yield* Ref.make(queued);
         const started = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
@@ -4841,9 +4841,9 @@ describe("orchestration v2 provider switching", () => {
           }
           yield* worker.drain();
           yield* waitForIdle(freshThreadId);
-          // Claude hosts one native thread per session, so the old one is closed. A busy one
-          // left running would wake on its background work outside the new conversation.
-          assert.deepEqual(yield* Ref.get(closedSessions), [firstSession.id]);
+          // Claude hosts one native thread per session, so the old one is closed, unless its
+          // background agents still run (Tessaya REQ-15-122; upstream ends it).
+          assert.deepEqual(yield* Ref.get(closedSessions), queued ? [] : [firstSession.id]);
           yield* Ref.set(backgroundWork, false);
           let startsBeforeRecovery = 0;
           if (broken) {
