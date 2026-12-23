@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
+import { memberSubject } from "@t3tools/tessaya-shared/household";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -419,6 +420,50 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           .pipe(Effect.flip);
         expect(refused._tag).toBe("ServerAuthInvalidCredentialError");
       }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
+    );
+
+    it.effect(
+      "a household member's device-bound code refuses other devices, reuse and expiry",
+      () =>
+        Effect.gen(function* () {
+          const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+          const sessions = yield* SessionStore.SessionStore;
+          const key = makeDpopKey();
+          const other = makeDpopKey();
+          const subject = memberSubject("zoe");
+          const issue = serverAuth.issuePairingCredential({}, key.thumbprint, {
+            subject,
+            delegatedByToken: false,
+          });
+          const redeem = (credential: string, proofKeyThumbprint: string) =>
+            serverAuth.exchangeBootstrapCredentialForAccessToken(
+              credential,
+              undefined,
+              requestMetadata,
+              { proofKeyThumbprint },
+            );
+          const refused = (credential: string, thumbprint: string) =>
+            redeem(credential, thumbprint).pipe(
+              Effect.flip,
+              Effect.map((error) => error._tag),
+            );
+
+          const used = yield* issue;
+          expect(yield* refused(used.credential, other.thumbprint)).toBe(
+            "ServerAuthInvalidCredentialError",
+          );
+          const paired = yield* redeem(used.credential, key.thumbprint);
+          expect((yield* sessions.verify(paired.access_token)).subject).toBe(subject);
+          expect(yield* refused(used.credential, key.thumbprint)).toBe(
+            "ServerAuthInvalidCredentialError",
+          );
+
+          const expired = yield* issue;
+          yield* TestClock.adjust("6 minutes");
+          expect(yield* refused(expired.credential, key.thumbprint)).toBe(
+            "ServerAuthInvalidCredentialError",
+          );
+        }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
     );
 
     it.effect("renews a peer link's session while it is used, and no other MCP client's", () =>

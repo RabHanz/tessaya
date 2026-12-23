@@ -59,6 +59,9 @@ export type VoiceInputState = {
 
 type VoiceInputFailure = { readonly message: string; readonly code?: VoiceInputErrorCode };
 
+/** Nothing else ends a recording left running with the app open. Stopping keeps the words. */
+export const FORGOTTEN_RECORDING_MS = 30 * 60_000;
+
 export function voiceInputBlocksSubmission(state: VoiceInputState): boolean {
   return (
     state.phase === "preparing" ||
@@ -303,6 +306,7 @@ export class VoiceInputController {
   private readonly dependencies: VoiceInputControllerDependencies;
   private state: VoiceInputState = IDLE_STATE;
   private operationToken = 0;
+  private forgottenTimer: ReturnType<typeof setTimeout> | undefined;
   private sessionToken: VoiceInputSession | null = null;
   private transcription: PreparedVoiceTranscription | null = null;
   private liveTranscription: Promise<{ text: string | null } | { error: unknown }> | null = null;
@@ -449,6 +453,8 @@ export class VoiceInputController {
       }
       this.dependencies.recorder.record();
       this.setState({ phase: "recording", error: null, errorAction: null });
+      // @effect-diagnostics-next-line globalTimers:off - Recorders run outside an Effect runtime.
+      this.forgottenTimer = setTimeout(() => void this.stop(), FORGOTTEN_RECORDING_MS);
     } catch (error) {
       if (this.isCurrent(operationToken))
         this.setError(
@@ -798,6 +804,7 @@ export class VoiceInputController {
   }
 
   private setState(state: VoiceInputState): void {
+    clearTimeout(this.forgottenTimer);
     this.state = state;
     this.dependencies.onStateChange(state);
   }

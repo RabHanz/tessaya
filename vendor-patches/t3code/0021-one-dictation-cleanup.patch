@@ -377,6 +377,96 @@ index 77dbddadb6bbbb4eede94b66bb423aacbc659326..476f2edf5a8d179817864197b0622dd3
  ] as const satisfies ReadonlyArray<keyof ServerSettings & keyof ServerSettingsPatch>;
  
  const SHARED_KEY_SET = new Set<string>(SHARED_SERVER_SETTING_KEYS);
+diff --git a/packages/client-runtime/src/voice-input/controller.test.ts b/packages/client-runtime/src/voice-input/controller.test.ts
+index bb6188b191f27068c2ea84cb8a12a243aaf1588b..76c57a282b87756250da1ec5cf5fde19096e0f5e 100644
+--- a/packages/client-runtime/src/voice-input/controller.test.ts
++++ b/packages/client-runtime/src/voice-input/controller.test.ts
+@@ -1,6 +1,7 @@
+ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+ 
+ import {
++  FORGOTTEN_RECORDING_MS,
+   resetVoiceInputGlobalsForTests,
+   resolveTranscriptCommit,
+   VoiceInputController,
+@@ -271,6 +272,38 @@ describe("VoiceInputController", () => {
+     expect(denied.recorder.record).not.toHaveBeenCalled();
+   });
+ 
++  it("stops a forgotten recording after 30 minutes and keeps its words", async () => {
++    vi.useFakeTimers();
++    try {
++      const harness = createHarness();
++      await harness.controller.start();
++      await vi.advanceTimersByTimeAsync(FORGOTTEN_RECORDING_MS - 1);
++      expect(harness.controller.currentState.phase).toBe("recording");
++      await vi.advanceTimersByTimeAsync(1);
++      expect(harness.commits).toEqual([
++        { text: "hello new text", selection: { start: 14, end: 14 } },
++      ]);
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++
++  it("does not let an earlier recording's 30 minutes stop a later one", async () => {
++    vi.useFakeTimers();
++    try {
++      const harness = createHarness();
++      await harness.controller.start();
++      await vi.advanceTimersByTimeAsync(FORGOTTEN_RECORDING_MS - 1_000);
++      await harness.controller.stop();
++      await harness.controller.start();
++      await vi.advanceTimersByTimeAsync(2_000);
++      expect(harness.controller.currentState.phase).toBe("recording");
++      await harness.controller.stop();
++    } finally {
++      vi.useRealTimers();
++    }
++  });
++
+   it("records without a duration limit and commits one final transcript", async () => {
+     const harness = createHarness();
+     await harness.controller.start();
+diff --git a/packages/client-runtime/src/voice-input/controller.ts b/packages/client-runtime/src/voice-input/controller.ts
+index 9282a474e86be4c250b46de4f25b58e2ed00f3f7..a2d538879f4442371631087e752cf65205306c01 100644
+--- a/packages/client-runtime/src/voice-input/controller.ts
++++ b/packages/client-runtime/src/voice-input/controller.ts
+@@ -59,6 +59,9 @@ export type VoiceInputState = {
+ 
+ type VoiceInputFailure = { readonly message: string; readonly code?: VoiceInputErrorCode };
+ 
++/** Nothing else ends a recording left running with the app open. Stopping keeps the words. */
++export const FORGOTTEN_RECORDING_MS = 30 * 60_000;
++
+ export function voiceInputBlocksSubmission(state: VoiceInputState): boolean {
+   return (
+     state.phase === "preparing" ||
+@@ -303,6 +306,7 @@ export class VoiceInputController {
+   private readonly dependencies: VoiceInputControllerDependencies;
+   private state: VoiceInputState = IDLE_STATE;
+   private operationToken = 0;
++  private forgottenTimer: ReturnType<typeof setTimeout> | undefined;
+   private sessionToken: VoiceInputSession | null = null;
+   private transcription: PreparedVoiceTranscription | null = null;
+   private liveTranscription: Promise<{ text: string | null } | { error: unknown }> | null = null;
+@@ -449,6 +453,8 @@ export class VoiceInputController {
+       }
+       this.dependencies.recorder.record();
+       this.setState({ phase: "recording", error: null, errorAction: null });
++      // @effect-diagnostics-next-line globalTimers:off - Recorders run outside an Effect runtime.
++      this.forgottenTimer = setTimeout(() => void this.stop(), FORGOTTEN_RECORDING_MS);
+     } catch (error) {
+       if (this.isCurrent(operationToken))
+         this.setError(
+@@ -798,6 +804,7 @@ export class VoiceInputController {
+   }
+ 
+   private setState(state: VoiceInputState): void {
++    clearTimeout(this.forgottenTimer);
+     this.state = state;
+     this.dependencies.onStateChange(state);
+   }
 diff --git a/packages/client-runtime/src/voice-input/index.ts b/packages/client-runtime/src/voice-input/index.ts
 index 9bad92b06a7e97d2d8a71d79d01bfc207e018762..0bb3362a7686a8dd9fd8c7ebd95c2174d8759e1b 100644
 --- a/packages/client-runtime/src/voice-input/index.ts

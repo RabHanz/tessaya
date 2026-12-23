@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  FORGOTTEN_RECORDING_MS,
   resetVoiceInputGlobalsForTests,
   resolveTranscriptCommit,
   VoiceInputController,
@@ -269,6 +270,38 @@ describe("VoiceInputController", () => {
     await denied.controller.start();
     expect(denied.controller.currentState.errorAction).toBe("settings");
     expect(denied.recorder.record).not.toHaveBeenCalled();
+  });
+
+  it("stops a forgotten recording after 30 minutes and keeps its words", async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = createHarness();
+      await harness.controller.start();
+      await vi.advanceTimersByTimeAsync(FORGOTTEN_RECORDING_MS - 1);
+      expect(harness.controller.currentState.phase).toBe("recording");
+      await vi.advanceTimersByTimeAsync(1);
+      expect(harness.commits).toEqual([
+        { text: "hello new text", selection: { start: 14, end: 14 } },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not let an earlier recording's 30 minutes stop a later one", async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = createHarness();
+      await harness.controller.start();
+      await vi.advanceTimersByTimeAsync(FORGOTTEN_RECORDING_MS - 1_000);
+      await harness.controller.stop();
+      await harness.controller.start();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(harness.controller.currentState.phase).toBe("recording");
+      await harness.controller.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("records without a duration limit and commits one final transcript", async () => {

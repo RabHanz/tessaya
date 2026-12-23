@@ -15,6 +15,7 @@ import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -160,6 +161,43 @@ describe("ProviderContinuationService", () => {
         ),
         Effect.scoped,
       );
+    }),
+  );
+
+  it.effect("logs a wake from a session the thread has moved on from, and only that", () =>
+    Effect.gen(function* () {
+      for (const [active, expected] of [
+        [ProviderThreadId.make("provider-thread-fresh"), 1],
+        [providerThreadId, 0],
+      ] as const) {
+        const dispatched = yield* Queue.unbounded<unknown>();
+        const logged: Array<unknown> = [];
+        const logger = Logger.make(({ message }) => {
+          logged.push(Array.isArray(message) ? message[0] : message);
+        });
+        const current = {
+          ...projection,
+          thread: { ...projection.thread, activeProviderThreadId: active },
+        };
+        yield* Effect.gen(function* () {
+          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+          yield* requests.offer(request());
+          yield* Queue.take(dispatched);
+        }).pipe(
+          Effect.provide(
+            layerTest({ dispatched, getThreadRecords: () => Effect.succeed(current) }).pipe(
+              Layer.provideMerge(Logger.layer([logger], { mergeWithExisting: false })),
+            ),
+          ),
+          Effect.scoped,
+        );
+        assert.equal(
+          logged.filter(
+            (line) => line === "orchestration-v2.provider-continuation.replaced-session-woke",
+          ).length,
+          expected,
+        );
+      }
     }),
   );
 
