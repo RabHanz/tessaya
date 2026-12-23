@@ -155,9 +155,18 @@ index 5c3371002bce76de2cb118016a297d84761cc784..d38c816f14db3fecae6c23f09dad4f01
      "react-native-pdf-jsi": "6.1.0",
      "react-native-reanimated": "4.8.0",
 diff --git a/apps/server/package.json b/apps/server/package.json
-index d6764d3ce6394aa160f8add9d486e3805dbdbbac..ebb420a6f15b8c07512b4edbfec59ce178a9f11b 100644
+index d6764d3ce6394aa160f8add9d486e3805dbdbbac..e95e858cadb34ea771064c9c9cfe655f4fcc5853 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
+@@ -34,7 +34,7 @@
+     "generate:expo-schema": "node scripts/fetch-expo-schema.ts"
+   },
+   "dependencies": {
+-    "@anthropic-ai/claude-agent-sdk": "^0.3.321",
++    "@anthropic-ai/claude-agent-sdk": "^0.3.354",
+     "@breezystack/lamejs": "1.2.7",
+     "@cursor/sdk": "1.5.5",
+     "@effect/platform-node": "catalog:",
 @@ -62,6 +62,9 @@
      "@t3tools/source-control-github": "workspace:*",
      "@t3tools/source-control-gitlab": "workspace:*",
