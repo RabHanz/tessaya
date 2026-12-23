@@ -637,7 +637,7 @@ index d8341be3495e58a492566e012cc33fcc55e1966b..723efaa3c0502f5973536d2419fe2cd1
      repoRoot,
      stageDir: contentDir,
 diff --git a/scripts/build-desktop-artifact.test.ts b/scripts/build-desktop-artifact.test.ts
-index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..84b80f500fd95dcc2ea564b848d098461680fcc8 100644
+index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..8fc1dc04b37842f1c9e6a8dd2fc29e199741e388 100644
 --- a/scripts/build-desktop-artifact.test.ts
 +++ b/scripts/build-desktop-artifact.test.ts
 @@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
@@ -649,7 +649,7 @@ index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..84b80f500fd95dcc2ea564b848d09846
  import { assert, it } from "@effect/vitest";
  import * as ConfigProvider from "effect/ConfigProvider";
  import * as FileSystem from "effect/FileSystem";
-@@ -35,6 +35,12 @@ import {
+@@ -35,6 +35,13 @@ import {
    verifyPackagedBundleIsSelfContained,
    WindowsPackagedPayloadValidationError,
    stageCursorSdkPlatformPackages,
@@ -659,10 +659,11 @@ index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..84b80f500fd95dcc2ea564b848d09846
 +  BATON_PRELOAD_FILES,
 +  MEMORY_MODEL_PAYLOAD_FILES,
 +  tessayaSidecarBuild,
++  WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT,
    WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT,
    WINDOWS_SERVER_ASAR_IGNORE_GLOBS,
    WINDOWS_SERVER_ASAR_RESOURCE,
-@@ -117,6 +123,35 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
+@@ -117,6 +124,35 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
    const stageDistDir = path.join(tempDir, "dist");
    const packagedAppDir = path.join(stageDistDir, "win-unpacked");
    const resourcesDir = path.join(packagedAppDir, "resources");
@@ -698,7 +699,7 @@ index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..84b80f500fd95dcc2ea564b848d09846
    yield* fs.makeDirectory(path.join(resourcesDir, "resource-monitor"), { recursive: true });
    yield* fs.copyFile(generatedAsarPath, path.join(resourcesDir, WINDOWS_SERVER_ASAR_RESOURCE));
    if (input.copyUnpackedNatives) {
-@@ -233,6 +268,32 @@ const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture"
+@@ -233,6 +269,32 @@ const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture"
    },
  );
  
@@ -731,7 +732,7 @@ index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..84b80f500fd95dcc2ea564b848d09846
  it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
    it.effect(
      "builds web, server and desktop with the resolved version, restores changed manifests and preserves edits to matching ones",
-@@ -764,6 +825,112 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+@@ -764,6 +826,112 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
      ),
    );
  
@@ -844,8 +845,48 @@ index 23e4a5ad74be57a8c4eb5902b19a6e39ca6e6d84..84b80f500fd95dcc2ea564b848d09846
    it.effect("rejects a Windows payload that regresses above the file-count budget", () =>
      Effect.scoped(
        Effect.gen(function* () {
+@@ -783,6 +951,39 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+     ),
+   );
+ 
++  it.effect("lets server bytecode grow, but not the files beside it", () =>
++    Effect.scoped(
++      Effect.gen(function* () {
++        const fs = yield* FileSystem.FileSystem;
++        const path = yield* Path.Path;
++        const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
++        const validate = validateWindowsPackagedPayload({
++          stageDistDir: fixture.stageDistDir,
++          appExecutableName: fixture.appExecutableName,
++          targetArch: "x64",
++          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
++        });
++        const addFiles = (folder: string) =>
++          Effect.gen(function* () {
++            const directory = path.join(fixture.packagedAppDir, "resources", folder);
++            yield* fs.makeDirectory(directory, { recursive: true });
++            for (let index = 0; index < WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT; index++)
++              yield* fs.writeFileString(path.join(directory, String(index)), "");
++            return directory;
++          });
++
++        const bytecode = yield* addFiles("server-compile-cache");
++        yield* validate;
++
++        yield* fs.remove(bytecode, { recursive: true });
++        yield* addFiles("foreign");
++        const error = yield* validate.pipe(Effect.flip);
++        assert.instanceOf(error, WindowsPackagedPayloadValidationError);
++        assert.equal(error.reason, "non-bytecode-file-limit-exceeded");
++      }),
++    ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
++  );
++
+   it.effect("rejects a sidecar whose extracted server bundle cannot resolve", () =>
+     Effect.scoped(
+       Effect.gen(function* () {
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec41c1f2a2 100644
+index be76b1fab3b858266b6a9c4ae00d619e24582afa..9b77143c51fc12be403350e87475404a90ff8e8c 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -15,6 +15,7 @@ import {
@@ -872,7 +913,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
  export class ClerkPasskeyNativePackageMissingError extends Schema.TaggedError<ClerkPasskeyNativePackageMissingError>()(
    "ClerkPasskeyNativePackageMissingError",
    {
-@@ -750,6 +760,11 @@ const WindowsPackagedPayloadValidationReason = Schema.Literals([
+@@ -750,9 +760,15 @@ const WindowsPackagedPayloadValidationReason = Schema.Literals([
    "sidecar-invalid",
    "unpacked-native-missing",
    "resource-monitor-missing",
@@ -884,7 +925,20 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
    "wsl-runtime-missing",
    "wsl-runtime-invalid",
    "file-limit-exceeded",
-@@ -776,6 +791,21 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
++  "non-bytecode-file-limit-exceeded",
+ ]);
+ 
+ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<WindowsPackagedPayloadValidationError>()(
+@@ -770,12 +786,30 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
+     if (this.reason === "file-limit-exceeded") {
+       return `Windows packaged payload contains ${String(this.fileCount)} files; expected at most ${String(this.fileLimit)}.`;
+     }
++    if (this.reason === "non-bytecode-file-limit-exceeded") {
++      return `Windows packaged payload contains ${String(this.fileCount)} files besides the server bytecode; expected at most ${String(this.fileLimit)}.`;
++    }
+     if (this.reason === "unpacked-native-missing") {
+       return `Windows server sidecar is missing ${String(this.missingFiles?.length ?? 0)} unpacked native files.`;
+     }
      if (this.reason === "resource-monitor-missing") {
        return "Windows packaged payload is missing the resource monitor executable.";
      }
@@ -906,7 +960,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
      if (this.reason === "wsl-runtime-missing") {
        return "Windows packaged payload is missing the WSL runtime archive or SHA-256 sidecar.";
      }
-@@ -995,6 +1025,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
+@@ -995,6 +1029,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
    "!**/*.d.cts",
    "!apps/desktop/resources/browser-secret",
    "!apps/desktop/resources/browser-secret/**/*",
@@ -915,7 +969,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
    "!apps/desktop/prod-resources/browser-secret",
    "!apps/desktop/prod-resources/browser-secret/**/*",
    "!apps/desktop/prod-resources/apple-speech",
-@@ -1027,6 +1059,21 @@ export function resolveMacFileExclusions(arch?: typeof BuildArch.Type) {
+@@ -1027,6 +1063,21 @@ export function resolveMacFileExclusions(arch?: typeof BuildArch.Type) {
    const unusedArch = arch === "arm64" ? "x64" : "arm64";
    return [...MAC_FILE_EXCLUSIONS, `!**/node_modules/**/prebuilds/darwin-${unusedArch}/**/*`];
  }
@@ -937,19 +991,21 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
  // Large ASAR sidecars avoid NSIS extracting thousands of loose files during installs and updates.
  export const WINDOWS_SERVER_ASAR_RESOURCE = "server.asar";
  // Native modules and executables need real paths, so place them in ASAR's .unpacked sibling.
-@@ -1064,7 +1111,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
+@@ -1064,7 +1115,12 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
    ];
  }
  
 -export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;
 +// Baton ships the voice sidecar, wake and speech runtimes and models beside the app: about 40 more files than upstream,
 +// Tessaya's palette art (a sting and a taskbar icon per palette and theme) 12 more, and her characters
-+// (apps/web/public/companion) 27 more.
-+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 181;
++// (apps/web/public/companion) 27 more. The prepared server bytecode is one file per server chunk (76 of 196 files),
++// so everything else has its own limit: more chunks must not make room for a foreign file.
++export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 204;
++export const WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT = 124;
  export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
  export const WINDOWS_SERVER_EXTRA_RESOURCES = [
    {
-@@ -1093,6 +1143,8 @@ export const WSL_RUNTIME_EXTRA_RESOURCES = [
+@@ -1093,6 +1149,8 @@ export const WSL_RUNTIME_EXTRA_RESOURCES = [
    WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE,
    WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE,
  ] as const;
@@ -958,7 +1014,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
  export const DESKTOP_EXTRA_RESOURCES = [
    {
      from: "apps/desktop/prod-resources/cursor-sdk",
-@@ -1102,6 +1154,35 @@ export const DESKTOP_EXTRA_RESOURCES = [
+@@ -1102,6 +1160,35 @@ export const DESKTOP_EXTRA_RESOURCES = [
      from: "apps/desktop/prod-resources/resource-monitor",
      to: "resource-monitor",
    },
@@ -994,7 +1050,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
  ] as const;
  export const LINUX_CAPTURE_EXTRA_RESOURCES = [
    {
-@@ -2371,6 +2452,200 @@ export const stageLinuxCaptureHelper = Effect.fn("stageLinuxCaptureHelper")(func
+@@ -2371,6 +2458,200 @@ export const stageLinuxCaptureHelper = Effect.fn("stageLinuxCaptureHelper")(func
    }
  });
  
@@ -1195,7 +1251,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
  export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* (input: {
    readonly repoRoot: string;
    readonly stageResourcesDir: string;
-@@ -2848,6 +3123,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -2848,6 +3129,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
          : platform === "linux"
            ? LINUX_FILE_EXCLUSIONS
            : []),
@@ -1203,7 +1259,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
      ],
      directories: {
        buildResources: "apps/desktop/resources",
-@@ -3231,6 +3507,19 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
+@@ -3231,6 +3513,19 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
      }),
      { label: "vp install --prod (server sidecar)", verbose: input.verbose },
    );
@@ -1223,7 +1279,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
  
    yield* Effect.log("[desktop-artifact] Packing server.asar...");
    yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
-@@ -3494,6 +3783,78 @@ export const validateWindowsPackagedPayload = Effect.fn(
+@@ -3494,6 +3789,78 @@ export const validateWindowsPackagedPayload = Effect.fn(
      });
    }
  
@@ -1302,7 +1358,24 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
    const wslArchivePath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_NAME);
    const wslArchiveHashPath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_HASH_NAME);
    const [hasWslArchive, hasWslArchiveHash] = yield* Effect.all([
-@@ -3997,6 +4358,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -3601,6 +3968,16 @@ export const validateWindowsPackagedPayload = Effect.fn(
+       fileLimit,
+     });
+   }
++  const bytecodeDir = path.join(packagedAppDir, "resources", "server-compile-cache");
++  const bytecodeCount = (yield* fs.exists(bytecodeDir)) ? yield* countPayloadFiles(bytecodeDir) : 0;
++  if (fileCount - bytecodeCount > WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT) {
++    return yield* new WindowsPackagedPayloadValidationError({
++      reason: "non-bytecode-file-limit-exceeded",
++      packagedAppDir,
++      fileCount: fileCount - bytecodeCount,
++      fileLimit: WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT,
++    });
++  }
+ 
+   yield* verifyWindowsPackagedRuntime({
+     packagedAppDir,
+@@ -3997,6 +4374,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
      arch: options.arch,
      verbose: options.verbose,
    });
@@ -1316,7 +1389,7 @@ index be76b1fab3b858266b6a9c4ae00d619e24582afa..86b4341103454d65a21aa4d7768cffec
    if (options.platform === "linux") {
      for (const backend of ["kde", "hyprland"] as const)
        yield* stageLinuxCaptureHelper({
-@@ -4036,6 +4404,25 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -4036,6 +4420,25 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
    // electron-builder is filtering out stageResourcesDir directory in the AppImage for production
    const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
    yield* fs.copy(stageResourcesDir, stageProdResourcesDir);

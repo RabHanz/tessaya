@@ -41,6 +41,7 @@ import {
   BATON_PRELOAD_FILES,
   MEMORY_MODEL_PAYLOAD_FILES,
   tessayaSidecarBuild,
+  WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT,
   WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT,
   WINDOWS_SERVER_ASAR_IGNORE_GLOBS,
   WINDOWS_SERVER_ASAR_RESOURCE,
@@ -948,6 +949,39 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.isAbove(error.fileCount ?? 0, 2);
       }),
     ),
+  );
+
+  it.effect("lets server bytecode grow, but not the files beside it", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
+        const validate = validateWindowsPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+          appExecutableName: fixture.appExecutableName,
+          targetArch: "x64",
+          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+        });
+        const addFiles = (folder: string) =>
+          Effect.gen(function* () {
+            const directory = path.join(fixture.packagedAppDir, "resources", folder);
+            yield* fs.makeDirectory(directory, { recursive: true });
+            for (let index = 0; index < WINDOWS_PACKAGED_NON_BYTECODE_FILE_LIMIT; index++)
+              yield* fs.writeFileString(path.join(directory, String(index)), "");
+            return directory;
+          });
+
+        const bytecode = yield* addFiles("server-compile-cache");
+        yield* validate;
+
+        yield* fs.remove(bytecode, { recursive: true });
+        yield* addFiles("foreign");
+        const error = yield* validate.pipe(Effect.flip);
+        assert.instanceOf(error, WindowsPackagedPayloadValidationError);
+        assert.equal(error.reason, "non-bytecode-file-limit-exceeded");
+      }),
+    ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
   it.effect("rejects a sidecar whose extracted server bundle cannot resolve", () =>
