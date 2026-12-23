@@ -1,0 +1,2 @@
+# A private name, host or key must never reach the public repository, not even on a branch.
+node scripts/tessaya/guard-private.mjs
