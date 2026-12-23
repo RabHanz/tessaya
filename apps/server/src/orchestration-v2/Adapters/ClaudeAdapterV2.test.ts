@@ -3475,6 +3475,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     > &
       Partial<Pick<ClaudeAdapterV2.ClaudeAgentSdkQuerySession, "listPermissionRules">>;
     readonly environment?: NodeJS.ProcessEnv;
+    readonly signInNoticesFile?: string;
     readonly onSessionInit?: (cwd: string) => Effect.Effect<void>;
     readonly subagentLaunchToolUseId?: string;
     readonly subagentModel?: string;
@@ -3552,6 +3553,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         ...(options?.sessionLoginsDir === undefined
           ? {}
           : { sessionLoginsDir: options.sessionLoginsDir }),
+        ...(options?.signInNoticesFile === undefined
+          ? {}
+          : { signInNoticesFile: options.signInNoticesFile }),
         attachmentsDir,
         fileSystem,
         path: yield* Path.Path,
@@ -6387,6 +6391,75 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ),
         ),
       ),
+  );
+
+  it.effect("asks for a missing sign-in once per thread across server restarts", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const signInNoticesFile = path.join(
+        yield* fileSystem.makeTempDirectoryScoped(),
+        "notices.json",
+      );
+      // A new harness on the same file is a restarted server.
+      const noticesAfterRestart = Effect.fnUntraced(function* (status: "needs-auth" | "connected") {
+        const harness = yield* makeWakeHarnessWithOptions({
+          signInNoticesFile,
+          mcp: {
+            mcpServerStatus: Effect.succeed([{ name: "linear", status }]),
+            readMcpResource: () => Effect.die("unexpected MCP resource read"),
+            callMcpTool: () => Effect.die("unexpected MCP tool call"),
+          },
+        });
+        yield* harness.runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId: harness.threadId,
+            providerThread: harness.providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("mcp-sign-in-restart"),
+            providerTurnOrdinal: 1,
+            nativeThreadHasTurns: false,
+            text: "Plan the sprint",
+            attachments: [],
+          }),
+        );
+        yield* harness.offerAndWait(
+          claudeSdkFrame({
+            type: "system",
+            subtype: "init",
+            uuid: "mcp-sign-in-restart-init",
+            session_id: WAKE_NATIVE_SESSION,
+            mcp_servers: [{ name: "linear", status }],
+          }),
+        );
+        yield* harness.offerAndWait(
+          makeResultFrame({ uuid: "mcp-sign-in-restart-result", result: "Planned" }),
+        );
+        yield* Queue.take(harness.terminalReceipts);
+        return harness.events.filter(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "system_notice" &&
+            event.turnItem.mcpSignIn !== undefined,
+        ).length;
+      }, Effect.scoped);
+
+      assert.equal(yield* noticesAfterRestart("needs-auth"), 1);
+      assert.equal(yield* noticesAfterRestart("needs-auth"), 0);
+      assert.equal(yield* noticesAfterRestart("connected"), 0);
+      // It worked and lost its sign-in: that is news again.
+      assert.equal(yield* noticesAfterRestart("needs-auth"), 1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
   );
 
   // regression: #38284 an MCP app's update-model-context note must reach Claude's next turn

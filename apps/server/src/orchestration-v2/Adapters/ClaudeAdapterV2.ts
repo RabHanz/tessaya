@@ -228,6 +228,7 @@ import {
   pruneClaudeSessionLogins,
 } from "../../provider/Drivers/ClaudeSessionLogin.ts";
 import * as TessayaClaudeAccountHome from "../../provider/Drivers/ClaudeAccountHome.ts";
+import { RememberedSet } from "../../tessaya/RememberedSet.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   resolveClaudeCatalogContextWindowTokens,
@@ -6564,6 +6565,8 @@ export interface ClaudeAdapterV2Options {
   ) => Effect.Effect<ClaudeModelCatalog>;
   // Tessaya (hot account swap): token logins live in per-session config dirs under here.
   readonly sessionLoginsDir?: string;
+  // Tessaya: remembers which threads were told about a missing sign-in, so a restart does not repeat it.
+  readonly signInNoticesFile?: string;
   readonly continuationRequests?: {
     readonly offer: (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
@@ -6820,7 +6823,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
 
   // Outlives sessions: idle release reopens one every few minutes. A connected server is forgotten,
   // so losing its sign-in later is announced again.
-  const announcedMcpSignIns = new Set<string>();
+  const announcedMcpSignIns = new RememberedSet(adapterOptions.signInNoticesFile);
   const mcpSignInKey = (nativeThreadId: string, server: string) =>
     `${nativeThreadId}\u0000${server}`;
 
@@ -17345,6 +17348,10 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
       environment: claudeEnvironment,
       attachmentsDir: serverConfig.attachmentsDir,
       sessionLoginsDir,
+      signInNoticesFile: path.join(
+        serverConfig.stateDir,
+        `claude-sign-in-notices-${instanceId}.json`,
+      ),
       fileSystem,
       path,
       random,
