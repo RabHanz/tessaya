@@ -162,7 +162,7 @@ const fanOut = Effect.fn("PhonePairing.fanOut")(function* (
   const links = yield* Effect.serviceOption(PeerLinks.PeerLinks);
   const mcp = yield* Effect.serviceOption(PeerMcpClient.PeerMcpClient);
   const listed =
-    links._tag === "None" || mcp._tag === "None" || !(yield* links.value.enabled)
+    links._tag === "None" || mcp._tag === "None" || links.value.disabled !== undefined
       ? []
       : yield* links.value.list.pipe(Effect.orElseSucceed(() => []));
   const linked: Array<PhonePairingResult["linked"][number]> = [];

@@ -54,10 +54,10 @@ index 5517910d754db6b7bc05905f7343feb5bbfc3be3..9c9cfed88018ac0420c1ed3e33fd6a0b
        await NodeFSP.copyFile(new URL(`../${file}`, import.meta.url), NodePath.join(root, file));
      }
 diff --git a/apps/web/src/components/settings/SettingsScopeSentence.tsx b/apps/web/src/components/settings/SettingsScopeSentence.tsx
-index 739b1a7d8667597a5979b073c21ff5db6f34aaca..e719b1a91b2158c22cedd13a3e3602e2fbbc00ef 100644
+index fa258c20b7acfdee1feba21c1769904f854a2d35..26e0ab2aad86071722c7e36113b5af5e068e5d93 100644
 --- a/apps/web/src/components/settings/SettingsScopeSentence.tsx
 +++ b/apps/web/src/components/settings/SettingsScopeSentence.tsx
-@@ -83,7 +83,13 @@ export function SettingsScopeSentence() {
+@@ -85,7 +85,13 @@ export function SettingsScopeSentence() {
    const scope = useOptionalSettingsScope();
    const pathname = useRenderedSettingsPathname();
    const { environments } = useEnvironments();
@@ -116,7 +116,7 @@ index ae8a40c5262eb6e585747aaa01218144b5835db0..5c3cb48abb6fa982becd77b83c949c1d
  
  // Register extra font sizes and background images so tailwind-merge does not
 diff --git a/packages/shared/src/devProxy.ts b/packages/shared/src/devProxy.ts
-index 9e2539e6b78fc67ade4a47397c5998aaac1fb59d..9e7fd5bb852630bb2c1f2de2681ad973f70eef25 100644
+index 09c3c5f0ba3ef6cb3056a58c2ee874c4c7bb6ed7..c905b180c4b7ca2cb6af5f91b5c2c290f64ab34a 100644
 --- a/packages/shared/src/devProxy.ts
 +++ b/packages/shared/src/devProxy.ts
 @@ -1,5 +1,13 @@
@@ -132,5 +132,5 @@ index 9e2539e6b78fc67ade4a47397c5998aaac1fb59d..9e7fd5bb852630bb2c1f2de2681ad973
 +  "/tessaya/playground",
 +] as const;
  
- export function isDevProxiedPath(pathname: string): boolean {
-   return DEV_PROXIED_PATH_PREFIXES.some(
+ export const DESKTOP_FRONTEND_HEADER = "x-t3code-desktop-frontend";
+ export const DESKTOP_FRONTEND_KEY = "x-t3code-frontend-key";

@@ -1389,7 +1389,7 @@ describe("asking his laptop", () => {
         Effect.provideService(
           PeerLinks.PeerLinks,
           PeerLinks.PeerLinks.of({
-            enabled: Effect.succeed(true),
+            disabled: undefined,
             list: Effect.succeed(links),
           } as never),
         ),
@@ -1553,7 +1553,7 @@ effectIt.effect(
         Effect.provideService(
           PeerLinks.PeerLinks,
           PeerLinks.PeerLinks.of({
-            enabled: Effect.succeed(true),
+            disabled: undefined,
             list: Effect.succeed([hub]),
           } as never),
         ),

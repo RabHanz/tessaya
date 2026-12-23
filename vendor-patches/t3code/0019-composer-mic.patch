@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/speech/useEnvironmentSpeechInput.ts b/apps/web/src/speech/useEnvironmentSpeechInput.ts
-index edbaee9a658858e3ae061919ae0e152bc472a472..5816b42ae96f6b5401a6a31d512b9ef9bf467dbe 100644
+index c81e0d10fd2c9e713b01be8a0e6342b50fd4cb96..eacf95ea73a144fd3435a93537877c93d3dea68e 100644
 --- a/apps/web/src/speech/useEnvironmentSpeechInput.ts
 +++ b/apps/web/src/speech/useEnvironmentSpeechInput.ts
 @@ -34,6 +34,7 @@ import {
@@ -13,13 +13,13 @@ index edbaee9a658858e3ae061919ae0e152bc472a472..5816b42ae96f6b5401a6a31d512b9ef9
 @@ -385,6 +386,12 @@ export function useEnvironmentSpeechInput(input: HookInput) {
  
    const start = useStableCallback(async () => {
-     if (latestRef.current.input.disabled || (setup.open && setup.downloading)) return;
+     if (latestRef.current.input.disabled) return;
 +    // Voice settings' model test (cleanup false) always tests T3's own voice input.
 +    if (
 +      latestRef.current.input.cleanup !== false &&
 +      (await tryTessayaComposerMic(latestRef.current.input))
 +    )
 +      return;
-     if (!grantId) {
-       if (destination.offerFirstRunSetup && latestRef.current.input.offerSetup !== false)
-         await navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
+     if (setup.downloading) {
+       setSetup((current) => ({ ...current, open: true }));
+       return;

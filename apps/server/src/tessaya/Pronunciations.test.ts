@@ -75,7 +75,7 @@ it.layer(NodeServices.layer)("a worker's pronunciations move to the brain", (it)
               voicePronounce: { Kazi: "Kazzy", Tessaya: "Tess eye ya" },
             }),
             Layer.succeed(PeerLinks.PeerLinks, {
-              enabled: Effect.succeed(true),
+              disabled: undefined,
               list: Effect.succeed([
                 { ...descriptorOf("env-brain", "brain"), label: "brain", status: "ok" } as never,
               ]),

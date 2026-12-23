@@ -1,7 +1,7 @@
 Hot account swap: a busy session takes the new account login in place (docs/baton/HOT_ACCOUNT_SWAP.md).
 
 diff --git a/apps/server/src/mcp/McpToolAccess.test.ts b/apps/server/src/mcp/McpToolAccess.test.ts
-index 2ce6283396a1a1660b6aa43bd6bbfe686f801e87..9cce2a4b2e2377fc41085a2f471fd4d4dd059896 100644
+index 1152eab394e64b8cc4a1b6c8e5fe6cb7b2d53329..728bc21781131084bd71bb1a8675197581e59923 100644
 --- a/apps/server/src/mcp/McpToolAccess.test.ts
 +++ b/apps/server/src/mcp/McpToolAccess.test.ts
 @@ -31,6 +31,8 @@ const backgroundThreadId = ThreadId.make("thread:background");
@@ -67,10 +67,27 @@ index 2ce6283396a1a1660b6aa43bd6bbfe686f801e87..9cce2a4b2e2377fc41085a2f471fd4d4
        ),
      ),
 diff --git a/apps/server/src/mcp/threadAccess.ts b/apps/server/src/mcp/threadAccess.ts
-index f3c4fb9657d0323179cf1ac2a3870de11a45e4f8..33cd9efd22c935563ca2e2f4e6066d379a4b54da 100644
+index cad74e949754c21707eb8875a685cd1781ee5b11..0864c353f7ece4ad90f5ab459d57d0bf808f1253 100644
 --- a/apps/server/src/mcp/threadAccess.ts
 +++ b/apps/server/src/mcp/threadAccess.ts
-@@ -231,17 +231,29 @@ export const isLiveCallerShell = (
+@@ -5,6 +5,7 @@ import type {
+ import {
+   CommandId,
+   type EnvironmentId,
++  isMcpRuntimeAccess,
+   isProviderNativeSubagentThread,
+   isRuntimeModeAbove,
+   OrchestratorMcpFailure,
+@@ -211,7 +212,7 @@ const refusedByLinkAccess = (
+   target: Pick<OrchestrationV2ThreadShell, "runtimeMode">,
+ ) =>
+   client?.linked === true &&
+-  client.access !== "read-only" &&
++  isMcpRuntimeAccess(client.access) &&
+   isRuntimeModeAbove(target.runtimeMode, client.access) &&
+   (client.narrowedTo === undefined ||
+     isRuntimeModeAbove(client.narrowedTo.runtimeMode, client.access));
+@@ -268,17 +269,29 @@ export const isLiveCallerShell = (
      hasPendingBackgroundSubagent(shell.pendingBackgroundTasks, providerInstanceId));
  
  /** Thread callers need a live run or its background subagent in an unarchived thread. OAuth clients rely on their session and ceiling. */
@@ -218,7 +235,7 @@ index abaa01bc5b10bc5332a9d37df2522cbf804f4a6b..2e9896e28eccd6dac5c1d19cc8dc1ff6
        closeInstance: () => Effect.void,
        release: () => Effect.void,
 diff --git a/packages/provider-core/src/server/ProviderAdapter.ts b/packages/provider-core/src/server/ProviderAdapter.ts
-index a66eebaec09efa6dbe9e3b91360e987e602f7f29..c27f6c65c62a1ae3daceb948d3dcbc170b55c661 100644
+index fc31dd77cdbee47b030e306edb3eb0d00017dd00..30739e930f5cf86bbec8c1ad3ade9e487a019e04 100644
 --- a/packages/provider-core/src/server/ProviderAdapter.ts
 +++ b/packages/provider-core/src/server/ProviderAdapter.ts
 @@ -40,7 +40,10 @@ import {
@@ -232,7 +249,7 @@ index a66eebaec09efa6dbe9e3b91360e987e602f7f29..c27f6c65c62a1ae3daceb948d3dcbc17
  import type * as Stream from "effect/Stream";
  
  import type {
-@@ -779,6 +782,15 @@ export type ProviderAdapterV2SubagentOutcome = {
+@@ -784,6 +787,15 @@ export type ProviderAdapterV2SubagentOutcome = {
    readonly result: OrchestrationV2Subagent["result"];
  };
  
@@ -248,7 +265,7 @@ index a66eebaec09efa6dbe9e3b91360e987e602f7f29..c27f6c65c62a1ae3daceb948d3dcbc17
  export interface ProviderAdapterV2SessionRuntime {
    readonly instanceId: ProviderInstanceId;
    readonly driver: ProviderDriverKind;
-@@ -795,6 +807,8 @@ export interface ProviderAdapterV2SessionRuntime {
+@@ -802,6 +814,8 @@ export interface ProviderAdapterV2SessionRuntime {
      providerThread: OrchestrationV2ProviderThread,
      options?: { readonly includeSubagents?: boolean },
    ) => Effect.Effect<boolean>;
@@ -257,7 +274,7 @@ index a66eebaec09efa6dbe9e3b91360e987e602f7f29..c27f6c65c62a1ae3daceb948d3dcbc17
    /**
     * Set only if all session background tasks and tool calls end with its process. Releasing the
     * session then clears its task roster and interrupts its open tool calls; otherwise threads
-@@ -939,5 +953,7 @@ export class ProviderAdapterV2 extends Context.Service<
+@@ -973,5 +987,7 @@ export class ProviderAdapterV2 extends Context.Service<
      readonly openSession: (
        input: ProviderAdapterV2OpenSessionInput,
      ) => Effect.Effect<ProviderAdapterV2SessionRuntime, ProviderAdapterV2Error, Scope.Scope>;

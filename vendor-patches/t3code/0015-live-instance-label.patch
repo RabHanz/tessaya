@@ -44,7 +44,7 @@ index 76b1512e6e86a42dbcff195d6e67417492a6602b..cf6ba01c5908bf28458b69abec40fd1c
  }
  
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-index 1515a844cb39857ac8974418c2c06ee3b1183b38..e61fb7a1ca32a07e47aaadcd69ee23918ff931c5 100644
+index 2f06cda9d2cc48582b20849921155efc55b77958..147ba4234f082cf87afddc9d64883631d367f08f 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
 @@ -93,6 +93,7 @@ import {
@@ -76,7 +76,7 @@ index 1515a844cb39857ac8974418c2c06ee3b1183b38..e61fb7a1ca32a07e47aaadcd69ee2391
    readonly close: (
      providerSessionId: ProviderSessionId,
    ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
-@@ -3891,6 +3897,13 @@ export const layerWithOptions = (
+@@ -3691,6 +3697,13 @@ export const layerWithOptions = (
            Ref.get(sessions).pipe(
              Effect.map((current) => current.has(sessionKey(providerSessionId))),
            ),
@@ -90,7 +90,7 @@ index 1515a844cb39857ac8974418c2c06ee3b1183b38..e61fb7a1ca32a07e47aaadcd69ee2391
          get: Effect.fn("ProviderSessionManager.get")(
            function* (providerSessionId) {
              const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
-@@ -3932,7 +3945,7 @@ export const layerWithOptions = (
+@@ -3732,7 +3745,7 @@ export const layerWithOptions = (
                  releaseEntry({
                    providerSessionId: entry.runtime.providerSessionId,
                    reason: "manual_shutdown",

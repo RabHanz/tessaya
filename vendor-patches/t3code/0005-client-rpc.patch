@@ -3,10 +3,10 @@ Subject: client-runtime: Baton's RPC group on the client protocol
 The fabric.* group rides the same socket, and its work-session stream is a subscription tag.
 
 diff --git a/packages/client-runtime/src/rpc/client.ts b/packages/client-runtime/src/rpc/client.ts
-index 05006a83c5b75c5c080e301f4d7a482ea5d32ba5..beabb27796d1b42cb5d048fa812a3d00e1cd8301 100644
+index 04b000cb68d727b3f7f0237b7c8bff5d8354e61f..c6a45561cfdbd6bc9954be5c2e18c1ff71322e2c 100644
 --- a/packages/client-runtime/src/rpc/client.ts
 +++ b/packages/client-runtime/src/rpc/client.ts
-@@ -6,6 +6,7 @@ import {
+@@ -7,6 +7,7 @@ import {
    translatableMessage,
    withI18nMessage,
  } from "../errors/translatable.ts";
@@ -14,7 +14,7 @@ index 05006a83c5b75c5c080e301f4d7a482ea5d32ba5..beabb27796d1b42cb5d048fa812a3d00
  import {
    EnvironmentAuthorizationError,
    clientRpcRequiredScopes,
-@@ -81,6 +82,8 @@ export type EnvironmentSubscriptionRpcTag =
+@@ -82,6 +83,8 @@ export type EnvironmentSubscriptionRpcTag =
    | typeof WS_METHODS.subscribeDiscoveredLocalServers
    | typeof WS_METHODS.subscribeDeviceState
    | typeof WS_METHODS.subscribeResourceTelemetry

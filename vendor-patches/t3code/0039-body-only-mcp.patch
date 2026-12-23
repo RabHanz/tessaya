@@ -1,18 +1,18 @@
 Tessaya M-089: a body-only MCP access level (tessaya:body) for outside agents that drive her body, and nothing else.
 
 diff --git a/apps/server/src/auth/McpOAuth.ts b/apps/server/src/auth/McpOAuth.ts
-index 7c6cdc677cc3c7f04cb9abda874a9ef02b22c17e..a3c16d8365378bf56cf5aaecee60cea30741002f 100644
+index 5ad822a3004508b276a7cf53b69aff157ead171c..fc8eeef33b03d77617cd700e1988c5bd0e0ee7cf 100644
 --- a/apps/server/src/auth/McpOAuth.ts
 +++ b/apps/server/src/auth/McpOAuth.ts
-@@ -14,6 +14,7 @@ import {
-   AuthOrchestrationOperateScope,
+@@ -15,6 +15,7 @@ import {
    AuthOrchestrationReadScope,
+   managedCapabilityDenial,
    MCP_PEER_LINK_SOFTWARE_ID,
 +  mayGrantMcpAccess,
    mcpClientScopes,
    parseMcpApprovalCode,
    type RuntimeMode,
-@@ -473,6 +474,12 @@ const make = Effect.gen(function* () {
+@@ -470,6 +471,12 @@ const make = Effect.gen(function* () {
      // Read before the approver is checked: "revoke all others" then ends this sign-in whether
      // it lands before the check or after the code is handed out.
      const approvedAtRevocationCount = yield* environmentAuth.otherSessionRevocationCount;
@@ -25,7 +25,7 @@ index 7c6cdc677cc3c7f04cb9abda874a9ef02b22c17e..a3c16d8365378bf56cf5aaecee60cea3
      let access = decision.access;
      if (decision._tag === "pairing-code") {
        // An approval code is for one app's sign-in, never for linking another environment.
-@@ -501,7 +508,7 @@ const make = Effect.gen(function* () {
+@@ -498,7 +505,7 @@ const make = Effect.gen(function* () {
        if (
          session === undefined ||
          !timingSafeEqualBase64Url(decision.csrfToken, session.csrfToken) ||
@@ -61,10 +61,10 @@ index c9ffde0ecda999c1e5da327d9762d9587dc169c4..2d0f43909f214c3fdf1b68ce1b130a96
                  }),
            };
 diff --git a/apps/server/src/mcp/McpHttpServer.test.ts b/apps/server/src/mcp/McpHttpServer.test.ts
-index b3b6a8e15e66acd0dc6e40021b324eca2300a35c..829fd78ee59576357477e1d9344d7f1c833aaf4f 100644
+index 002dd1cc638adf03dfed518ca0bed03ade89ffcb..e5d3c4a60beab1bc7176fdc1884d7dbea82b4783 100644
 --- a/apps/server/src/mcp/McpHttpServer.test.ts
 +++ b/apps/server/src/mcp/McpHttpServer.test.ts
-@@ -443,6 +443,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
+@@ -442,6 +442,39 @@ it.effect("refuses preview tools to a client outside a thread before they run",
    }).pipe(Effect.provide(layerTest)),
  );
  
@@ -105,7 +105,7 @@ index b3b6a8e15e66acd0dc6e40021b324eca2300a35c..829fd78ee59576357477e1d9344d7f1c
    Effect.gen(function* () {
      const server = yield* McpServer.McpServer;
 diff --git a/apps/server/src/mcp/McpInvocationContext.ts b/apps/server/src/mcp/McpInvocationContext.ts
-index 92db33593ae7e2138d71be4f4091f9eec99b3c36..f8232ad0772353258fc1ae871e38b5456c8fcfe3 100644
+index 65b3a8bed5d22f66f1a0f9c680effb3ab45c31dc..66f37f7eaf41b440b42ca8d4cdfa90e59382a688 100644
 --- a/apps/server/src/mcp/McpInvocationContext.ts
 +++ b/apps/server/src/mcp/McpInvocationContext.ts
 @@ -1,6 +1,7 @@
@@ -138,7 +138,7 @@ index 92db33593ae7e2138d71be4f4091f9eec99b3c36..f8232ad0772353258fc1ae871e38b545
    };
    const asked = client?.narrowedTo;
 diff --git a/apps/server/src/peer/PeerForwarding.ts b/apps/server/src/peer/PeerForwarding.ts
-index 611c5a0b920699daf4fdd75e16e9306ffb49af7f..37c3aa6e4f31c7fa349f6eafafe0d7479983aa5e 100644
+index 1535b9b85f62b49a69a94efdcb3b989a9a064f5a..95f2bdc0a2503cc97f594b44c9cac76ce43ed5c8 100644
 --- a/apps/server/src/peer/PeerForwarding.ts
 +++ b/apps/server/src/peer/PeerForwarding.ts
 @@ -155,7 +155,9 @@ const make = Effect.gen(function* () {
@@ -153,10 +153,10 @@ index 611c5a0b920699daf4fdd75e16e9306ffb49af7f..37c3aa6e4f31c7fa349f6eafafe0d747
        code: "runtime_mode_escalation_denied",
        message: `Linked environment "${label}" was linked with ${access} access, so work there cannot run in ${requested}. Omit runtimeMode to run it at a mode up to ${access}, or link it again with broader access.`,
 diff --git a/apps/server/src/peer/handoff/ThreadHandoff.ts b/apps/server/src/peer/handoff/ThreadHandoff.ts
-index 996e2b8431639f87ca1116137d2587661ce9d62f..a04dc582cde2edab74a33f7a43d8b7d3586aa53e 100644
+index b475143c50d6c9c602b8020dc75256f59cef7737..8cd39c00e4f68bec29a6f19e95216b9a69b42157 100644
 --- a/apps/server/src/peer/handoff/ThreadHandoff.ts
 +++ b/apps/server/src/peer/handoff/ThreadHandoff.ts
-@@ -192,6 +192,7 @@ const make = Effect.gen(function* () {
+@@ -303,6 +303,7 @@ const make = Effect.gen(function* () {
        Effect.map((link) =>
          link === undefined ||
          link.access === "read-only" ||
@@ -165,15 +165,15 @@ index 996e2b8431639f87ca1116137d2587661ce9d62f..a04dc582cde2edab74a33f7a43d8b7d3
            ? mode
            : link.access,
 diff --git a/apps/server/src/provider/agentContextBudget.json b/apps/server/src/provider/agentContextBudget.json
-index fed3d6df84963a15714f64526f0100871f791176..a15d29bbf7f7af4abbdc62a3be784affa6c3b2c6 100644
+index 83e7bc9815801cc77581773bf5e2584124642306..84b90fc0e9fb95d32b220001613a77025f2e1541 100644
 --- a/apps/server/src/provider/agentContextBudget.json
 +++ b/apps/server/src/provider/agentContextBudget.json
 @@ -1,5 +1,5 @@
  {
-   "claudeSystemAppendBytes": 6348,
-   "codexAdditionalContextBytes": 7936,
--  "mcpToolListJsonBytes": 63244
-+  "mcpToolListJsonBytes": 63256
+   "claudeSystemAppendBytes": 6272,
+   "codexAdditionalContextBytes": 7862,
+-  "mcpToolListJsonBytes": 64033
++  "mcpToolListJsonBytes": 64045
  }
 diff --git a/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts b/apps/web/src/components/auth/ConnectAgentSurface.logic.test.ts
 index a7a0a05602d4cd70b8c9fada0b7d440eb7c4fee2..eb3a1258b246a10a6618889d0a68329299a8e7b2 100644
@@ -287,7 +287,7 @@ index e9cc319b4b99a61480878f718d08f0ef1413050a..95de39b05a0e7d9cbb25e2daea8c4316
      ? undefined
      : managedRuntimeModeCeilingMessage(ceiling.organization, ceiling.maxRuntimeMode, resolve);
 diff --git a/apps/web/src/components/mcp/UseInAnotherAppDialog.tsx b/apps/web/src/components/mcp/UseInAnotherAppDialog.tsx
-index ff56242a8c690a7cf14dd0935e128e4ca43f6aaf..1d850af33e1c189c77e3480a97d3e02378daf236 100644
+index 28c96ac1927ba557cd69271b7e8b59c56751871c..33a1231c97fde830e128b3d68b0995498fded390 100644
 --- a/apps/web/src/components/mcp/UseInAnotherAppDialog.tsx
 +++ b/apps/web/src/components/mcp/UseInAnotherAppDialog.tsx
 @@ -12,6 +12,8 @@ import {
@@ -299,7 +299,7 @@ index ff56242a8c690a7cf14dd0935e128e4ca43f6aaf..1d850af33e1c189c77e3480a97d3e023
    mcpClientScopes,
    sessionGrantsScope,
  } from "@t3tools/contracts";
-@@ -244,9 +246,13 @@ function useGrantableLevels(environment: EnvironmentPresentation) {
+@@ -225,9 +227,13 @@ function useGrantableLevels(environment: EnvironmentPresentation) {
          (!canMint
            ? gt`This device needs the Manage access permission on ${{ environment: environment.label }}.`
            : session === null ||
@@ -315,7 +315,7 @@ index ff56242a8c690a7cf14dd0935e128e4ca43f6aaf..1d850af33e1c189c77e3480a97d3e023
                ? undefined
                : managedRuntimeModeDenial(policy, level, messages));
        return reason === undefined ? [] : [[level, reason] as const];
-@@ -869,7 +875,8 @@ function LinkedLine({
+@@ -856,7 +862,8 @@ function LinkedLine({
    const identities = useEnvironmentIdentities();
    const gt = useGT();
    const m = useMessages();
@@ -341,7 +341,7 @@ index 27a1591218d9fd4f7aa33b7a74705f8253e60816..ce213e5418eb30ff0b7e75d2e83ab528
                const { label, description, icon: Icon } = accessConfig[option];
                return (
 diff --git a/docs/user/outside-agents.md b/docs/user/outside-agents.md
-index 613dedd4ceec9d53266ac0d4492bf0c0777bd933..4fea4ab5e45756ce42a62858f0a9f070d90e6abf 100644
+index 18174b1409404511c79e88d7003e1a615d5bad8b..887690b57335b7eb5e4a25c6b62290c3fe488515 100644
 --- a/docs/user/outside-agents.md
 +++ b/docs/user/outside-agents.md
 @@ -30,6 +30,7 @@ The first time an outside agent connects, approve its sign-in page (via your T3

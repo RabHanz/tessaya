@@ -3,10 +3,10 @@ Connection verdict (incident 6 Dec): an unreadable first server config retries a
 route never tears down a working socket only to land back on the same route.
 
 diff --git a/packages/client-runtime/src/connection/driver.ts b/packages/client-runtime/src/connection/driver.ts
-index f47e6fd6b0d94e6f4e1214ae2be35bb5d5916690..d675632588f14ad4cbf52ea5512f6aaa3ec0e5b5 100644
+index 5b59145de017e888786f426ab078eebfc9c84489..bea61951b4810709242a09049bfcf879a509fce5 100644
 --- a/packages/client-runtime/src/connection/driver.ts
 +++ b/packages/client-runtime/src/connection/driver.ts
-@@ -55,9 +55,10 @@ export interface EnvironmentConnectionLease extends RouteConnection {
+@@ -56,9 +56,10 @@ export interface EnvironmentConnectionLease extends RouteConnection {
  export type RouteCheck = "answered" | "silent" | "unchecked";
  /**
   * "unprepared" means the route answered its check but could not be prepared;
@@ -19,7 +19,7 @@ index f47e6fd6b0d94e6f4e1214ae2be35bb5d5916690..d675632588f14ad4cbf52ea5512f6aaa
  
  export type RouteOrder = "responsive" | "saved";
  
-@@ -204,8 +205,12 @@ export const preflightRoute = (
+@@ -205,8 +206,12 @@ export const preflightRoute = (
    prepare: Effect.Effect<unknown, ConnectionAttemptError>,
  ): Effect.Effect<RoutePreflight> =>
    check.pipe(

@@ -59,13 +59,11 @@ export function createLiveRecorder(): NativeVoiceRecorder<RecordingStatus, Recor
   let startedAt = 0;
   let recording = false;
   let metering = -160;
-  let limit: ReturnType<typeof setTimeout> | null = null;
   let frameSub: { remove(): void } | null = null;
 
   const finish = async (status: Partial<RecordingStatus>) => {
     if (!recording || !mine) return;
     recording = false;
-    if (limit !== null) clearTimeout(limit);
     frameSub?.remove();
     frameSub = null;
     await audio.setMic(false).catch(() => undefined);
@@ -101,7 +99,7 @@ export function createLiveRecorder(): NativeVoiceRecorder<RecordingStatus, Recor
       capture = mine;
       setLiveWords(null);
     },
-    record({ forDuration }) {
+    record() {
       if (!mine) return;
       const target = mine;
       recording = true;
@@ -121,7 +119,6 @@ export function createLiveRecorder(): NativeVoiceRecorder<RecordingStatus, Recor
           (error: unknown) =>
             void finish({ hasError: true, error: error instanceof Error ? error.message : "mic" }),
         );
-      limit = setTimeout(() => void finish({}), forDuration * 1000);
     },
     stop: () => finish({}),
     getStatus: () => ({

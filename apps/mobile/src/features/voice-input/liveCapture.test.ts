@@ -69,7 +69,7 @@ const options = (url = async () => "wss://box/speech") => ({
 it("streams what was heard before and after the socket opened, then the server's final words", async () => {
   const recorder = createLiveRecorder();
   await recorder.prepareToRecordAsync();
-  recorder.record({ forDuration: 300 });
+  recorder.record();
   audio.emit([16384]);
   const live = streamLiveCapture(options());
   await Promise.resolve();
@@ -88,7 +88,7 @@ it("streams what was heard before and after the socket opened, then the server's
 it("leaves the recording to the upload when the stream cannot open", async () => {
   const recorder = createLiveRecorder();
   await recorder.prepareToRecordAsync();
-  recorder.record({ forDuration: 300 });
+  recorder.record();
   const live = streamLiveCapture(
     options(async () => {
       throw new Error("no ticket");

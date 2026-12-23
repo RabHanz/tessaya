@@ -225,7 +225,7 @@ index b0b3ac1cfed2276d1de21104a2e18053cd12c6cd..d79364eebdd94d929601c95f45afdb28
 +
 +export const layer = layerOnUsage.pipe(Layer.provide(BrainUsage.layer));
 diff --git a/apps/server/src/speech/SpeechService.ts b/apps/server/src/speech/SpeechService.ts
-index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e6099c6cbd0 100644
+index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2ef5feb9b 100644
 --- a/apps/server/src/speech/SpeechService.ts
 +++ b/apps/server/src/speech/SpeechService.ts
 @@ -8,15 +8,22 @@ import {
@@ -267,19 +267,19 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
    SPEECH_MODELS,
    type SpeechModel,
  } from "./model.ts";
-@@ -40,9 +50,10 @@ import { listNativeSpeechGpuDevices, loadNativeSpeechModel } from "./native.ts";
+@@ -40,9 +50,11 @@ import { listNativeSpeechGpuDevices, loadNativeSpeechModel } from "./native.ts";
  import { nativeSpeechLanguage } from "./nativeLanguage.ts";
  import { SILERO_VAD } from "./silero.ts";
  import { isSpeechPlatformSupported } from "./platform.ts";
 +import { recogniserPool, toInt16, type RecogniserPool } from "./recognisers.ts";
  import * as SpeechModelStore from "./SpeechModelStore.ts";
  
--const SAMPLE_RATE = 16_000;
+ const PREPARED_MODEL_IDLE_MS = 5 * 60_000;
 +export const SAMPLE_RATE = 16_000;
- const MAX_SPEECH_DURATION_SECONDS = 5 * 60;
- export const MAX_SPEECH_BYTES =
-   SAMPLE_RATE * Float32Array.BYTES_PER_ELEMENT * MAX_SPEECH_DURATION_SECONDS;
-@@ -134,6 +145,13 @@ export type SpeechStream = {
+ 
+ export class SpeechInvalidAudioError extends Schema.TaggedError<SpeechInvalidAudioError>()(
+   "SpeechInvalidAudioError",
+@@ -127,6 +139,13 @@ export type SpeechStream = {
    readonly finish: Effect.Effect<string, SpeechError>;
  };
  
@@ -293,7 +293,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
  export class SpeechService extends Context.Service<
    SpeechService,
    {
-@@ -156,6 +174,8 @@ export class SpeechService extends Context.Service<
+@@ -149,6 +168,8 @@ export class SpeechService extends Context.Service<
      readonly startStream: (
        options: SpeechTranscriptionOptions,
      ) => Effect.Effect<SpeechStream, SpeechError, Scope.Scope>;
@@ -302,7 +302,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
      readonly updateAcceleration: (
        acceleration: SpeechAcceleration,
      ) => Effect.Effect<EnvironmentSpeechStatus, SpeechError>;
-@@ -179,9 +199,25 @@ const make = Effect.gen(function* () {
+@@ -172,9 +193,25 @@ const make = Effect.gen(function* () {
    const architecture = yield* HostProcess.Architecture;
    const serverSettings = yield* ServerSettings.ServerSettingsService;
    const store = yield* SpeechModelStore.SpeechModelStore;
@@ -328,7 +328,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
    const libc = platform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
    const unsupportedReason = isSpeechPlatformSupported(platform, architecture, libc)
      ? null
-@@ -284,8 +320,40 @@ const make = Effect.gen(function* () {
+@@ -277,8 +314,40 @@ const make = Effect.gen(function* () {
      ServerSettings.ServerSettingsService["Service"]["getSettings"]
    >;
  
@@ -370,7 +370,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
  
    let silenceRetryAt = 0;
    const acquireSilenceModel = Effect.fn("SpeechService.acquireSilenceModel")(function* (
-@@ -308,7 +376,7 @@ const make = Effect.gen(function* () {
+@@ -301,7 +370,7 @@ const make = Effect.gen(function* () {
  
    // Publish the reservation before forking: a cached transfer can finish before forkIn returns.
    const downloadFiber = Effect.fn("SpeechService.downloadFiber")(function* (modelId: string) {
@@ -379,7 +379,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
      if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
      if (closing || (downloading ? downloading.modelId !== modelId : activeOperation))
        return yield* new SpeechBusyError({ operation: "model download" });
-@@ -440,7 +508,13 @@ const make = Effect.gen(function* () {
+@@ -431,7 +500,13 @@ const make = Effect.gen(function* () {
      );
  
    const readSettings = (operation: string) =>
@@ -394,7 +394,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
        Effect.tap((settings) =>
          Effect.sync(() => {
            if (settings.speechModelId !== autoCpuModel || settings.speechAcceleration !== "auto")
-@@ -505,7 +579,7 @@ const make = Effect.gen(function* () {
+@@ -496,7 +571,7 @@ const make = Effect.gen(function* () {
    ): Effect.fn.Return<SpeechModels> {
      const selected = selectedModel(settings);
      const models = yield* Effect.forEach(
@@ -403,7 +403,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
        (definition) =>
          Effect.all([store.isReady(definition), store.linkedFrom(definition)]).pipe(
            Effect.map(([ready, linkedFrom]): EnvironmentSpeechModel => {
-@@ -567,6 +641,59 @@ const make = Effect.gen(function* () {
+@@ -558,6 +633,59 @@ const make = Effect.gen(function* () {
      ).trim();
    };
  
@@ -463,7 +463,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
    const prepareModel = readSettings("model preparation").pipe(
      Effect.flatMap((settings) =>
        exclusive(
-@@ -605,118 +732,209 @@ const make = Effect.gen(function* () {
+@@ -596,118 +724,204 @@ const make = Effect.gen(function* () {
      return yield* acquireSilenceModel("recording");
    });
  
@@ -717,21 +717,16 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
 +    });
 +    yield* Effect.addFinalizer(() => Effect.sync(() => finished || recording.turn.cancel()));
 +    const received: Float32Array[] = [];
-+    let byteLength = 0;
 +    return {
 +      feed: (bytes: Uint8Array) =>
 +        Effect.try({
 +          try: () => {
-+            if (
-+              bytes.byteLength > SPEECH_STREAM_MAX_CHUNK_BYTES ||
-+              byteLength + bytes.byteLength > MAX_SPEECH_BYTES
-+            )
++            if (bytes.byteLength > SPEECH_STREAM_MAX_CHUNK_BYTES)
 +              throw new SpeechInvalidAudioError({
 +                byteLength: bytes.byteLength,
 +                message: "Speech stream audio limit exceeded.",
 +              });
 +            const pcm = decodeSpeechPcm(bytes);
-+            byteLength += bytes.byteLength;
 +            received.push(pcm);
 +            recording.turn.feed(toInt16(pcm));
 +            revision += 1;
@@ -773,7 +768,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
      yield* requireSupported;
      const released = Promise.withResolvers<void>();
      // @effect-diagnostics-next-line abortControllerInEffect:off - Stream cancellation must abort native work independently of the caller fiber.
-@@ -766,12 +984,15 @@ const make = Effect.gen(function* () {
+@@ -757,12 +971,15 @@ const make = Effect.gen(function* () {
        }),
      );
      const settings = yield* readSettings(operation);
@@ -790,7 +785,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
      let correct = makeSpeechTextCorrector(customWords, dictionary);
      const modelPath = yield* installedModelPath(definition);
      let streamModel = yield* attempt(operation, () =>
-@@ -895,10 +1116,13 @@ const make = Effect.gen(function* () {
+@@ -881,10 +1098,13 @@ const make = Effect.gen(function* () {
            throw cause;
          }
          finished = true;
@@ -808,7 +803,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
          );
        }),
      };
-@@ -919,6 +1143,7 @@ const make = Effect.gen(function* () {
+@@ -905,6 +1125,7 @@ const make = Effect.gen(function* () {
        ),
      ),
      transcribe,
@@ -816,7 +811,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
      startStream: Effect.fn("SpeechService.startStream")(function* (options) {
        const session = yield* Scope.fork(yield* Effect.scope);
        return yield* openStream(options).pipe(
-@@ -938,7 +1163,7 @@ const make = Effect.gen(function* () {
+@@ -924,7 +1145,7 @@ const make = Effect.gen(function* () {
        exclusive(
          "model selection",
          Effect.gen(function* () {
@@ -825,7 +820,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
            if (!definition || !(yield* store.isReady(definition)))
              return yield* new SpeechModelNotFoundError({ modelId });
            yield* attempt("model selection", () => disposeModel());
-@@ -959,7 +1184,7 @@ const make = Effect.gen(function* () {
+@@ -945,7 +1166,7 @@ const make = Effect.gen(function* () {
          "model removal",
          Effect.gen(function* () {
            const settings = yield* readSettings("model removal");
@@ -834,7 +829,7 @@ index 12003d9cc23f34035e791b7ec62b1960222e060b..81e1f85a3281e2872e00d1833b765e60
            if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
            yield* attempt("model removal", async () => {
              await loading?.catch(() => undefined);
-@@ -970,7 +1195,7 @@ const make = Effect.gen(function* () {
+@@ -956,7 +1177,7 @@ const make = Effect.gen(function* () {
              .pipe(Effect.mapError((cause) => speechError("model removal", cause)));
            if (selectedModel(settings).id !== modelId) return;
            const candidates = yield* Effect.forEach(
@@ -982,18 +977,10 @@ index 51b27ac1097ecb311c67047a089cee5b92629c12..479a657b5034201f91b3ccea3344857b
      const decodeOutput = Schema.decodeEffect(outputSchemaJson);
      return yield* decodeOutput(envelope?.structured_output).pipe(
 diff --git a/apps/server/src/textGeneration/CodexTextGeneration.test.ts b/apps/server/src/textGeneration/CodexTextGeneration.test.ts
-index b1a01fcb35036446a7dcafe9394023a8b8a61db3..34f4ff020f2a3a0409f5ae074ddb039ae9a2c3b7 100644
+index 74919a1186faadba914769887ea6c6a8c2db1305..521e75309fdd04a1e0fd90a92f6541f3a3c20142 100644
 --- a/apps/server/src/textGeneration/CodexTextGeneration.test.ts
 +++ b/apps/server/src/textGeneration/CodexTextGeneration.test.ts
-@@ -6,6 +6,7 @@ import {
-   type ServerProvider,
- } from "@t3tools/contracts";
- import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
-+import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
- import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
- import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
- import * as ServerSettings from "../serverSettings.ts";
-@@ -24,9 +25,10 @@ import * as Scope from "effect/Scope";
+@@ -25,9 +25,10 @@ import * as Scope from "effect/Scope";
  import { createModelSelection } from "@t3tools/shared/model";
  import { expect } from "vite-plus/test";
  
@@ -1005,7 +992,7 @@ index b1a01fcb35036446a7dcafe9394023a8b8a61db3..34f4ff020f2a3a0409f5ae074ddb039a
  import { makeProcessProbe, processProbeSource } from "../testUtils/processProbe.ts";
  import * as TextGeneration from "./TextGeneration.ts";
  import * as TextGenerators from "./TextGenerators.ts";
-@@ -196,6 +198,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
+@@ -213,6 +214,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
          "}",
          'if (check.stderr !== null) process.stderr.write(check.stderr + "\\n");',
          'if (outputPath !== null) NodeFS.writeFileSync(outputPath, check.output + "\\n");',
@@ -1013,7 +1000,7 @@ index b1a01fcb35036446a7dcafe9394023a8b8a61db3..34f4ff020f2a3a0409f5ae074ddb039a
          "process.exitCode = check.exitCode;",
          "",
        ].join("\n"),
-@@ -735,3 +738,86 @@ it.effect(
+@@ -844,3 +846,86 @@ it.effect.each(["openrouter", "opencode"] as const)(
        );
      }),
  );
@@ -1101,7 +1088,7 @@ index b1a01fcb35036446a7dcafe9394023a8b8a61db3..34f4ff020f2a3a0409f5ae074ddb039a
 +  }),
 +);
 diff --git a/apps/server/src/textGeneration/CodexTextGeneration.ts b/apps/server/src/textGeneration/CodexTextGeneration.ts
-index 96e47acb9e5cea9a84c30448239af6ff34ac8866..bfa7c4069e9aa1d7efee9237964dd830a3e62c13 100644
+index 64c0864e2e34502801039a1731ee1d570f679184..1397f9cf0aad181beb385effac8922edcf16a7cc 100644
 --- a/apps/server/src/textGeneration/CodexTextGeneration.ts
 +++ b/apps/server/src/textGeneration/CodexTextGeneration.ts
 @@ -89,6 +89,23 @@ const codexThreadSourceArgs = (
@@ -1128,7 +1115,7 @@ index 96e47acb9e5cea9a84c30448239af6ff34ac8866..bfa7c4069e9aa1d7efee9237964dd830
  export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(function* (
    codexConfig: CodexSettings,
    environment?: NodeJS.ProcessEnv,
-@@ -352,6 +369,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
+@@ -369,6 +386,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
            ...codexMcpServerOffFlags(enabledMcpServers),
            "--ephemeral",
            ...codexThreadSourceArgs(snapshot, operation),
@@ -1136,7 +1123,7 @@ index 96e47acb9e5cea9a84c30448239af6ff34ac8866..bfa7c4069e9aa1d7efee9237964dd830
            "--skip-git-repo-check",
            "-s",
            "read-only",
-@@ -417,6 +435,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
+@@ -435,6 +453,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
                : `Codex CLI command failed with code ${exitCode}.`,
          });
        }
@@ -1145,7 +1132,7 @@ index 96e47acb9e5cea9a84c30448239af6ff34ac8866..bfa7c4069e9aa1d7efee9237964dd830
  
      const cleanup = Effect.all([removeTempFileDir(schemaPath), removeTempFileDir(outputPath)], {
 diff --git a/apps/server/src/textGeneration/TextGeneration.ts b/apps/server/src/textGeneration/TextGeneration.ts
-index 0436c552a6b7b7d5269a419f2acb3db1388683e2..ee5a25c392b5796ccb6e5ba983b280a9b26fd4aa 100644
+index aab06495051d3d4a32fa69a28067d9db3604f9e4..f2b84a10bca3365e6c8c3e0e40ab89820a34dc1e 100644
 --- a/apps/server/src/textGeneration/TextGeneration.ts
 +++ b/apps/server/src/textGeneration/TextGeneration.ts
 @@ -8,6 +8,8 @@ import {
@@ -1166,7 +1153,7 @@ index 0436c552a6b7b7d5269a419f2acb3db1388683e2..ee5a25c392b5796ccb6e5ba983b280a9
  
  export type {
    BranchNameGenerationInput,
-@@ -77,6 +81,42 @@ export const make = Effect.gen(function* () {
+@@ -74,6 +78,42 @@ export const make = Effect.gen(function* () {
    const serverSettings = yield* ServerSettings.ServerSettingsService;
    const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
    const textGenerators = yield* TextGenerators.TextGenerators;
@@ -1209,10 +1196,10 @@ index 0436c552a6b7b7d5269a419f2acb3db1388683e2..ee5a25c392b5796ccb6e5ba983b280a9
    const generate = Effect.fn("TextGeneration.generate")(function* <A>(
      operation: TextGenerationOp,
      selection: ModelSelection,
-@@ -92,8 +132,9 @@ export const make = Effect.gen(function* () {
-     const textGeneratorCannotRun =
-       textGenerator !== undefined && operation === "generateReviewGuide";
-     if (textGenerator !== undefined && !textGeneratorCannotRun) {
+@@ -86,8 +126,9 @@ export const make = Effect.gen(function* () {
+     const textGenerator = yield* textGenerators.runner(selection.instanceId);
+     const rejectedId = selection.instanceId;
+     if (textGenerator !== undefined && operation !== "generateReviewGuide") {
 -      return yield* invoke(
 -        TextGenerationOperations.fromRunner("TextGenerator", textGenerator),
 +      return yield* recorded(
@@ -1485,17 +1472,17 @@ index 5154b948b0ad40e937f8d861bd05c9bb6b0b4058..c9257de615aa9e0f3041b1ba133f5b83
      Schema.Struct({ stopReason: AcpSchemaV1.StopReason }),
      AcpSchema.PromptResponse,
 diff --git a/packages/provider-core/src/server/textGenerationOperations.ts b/packages/provider-core/src/server/textGenerationOperations.ts
-index 5e7bd0caab0d452ecfd0b3508240b261d47eb83e..c107b5e0eb20951ae629450ab497c968320f5813 100644
+index 9b2e48d63b11ef45a25e3abc99ca003e746f2d9a..e0b721b18bb4ba0f64286ff784b3b0bb4a462560 100644
 --- a/packages/provider-core/src/server/textGenerationOperations.ts
 +++ b/packages/provider-core/src/server/textGenerationOperations.ts
 @@ -1,3 +1,4 @@
 +import * as Context from "effect/Context";
+ import type * as Duration from "effect/Duration";
  import * as Effect from "effect/Effect";
  import * as Schema from "effect/Schema";
- 
-@@ -59,6 +60,58 @@ export const withoutInvestigation =
-       ? Effect.fail(investigationUnsupported(request.operation, provider))
-       : run(request);
+@@ -82,6 +83,58 @@ export const timeoutResponse =
+         );
+   };
  
 +/** One generation's tokens; `input` is the uncached part. `model` when the reply names the one that ran. */
 +export interface Tokens {
@@ -1612,7 +1599,7 @@ index c7664c630508e99462684c054379aa7efad0e756..619ede29a6bd966389d9500403ba06d1
            return client.permission
              .reply({
 diff --git a/packages/provider-pi/src/server/adapter.ts b/packages/provider-pi/src/server/adapter.ts
-index 35421294e3a1f952230205c32a3c18ba3a45f990..4f99f50b51c9f51db7547ed020dcc6d64ef1172d 100644
+index 5fcb1d61716dc05669ca3659f2286c76034ef8c0..dd02f1a1516391add78f02e8909b46f2df761605 100644
 --- a/packages/provider-pi/src/server/adapter.ts
 +++ b/packages/provider-pi/src/server/adapter.ts
 @@ -26,6 +26,7 @@ import {
@@ -1623,7 +1610,7 @@ index 35421294e3a1f952230205c32a3c18ba3a45f990..4f99f50b51c9f51db7547ed020dcc6d6
  } from "@t3tools/contracts";
  import { PiSettings } from "../settings.ts";
  import * as Cause from "effect/Cause";
-@@ -399,6 +400,15 @@ interface ActivePiTurn {
+@@ -403,6 +404,15 @@ interface ActivePiTurn {
    stopTreeRefs?: PiTurnTreeRefs | null;
    /** The provider/model Pi reported on its latest assistant message. */
    reportedModel?: string;
@@ -1639,7 +1626,7 @@ index 35421294e3a1f952230205c32a3c18ba3a45f990..4f99f50b51c9f51db7547ed020dcc6d6
  }
  
  interface PiTurnTreeRefs {
-@@ -1057,6 +1067,26 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -1100,6 +1110,26 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
          return { usedTokens, maxTokens, ...messageUsage, updatedAt: DateTime.formatIso(updatedAt) };
        };
  
@@ -1666,7 +1653,7 @@ index 35421294e3a1f952230205c32a3c18ba3a45f990..4f99f50b51c9f51db7547ed020dcc6d6
        const readTokenUsage = (turn: ActivePiTurn, updatedAt: DateTime.Utc) =>
          request({ type: "get_session_stats" }, 2_000).pipe(
            Effect.map((stats) =>
-@@ -1519,6 +1549,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -1567,6 +1597,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
            },
          });
          if (toolName === "subagent") {
@@ -1674,7 +1661,7 @@ index 35421294e3a1f952230205c32a3c18ba3a45f990..4f99f50b51c9f51db7547ed020dcc6d6
            yield* emitSubagentTasks(turn, toolCallId, resultRecord, completed);
          }
        });
-@@ -2136,6 +2167,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -2211,6 +2242,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                : { nativeThreadRef: state.providerThread.nativeThreadRef }),
              status: interrupted ? "interrupted" : failure !== null ? "failed" : "completed",
              completedAt,
@@ -1682,7 +1669,7 @@ index 35421294e3a1f952230205c32a3c18ba3a45f990..4f99f50b51c9f51db7547ed020dcc6d6
              ...(tokenUsage === undefined ? {} : { tokenUsage }),
              ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
            },
-@@ -2420,6 +2452,24 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -2508,6 +2540,24 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
              if (reportedProvider && reportedModelId) {
                turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
              }
@@ -1707,7 +1694,7 @@ index 35421294e3a1f952230205c32a3c18ba3a45f990..4f99f50b51c9f51db7547ed020dcc6d6
              if (recordString(message, "stopReason") === "error" && turn.failure === null) {
                turn.failure = makeProviderFailure({
                  message: recordString(message, "errorMessage") ?? "Pi reported a model error.",
-@@ -3586,6 +3636,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -3711,6 +3761,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                latestCompactionAfterTokens: null,
                lastLiveUsedTokens: null,
                lastMessageUsage: undefined,

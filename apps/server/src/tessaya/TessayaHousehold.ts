@@ -1650,7 +1650,7 @@ export const homeLink = Effect.gen(function* () {
   const label = yield* household.value.homeOn;
   if (label === null) return null;
   const links = peers.value;
-  if (!(yield* links.enabled)) return null;
+  if (links.disabled !== undefined) return null;
   const link = (yield* links.list.pipe(Effect.orElseSucceed(() => []))).find(
     (l) => l.status !== "expired" && l.label === label,
   );

@@ -32,7 +32,7 @@ it.effect(
       let access = "full-access";
       const peers = Layer.mergeAll(
         Layer.succeed(PeerLinks.PeerLinks, {
-          enabled: Effect.succeed(true),
+          disabled: undefined,
           list: Effect.succeed([
             { ...descriptorOf("env-brain", "brain"), label: "brain", status: "ok" } as never,
           ]),

@@ -1,4 +1,8 @@
-import type { EnvironmentId, ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type ExecutionEnvironmentDescriptor,
+  managedCapabilityDenial,
+} from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -73,11 +77,8 @@ export const routes = Layer.unwrap(
         if (Option.isNone(client)) return refusal(401, "unauthorized");
         if (!client.value.peerLink) return refusal(403, "not_a_link_session");
         const settings = yield* ServerSettings.ServerSettingsService;
-        const enabled = yield* settings.getSettings.pipe(
-          Effect.map((current) => current.linkedEnvironmentsEnabled),
-          Effect.orElseSucceed(() => false),
-        );
-        if (!enabled) return refusal(403, "linked_environments_off");
+        if (managedCapabilityDenial(settings.managedPolicy, "linkedEnvironments") !== undefined)
+          return refusal(403, "linked_environments_off");
         const endpoints = yield* direct.resolve();
         return HttpServerResponse.jsonUnsafe(
           { urls: endpoints.map((endpoint) => endpoint.httpBaseUrl) },

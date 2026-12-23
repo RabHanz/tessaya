@@ -1,8 +1,8 @@
 diff --git a/SECURITY.md b/SECURITY.md
-index c1b0a7b8d25e063aaa418f3c68fdd511cc7031d9..17459936c989f2c9aec39ce3546d8eb994130d91 100644
+index 5e5b14a8e83de9b6b94fee75bb9ed2128493c6d2..1a077a7381047438d49dabe08acb610dd3a3447c 100644
 --- a/SECURITY.md
 +++ b/SECURITY.md
-@@ -103,6 +103,10 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
+@@ -105,6 +105,10 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
    the stated trust assumption; device approval is the mitigation.
  - `T3CODE_DEV_AUTH_TOKEN` and dev startup URLs are administrative by design and
    ignored outside development servers.
@@ -43,7 +43,7 @@ index c4ddb4034305a1bdebdca51599653bcc4610177c..512448c314da5790840a35b4fcb17a89
          pairingBaseUrl = resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
          if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
 diff --git a/apps/server/src/environment/DirectEndpoints.test.ts b/apps/server/src/environment/DirectEndpoints.test.ts
-index 32f8ff067dd64ab8e0b4c0551a9d4c25d6f4ad5b..b9abecd74b8df79b75aeab31c7dcc6cf65da1a45 100644
+index e9b8de51eb33ebf8b5a89a233af2c69fd992481f..2b82a0ca0e482f016562e2554bda7259a3ae43d9 100644
 --- a/apps/server/src/environment/DirectEndpoints.test.ts
 +++ b/apps/server/src/environment/DirectEndpoints.test.ts
 @@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -54,7 +54,7 @@ index 32f8ff067dd64ab8e0b4c0551a9d4c25d6f4ad5b..b9abecd74b8df79b75aeab31c7dcc6cf
  import * as Effect from "effect/Effect";
  import * as Deferred from "effect/Deferred";
  import * as Fiber from "effect/Fiber";
-@@ -223,14 +224,20 @@ const serveProbeResponse = (request: HttpClientRequest.HttpClientRequest, status
+@@ -225,14 +226,20 @@ const serveProbeResponse = (request: HttpClientRequest.HttpClientRequest, status
      new Response(status === 200 ? T3_DESCRIPTOR_BODY : null, { status }),
    );
  
@@ -77,7 +77,7 @@ index 32f8ff067dd64ab8e0b4c0551a9d4c25d6f4ad5b..b9abecd74b8df79b75aeab31c7dcc6cf
        tailscaleServePort: 443,
      })),
    ).pipe(
-@@ -244,6 +251,33 @@ const layerServeConfig = (host = "127.0.0.1") =>
+@@ -246,6 +253,33 @@ const layerServeConfig = (host = "127.0.0.1") =>
      ),
    );
  
@@ -111,7 +111,7 @@ index 32f8ff067dd64ab8e0b4c0551a9d4c25d6f4ad5b..b9abecd74b8df79b75aeab31c7dcc6cf
  describe("DirectEndpoints Tailscale Serve", () => {
    effectIt.effect(
      "returns bound endpoints during validation and reuses only a completed Serve result",
-@@ -406,4 +440,96 @@ describe("DirectEndpoints Tailscale Serve", () => {
+@@ -408,4 +442,96 @@ describe("DirectEndpoints Tailscale Serve", () => {
          expect(yield* Fiber.join(olderResolve)).toEqual(expectedThird);
        }),
    );
@@ -480,10 +480,10 @@ index 375ee83b2c60a700d4a477fa18bb6bb654d1ddc9..72f800d275c7729a87b715fd3be10f99
  
  The hosted web app stores its connection catalog in the browser and connects directly to each
 diff --git a/packages/client-runtime/src/connection/routes.test.ts b/packages/client-runtime/src/connection/routes.test.ts
-index a101b14800797a00602baaf239130de86f59f61c..bdb54398666665f1cb4d8319b6f8b4b542b547a3 100644
+index 97d4f28eb3bfe7ad7f04b85dcd87bad9eaae2556..5589ee4745d248ca0466671865914b7eeb828f15 100644
 --- a/packages/client-runtime/src/connection/routes.test.ts
 +++ b/packages/client-runtime/src/connection/routes.test.ts
-@@ -134,6 +134,25 @@ describe("learned routes", () => {
+@@ -154,6 +154,25 @@ describe("learned routes", () => {
      });
    });
  
@@ -510,10 +510,10 @@ index a101b14800797a00602baaf239130de86f59f61c..bdb54398666665f1cb4d8319b6f8b4b5
      const first = mergeLearnedRoutes({
        entry: relayOnly,
 diff --git a/packages/client-runtime/src/connection/routes.ts b/packages/client-runtime/src/connection/routes.ts
-index 951e5ee50f30d06ed066dc68358de3996614444d..f6fc2c63c3259fb367cc58a2634700cdb7fbdf3f 100644
+index 92b4e4e67cd7e15e9bd19707eb1a82623d43048a..41074e989d936c586f663c5a29b763f65df60872 100644
 --- a/packages/client-runtime/src/connection/routes.ts
 +++ b/packages/client-runtime/src/connection/routes.ts
-@@ -176,16 +176,34 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
+@@ -198,16 +198,34 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
    relay: 5,
  };
  

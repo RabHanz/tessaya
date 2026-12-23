@@ -182,7 +182,7 @@ const make = Effect.gen(function* () {
   /** Every record to every linked server, and theirs back. */
   const swap = Effect.gen(function* () {
     if (Option.isNone(links) || Option.isNone(peerMcp)) return;
-    if (!(yield* links.value.enabled)) return;
+    if (links.value.disabled !== undefined) return;
     // Called directly, not through PeerVessels: that module reaches the MCP handlers, an import cycle from here.
     const linked = (yield* links.value.list.pipe(Effect.orElseSucceed(() => []))).filter(
       (l) => l.status !== "expired",

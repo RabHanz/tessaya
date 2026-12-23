@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { type NavigationTab } from "./navigation-tab-order";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { SettingsPersonasRouteScreen } from "../../settings/SettingsPersonasRouteScreen";
@@ -7,7 +8,8 @@ import { UsageRouteScreen } from "../../usage/UsageRouteScreen";
 import { WorkflowsScreen } from "../../workflows/WorkflowsScreen";
 
 export function WorkspaceExtraTab(props: {
-  tab: Exclude<NavigationTab, "threads" | "pullRequests" | "issues">;
+  readonly tab: Exclude<NavigationTab, "threads" | "pullRequests" | "issues">;
+  readonly headerTrailing?: ReactNode;
 }) {
   return (
     <>
@@ -21,7 +23,7 @@ export function WorkspaceExtraTab(props: {
       ) : props.tab === "devices" ? (
         <DevicesRouteScreen />
       ) : (
-        <UsageRouteScreen workspace />
+        <UsageRouteScreen workspace headerTrailing={props.headerTrailing} />
       )}
     </>
   );

@@ -978,7 +978,7 @@ it.effect(
       const peers = (holder: string | null) =>
         Layer.mergeAll(
           Layer.mock(PeerLinks.PeerLinks)({
-            enabled: Effect.succeed(true),
+            disabled: undefined,
             list: Effect.succeed([
               {
                 environmentId: EnvironmentId.make("env-laptop"),

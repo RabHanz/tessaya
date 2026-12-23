@@ -243,10 +243,10 @@ index 4ce486d103b317699751204c4cd4b3c5d0c31b21..884b21e0249f7d82e1e7a498b15b9d58
      put(MediaStore.MediaColumns.IS_PENDING, 1)
    }
 diff --git a/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3WorkspaceNavigationModule.kt b/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3WorkspaceNavigationModule.kt
-index 617915efa668cb375b9ea650dd8494ba6649081b..4a447be5c2441080c08332cd848958ae8ad0906f 100644
+index 78bd02c98f3fc3627ece2b9e8500cb31978fa1c9..f0e452932ba8566b0a12690f63053a60be501cd1 100644
 --- a/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3WorkspaceNavigationModule.kt
 +++ b/apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3WorkspaceNavigationModule.kt
-@@ -424,13 +424,17 @@ class T3WorkspaceNavigationView(
+@@ -419,13 +419,17 @@ class T3WorkspaceNavigationView(
      }
    }
  
@@ -265,7 +265,7 @@ index 617915efa668cb375b9ea650dd8494ba6649081b..4a447be5c2441080c08332cd848958ae
    }
  
    private fun expandedTabTitle(tab: String) =
-@@ -439,7 +443,10 @@ class T3WorkspaceNavigationView(
+@@ -434,7 +438,10 @@ class T3WorkspaceNavigationView(
    @Composable
    private fun tabIconPainter(tab: String) = painterResource(
      when (tab) {
@@ -277,10 +277,10 @@ index 617915efa668cb375b9ea650dd8494ba6649081b..4a447be5c2441080c08332cd848958ae
        "issues" -> R.drawable.t3_issues
        "workflows" -> R.drawable.t3_workflows
 diff --git a/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift b/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift
-index ff1a14014fefa6ca7750926cba0f1d2e88a7ef64..fb88fefdf62dd243eb37cc0b029bb5d5c7641447 100644
+index b94654c5dd11ad90cfae2d925548f65f4b86a056..a29bf84fe600573de85ba5c213c3597542c9cd48 100644
 --- a/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift
 +++ b/apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift
-@@ -361,7 +361,7 @@ public final class T3NativeControlsModule: Module {
+@@ -362,7 +362,7 @@ public final class T3NativeControlsModule: Module {
          promise.reject(NSError(
            domain: "T3NativePhotos",
            code: 1,
@@ -290,10 +290,10 @@ index ff1a14014fefa6ca7750926cba0f1d2e88a7ef64..fb88fefdf62dd243eb37cc0b029bb5d5
          return
        }
 diff --git a/apps/mobile/modules/t3-native-controls/ios/T3SidebarTabBarView.swift b/apps/mobile/modules/t3-native-controls/ios/T3SidebarTabBarView.swift
-index 666f59df83485570850bcbc73795b318f7dc9a67..b89d0fd294b140147150b8c72e4b1c6795b0245d 100644
+index 53f628f158ff32d7abe0003ab874f55d0e785fd9..69af921aed56fa4517726284a97b430b5df54853 100644
 --- a/apps/mobile/modules/t3-native-controls/ios/T3SidebarTabBarView.swift
 +++ b/apps/mobile/modules/t3-native-controls/ios/T3SidebarTabBarView.swift
-@@ -109,14 +109,17 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
+@@ -111,14 +111,17 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
    private func prepareItems() {
      let iconBundle = Bundle(for: Self.self).url(forResource: "T3NativeControlIcons", withExtension: "bundle").flatMap(Bundle.init(url:))
      let pullRequestIcon = UIImage(named: "pull-request", in: iconBundle, compatibleWith: nil)?.withRenderingMode(.alwaysTemplate)
@@ -368,7 +368,7 @@ index 76f3d262dfa90983c9cfcf5a9ed10a76de03426f..8b1293da58e8eeae5e613384c6b382e6
 +// Tessaya: her estate in the Sleeve, the desk mascot's own rig and page script (apps/web/public/companion).
 +export const generateStageStreamScript = () => generateWebViewScript("tessaya/sleeve", "Stage");
 diff --git a/apps/mobile/src/App.tsx b/apps/mobile/src/App.tsx
-index 01172459917473514528c39bcf9d876a80e922e9..5b154a593084215ed9f1eb4793ab1c88e0779ffa 100644
+index 507d88ebd8cb1095d4b1acb3d8e8b2ba9de8cac9..530ee6c394cdf0a99f06202931895b1d29b20050 100644
 --- a/apps/mobile/src/App.tsx
 +++ b/apps/mobile/src/App.tsx
 @@ -1,4 +1,5 @@
@@ -386,15 +386,15 @@ index 01172459917473514528c39bcf9d876a80e922e9..5b154a593084215ed9f1eb4793ab1c88
  import * as Dialog from "./components/ui/Dialog";
  import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
  import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
-@@ -54,6 +57,7 @@ import { DEFAULT_LOCALE } from "./i18n/locales";
+@@ -52,6 +55,7 @@ import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./
+ import { I18nProvider } from "./i18n/I18nProvider";
+ import { DEFAULT_LOCALE } from "./i18n/locales";
  import { appAtomRegistry } from "./state/atom-registry";
- import { environmentCatalog } from "./connection/catalog";
- import { prewarmDpopProofKeyPair } from "./features/cloud/dpop";
 +import { usePresenceHere } from "./state/presenceHere";
  import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
  import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
  import { environmentShell, shellCachesReadAtom } from "./state/shell";
-@@ -114,6 +118,14 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
+@@ -112,6 +116,14 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
  import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
  import { installAppUpdateChecks } from "./features/updates/app-updates";
  import { perfProbe } from "./features/development/perf-probe-hooks";
@@ -409,7 +409,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..5b154a593084215ed9f1eb4793ab1c88
  
  import "../global.css";
  
-@@ -243,6 +255,7 @@ const appServiceDisposers = [
+@@ -235,6 +247,7 @@ const appServiceDisposers = [
    installAppearanceRuntime(),
    installSubscriptionUsageRefresh(),
    installPermissionUpdateNotice(),
@@ -417,7 +417,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..5b154a593084215ed9f1eb4793ab1c88
    installThreadOutboxDelivery(),
    installComposerAttachmentUploads(),
    startIncomingShareInbox(),
-@@ -286,6 +299,7 @@ function SplashScreenCoordinator() {
+@@ -278,6 +291,7 @@ function SplashScreenCoordinator() {
      hidden.current = true;
      settleLaunchSplashHomeRows();
      void SplashScreen.hide();
@@ -425,7 +425,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..5b154a593084215ed9f1eb4793ab1c88
    }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
  
    return null;
-@@ -321,6 +335,7 @@ export default function App() {
+@@ -313,6 +327,7 @@ export default function App() {
  function AppContent() {
    const { themeAppearance } = useAppearancePreferences();
    const navigationTheme = useMobileNavigationTheme();
@@ -433,7 +433,7 @@ index 01172459917473514528c39bcf9d876a80e922e9..5b154a593084215ed9f1eb4793ab1c88
  
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
    useEffect(() => {
-@@ -357,13 +372,20 @@ function AppContent() {
+@@ -349,13 +364,20 @@ function AppContent() {
                  />
                  <Dialog.Host />
                  <ThreadArrangementHost />
@@ -939,10 +939,11 @@ index 2d9b129a0fc1392ab87f126da00019378503f9c4..e543db5c2e2c86c46ce9cf6cfebc8e2f
 +  return [trimmed];
  }
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceExtraTab.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceExtraTab.tsx
-index 7cd9fff393ba5f1dc8cbacaa3a4b1a9f30842aa4..9b371dbcef543957a4ae09475380c5da450578ca 100644
+index 71f4dcf4380f150e78641212562904fb5b3ae6e2..c7f16bb43754f10ecc801764938d5a7338ca8185 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceExtraTab.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceExtraTab.tsx
-@@ -1,13 +1,28 @@
+@@ -1,11 +1,14 @@
+ import type { ReactNode } from "react";
  import { type NavigationTab } from "./navigation-tab-order";
  import { NativeStackScreenOptions } from "../../../native/StackHeader";
 +import { SettingsPersonasRouteScreen } from "../../settings/SettingsPersonasRouteScreen";
@@ -951,28 +952,25 @@ index 7cd9fff393ba5f1dc8cbacaa3a4b1a9f30842aa4..9b371dbcef543957a4ae09475380c5da
  import { UsageRouteScreen } from "../../usage/UsageRouteScreen";
  import { WorkflowsScreen } from "../../workflows/WorkflowsScreen";
  
--export function WorkspaceExtraTab(props: { tab: Extract<NavigationTab, "usage" | "workflows"> }) {
-+export function WorkspaceExtraTab(props: {
-+  tab: Exclude<NavigationTab, "threads" | "pullRequests" | "issues">;
-+}) {
+ export function WorkspaceExtraTab(props: {
+-  readonly tab: Extract<NavigationTab, "usage" | "workflows">;
++  readonly tab: Exclude<NavigationTab, "threads" | "pullRequests" | "issues">;
+   readonly headerTrailing?: ReactNode;
+ }) {
    return (
-     <>
+@@ -13,6 +16,12 @@ export function WorkspaceExtraTab(props: {
        <NativeStackScreenOptions options={{ headerSearchBarOptions: undefined }} />
--      {props.tab === "workflows" ? <WorkflowsScreen /> : <UsageRouteScreen workspace />}
-+      {props.tab === "workflows" ? (
-+        <WorkflowsScreen />
+       {props.tab === "workflows" ? (
+         <WorkflowsScreen />
 +      ) : props.tab === "talk" ? (
 +        <TalkRouteScreen />
 +      ) : props.tab === "personas" ? (
 +        <SettingsPersonasRouteScreen />
 +      ) : props.tab === "devices" ? (
 +        <DevicesRouteScreen />
-+      ) : (
-+        <UsageRouteScreen workspace />
-+      )}
-     </>
-   );
- }
+       ) : (
+         <UsageRouteScreen workspace headerTrailing={props.headerTrailing} />
+       )}
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx
 index e620e645db753a5b6a57a1690df88d0230d90d94..3283eaaadec7af49a087e15095defb1309b3d249 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceNativeTabs.ios.tsx
@@ -994,10 +992,10 @@ index e620e645db753a5b6a57a1690df88d0230d90d94..3283eaaadec7af49a087e15095defb13
                        ? {
                            type: "imageSource",
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx
-index 8904175f575c36843aa4ce0763c1aaedfaffef08..a634d8133aa493a80e1782e74611b6a3ccc54284 100644
+index ebcba3d759af6f5bc7de1697fb62869cafcc51fb..4e95bfe8a1ed6cf8479b7addf46a65059f61feb1 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.android.tsx
-@@ -29,7 +29,7 @@ import { WorkspaceTabPanes } from "./WorkspaceTabPanes";
+@@ -30,7 +30,7 @@ import { WorkspaceTabPanes } from "./WorkspaceTabPanes";
  import { WorkspaceAppBarScope } from "../../../components/ui/WorkspaceAppBar.android";
  import { usePaneRole } from "../../../components/ui/Pane";
  import { AndroidWorkspaceSidebar } from "./AndroidWorkspaceSidebar.android";
@@ -1006,7 +1004,7 @@ index 8904175f575c36843aa4ce0763c1aaedfaffef08..a634d8133aa493a80e1782e74611b6a3
  import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
  import { useHardwareBack } from "../../../lib/backHandler";
  
-@@ -92,7 +92,7 @@ function WorkspaceRoot() {
+@@ -79,7 +79,7 @@ function WorkspaceRoot() {
    const renderPane = (tab: WorkspaceTab) =>
      tab === "threads" ? (
        <HomeRouteScreen />
@@ -1016,10 +1014,10 @@ index 8904175f575c36843aa4ce0763c1aaedfaffef08..a634d8133aa493a80e1782e74611b6a3
          <WorkspaceExtraTab tab={tab} />
        </WorkspacePageFrame>
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx
-index 8c290a836ac638c46110cea4f999c14500c8ca14..7b9bc3f271cdebde7676897d5849de066bcb6a2e 100644
+index 45c7e147907c2234739df59e8115dad947636ad5..c02a2a340cf4895219218402aac3b22eda0fba48 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx
-@@ -63,7 +63,7 @@ function WorkspaceRootTitle(props: {
+@@ -64,7 +64,7 @@ function WorkspaceRootTitle(props: {
    const maxWidth = Math.max(0, props.columnWidth - (use(HeaderItemsWidthContext) ?? 160));
    const enabled = useEnabledNavigationTabs();
    const tabTitle = settingsOpen
@@ -1043,7 +1041,7 @@ index 924eb100c3e652c034d415ff38195036a75f1e0d..f764cd5e1449884bdd351d4051d52083
    };
    return {
 diff --git a/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx b/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx
-index faf97ef61c37ce6433ea534329b60c8112de8dec..0c2c2eb51e9db33b625a0a843c3475b7d7183149 100644
+index 9d329045aedac8717b8c30eb4d649ce58524744e..6c13b5e09a85097dd091bfd0fa2f5e42e1b8fddf 100644
 --- a/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx
 +++ b/apps/mobile/src/features/layout/workspace/WorkspaceToolbar.tsx
 @@ -18,7 +18,7 @@ import {
@@ -1564,7 +1562,7 @@ index 4752f41c96391f5bdc21fbc724ab215c969c60ab..ab41bcbb5ba833e1cd505e8a49ab61cd
      banner: (
        <VStack
 diff --git a/packages/client-runtime/src/state/environmentHttpAuth.test.ts b/packages/client-runtime/src/state/environmentHttpAuth.test.ts
-index e22ec593fbecf03cc8c9bd5c5ca7f76d24ed4b63..be9d82b849d547a577524623e210f66fb5bca37f 100644
+index 857d914f09052bbe7b328e31ce391cf0f8bd4a1d..e19fc1e086bafc60b2e111411d97c5060220ad3a 100644
 --- a/packages/client-runtime/src/state/environmentHttpAuth.test.ts
 +++ b/packages/client-runtime/src/state/environmentHttpAuth.test.ts
 @@ -46,6 +46,7 @@ import {
@@ -1575,7 +1573,7 @@ index e22ec593fbecf03cc8c9bd5c5ca7f76d24ed4b63..be9d82b849d547a577524623e210f66f
  import { resolveDeviceHubAccess } from "./deviceHubAccess.ts";
  import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
  import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";
-@@ -815,3 +816,69 @@ describe("authenticated environment HTTP requests", () => {
+@@ -892,3 +893,69 @@ describe("authenticated environment HTTP requests", () => {
        }).pipe(Effect.provide(TestClock.layer())),
    );
  });
@@ -1646,7 +1644,7 @@ index e22ec593fbecf03cc8c9bd5c5ca7f76d24ed4b63..be9d82b849d547a577524623e210f66f
 +  );
 +});
 diff --git a/packages/client-runtime/src/state/environmentHttpAuth.ts b/packages/client-runtime/src/state/environmentHttpAuth.ts
-index 7227e67bbc24ab4c859dfc64d58082bf054bcf8c..dffb72fd0b7ed8e33644f8a59f0a12f0a5afd127 100644
+index 3417bfebcd48931ca5b812b08e56d4cbf95e951e..c542663fa51faa26cdcc312c2d26bcabb771b7cd 100644
 --- a/packages/client-runtime/src/state/environmentHttpAuth.ts
 +++ b/packages/client-runtime/src/state/environmentHttpAuth.ts
 @@ -15,6 +15,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";

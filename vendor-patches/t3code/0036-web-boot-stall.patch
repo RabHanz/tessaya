@@ -52,7 +52,7 @@ index bf5b76f0dd1b7a4dd698ea943eaa0cc0520c2b82..75e671b24598801c5623c19aad69926f
    injectedDesktopAppBranding?.stageLabel ??
    resolveWebAppStageLabel({
 diff --git a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
-index 4ccb0765280d721ec1c54962903c21f4d2bd2903..6a80b26ed7c29f5d35aff259f94af2a825c3142b 100644
+index 3277b5f2e3751c4572a5da16f9aa0cbebd1ee584..d6d0ea34e90de3942d786224740f3e3eb4aa051a 100644
 --- a/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
 +++ b/apps/web/src/components/chat/McpAppFrame.browser.test.tsx
 @@ -63,6 +63,7 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
@@ -259,11 +259,11 @@ index 8010aa97aefa91107a1265926b9f761ded1aed9e..99598cf8bc81acfd79731ef508543bf3
        element("div", { id: "boot-error-command" }, [command, copyCommand]),
      ]),
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 047f8f6022082d6105fe2d5580cc951b9f2121f9..67249dd0f426af662c3f94c178e888e73d1f8257 100644
+index 2756fd89f65b03f27455df0f8a5aaff0bafb1c81..17bb4ee2e0e695540f3039ac662dd7e21757b0c9 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -20,7 +20,12 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
- import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
+@@ -21,7 +21,12 @@ import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses
+ import { desktopFrontendPlugin } from "./vite/desktopFrontend";
  import { tailwindPlugins } from "./vite/tailwind";
  import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 -import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
@@ -276,7 +276,7 @@ index 047f8f6022082d6105fe2d5580cc951b9f2121f9..67249dd0f426af662c3f94c178e888e7
  
  const repoEnv = loadRepoEnv();
  Object.assign(process.env, repoEnv);
-@@ -380,7 +385,7 @@ function bootstrapTitlePlugin(): Plugin {
+@@ -381,7 +386,7 @@ function bootstrapTitlePlugin(): Plugin {
          hostedAppChannel: configuredHostedAppChannel,
          development,
        });
@@ -285,15 +285,15 @@ index 047f8f6022082d6105fe2d5580cc951b9f2121f9..67249dd0f426af662c3f94c178e888e7
        return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
      },
    };
-@@ -415,6 +420,7 @@ export default defineConfig(({ command, mode }) => {
-     plugins: [
+@@ -417,6 +422,7 @@ export default defineConfig(({ command, mode }) => {
        bootstrapTitlePlugin(),
        devCompressionPlugin(),
+       desktopFrontendPlugin(),
 +      tessayaBodyDevPlugin(),
        chunkCycleGuardPlugin(),
        dropUnreferencedAssetsPlugin(),
        wholeCjkFontsOnlyPlugin(),
-@@ -532,8 +538,27 @@ export default defineConfig(({ command, mode }) => {
+@@ -540,8 +546,27 @@ export default defineConfig(({ command, mode }) => {
        sourcemap: buildSourcemap,
        ...(builtDev ? { watch: { exclude: rolldownWatchExclude } } : {}),
        rolldownOptions: {

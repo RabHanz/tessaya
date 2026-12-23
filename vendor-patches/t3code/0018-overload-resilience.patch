@@ -15,7 +15,7 @@ index 981e171194c9b3e0c785b9ad94f3359c5c542abc..cf0f69271648f932dfb15806aa4733b5
    compactIds: true,
    acceptShellDeltas: true,
 diff --git a/apps/server/integration/wireTransferBenchmark.integration.test.ts b/apps/server/integration/wireTransferBenchmark.integration.test.ts
-index 3838a6b1358bc41ae3de249ae843f3f1561aa929..d941a408a12f00c2ccf0f30e8e5949e71e095e25 100644
+index 4530696258a45a8a27d68b257e77d586947fd4a2..f6ed3cd89d28c990850e7ba2b0a79bbaa2d81f66 100644
 --- a/apps/server/integration/wireTransferBenchmark.integration.test.ts
 +++ b/apps/server/integration/wireTransferBenchmark.integration.test.ts
 @@ -292,6 +292,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
@@ -286,10 +286,10 @@ index e2a4ad8baa61c035e16782ae99bae586204e23dc..bdff0c138bf0c43ac94829d6310bed06
    readonly stored: Extract<ShellApplicationEvent, { readonly event: unknown }>;
    readonly shell: OrchestrationV2ThreadShell | null;
 diff --git a/apps/web/src/observability/clientTracing.ts b/apps/web/src/observability/clientTracing.ts
-index 82b5927087e38218aabd6242c7fa191846671401..2c6a9e1deb88f9303e4e3fa585464ac3c469867b 100644
+index 22ff96d5a39cc8ca3aca905f05f3378c8be75a16..38547f0b8fea6a8e90a3127dc4d91e16f5662a65 100644
 --- a/apps/web/src/observability/clientTracing.ts
 +++ b/apps/web/src/observability/clientTracing.ts
-@@ -14,7 +14,8 @@ import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer"
+@@ -17,7 +17,8 @@ import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer"
  import { isElectron } from "../env";
  import { APP_VERSION } from "~/branding";
  
@@ -368,10 +368,10 @@ index 631e2ea197e4ef76af3fc6594e1fffdf40cfdf34..d160f7352f2da2dc0e35b9991b9a40a5
            const handle = setTimeout(() => get.refresh(self), intervalMs);
            get.addFinalizer(() => clearTimeout(handle));
 diff --git a/packages/client-runtime/src/state/shell-sync.test.ts b/packages/client-runtime/src/state/shell-sync.test.ts
-index d388b0032187306c40c59000d82a93dbb902ec45..795573ed43d51f65ad93d24bf3f6448c18aa84da 100644
+index a754fa2efb4bc5a8eb59f256d3442ff054a088ae..4f2ec039f74b2ab668f4d2e3728b575eda62509b 100644
 --- a/packages/client-runtime/src/state/shell-sync.test.ts
 +++ b/packages/client-runtime/src/state/shell-sync.test.ts
-@@ -609,6 +609,7 @@ describe("environment shell cold start", () => {
+@@ -655,6 +655,7 @@ describe("environment shell cold start", () => {
      compactShell: true,
      compactIds: true,
      acceptShellDeltas: true,
@@ -380,10 +380,10 @@ index d388b0032187306c40c59000d82a93dbb902ec45..795573ed43d51f65ad93d24bf3f6448c
  
    const makeColdStart = Effect.fn("test.makeColdStartShell")(function* (
 diff --git a/packages/client-runtime/src/state/shell.ts b/packages/client-runtime/src/state/shell.ts
-index 4dd1105a474aecb814b6673603e6f4579d2b1d8d..a6b3716228af08b3532516018ba33afc1c1e1130 100644
+index ee6312ea944c000163c580061806c5e81c821358..db5166f571f4f559c83e0f350178a6a6df995361 100644
 --- a/packages/client-runtime/src/state/shell.ts
 +++ b/packages/client-runtime/src/state/shell.ts
-@@ -1146,6 +1146,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
+@@ -1164,6 +1164,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
            compactShell: true as const,
            compactIds: true as const,
            acceptShellDeltas: true as const,
@@ -420,7 +420,7 @@ index 165d53e3dfaeb4dc336d8bf1f82f5834ca7c7345..3aefc30eff67466aac99555cbeb6e514
  
  describe("applyShellStreamEvents", () => {
 diff --git a/packages/client-runtime/src/state/shellReducer.ts b/packages/client-runtime/src/state/shellReducer.ts
-index 68c2c2721e173beb7a8cf25765a67a88662b3e3f..1156492176c8b5b86f49cec20e181fcb218eda2c 100644
+index a0e5988e2d175c6b89e22464e16566b17ab2e3c2..a0de80d988f6b77ca879b977f08858dfe238971c 100644
 --- a/packages/client-runtime/src/state/shellReducer.ts
 +++ b/packages/client-runtime/src/state/shellReducer.ts
 @@ -7,6 +7,16 @@ import type {
@@ -440,7 +440,7 @@ index 68c2c2721e173beb7a8cf25765a67a88662b3e3f..1156492176c8b5b86f49cec20e181fcb
  export function sameThreadPullRequests(
    left: OrchestrationV2ThreadShell["pullRequests"],
    right: OrchestrationV2ThreadShell["pullRequests"],
-@@ -169,7 +179,8 @@ export function applyShellStreamEvent(
+@@ -171,7 +181,8 @@ export function applyShellStreamEvent(
          event.location === "active"
            ? snapshot.threads.find((thread) => thread.id === event.thread.id)
            : undefined;
@@ -450,7 +450,7 @@ index 68c2c2721e173beb7a8cf25765a67a88662b3e3f..1156492176c8b5b86f49cec20e181fcb
          return { ...snapshot, snapshotSequence: event.sequence };
        }
        const withoutThread = (threads: OrchestrationV2ShellSnapshot["threads"]) =>
-@@ -178,7 +189,7 @@ export function applyShellStreamEvent(
+@@ -180,7 +191,7 @@ export function applyShellStreamEvent(
          ...snapshot,
          threads:
            event.location === "active"
@@ -459,7 +459,7 @@ index 68c2c2721e173beb7a8cf25765a67a88662b3e3f..1156492176c8b5b86f49cec20e181fcb
              : withoutThread(snapshot.threads),
          // The archive has its own bounded query/subscription. Older servers may
          // still send archive-located deltas here; remove them from the normal
-@@ -292,8 +303,9 @@ export function applyShellStreamEventsWithStatus(
+@@ -294,8 +305,9 @@ export function applyShellStreamEventsWithStatus(
          const id = event.thread.id;
          if (event.location === "active") {
            const previous = threads.get(id);
@@ -472,7 +472,7 @@ index 68c2c2721e173beb7a8cf25765a67a88662b3e3f..1156492176c8b5b86f49cec20e181fcb
            threads.remove(id);
          }
 diff --git a/packages/client-runtime/src/state/vcs.ts b/packages/client-runtime/src/state/vcs.ts
-index d4ba6f003f9e3c13c1a6e161bdb77442b0da0c8d..28ef2a56559241a7ad8e2d715af5443dc21f17df 100644
+index 943b93203e32739514fc30e493f2075eeaf5f4ca..d2e4e9597ee71527aabc124189c96160d0fae5c7 100644
 --- a/packages/client-runtime/src/state/vcs.ts
 +++ b/packages/client-runtime/src/state/vcs.ts
 @@ -530,6 +530,11 @@ export function createVcsEnvironmentAtoms<R, E>(

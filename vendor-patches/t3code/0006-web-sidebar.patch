@@ -8137,7 +8137,7 @@ index 12678d471a5bbdd3b41822028de74e1bb0173079..ccf363d2f7f7993e52ea5845601b6d42
      </div>
    );
 diff --git a/apps/web/src/components/chat/ModelPickerSidebar.tsx b/apps/web/src/components/chat/ModelPickerSidebar.tsx
-index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66959783d9 100644
+index 1cf0ac369f7515f523f9f0faae77f6e4167ee3cd..be86a0ab83650e5c4fdbbc0af5228858fe8176f8 100644
 --- a/apps/web/src/components/chat/ModelPickerSidebar.tsx
 +++ b/apps/web/src/components/chat/ModelPickerSidebar.tsx
 @@ -1,9 +1,21 @@
@@ -8156,14 +8156,14 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
 +  useState,
 +} from "react";
  import { msg, T, useMessages } from "gt-react";
- import { StarIcon } from "lucide-react";
+ import { PlusIcon, StarIcon } from "lucide-react";
  import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 +import { instanceRoom, RailLimitMark } from "./TessayaPickerAccount";
 +import { useNowMinute } from "../../hooks/useNowMinute";
  import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
  import { cn } from "~/lib/utils";
  import type { MessageResolver } from "../../i18n/messages";
-@@ -50,6 +62,8 @@ const PICKER_TOOLTIP_SIDE_OFFSET = 8;
+@@ -52,6 +64,8 @@ const RAIL_BUTTON_CLASS_NAME =
  const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
    entry: ProviderInstanceEntry;
    instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
@@ -8172,7 +8172,7 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
    selected: boolean;
    hovered: boolean;
    disabledInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
-@@ -70,6 +84,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+@@ -72,6 +86,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
      : isContextDisabled
        ? (props.getDisabledInstanceTooltip?.(props.entry) ?? props.entry.displayName)
        : props.entry.displayName;
@@ -8180,7 +8180,7 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
  
    const button = (
      <Toolbar.Button
-@@ -104,6 +119,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+@@ -106,6 +121,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
          acpRegistryAgentId={props.entry.acpRegistryAgentId}
          acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
          showBadge={showInstanceBadge}
@@ -8188,7 +8188,7 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
          className="size-6 z-30"
          iconClassName="size-5"
          indicatorBackground={
-@@ -115,6 +131,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+@@ -117,6 +133,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
          }
          {...(props.entry.accentColor ? { badgeClassName: "h-3 min-w-3 px-0.5 text-5xs" } : {})}
        />
@@ -8196,7 +8196,7 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
      </Toolbar.Button>
    );
  
-@@ -130,6 +147,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
+@@ -132,6 +149,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
            align="center"
          >
            {tooltip}
@@ -8204,8 +8204,8 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
          </TooltipPopup>
        </Tooltip>
      </div>
-@@ -147,7 +165,15 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
-   getDisabledInstanceTooltip?: (entry: ProviderInstanceEntry) => string;
+@@ -151,7 +169,15 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
+   onAddProvider?: () => void;
  }) {
    const m = useMessages();
 +  // The Terminal session instance is its own group above the providers: it drives a terminal, not a model.
@@ -8220,7 +8220,7 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
    const [hoveredInstanceId, setHoveredInstanceId] = useState<ProviderInstanceId | null>(null);
    const sidebarContentRef = useRef<HTMLDivElement>(null);
    const [selectedIndicatorTop, setSelectedIndicatorTop] = useState<number | null>(null);
-@@ -228,20 +254,26 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
+@@ -230,20 +256,26 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
              </>
            ) : null}
  
@@ -8262,10 +8262,10 @@ index ac45d841dfebe2e3c42980719711bf23e6fd9674..98350a1d1c18d02fe77967c911fe2f66
          </div>
        </div>
 diff --git a/apps/web/src/components/chat/ProviderInstanceIcon.tsx b/apps/web/src/components/chat/ProviderInstanceIcon.tsx
-index c7cbeeb590bc7154fd9d1d1fd1bfe19ce381214a..5a5fc199382594cf4c1f98d61f224ed28c56a299 100644
+index abfe40f7b8dafcaca61bbcd7222e6dc2c408dfed..65fb3dd8781004719385c206ef66dd303ca45f79 100644
 --- a/apps/web/src/components/chat/ProviderInstanceIcon.tsx
 +++ b/apps/web/src/components/chat/ProviderInstanceIcon.tsx
-@@ -94,6 +94,8 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
+@@ -95,6 +95,8 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
    acpRegistryIconUrl?: string | undefined;
    showBadge?: boolean;
    badgeContent?: "initials" | "none";
@@ -8274,7 +8274,7 @@ index c7cbeeb590bc7154fd9d1d1fd1bfe19ce381214a..5a5fc199382594cf4c1f98d61f224ed2
    size?: "default" | "compact";
    className?: string;
    iconClassName?: string;
-@@ -191,7 +193,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
+@@ -193,7 +195,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
            style={{ borderColor: indicatorBackground }}
            aria-hidden
          >
@@ -8286,10 +8286,10 @@ index c7cbeeb590bc7154fd9d1d1fd1bfe19ce381214a..5a5fc199382594cf4c1f98d61f224ed2
        ) : null}
      </span>
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index 9d2bc5fcfeed8fc23bfebd6accb1e65d5b0745d0..ace6f04d4b0cb1fb38eb0314405cf2aeece8b8f8 100644
+index e737018dd9a611be7da05fc1496214724b0e84e8..4d2b1b6e5253eea9a84657dbf0e296bc68d6adb2 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-@@ -136,6 +136,8 @@ import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
+@@ -135,6 +135,8 @@ import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
  import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
  import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
  import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
@@ -8298,7 +8298,7 @@ index 9d2bc5fcfeed8fc23bfebd6accb1e65d5b0745d0..ace6f04d4b0cb1fb38eb0314405cf2ae
  import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
  import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
  import { InlineButton } from "../ui/button";
-@@ -662,6 +664,8 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className:
+@@ -671,6 +673,8 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className:
  
  type SidebarThreadRowProps = {
    thread: SidebarThreadSummary;
@@ -8306,8 +8306,8 @@ index 9d2bc5fcfeed8fc23bfebd6accb1e65d5b0745d0..ace6f04d4b0cb1fb38eb0314405cf2ae
 +  batonLive?: boolean;
    // "folder" is a one-line row inside a boring sidebar project folder;
    // "folder-multiline" adds the card's top and bottom line items under it.
-   variant: "card" | "slim" | "folder" | "folder-multiline";
-@@ -1265,7 +1269,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+   // "outline" is a row under a thread group. Its layout holds only what differs in the group.
+@@ -1289,7 +1293,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        )}
        dir={textDirection(thread.title)}
      >
@@ -8339,18 +8339,18 @@ index 9d2bc5fcfeed8fc23bfebd6accb1e65d5b0745d0..ace6f04d4b0cb1fb38eb0314405cf2ae
    const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
    const runningSubagents = thread.runningSubagentCount ?? 0;
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
-index e82312bbfaaa8fd1d6cc83ecf9ba72b73ae66c1f..23ca1c1de73f06236523977ab66ee8eb420b44c9 100644
+index dfc619027ad3437d57009f7acc8968fc37304072..b7f66eee25e91a47b1c9328c7d53f5b7bb87a522 100644
 --- a/apps/web/src/routes/__root.tsx
 +++ b/apps/web/src/routes/__root.tsx
-@@ -24,6 +24,7 @@ import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog"
- import { UseInAnotherAppDialogHost } from "../components/mcp/UseInAnotherAppDialog";
- import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
+@@ -25,6 +25,7 @@ import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
+ import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
+ import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
  import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 +import { StageCurtain } from "../components/StageCurtain";
  import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
  import { DevReplayHost } from "../components/DevReplayHost";
  import { FirstRunGate } from "../components/onboarding/FirstRunGate";
-@@ -31,6 +32,9 @@ import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDi
+@@ -32,6 +33,9 @@ import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDi
  import { RelayClientInstallDialog } from "../components/cloud/RelayClientInstallDialog";
  import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
  import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
@@ -8360,7 +8360,7 @@ index e82312bbfaaa8fd1d6cc83ecf9ba72b73ae66c1f..23ca1c1de73f06236523977ab66ee8eb
  import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
  import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
  import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
-@@ -165,6 +169,8 @@ function RootRouteBranch() {
+@@ -176,6 +180,8 @@ function RootRouteBranch() {
    // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
    const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
    if (pathname === "/welcome" && !returningFromWelcome) setReturningFromWelcome(true);
@@ -8369,7 +8369,7 @@ index e82312bbfaaa8fd1d6cc83ecf9ba72b73ae66c1f..23ca1c1de73f06236523977ab66ee8eb
    const hostedPromptLinkLanding = useHostedPromptLinkLanding(
      authGateState.status === "hosted-static",
    );
-@@ -189,6 +195,8 @@ function RootRouteBranch() {
+@@ -191,6 +197,8 @@ function RootRouteBranch() {
    if (authGateState.status !== "authenticated" && authGateState.status !== "hosted-static") {
      return <Outlet />;
    }
@@ -8388,7 +8388,7 @@ index e82312bbfaaa8fd1d6cc83ecf9ba72b73ae66c1f..23ca1c1de73f06236523977ab66ee8eb
        <ReopenClosedViewShortcut />
        <ConfirmDialogHost />
        <WorktreeLayoutApprovalDialogHost />
-@@ -217,6 +226,7 @@ function RootRouteBranch() {
+@@ -218,6 +227,7 @@ function RootRouteBranch() {
        <AddProjectToMachineDialogHost />
        <UseInAnotherAppDialogHost />
        {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
@@ -8397,10 +8397,10 @@ index e82312bbfaaa8fd1d6cc83ecf9ba72b73ae66c1f..23ca1c1de73f06236523977ab66ee8eb
    );
    const appShell = (
 diff --git a/packages/client-runtime/src/state/providerInstanceDisplay.ts b/packages/client-runtime/src/state/providerInstanceDisplay.ts
-index adacb733b460ba144539c561e309c682156cd70c..fb058c371755ae7c890cb970f21dad33a7ac2b0b 100644
+index dcab4409fd8f102cbccf8d57f9bb69cd27e86a3d..f43d28ba5e6e94c15caab647c5e8470dbae2834c 100644
 --- a/packages/client-runtime/src/state/providerInstanceDisplay.ts
 +++ b/packages/client-runtime/src/state/providerInstanceDisplay.ts
-@@ -49,6 +49,28 @@ export function providerInstanceInitials(label: string): string {
+@@ -60,6 +60,28 @@ export function providerInstanceInitials(label: string): string {
      .join("");
  }
  

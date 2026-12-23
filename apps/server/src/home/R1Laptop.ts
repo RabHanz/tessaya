@@ -45,7 +45,7 @@ const failed = (line: string): LaptopOutcome => ({ ok: false, status: "failed", 
 export const askLaptop = Effect.fn("R1Laptop.ask")(function* (question: string) {
   const links = yield* Effect.serviceOption(PeerLinks.PeerLinks);
   const mcp = yield* Effect.serviceOption(PeerMcpClient.PeerMcpClient);
-  if (links._tag === "None" || mcp._tag === "None" || !(yield* links.value.enabled))
+  if (links._tag === "None" || mcp._tag === "None" || links.value.disabled !== undefined)
     return failed(NOT_LINKED);
   const linked = (yield* links.value.list.pipe(Effect.orElseSucceed(() => []))).filter(
     (l) => l.status !== "expired",

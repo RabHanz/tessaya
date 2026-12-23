@@ -94,7 +94,7 @@ const setup = (
     }),
     Layer.mock(PeerLinks.PeerLinks)({
       list: Effect.succeed([{ environmentId: "env-laptop", label: "Laptop" }] as never),
-      enabled: Effect.succeed(true),
+      disabled: undefined,
     }),
     Layer.mock(PeerMcpClient.PeerMcpClient)({
       call: (input: { readonly tool: string; readonly arguments: unknown }) =>

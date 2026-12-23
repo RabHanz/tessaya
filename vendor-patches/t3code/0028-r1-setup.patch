@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index 3079bf78470a92b39893787e7815a09a238729fa..daf67a913e6831c5fceae9e6b37233d2928ade15 100644
+index 21768cc7bbe72c63d3f9a05bc7a4e714bf76685e..3fcb4a3f72714cbf48faab2c9bdb049f72e5fa1d 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -2,8 +2,9 @@ import type { ExpoConfig } from "expo/config";
@@ -148,7 +148,7 @@ index 3079bf78470a92b39893787e7815a09a238729fa..daf67a913e6831c5fceae9e6b37233d2
      [
        "expo-audio",
        {
-@@ -432,10 +480,17 @@ const config: ExpoConfig = {
+@@ -433,10 +481,17 @@ const config: ExpoConfig = {
      [
        "expo-splash-screen",
        {
@@ -170,7 +170,7 @@ index 3079bf78470a92b39893787e7815a09a238729fa..daf67a913e6831c5fceae9e6b37233d2
        },
      ],
      [
-@@ -460,6 +515,7 @@ const config: ExpoConfig = {
+@@ -461,6 +516,7 @@ const config: ExpoConfig = {
        },
      ],
      "./plugins/withIosCocoaPodsUuidCache.cjs",
@@ -178,7 +178,7 @@ index 3079bf78470a92b39893787e7815a09a238729fa..daf67a913e6831c5fceae9e6b37233d2
      // Compile out the unused pedometer to avoid an iOS motion purpose string.
      ["expo-sensors", { motionPermission: false }],
      // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
-@@ -497,15 +553,15 @@ const config: ExpoConfig = {
+@@ -498,15 +554,15 @@ const config: ExpoConfig = {
        tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
      },
      eas: {

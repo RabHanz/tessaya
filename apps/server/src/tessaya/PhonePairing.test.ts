@@ -83,7 +83,7 @@ it.effect(
         },
       } as unknown as EnvironmentAuth.EnvironmentAuth["Service"];
       const links = {
-        enabled: Effect.succeed(true),
+        disabled: undefined,
         list: Effect.succeed([
           link("studio", "full-access"),
           link("office", "full-access"),
@@ -158,7 +158,7 @@ it.effect(
         }) as unknown as EnvironmentAuth.EnvironmentAuth["Service"];
       const linksOf = (listed: ReadonlyArray<PeerLinkSummary>) =>
         ({
-          enabled: Effect.succeed(true),
+          disabled: undefined,
           list: Effect.succeed(listed),
           resolve: (id: string) =>
             Effect.succeed({ link: link(id, "full-access"), url: ADDRESSES[id]!, token: "t" }),

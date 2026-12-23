@@ -1186,7 +1186,7 @@ const make = Effect.gen(function* () {
     args: Record<string, unknown>,
   ) {
     if (status.state !== "off" || peerLinks._tag === "None" || peerMcp._tag === "None") return null;
-    if (!(yield* peerLinks.value.enabled)) return null;
+    if (peerLinks.value.disabled !== undefined) return null;
     const links = (yield* peerLinks.value.list.pipe(Effect.orElseSucceed(() => []))).filter(
       (l) => l.status !== "expired",
     );

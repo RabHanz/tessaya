@@ -4,7 +4,7 @@ Two hooks: the spawn candidates gain `herdr --session <name>`, and closing a ter
 Herdr session. Not a PtyAdapter, because the adapter is not told which thread and terminal.
 
 diff --git a/apps/server/src/terminal/Manager.ts b/apps/server/src/terminal/Manager.ts
-index 5bb77488164720f787f138872a57668b88dc85e1..7eafafee44231a367efea81ccd35068894238496 100644
+index 852691f5fd73070bfab327dacbdbcf51e57654bb..fb9eb6fafae860ec5c3ecfc18ffddfb49a480ac4 100644
 --- a/apps/server/src/terminal/Manager.ts
 +++ b/apps/server/src/terminal/Manager.ts
 @@ -90,6 +90,7 @@ import * as ServerSettings from "../serverSettings.ts";
@@ -15,7 +15,7 @@ index 5bb77488164720f787f138872a57668b88dc85e1..7eafafee44231a367efea81ccd350688
  import * as PortScanner from "../preview/PortScanner.ts";
  import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
  import { terminalOutputStream } from "./OutputProtocol.ts";
-@@ -3405,15 +3406,20 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
+@@ -3476,15 +3477,20 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
        increment(terminalSessionsTotal, { lifecycle: eventType }).pipe(
          Effect.andThen(
            Effect.gen(function* () {
@@ -45,7 +45,7 @@ index 5bb77488164720f787f138872a57668b88dc85e1..7eafafee44231a367efea81ccd350688
              const terminalEnv = createTerminalSpawnEnv(
                baseEnv,
                session.runtimeEnv,
-@@ -3567,6 +3573,14 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
+@@ -3638,6 +3644,14 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
      if (Option.isSome(session)) {
        yield* stopProcess(session.value);
        yield* unregisterTerminal({ threadId, terminalId });

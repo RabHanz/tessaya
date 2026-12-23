@@ -2,10 +2,10 @@ Upstream tests quarantined while they fail on upstream's own code at the pin (#4
 Drop a hunk once the next import shows the test passing.
 
 diff --git a/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts b/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts
-index 17499e6532ed4a9e8d9e5328dd1f6c8c39c1330f..8b8c2f878eda280334b74adec79f4ed4ee22aad2 100644
+index 57aea101979ca34d635e10a9232741720f40741c..1cff0a31388acb2349cac3b57c5dd91547e20c1b 100644
 --- a/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts
 +++ b/apps/server/src/orchestration-v2/ProjectionRecovery.test.ts
-@@ -1112,7 +1112,8 @@ it.effect.each([
+@@ -1130,7 +1130,8 @@ it.effect.each([
    }).pipe(Effect.provide(layerRecoveryTest)),
  );
  
@@ -16,10 +16,10 @@ index 17499e6532ed4a9e8d9e5328dd1f6c8c39c1330f..8b8c2f878eda280334b74adec79f4ed4
      const projections = yield* ProjectionStore.ProjectionStoreV2;
      const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
 diff --git a/apps/server/src/orchestration-v2/runtimeLayer.test.ts b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
-index 93f595047d825ff92c3976cb94d5e0a0f5752943..b2960c5e6ffe5a31faef54f22113a87a3e986d7d 100644
+index 617d52fc084baa6765c1ceb7adb0f5028182ea97..d539bf661458b901ef65019033f453d8c9f70ad7 100644
 --- a/apps/server/src/orchestration-v2/runtimeLayer.test.ts
 +++ b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
-@@ -10048,6 +10048,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+@@ -10352,6 +10352,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
            attachments: [],
            modelSelection: selection,
            dispatchMode: { type },
@@ -28,7 +28,7 @@ index 93f595047d825ff92c3976cb94d5e0a0f5752943..b2960c5e6ffe5a31faef54f22113a87a
          });
        }
        const before = yield* orchestrator.getThreadProjection(threadId);
-@@ -10711,6 +10713,77 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
+@@ -11043,6 +11045,77 @@ it.layer(layerSharedApplicationDataPlaneTest)("pending provider interruption", (
        assert.equal(rollbackThread.mock.calls.length, 0);
      }),
    );

@@ -2,7 +2,7 @@ Published themes: a light or dark variant is generated from its own canvas and a
 inherits T3 Chat's pink for every role it does not name.
 
 diff --git a/apps/web/src/themePalette.ts b/apps/web/src/themePalette.ts
-index e5b7e6ba532095ec2e38af8f7367d804e2bcf081..2cae5e02139a683f1b0283a7b6be9d8b16dae096 100644
+index 7c4f40a2fdd481f3577eddaf078d9fce1c855d86..11dc72bc84c215c1992af660679afe32b5603cc6 100644
 --- a/apps/web/src/themePalette.ts
 +++ b/apps/web/src/themePalette.ts
 @@ -311,12 +311,13 @@ function publishedThemeColors(

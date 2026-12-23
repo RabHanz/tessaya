@@ -20,7 +20,7 @@ const link = (id: string, label: string) => ({
 const peers = (sent: Array<[string, string, unknown]>) =>
   Layer.mergeAll(
     Layer.mock(PeerLinks.PeerLinks)({
-      enabled: Effect.succeed(true),
+      disabled: undefined,
       list: Effect.succeed([link("env-studio", "studio"), link("env-laptop", "laptop")] as never),
     }),
     Layer.mock(PeerMcpClient.PeerMcpClient)({

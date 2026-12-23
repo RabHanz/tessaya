@@ -3,10 +3,10 @@ action log. McpHttpServer wraps each tool in `traced`; RpcInstrumentation expose
 per-socket `rpcActionLayer` can add the record around the same metrics and span.
 
 diff --git a/apps/server/src/mcp/McpHttpServer.ts b/apps/server/src/mcp/McpHttpServer.ts
-index a82fcd2d4bc24d4a2d75e92bd6598ddabb7d5794..c0b921001925f1ab1d90956387a7e7760a374da2 100644
+index e1a109195a0fda7ae895fddbd5eb70d8fa3579dc..6b9ac346abc96ce49cf9d318877f9ed99d340221 100644
 --- a/apps/server/src/mcp/McpHttpServer.ts
 +++ b/apps/server/src/mcp/McpHttpServer.ts
-@@ -76,6 +76,7 @@ import {
+@@ -77,6 +77,7 @@ import {
    parseMcpToolExposureMode,
  } from "@t3tools/provider-core/server/mcpSession";
  import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
@@ -14,7 +14,7 @@ index a82fcd2d4bc24d4a2d75e92bd6598ddabb7d5794..c0b921001925f1ab1d90956387a7e776
  import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
  import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
  import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
-@@ -1428,7 +1429,27 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
+@@ -1429,7 +1430,27 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
                  "mcp.tool.name": name,
                },
              },
@@ -43,7 +43,7 @@ index a82fcd2d4bc24d4a2d75e92bd6598ddabb7d5794..c0b921001925f1ab1d90956387a7e776
            ),
        });
      }),
-@@ -1654,6 +1675,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
+@@ -1655,6 +1676,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
    { global: true },
  ).pipe(Layer.provideMerge(McpServer.McpServer.layer));
  
@@ -71,7 +71,7 @@ index a82fcd2d4bc24d4a2d75e92bd6598ddabb7d5794..c0b921001925f1ab1d90956387a7e776
  export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
    McpServer.layerHttp({
      name: "T3 Code",
-@@ -1661,7 +1703,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
+@@ -1662,7 +1704,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
      path: MCP_HTTP_PATH,
      protocols: mcpProtocols,
      allowSessionTermination: true,

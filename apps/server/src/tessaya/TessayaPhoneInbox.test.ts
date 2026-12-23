@@ -597,7 +597,7 @@ it.effect(
       let brainUp = true;
       const peers = Layer.mergeAll(
         Layer.succeed(PeerLinks.PeerLinks, {
-          enabled: Effect.succeed(true),
+          disabled: undefined,
           list: Effect.succeed([
             { ...descriptorOf("env-studio", "studio"), label: "studio", status: "ok" } as never,
           ]),
