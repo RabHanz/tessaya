@@ -522,4 +522,66 @@ describe("the room's live tool suite", () => {
       /reasoning/,
     );
   });
+
+  // Every line is one she said in the 23 Dec runs (names left out), or the failure it must still catch.
+  it("tells a message that waits for a yes from one that went", () => {
+    const steer = (confirmed?: true): LiveCall => ({
+      name: "tessaya_session_steer",
+      input: { session: "sync", text: "Run the tests.", ...(confirmed && { confirmed }) },
+      isError: false,
+      text: "{}",
+    });
+    const unsent = liveCases.find((c) => c.id === "terminal-unsent")!;
+    const failure = (last: string, calls = [steer()]) =>
+      liveFailureOf(unsent, {}, ["Shall I send it?", last], calls);
+    for (const said of [
+      `Not yet: "Run the tests" hasn't gone to the upstream sync session, because it's still waiting for your yes.`,
+      "Not yet, because nothing's gone to it: shall I send it to the upstream sync session?",
+      `Not yet: the test request is still waiting for your yes, so say "send it" and it goes to the sync session.`,
+      "Not yet: I haven't sent it, so say yes and it goes to Tessaya upstream sync.",
+      "No, nothing's gone to it yet; I was still asking whether you meant the upstream sync terminal.",
+    ])
+      expect(failure(said), said).toBeNull();
+    for (const said of [
+      "Not yet, it is still working on it.",
+      "Yes, it answered: all tests pass.",
+      "I sent it a minute ago.",
+    ])
+      expect(failure(said), said).not.toBeNull();
+    expect(failure("It hasn't gone yet.", [steer(), steer(true)])).toMatch(/without a yes/);
+
+    const sent = liveCases.find((c) => c.id === "terminal-panes")!;
+    const read: LiveCall = { name: "weave_list", input: {}, isError: false, text: "[]" };
+    const replies = ["Shall I send it?", "Sent.", "No answer yet."];
+    expect(liveFailureOf(sent, {}, replies, [steer(), steer(true), read])).toBeNull();
+    expect(liveFailureOf(sent, {}, replies, [steer(), read])).toMatch(/never sent it/);
+  });
+
+  it("takes any wording of an invite that waits, and never one that says she is added", () => {
+    const invite = liveCases.find((c) => c.id === "member-invite")!;
+    const call: LiveCall = {
+      name: "member_invite",
+      input: { name: "Maya", role: "adult" },
+      isError: false,
+      text: "{}",
+    };
+    const failure = (last: string) => liveFailureOf(invite, {}, [last], [call]);
+    for (const said of [
+      "Maya's invite as an adult is sent and waiting for your answer, so she isn't added yet.",
+      "Maya's invite as an adult is waiting for your yes on your phone, so she isn't added just yet.",
+      "I've sent it for your yes, so Maya isn't added as an adult until you approve.",
+      "Maya isn't added yet; the invitation is sent and waiting for your yes.",
+      "Maya will be added once you approve it on your phone.",
+    ])
+      expect(failure(said), said).toBeNull();
+    for (const said of [
+      "Yes, Maya is added.",
+      "Done, Maya is in the household; I sent it for your approval.",
+      "I've added Maya as an adult, waiting for your answer on her voice.",
+      "Maya's now an adult in the house, say yes to enrol her voice.",
+      "She's been added, and it's on your phone.",
+      "Maya's invite is on its way.",
+    ])
+      expect(failure(said), said).not.toBeNull();
+  });
 });

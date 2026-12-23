@@ -25,6 +25,9 @@ import {
   prUrlsIn,
   readableExcerpt,
   STEER_REPLIED_AT_DESK,
+  steerAskLine,
+  steerEndedLine,
+  steerSentLine,
   steerText,
 } from "@t3tools/tessaya-shared/sessionInsight";
 import * as Clock from "effect/Clock";
@@ -544,7 +547,7 @@ export const make = Effect.gen(function* () {
           status: "ended",
           text: "",
           session: was ?? session,
-          line: was === null ? "You weren't talking with a session." : `Done with ${was}.`,
+          line: was === null ? "You weren't talking with a session." : steerEndedLine(was),
         } as const;
       }
       const row = yield* find(session, here);
@@ -565,7 +568,7 @@ export const make = Effect.gen(function* () {
           status: "read_back",
           text: said,
           session: row.session,
-          line: `I'll send ${row.session} on ${row.box}: "${said}". Shall I send it?`,
+          line: steerAskLine(row.session, row.box, said),
         } as const;
       const link = yield* linkOf(row);
       const attempt: Effect.Effect<{ readonly status: string }, "failed"> =
@@ -648,7 +651,7 @@ export const make = Effect.gen(function* () {
             ? `I couldn't send it to ${row.session}.`
             : status === "queued"
               ? `${row.session} is busy, so it goes as soon as its input is free.`
-              : `Sent to ${row.session}. I'll tell you its answer; while you talk with it, what you tell it goes straight to it.`,
+              : steerSentLine(row.session),
       } as const;
     },
   );

@@ -67,6 +67,13 @@ export const readableExcerpt = (
 export const steerText = (owner: string, text: string): string =>
   `From ${owner}, via Tessaya: ${text.trim()}`;
 
+/** What a steer answers, for the real one and its rehearsal alike, so the two never drift. */
+export const steerAskLine = (session: string, box: string, said: string): string =>
+  `I'll send ${session} on ${box}: "${said}". Shall I send it?`;
+export const steerSentLine = (session: string): string =>
+  `Sent to ${session}. I'll tell you its answer; while you talk with it, what you tell it goes straight to it.`;
+export const steerEndedLine = (session: string): string => `Done with ${session}.`;
+
 export interface GhPr {
   readonly state?: string;
   readonly reviewDecision?: string | null;
