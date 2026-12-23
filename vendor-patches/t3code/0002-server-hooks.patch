@@ -695,7 +695,7 @@ index dfbd0fd565a63993b1915a629b0cfcdd878c8396..09922954a7b3e4eed6830410991135c0
      // There the thread's parent is here, so only this side can make a follow-up a task.
      (input, environmentId, sent) =>
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.ts b/apps/server/src/orchestration-v2/Orchestrator.ts
-index bcb4504e5fb25bb02f8a8b9007d5446d13115685..7ed083983e34fdcc0d63eab2e329d9a5175f83f9 100644
+index bcb4504e5fb25bb02f8a8b9007d5446d13115685..c3f2d5c2eff0c57a775d44d4c172b60b7afdb2ea 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.ts
 @@ -1,3 +1,9 @@
@@ -1004,7 +1004,7 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..7ed083983e34fdcc0d63eab2e329d9a5
 -      // A busy session left behind by a user's fresh run would wake on its background work and
 -      // take turns outside the new conversation, so it ends; its release reports that work.
 -      const endsBusySessions = freshContext && queuedMessage.scheduledTaskId === undefined;
-+      // Tessaya: a fresh run never ends the old session's background agents; upstream (#51118) ends
++      // Tessaya: a fresh run never ends the old session's background agents; upstream ends
 +      // them, because that session can wake later and take a turn outside the new conversation.
        const busySessionIds = new Set<ProviderSessionId>();
 -      for (const session of endsBusySessions ? [] : releasableSessions) {

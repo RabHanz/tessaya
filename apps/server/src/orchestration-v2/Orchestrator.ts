@@ -3252,7 +3252,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
         ...(freshContext ? sessionsReleasedByFreshContext(projection, activeProviderThread) : []),
       ]);
-      // Tessaya: a fresh run never ends the old session's background agents; upstream (#51118) ends
+      // Tessaya: a fresh run never ends the old session's background agents; upstream ends
       // them, because that session can wake later and take a turn outside the new conversation.
       const busySessionIds = new Set<ProviderSessionId>();
       for (const session of releasableSessions) {
