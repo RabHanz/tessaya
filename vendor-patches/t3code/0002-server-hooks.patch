@@ -5,10 +5,69 @@ upstream's reactors. ws.ts merges BatonRpcGroup onto the socket's group, adds it
 its own scope middleware (upstream's throws for methods its table does not list).
 
 diff --git a/apps/server/src/auth/EnvironmentAuth.test.ts b/apps/server/src/auth/EnvironmentAuth.test.ts
-index e8333f114f5cfb51ac67c4770bca998d272371d5..0624a740e46ed5a97f694998081721fac861b840 100644
+index e8333f114f5cfb51ac67c4770bca998d272371d5..8efe138bc45a879904a53de89fba1fb4331f9a93 100644
 --- a/apps/server/src/auth/EnvironmentAuth.test.ts
 +++ b/apps/server/src/auth/EnvironmentAuth.test.ts
-@@ -483,6 +483,66 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
+@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
+ import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@t3tools/contracts";
+ import { expect, it } from "@effect/vitest";
+ import * as DateTime from "effect/DateTime";
++import { memberSubject } from "@t3tools/tessaya-shared/household";
+ import * as Effect from "effect/Effect";
+ import * as Layer from "effect/Layer";
+ import * as Redacted from "effect/Redacted";
+@@ -421,6 +422,50 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
+       }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
+     );
+ 
++    it.effect(
++      "a household member's device-bound code refuses other devices, reuse and expiry",
++      () =>
++        Effect.gen(function* () {
++          const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
++          const sessions = yield* SessionStore.SessionStore;
++          const key = makeDpopKey();
++          const other = makeDpopKey();
++          const subject = memberSubject("zoe");
++          const issue = serverAuth.issuePairingCredential({}, key.thumbprint, {
++            subject,
++            delegatedByToken: false,
++          });
++          const redeem = (credential: string, proofKeyThumbprint: string) =>
++            serverAuth.exchangeBootstrapCredentialForAccessToken(
++              credential,
++              undefined,
++              requestMetadata,
++              { proofKeyThumbprint },
++            );
++          const refused = (credential: string, thumbprint: string) =>
++            redeem(credential, thumbprint).pipe(
++              Effect.flip,
++              Effect.map((error) => error._tag),
++            );
++
++          const used = yield* issue;
++          expect(yield* refused(used.credential, other.thumbprint)).toBe(
++            "ServerAuthInvalidCredentialError",
++          );
++          const paired = yield* redeem(used.credential, key.thumbprint);
++          expect((yield* sessions.verify(paired.access_token)).subject).toBe(subject);
++          expect(yield* refused(used.credential, key.thumbprint)).toBe(
++            "ServerAuthInvalidCredentialError",
++          );
++
++          const expired = yield* issue;
++          yield* TestClock.adjust("6 minutes");
++          expect(yield* refused(expired.credential, key.thumbprint)).toBe(
++            "ServerAuthInvalidCredentialError",
++          );
++        }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
++    );
++
+     it.effect("renews a peer link's session while it is used, and no other MCP client's", () =>
+       Effect.gen(function* () {
+         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+@@ -483,6 +528,66 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
        }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
      );
  
@@ -75,7 +134,7 @@ index e8333f114f5cfb51ac67c4770bca998d272371d5..0624a740e46ed5a97f694998081721fa
      it.effect("preserves pairing grants after rejecting scopes they do not grant", () =>
        Effect.gen(function* () {
          const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-@@ -552,6 +612,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
+@@ -552,6 +657,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
        }).pipe(Effect.provide(layerEnvironmentAuth())),
      );
  
@@ -1437,6 +1496,85 @@ index bcb4504e5fb25bb02f8a8b9007d5446d13115685..c3f2d5c2eff0c57a775d44d4c172b60b
        const pendingEffect = {
          id: `effect:${command.commandId}:provider-turn.start:${runId}`,
          commandId: command.commandId,
+diff --git a/apps/server/src/orchestration-v2/ProviderContinuationService.test.ts b/apps/server/src/orchestration-v2/ProviderContinuationService.test.ts
+index aa8c6f401f625b23559d7e9588f7893342603362..d14f61bc1f6c787da9b4589e9c9672a2c2f71f68 100644
+--- a/apps/server/src/orchestration-v2/ProviderContinuationService.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderContinuationService.test.ts
+@@ -15,6 +15,7 @@ import * as Clock from "effect/Clock";
+ import * as Deferred from "effect/Deferred";
+ import * as Effect from "effect/Effect";
+ import * as Layer from "effect/Layer";
++import * as Logger from "effect/Logger";
+ import * as Option from "effect/Option";
+ import * as Queue from "effect/Queue";
+ import * as Ref from "effect/Ref";
+@@ -163,6 +164,43 @@ describe("ProviderContinuationService", () => {
+     }),
+   );
+ 
++  it.effect("logs a wake from a session the thread has moved on from, and only that", () =>
++    Effect.gen(function* () {
++      for (const [active, expected] of [
++        [ProviderThreadId.make("provider-thread-fresh"), 1],
++        [providerThreadId, 0],
++      ] as const) {
++        const dispatched = yield* Queue.unbounded<unknown>();
++        const logged: Array<unknown> = [];
++        const logger = Logger.make(({ message }) => {
++          logged.push(Array.isArray(message) ? message[0] : message);
++        });
++        const current = {
++          ...projection,
++          thread: { ...projection.thread, activeProviderThreadId: active },
++        };
++        yield* Effect.gen(function* () {
++          const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
++          yield* requests.offer(request());
++          yield* Queue.take(dispatched);
++        }).pipe(
++          Effect.provide(
++            layerTest({ dispatched, getThreadRecords: () => Effect.succeed(current) }).pipe(
++              Layer.provideMerge(Logger.layer([logger], { mergeWithExisting: false })),
++            ),
++          ),
++          Effect.scoped,
++        );
++        assert.equal(
++          logged.filter(
++            (line) => line === "orchestration-v2.provider-continuation.replaced-session-woke",
++          ).length,
++          expected,
++        );
++      }
++    }),
++  );
++
+   it.effect("delivers a message_text wake as a real prompt, not a buffered wake", () => {
+     return Effect.gen(function* () {
+       const dispatched = yield* Queue.unbounded<unknown>();
+diff --git a/apps/server/src/orchestration-v2/ProviderContinuationService.ts b/apps/server/src/orchestration-v2/ProviderContinuationService.ts
+index c00c68bce783d16b9b88ed563f11cec8b9221a2f..0ea224c89322149744e95b625e2fa377aa33a26e 100644
+--- a/apps/server/src/orchestration-v2/ProviderContinuationService.ts
++++ b/apps/server/src/orchestration-v2/ProviderContinuationService.ts
+@@ -237,6 +237,18 @@ export const layer = Layer.effectDiscard(
+           yield* clearRetryAttempt(retryKey);
+           return;
+         }
++        const activeProviderThreadId = projection.thread.activeProviderThreadId;
++        if (
++          activeProviderThreadId !== null &&
++          activeProviderThreadId !== request.providerThreadId
++        ) {
++          // Tessaya: counts how often a session a fresh start left running wakes the thread again.
++          yield* Effect.logInfo("orchestration-v2.provider-continuation.replaced-session-woke", {
++            threadId: request.threadId,
++            providerThreadId: request.providerThreadId,
++            activeProviderThreadId,
++          });
++        }
+         const messageId =
+           request.messageId ??
+           (yield* ids.allocate.message({
 diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.ts
 index 1bb8065fa8700475c453955d1b7d3b15f9ba263a..3c72de64ca26fafd3e9f66237e95ba4d5a272e3b 100644
 --- a/apps/server/src/orchestration-v2/ProviderTurnStartService.ts

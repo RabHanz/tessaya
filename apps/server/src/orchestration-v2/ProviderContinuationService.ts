@@ -237,6 +237,18 @@ export const layer = Layer.effectDiscard(
           yield* clearRetryAttempt(retryKey);
           return;
         }
+        const activeProviderThreadId = projection.thread.activeProviderThreadId;
+        if (
+          activeProviderThreadId !== null &&
+          activeProviderThreadId !== request.providerThreadId
+        ) {
+          // Tessaya: counts how often a session a fresh start left running wakes the thread again.
+          yield* Effect.logInfo("orchestration-v2.provider-continuation.replaced-session-woke", {
+            threadId: request.threadId,
+            providerThreadId: request.providerThreadId,
+            activeProviderThreadId,
+          });
+        }
         const messageId =
           request.messageId ??
           (yield* ids.allocate.message({
