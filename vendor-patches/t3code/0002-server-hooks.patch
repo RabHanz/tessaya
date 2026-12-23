@@ -1990,7 +1990,7 @@ index 0195aaa5b43b5fe7c9511c3395b9245b8f57a1a4..8baa9a5ac9913c7571fbfb973e9396d9
    return AgentSessionScanner.of({ scan, recentThreads });
  });
 diff --git a/apps/server/src/project/ManagedProjectFolders.test.ts b/apps/server/src/project/ManagedProjectFolders.test.ts
-index a06ea50d8fb9cebef5f506c50f0c4b2cff182eeb..83b11a0a4e9fad8815079e6c20396dff5024addd 100644
+index a06ea50d8fb9cebef5f506c50f0c4b2cff182eeb..10f47c8db45a8fe8591f3830b428d42eab83c972 100644
 --- a/apps/server/src/project/ManagedProjectFolders.test.ts
 +++ b/apps/server/src/project/ManagedProjectFolders.test.ts
 @@ -125,6 +125,8 @@ it.effect("offers a Scratch folder when Git is not installed", () =>
@@ -2002,6 +2002,15 @@ index a06ea50d8fb9cebef5f506c50f0c4b2cff182eeb..83b11a0a4e9fad8815079e6c20396dff
          assert.equal(yield* requireRoot, path.resolve(baseDir, "scratch"));
        }),
      {
+@@ -179,6 +181,8 @@ it.effect("waits out timed-out Git checks until Git answers", () =>
+       ({ baseDir }) =>
+         Effect.gen(function* () {
+           const path = yield* Path.Path;
++          // 0002-server-hooks: as above, an empty .git makes the probe ask git.
++          yield* (yield* FileSystem.FileSystem).makeDirectory(path.join(baseDir, ".git"));
+           const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+           assert.isTrue(Option.isNone(yield* scratch.scratchRoot));
+           const settled = yield* Effect.forkChild(scratch.settledScratchRoot);
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
 index 077cfa3c8d14d99e70786d4d39b1096b4b210efd..d5ca0f292fccd94307a715c6b4e79c1ad67e589f 100644
 --- a/apps/server/src/server.ts

@@ -181,6 +181,8 @@ it.effect("waits out timed-out Git checks until Git answers", () =>
       ({ baseDir }) =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
+          // 0002-server-hooks: as above, an empty .git makes the probe ask git.
+          yield* (yield* FileSystem.FileSystem).makeDirectory(path.join(baseDir, ".git"));
           const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
           assert.isTrue(Option.isNone(yield* scratch.scratchRoot));
           const settled = yield* Effect.forkChild(scratch.settledScratchRoot);
