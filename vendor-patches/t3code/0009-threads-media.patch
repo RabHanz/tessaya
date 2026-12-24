@@ -213,10 +213,62 @@ index 27fa90e5a4157973c8055d21665cdbe56ca53883..3c70a1fd6b679ddf9adeb337d5869394
                  {question.options.map((option) => {
                    const optionValue = option.value ?? option.label.trim();
 diff --git a/apps/mobile/src/features/threads/ThreadFeed.tsx b/apps/mobile/src/features/threads/ThreadFeed.tsx
-index d19d797dc67801c52b47cf51876a039c04756e94..c39393103db5a57dd2de710dbc40fb1e2360c6ad 100644
+index d19d797dc67801c52b47cf51876a039c04756e94..0f1c7df3c3af6fbf4bca5114c096444a548a4094 100644
 --- a/apps/mobile/src/features/threads/ThreadFeed.tsx
 +++ b/apps/mobile/src/features/threads/ThreadFeed.tsx
-@@ -4465,22 +4465,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+@@ -370,6 +370,8 @@ import {
+ } from "../files/filePath";
+ import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
+ import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
++import { useKeepWorkExpanded } from "./tessayaAllWork";
++import { runFoldsToOpen } from "./tessayaAllWork.logic";
+ import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
+ import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
+ import { useFileChipShare } from "./useFileChipShare";
+@@ -3385,14 +3387,26 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+     readonly expandedWorkGroups: Record<string, boolean>;
+     readonly expandedWorkRows: Record<string, boolean>;
+     readonly expandedTurnIds: ReadonlySet<RunId>;
++    readonly closedTurnIds: ReadonlySet<RunId>;
+     readonly revealedMessageId: MessageId | null;
+   }>({
+     copiedRowId: null,
+     expandedWorkGroups: {},
+     expandedWorkRows: {},
+     expandedTurnIds: new Set(),
++    closedTurnIds: new Set(),
+     revealedMessageId: null,
+   });
++  const keepWorkExpanded = useKeepWorkExpanded();
++  const [appliedKeepWorkExpanded, setAppliedKeepWorkExpanded] = useState(keepWorkExpanded);
++  if (appliedKeepWorkExpanded !== keepWorkExpanded) {
++    setAppliedKeepWorkExpanded(keepWorkExpanded);
++    setInteractionState((current) => ({
++      ...current,
++      expandedTurnIds: new Set(),
++      closedTurnIds: new Set(),
++    }));
++  }
+   const { copiedRowId, expandedWorkGroups, expandedWorkRows, expandedTurnIds, revealedMessageId } =
+     interactionState;
+   const markdownLinkRequest = useRef<AbortController | null>(null);
+@@ -4148,6 +4162,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+       expandedTurnIds: new Set(current.expandedTurnIds).add(jumpRunId),
+     }));
+   }
++  const foldsToOpen = keepWorkExpanded
++    ? runFoldsToOpen(presentedFeed, expandedTurnIds, interactionState.closedTurnIds)
++    : [];
++  if (foldsToOpen.length > 0) {
++    setInteractionState((current) => ({
++      ...current,
++      expandedTurnIds: new Set([...current.expandedTurnIds, ...foldsToOpen]),
++    }));
++  }
+   const setupAnchorIndex = resolveWorktreeSetupAnchorIndex(
+     presentedFeed,
+     props.worktreeSetup && worktreeSetupHandedOff(props.worktreeSetup)
+@@ -4465,22 +4488,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
      }
      return new Set(terminalIdsByTurn.values());
    })();
@@ -245,6 +297,23 @@ index d19d797dc67801c52b47cf51876a039c04756e94..c39393103db5a57dd2de710dbc40fb1e
          setInteractionState((current) => ({
            ...current,
            expandedTurnIds: new Set(current.expandedTurnIds).add(latest.runId),
+@@ -4703,12 +4722,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+     preserveDisclosurePosition(`run-fold:${runId}`);
+     setInteractionState((current) => {
+       const next = new Set(current.expandedTurnIds);
++      const closed = new Set(current.closedTurnIds);
+       if (next.has(runId)) {
+         next.delete(runId);
++        closed.add(runId);
+       } else {
+         next.add(runId);
++        closed.delete(runId);
+       }
+-      return { ...current, expandedTurnIds: next };
++      return { ...current, expandedTurnIds: next, closedTurnIds: closed };
+     });
+   };
+ 
 diff --git a/apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx b/apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx
 index bd62cd87b8cd2fe3ee03d31055aa95d60347665c..ab4d3321b5752663509663e92aaa633213a1bd6f 100644
 --- a/apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx
@@ -794,6 +863,63 @@ index b689f11c66016e0dbca062e891d2417d122ab36c..85286c1795ce42988fdcc84461ca8f70
        );
        expect(live?.groupId).toBe("work-group:work-entry-0");
        const details = rows.filter((row) => row.kind === "work");
+diff --git a/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx b/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx
+index 19416f77e1d302cc49d145237bac9c5b44f73d28..6f45c05cebf0a0a8e0ca680dd7a04e3166d6271a 100644
+--- a/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx
++++ b/apps/web/src/components/chat/MessagesTimeline.browser.test.tsx
+@@ -37,6 +37,7 @@ import { environmentThreadDetails } from "../../state/threads";
+ import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
+ import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
+ import { MessagesTimeline } from "./MessagesTimeline";
++import { AllWorkButton } from "./TessayaThreadHeader";
+ import { ScrollToEndButton } from "./TimelineOverlays";
+ import { useTimelineFollow } from "./useTimelineFollow";
+ import { resolveTimelineIsAtEnd } from "./MessagesTimeline.logic";
+@@ -400,6 +401,44 @@ describe("MessagesTimeline work rows", () => {
+     },
+   );
+ 
++  it("the header's one button opens every Worked group, later ones too, and closes them all", async () => {
++    const turn = (index: number) => {
++      const runId = RunId.make(`all-work-run-${index}`);
++      return [
++        message(`Prompt ${index}`, { runId }, `prompt-${index}`),
++        message(`Hidden note ${index}`, { role: "assistant", runId }, `note-${index}`),
++        work(`step-${index}`, { runId, label: "Ran check", tone: "tool" }),
++        message(`Answer ${index}`, { role: "assistant", runId }, `answer-${index}`),
++      ];
++    };
++    const props = baseProps();
++    const view = (count: number) => (
++      <>
++        <AllWorkButton />
++        <MessagesTimeline
++          {...props}
++          timelineEntries={Array.from({ length: count }, (_, index) => turn(index)).flat()}
++        />
++      </>
++    );
++    await using screen = await render(view(2));
++    const headings = screen.getByRole("button", { name: /^Worked for/ });
++    await expect.poll(() => headings.elements().length).toBe(2);
++    await expect.element(screen.getByText("Hidden note 0")).not.toBeInTheDocument();
++
++    await screen.getByRole("button", { name: "Expand all work" }).click();
++    await expect.element(screen.getByText("Hidden note 0")).toBeInTheDocument();
++    await expect.element(screen.getByText("Hidden note 1")).toBeInTheDocument();
++
++    await screen.rerender(view(3));
++    await expect.element(screen.getByText("Hidden note 2")).toBeInTheDocument();
++
++    await screen.getByRole("button", { name: "Collapse all work" }).click();
++    await expect.element(screen.getByText("Hidden note 0")).not.toBeInTheDocument();
++    await expect.element(screen.getByText("Hidden note 2")).not.toBeInTheDocument();
++    await expect.element(screen.getByRole("button", { name: "Expand all work" })).toBeVisible();
++  });
++
+   it("keeps following a streaming turn after a heading is expanded at the bottom", async () => {
+     const props = { ...baseProps(), isWorking: true };
+     const runId = RunId.make("live-run");
 diff --git a/apps/web/src/components/chat/MessagesTimeline.logic.test.ts b/apps/web/src/components/chat/MessagesTimeline.logic.test.ts
 index f307aac34a7d936b8adebc4c8c00dee5906e5f00..3023aa80812188270717b4d8fd55d28eb707a155 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.logic.test.ts

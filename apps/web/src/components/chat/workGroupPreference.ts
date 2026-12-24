@@ -51,3 +51,10 @@ export const useWorkGroupCommand = (): WorkGroupCommand =>
     () => command,
     () => command,
   );
+
+/** The header button: opens every Worked group and keeps later ones open, or closes them all. */
+export const toggleAllWork = () => {
+  const next = !keep;
+  setKeepWorkExpanded(next);
+  issueWorkGroupCommand(next ? "expand" : "collapse");
+};

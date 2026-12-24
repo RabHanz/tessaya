@@ -370,6 +370,8 @@ import {
 } from "../files/filePath";
 import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
 import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
+import { useKeepWorkExpanded } from "./tessayaAllWork";
+import { runFoldsToOpen } from "./tessayaAllWork.logic";
 import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
 import { useFileChipShare } from "./useFileChipShare";
@@ -3385,14 +3387,26 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     readonly expandedWorkGroups: Record<string, boolean>;
     readonly expandedWorkRows: Record<string, boolean>;
     readonly expandedTurnIds: ReadonlySet<RunId>;
+    readonly closedTurnIds: ReadonlySet<RunId>;
     readonly revealedMessageId: MessageId | null;
   }>({
     copiedRowId: null,
     expandedWorkGroups: {},
     expandedWorkRows: {},
     expandedTurnIds: new Set(),
+    closedTurnIds: new Set(),
     revealedMessageId: null,
   });
+  const keepWorkExpanded = useKeepWorkExpanded();
+  const [appliedKeepWorkExpanded, setAppliedKeepWorkExpanded] = useState(keepWorkExpanded);
+  if (appliedKeepWorkExpanded !== keepWorkExpanded) {
+    setAppliedKeepWorkExpanded(keepWorkExpanded);
+    setInteractionState((current) => ({
+      ...current,
+      expandedTurnIds: new Set(),
+      closedTurnIds: new Set(),
+    }));
+  }
   const { copiedRowId, expandedWorkGroups, expandedWorkRows, expandedTurnIds, revealedMessageId } =
     interactionState;
   const markdownLinkRequest = useRef<AbortController | null>(null);
@@ -4148,6 +4162,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       expandedTurnIds: new Set(current.expandedTurnIds).add(jumpRunId),
     }));
   }
+  const foldsToOpen = keepWorkExpanded
+    ? runFoldsToOpen(presentedFeed, expandedTurnIds, interactionState.closedTurnIds)
+    : [];
+  if (foldsToOpen.length > 0) {
+    setInteractionState((current) => ({
+      ...current,
+      expandedTurnIds: new Set([...current.expandedTurnIds, ...foldsToOpen]),
+    }));
+  }
   const setupAnchorIndex = resolveWorktreeSetupAnchorIndex(
     presentedFeed,
     props.worktreeSetup && worktreeSetupHandedOff(props.worktreeSetup)
@@ -4699,12 +4722,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     preserveDisclosurePosition(`run-fold:${runId}`);
     setInteractionState((current) => {
       const next = new Set(current.expandedTurnIds);
+      const closed = new Set(current.closedTurnIds);
       if (next.has(runId)) {
         next.delete(runId);
+        closed.add(runId);
       } else {
         next.add(runId);
+        closed.delete(runId);
       }
-      return { ...current, expandedTurnIds: next };
+      return { ...current, expandedTurnIds: next, closedTurnIds: closed };
     });
   };
 
