@@ -15,7 +15,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { makeBrainLink } from "./BrainHost.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import { brainOn, makeBrainLink } from "./BrainHost.ts";
 import { TessayaDesktopSettings } from "./TessayaDesktopSettings.ts";
 
 /**
@@ -100,24 +101,77 @@ export const consentAtBrain = Effect.fn("Consent.atBrain")(function* (act: Conse
 });
 
 /**
+ * How long a worker goes on with the brain's last answer while the brain is silent. Of 552 silences measured on the
+ * laptop (17 to 24 Dec) half ended within 28 s and 98 % within 5 minutes; after that she asks again.
+ */
+export const KNOWN_FOR_MS = 5 * 60_000;
+
+/** The brain's last answer, in memory only: a fresh start knows nothing, so it asks. */
+const known = new WeakMap<
+  object,
+  {
+    readonly home: string;
+    readonly at: number;
+    readonly withdrawn: number;
+    readonly grants: ReadonlyArray<Grant>;
+  }
+>();
+/** Counts the withdrawals made here: an answer asked for before one never stands in for the brain after it. */
+let withdrawn = 0;
+
+/** The brain's last answer while it still counts: recent, from this same brain, nothing withdrawn here since. */
+const lastKnown = Effect.gen(function* () {
+  const links = yield* Effect.serviceOption(PeerLinks.PeerLinks);
+  const last = Option.isNone(links) ? undefined : known.get(links.value);
+  if (last === undefined || last.withdrawn !== withdrawn || last.home !== (yield* brainOn))
+    return [] as ReadonlyArray<Grant>;
+  const age = Math.abs((yield* Clock.currentTimeMillis) - last.at);
+  return age <= KNOWN_FOR_MS ? last.grants : [];
+});
+
+const decodeQueued = Schema.decodeUnknownOption(Schema.fromJsonString(ConsentAct));
+/** Keys withdrawn here that still wait for the brain: its list carries them until then. */
+const queuedWithdrawals = Effect.gen(function* () {
+  const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
+  if (Option.isNone(sql)) return new Set<string>();
+  const rows = yield* sql.value<{
+    payload: string;
+  }>`SELECT payload FROM tessaya_brain_outbox WHERE op = 'consent'`.pipe(Effect.orDie);
+  return new Set(
+    rows.flatMap((r) => {
+      const act = Option.getOrNull(decodeQueued(r.payload));
+      return act?.a === "set" && !act.allow ? [act.key] : [];
+    }),
+  );
+});
+
+/**
  * Every standing yes with its scope: one store, on her brain, which every vessel reads (21 Nov: the laptop kept its
- * own, so the desk acted on yeses the brain could not show or revoke). A worker that can't reach the brain holds none,
- * so it asks again rather than act on an old copy.
+ * own, so the desk acted on yeses the brain could not show or revoke). While the brain is silent a worker goes on with
+ * the last answer for a few minutes, never more than it allowed; with none, or an old one, it holds none and asks.
  */
 export const readScoped = Effect.gen(function* () {
+  const home = yield* brainOn;
+  if (home === null) return yield* grantsHere;
   const brain = yield* makeBrainLink;
-  if (yield* brain.isBrain) return yield* grantsHere;
   const kept = yield* grantsHere;
   if (kept.length > 0) {
     yield* brain.sendOrQueue("consent", { a: "merge", grants: kept } satisfies ConsentAct);
     // sent, or queued in order behind it: the brain's copy is the one now
     yield* writeGrants([]);
   }
-  const answer = yield* brain.send("consent", { a: "read" } satisfies ConsentAct);
-  return Option.match(Option.flatMap(answer, decodeAnswer), {
-    onNone: () => [] as ReadonlyArray<Grant>,
-    onSome: (gs) => gs.map(grantOf),
-  });
+  const asked = { home, at: yield* Clock.currentTimeMillis, withdrawn };
+  const answer = Option.flatMap(
+    yield* brain.send("consent", { a: "read" } satisfies ConsentAct),
+    decodeAnswer,
+  );
+  if (Option.isNone(answer) || asked.withdrawn !== withdrawn) return yield* lastKnown;
+  const waiting = yield* queuedWithdrawals;
+  const grants = answer.value.map(grantOf).filter((g) => !waiting.has(g.key));
+  const links = yield* Effect.serviceOption(PeerLinks.PeerLinks);
+  if (Option.isSome(links) && (known.get(links.value)?.at ?? -Infinity) <= asked.at)
+    known.set(links.value, { ...asked, grants });
+  return grants;
 });
 
 /** The keys that stand now (Settings, the desktop's copy, the room's checks). */
@@ -135,16 +189,25 @@ export const setGrant = Effect.fn("Consent.set")(function* (
   scope: GrantScope = {},
 ) {
   const brain = yield* makeBrainLink;
+  // Counted before and after: neither an answer from before this withdrawal nor one from during it stands afterwards.
+  const count = Effect.sync(() => {
+    if (!allow) withdrawn++;
+  });
   const grants = (yield* brain.isBrain)
     ? yield* consentAtBrain({ a: "set", key, allow, scope })
-    : yield* brain
-        .sendOrQueue("consent", { a: "set", key, allow, scope } satisfies ConsentAct)
-        .pipe(
-          // queued while the brain is away: a revoke lands when it is back, and nothing stands here meanwhile
-          Effect.map((answer) =>
-            Option.getOrElse(Option.flatMap(answer, decodeAnswer), () => []).map(grantOf),
-          ),
-        );
+    : yield* count.pipe(
+        Effect.andThen(
+          brain.sendOrQueue("consent", { a: "set", key, allow, scope } satisfies ConsentAct),
+        ),
+        Effect.ensuring(count),
+        // queued while the brain is away: a new yes waits for it, and after a revoke nothing stands here meanwhile
+        Effect.flatMap((answer) =>
+          Option.match(Option.flatMap(answer, decodeAnswer), {
+            onNone: () => lastKnown,
+            onSome: (gs) => Effect.succeed(gs.map(grantOf)),
+          }),
+        ),
+      );
   // The desktop's held settings sync carries the list, so a revoke made elsewhere reaches its copy now.
   const desk = yield* Effect.serviceOption(TessayaDesktopSettings);
   if (Option.isSome(desk)) yield* desk.value.nudge;

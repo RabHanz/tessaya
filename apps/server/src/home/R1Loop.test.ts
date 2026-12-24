@@ -218,6 +218,21 @@ it("runs a release bundle's own recogniser, Pocket and voice, unless the folder'
   expect(loopPlan({ ...base, bundled: true })!.env["R1_VOICE"]).toBe("anna");
 });
 
+it("hears a phone or Tessel here on this server's own recognisers, not on a private one (24 Dec)", () => {
+  const recognisers = "ws://box:8797=/opt/token";
+  expect(loopPlan({ ...base, bundled: true, recognisers })!.env["R1_RECOGNIZERS"]).toBe(
+    recognisers,
+  );
+  const folderEnv = { R1_RECOGNIZERS: "ws://other:1=/t" };
+  expect(loopPlan({ ...base, recognisers, folderEnv })!.env["R1_RECOGNIZERS"]).toBe(
+    "ws://other:1=/t",
+  );
+  // A server with none named (the laptop) keeps the bundled one.
+  expect(loopPlan({ ...base, bundled: true, recognisers: "" })!.env).not.toHaveProperty(
+    "R1_RECOGNIZERS",
+  );
+});
+
 it("tells him where the R1's voice is: downloading, running, elsewhere, or not in this build", () => {
   const at = {
     setting: "",

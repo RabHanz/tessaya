@@ -87,7 +87,7 @@ import {
   type RoomDeps,
   type RoomPersona,
 } from "./roomVoice.ts";
-import { recogniserTurn } from "./recogniserTurn.ts";
+import { probeRecogniser, recogniserQueue, recogniserTurn, WARM_CLIP } from "./recogniserTurn.ts";
 import { createSenseVoice } from "./senseVoice.ts";
 import { createSmartTurn } from "./smartTurn.ts";
 import { createPlaybackWindows, PLAYBACK_TOPIC } from "./playbackWindow.ts";
@@ -167,30 +167,6 @@ const loadInterjections = (): number => {
   return count;
 };
 
-/** One health answer from a recogniser: its queue, or null when it did not answer within 1.5 s. */
-const health = (url: string, token: string) =>
-  new Promise<number | null>((resolve) => {
-    const ws = new WebSocket(url, {
-      headers: { authorization: `Bearer ${token}` },
-    } as unknown as string[]);
-    const done = (q: number | null) => {
-      clearTimeout(timer);
-      ws.close();
-      resolve(q);
-    };
-    const timer = setTimeout(() => done(null), 1_500);
-    ws.addEventListener("open", () => ws.send(JSON.stringify({ cmd: "health" })));
-    ws.addEventListener("message", (e) => {
-      const m =
-        typeof e.data === "string" ? (JSON.parse(e.data) as { ev?: string; queue?: number }) : {};
-      if (m.ev === "health") done(typeof m.queue === "number" ? m.queue : 0);
-    });
-    ws.addEventListener("error", () => done(null));
-  });
-
-/** Faint noise, not silence, so a recogniser really decodes: that is what is slow after a quiet spell. */
-const WARM_CLIP = Int16Array.from({ length: 9_600 }, (_, i) => ((i * 7919) % 401) - 200);
-
 /** His recognisers (`R1_RECOGNIZERS=url=tokenfile,...`), each turn to the quickest lately (recognisers.ts). */
 const recognisers = (online: () => boolean, terms: () => ReadonlyArray<string>) => {
   const parse = (pairs: string, personal: boolean) =>
@@ -223,7 +199,7 @@ const recognisers = (online: () => boolean, terms: () => ReadonlyArray<string>) 
     personal: r.personal,
   }));
   const refresh = async () => {
-    const queues = await Promise.all(list.map((r) => health(r.url, r.token)));
+    const queues = await Promise.all(list.map((r) => recogniserQueue(r.url, r.token)));
     states = states.map((s, i) => ({ ...s, queue: queues[i] ?? null }));
   };
   void refresh();
@@ -237,12 +213,8 @@ const recognisers = (online: () => boolean, terms: () => ReadonlyArray<string>) 
   // so the fastest answers whatever the list order and however many are listed (24 Nov: after a restart the first
   // listed, a loaded machine, took 4.5-12 s against another's 0.4 s).
   const probe = () => {
-    for (const r of list) {
-      const turn = recogniserTurn(r.url, r.token);
-      const at = performance.now();
-      turn.feed(WARM_CLIP);
-      void turn.finish().then(() => turn.failed() || timed(r.url, performance.now() - at));
-    }
+    for (const r of list)
+      void probeRecogniser(r.url, r.token).then((ms) => ms === null || timed(r.url, ms));
   };
   probe();
   setInterval(() => online() && probe(), 45_000);
@@ -767,7 +739,7 @@ const startRecogniser = async () => {
   process.env["R1_RECOGNIZERS"] = `ws://127.0.0.1:${port}=${tokenFile}`;
   const since = Date.now();
   const token = NodeFS.readFileSync(tokenFile, "utf8");
-  while ((await health(`ws://127.0.0.1:${port}`, token)) === null) {
+  while ((await recogniserQueue(`ws://127.0.0.1:${port}`, token)) === null) {
     if (Date.now() - since > 120_000) throw new Error("the recogniser did not start in 120 s");
     await new Promise((r) => setTimeout(r, 500));
   }

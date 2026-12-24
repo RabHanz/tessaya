@@ -1,6 +1,8 @@
 import { LOOK_GRANT, stands, standingKey } from "@t3tools/tessaya-shared/consent";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
 import { it } from "@effect/vitest";
+import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { describe, expect } from "vite-plus/test";
@@ -9,11 +11,15 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
+import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import {
   Consent,
   CONSENT_KEY,
   hisOwnTurn,
   holds,
+  KNOWN_FOR_MS,
   layer as consentLayer,
   readGrants,
   readScoped,
@@ -22,6 +28,128 @@ import {
 import { HOME_KEY } from "./BrainHost.ts";
 import { receiveAtBrain } from "./BrainReceive.ts";
 import { layerMemory } from "./TessayaDatabase.ts";
+
+/** A brain and one worker linked to it, whose link can go silent. */
+const brainAndWorker = Effect.gen(function* () {
+  const brain = yield* Layer.build(layerMemory);
+  const link = { reachable: true };
+  const worker = yield* Layer.build(
+    Layer.mergeAll(
+      layerMemory,
+      Layer.succeed(PeerLinks.PeerLinks, {
+        list: Effect.succeed([
+          { ...descriptorOf("env-brain", "brain"), label: "brain", status: "ok" } as never,
+        ]),
+      } as never),
+      Layer.succeed(
+        PeerMcpClient.PeerMcpClient,
+        PeerMcpClient.PeerMcpClient.of({
+          call: (input) =>
+            Effect.suspend(() =>
+              link.reachable
+                ? (receiveAtBrain(input.arguments["op"] as never, input.arguments["payload"]).pipe(
+                    Effect.provideContext(brain),
+                  ) as never)
+                : Effect.fail(
+                    new OrchestratorMcpFailure({ code: "orchestration_error", message: "away" }),
+                  ),
+            ),
+        }),
+      ),
+    ),
+  );
+  const sql = Context.get(worker, SqlClient.SqlClient);
+  yield* sql`INSERT INTO fabric_settings (key, value) VALUES (${HOME_KEY}, 'brain')`;
+  return {
+    link,
+    atBrain: <A, E>(act: Effect.Effect<A, E>) => act.pipe(Effect.provideContext(brain)),
+    atDesk: <A, E>(act: Effect.Effect<A, E>) => act.pipe(Effect.provideContext(worker)),
+  };
+});
+
+describe("the brain goes silent", () => {
+  const owner = { kind: "desktop", member: OWNER_MEMBER_ID };
+  const job = standingKey("job_schedule", "It runs by itself later.");
+
+  it.effect("a worker goes on with the last answer for a bounded time, then asks", () =>
+    Effect.gen(function* () {
+      const { link, atBrain, atDesk } = yield* brainAndWorker;
+      yield* atBrain(setGrant(LOOK_GRANT, true));
+      link.reachable = false;
+      // Never answered since this server started: not allowed.
+      expect(yield* atDesk(readGrants)).toEqual([]);
+      expect(yield* atDesk(holds(LOOK_GRANT, owner))).toBe(false);
+      link.reachable = true;
+      expect(yield* atDesk(readGrants)).toEqual([LOOK_GRANT]);
+      link.reachable = false;
+      yield* TestClock.adjust(KNOWN_FOR_MS);
+      expect(yield* atDesk(holds(LOOK_GRANT, owner))).toBe(true);
+      // It covers nobody it did not cover before.
+      expect(yield* atDesk(holds(LOOK_GRANT, { kind: "mcp", member: OWNER_MEMBER_ID }))).toBe(
+        false,
+      );
+      yield* TestClock.adjust(1);
+      expect(yield* atDesk(holds(LOOK_GRANT, owner))).toBe(false);
+      expect(yield* atDesk(readGrants)).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a yes with an end still ends while the brain is silent", () =>
+    Effect.gen(function* () {
+      const { link, atBrain, atDesk } = yield* brainAndWorker;
+      yield* atBrain(setGrant(job, true, { until: 60_000 }));
+      expect(yield* atDesk(readGrants)).toEqual([job]);
+      link.reachable = false;
+      yield* TestClock.adjust(60_000);
+      expect(yield* atDesk(readGrants)).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a withdrawal counts at once, wherever it was made", () =>
+    Effect.gen(function* () {
+      const { link, atBrain, atDesk } = yield* brainAndWorker;
+      yield* atBrain(setGrant(LOOK_GRANT, true));
+      yield* atBrain(setGrant(job, true));
+      expect(yield* atDesk(readGrants)).toEqual([LOOK_GRANT, job]);
+      // On the brain or another device: the next look there finds it gone, and the silence after it brings nothing back.
+      yield* atBrain(setGrant(job, false));
+      expect(yield* atDesk(readGrants)).toEqual([LOOK_GRANT]);
+      link.reachable = false;
+      expect(yield* atDesk(readGrants)).toEqual([LOOK_GRANT]);
+      // Here, while the brain is silent.
+      expect(yield* atDesk(setGrant(LOOK_GRANT, false))).toEqual([]);
+      expect(yield* atDesk(holds(LOOK_GRANT, owner))).toBe(false);
+      // The brain is back but has not taken the queued withdrawal yet: its old list does not count.
+      link.reachable = true;
+      expect(yield* atBrain(readGrants)).toEqual([LOOK_GRANT]);
+      expect(yield* atDesk(readGrants)).toEqual([]);
+      link.reachable = false;
+      expect(yield* atDesk(readGrants)).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a withdrawal the brain took leaves nothing to fall back on", () =>
+    Effect.gen(function* () {
+      const { link, atBrain, atDesk } = yield* brainAndWorker;
+      yield* atBrain(setGrant(LOOK_GRANT, true));
+      expect(yield* atDesk(readGrants)).toEqual([LOOK_GRANT]);
+      expect(yield* atDesk(setGrant(LOOK_GRANT, false))).toEqual([]);
+      link.reachable = false;
+      expect(yield* atDesk(readGrants)).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a new yes waits for the brain, and the ones it confirmed still stand", () =>
+    Effect.gen(function* () {
+      const { link, atBrain, atDesk } = yield* brainAndWorker;
+      yield* atBrain(setGrant(LOOK_GRANT, true));
+      expect(yield* atDesk(readGrants)).toEqual([LOOK_GRANT]);
+      link.reachable = false;
+      expect(yield* atDesk(setGrant(job, true))).toEqual([LOOK_GRANT]);
+      expect(yield* atDesk(holds(job, owner))).toBe(false);
+    }).pipe(Effect.scoped),
+  );
+});
 
 describe("one consent store", () => {
   it.effect("an Always allow given once holds on every vessel for him, never for a guest", () =>

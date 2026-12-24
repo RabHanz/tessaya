@@ -115,15 +115,25 @@ export const snapshot = Effect.fn("TessayaHealth.snapshot")(function* () {
   const overview = Option.isSome(devices) ? yield* devices.value.overview : null;
   const heard = Option.isSome(devices) ? yield* devices.value.heardHealth : [];
   const origin = yield* TurnOrigin;
+  const registry = yield* Effect.serviceOption(DeviceRegistry);
+  const bodies = new Map<string, string>();
+  if (Option.isSome(registry))
+    for (const d of overview?.devices ?? []) {
+      const body = yield* registry.value.value(d.id, "body.current");
+      if (typeof body === "string" && body !== "") bodies.set(d.id, body);
+    }
   const vessels = (overview?.devices ?? [])
     .filter((d) => d.configured || d.online === true)
     .map((d) => {
       const h = heard.find((x) => x.id === d.id);
+      const known = overview?.registry?.find((x) => x.deviceId === d.id);
       const current = d.wifi?.find((w) => w.current);
       return {
         id: d.id,
-        name: d.name,
-        online: d.online,
+        name: bodies.get(d.id) ?? d.name,
+        // Its own flag can outlive it; the registry also counts its silence.
+        online: d.online === true ? (known?.online ?? true) : d.online,
+        lastSeenAt: known?.lastSeenAt == null ? null : Date.parse(known.lastSeenAt),
         rssi: d.rssi,
         route:
           current === undefined ? null : current.hotspot ? ("hotspot" as const) : ("wifi" as const),
@@ -169,7 +179,6 @@ export const snapshot = Effect.fn("TessayaHealth.snapshot")(function* () {
   // The fleet check (M-146): this server first, then each worker, room loop and registered device as it last said.
   const me = yield* selfFingerprint();
   const coherence = yield* Effect.serviceOption(FleetCoherence);
-  const registry = yield* Effect.serviceOption(DeviceRegistry);
   const loops = new Map(
     vessels.flatMap((v) => {
       const fp = v.voiceHost?.fingerprint;

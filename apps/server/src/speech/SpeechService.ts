@@ -50,7 +50,7 @@ import { listNativeSpeechGpuDevices, loadNativeSpeechModel } from "./native.ts";
 import { nativeSpeechLanguage } from "./nativeLanguage.ts";
 import { SILERO_VAD } from "./silero.ts";
 import { isSpeechPlatformSupported } from "./platform.ts";
-import { recogniserPool, toInt16, type RecogniserPool } from "./recognisers.ts";
+import { keepWarm, recogniserPool, toInt16, type RecogniserPool } from "./recognisers.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 
 const PREPARED_MODEL_IDLE_MS = 5 * 60_000;
@@ -636,6 +636,7 @@ const make = Effect.gen(function* () {
   const pool = recogniserPool(
     yield* Config.String("TESSAYA_RECOGNIZERS").pipe(Config.withDefault("")),
   );
+  if (pool !== null) yield* keepWarm(pool);
   /** His recognisers run the default English model; another model, language or a translation stays here. */
   const poolFor = (
     settings: { readonly speechModelId: string },
@@ -647,7 +648,7 @@ const make = Effect.gen(function* () {
     (options.speechLanguage === "auto" || options.speechLanguage.startsWith("en"))
       ? pool
       : null;
-  /** One recording on his recognisers, with his words for the decoder; none when they all failed or were too slow. */
+  /** One recording on his recognisers, with his words for the decoder; none when they all failed or stopped. */
   const onPool = (pool: RecogniserPool, options: SpeechTranscriptionOptions) => {
     const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
     const words = writableTerms(
@@ -660,26 +661,18 @@ const make = Effect.gen(function* () {
     const turn = pool.turn(words);
     const finish = (chunks: ReadonlyArray<Float32Array>) => {
       const seconds = chunks.reduce((n, c) => n + c.length, 0) / SAMPLE_RATE;
-      return Effect.promise(() => turn.finish()).pipe(
-        // A whole recording decodes at about a tenth of real time there; a recogniser this late is stuck.
-        Effect.timeoutOption(Duration.millis(4_000 + seconds * 250)),
+      return Effect.promise(() => turn.answer(seconds)).pipe(
         Effect.map((text) =>
-          Option.isNone(text) || turn.failed()
+          text === null
             ? Option.none<string>()
-            : Option.some(
-                noteHeard(chunks, finalizeTranscript(correct(text.value), options, "en")),
-              ),
+            : Option.some(noteHeard(chunks, finalizeTranscript(correct(text), options, "en"))),
         ),
         Effect.tap((heard) =>
           Option.isSome(heard)
             ? Effect.void
-            : Effect.sync(turn.cancel).pipe(
-                Effect.andThen(
-                  Effect.logWarning("his recognisers did not answer; decoding on this server", {
-                    recognisers: pool.urls,
-                  }),
-                ),
-              ),
+            : Effect.logWarning("his recognisers did not answer; decoding on this server", {
+                recognisers: pool.urls,
+              }),
         ),
       );
     };

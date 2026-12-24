@@ -228,8 +228,12 @@ const make = Effect.gen(function* () {
   }>`SELECT device_id, item_id, value, at FROM fabric_device_state`.pipe(Effect.orDie);
   for (const id of new Set(state.map((r) => r.device_id).filter(isTestVessel)))
     yield* sql`DELETE FROM fabric_device_state WHERE device_id = ${id}`.pipe(Effect.orDie);
-  for (const row of state)
-    devices.get(row.device_id)?.values.set(row.item_id, { value: parse(row.value), at: row.at });
+  for (const row of state) {
+    const d = devices.get(row.device_id);
+    d?.values.set(row.item_id, { value: parse(row.value), at: row.at });
+    // `last_seen` is saved with the manifest; a reading of its own after that is a later sight of it.
+    if (d?.items.some((i) => i.id === row.item_id)) d.lastSeen = Math.max(d.lastSeen ?? 0, row.at);
+  }
 
   const saveDevice = (d: Held, manifest: string) =>
     sql`
@@ -330,6 +334,9 @@ const make = Effect.gen(function* () {
     if (isTestVessel(deviceId)) return;
     const now = yield* Clock.currentTimeMillis;
     const d = held(via, deviceId, now);
+    const on = d.via !== "mqtt" || d.online === true;
+    // A retained reading the hub serves after it left is no newer than its last sight.
+    const at = on ? now : (d.lastSeen ?? now);
     for (const { itemId, value } of values) {
       const text = JSON.stringify(value ?? null);
       if (text.length > MAX_VALUE_CHARS || itemId.length > 80) continue;
@@ -337,13 +344,13 @@ const make = Effect.gen(function* () {
       const event = d.items.find((i) => i.id === itemId)?.type === "event";
       if (before !== undefined && !event && same(before.value, value)) {
         // Said again while she is on: current now (REQ-26-153). Kept in memory; after a restart it reads older, never newer.
-        if (d.via !== "mqtt" || d.online === true) before.at = now;
+        if (on) before.at = now;
         continue;
       }
       if (before === undefined && d.values.size >= MAX_ITEMS) continue;
-      d.values.set(itemId, { value, at: now });
+      d.values.set(itemId, { value, at });
       yield* sql`
-        INSERT INTO fabric_device_state (device_id, item_id, value, at) VALUES (${deviceId}, ${itemId}, ${text}, ${now})
+        INSERT INTO fabric_device_state (device_id, item_id, value, at) VALUES (${deviceId}, ${itemId}, ${text}, ${at})
         ON CONFLICT (device_id, item_id) DO UPDATE SET value = excluded.value, at = excluded.at
       `.pipe(Effect.orDie);
       yield* PubSub.publish(changes, {
@@ -471,6 +478,10 @@ const make = Effect.gen(function* () {
       const d = devices.get(deviceId) ?? held("mqtt", deviceId, now);
       // Leaving is the last time it was seen; a retained "0" for one already gone moves nothing.
       if (online || d.online === true) d.lastSeen = now;
+      if (!online && d.online === true)
+        yield* sql`UPDATE fabric_devices SET last_seen = ${now} WHERE id = ${deviceId}`.pipe(
+          Effect.orDie,
+        );
       d.online = online;
       if (online && d.asleep !== true) yield* doneOnWaking(deviceId);
     }),

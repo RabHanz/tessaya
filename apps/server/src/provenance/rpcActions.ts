@@ -12,6 +12,7 @@ import { RPC_REQUIRED_SCOPES } from "../auth/RpcAuthorization.ts";
 import { instrumentRpc, RpcInstrumentation } from "../observability/RpcInstrumentation.ts";
 import { BATON_RPC_REQUIRED_SCOPES } from "../tessaya/TessayaRpcAuthorization.ts";
 import { traced } from "./ActionLog.ts";
+import { isRpcPoll, opOf } from "./polls.ts";
 
 const scopesOf = (method: string): ReadonlyArray<string> | undefined => {
   const tag = BATON_METHOD_OF.get(method) ?? method;
@@ -37,17 +38,11 @@ export const rpcChangesState = (method: string): boolean => {
   return scopes === undefined || scopes.some((scope) => !scope.endsWith(":read"));
 };
 
-/** A one-method RPC's op ("invite" on `baton.household.call`): a name, never an argument. */
-const opOf = (payload: unknown): { readonly data?: { readonly op: string } } => {
-  const op = (payload as { readonly op?: unknown } | null)?.op;
-  return typeof op === "string" && /^[A-Za-z][\w.-]{0,39}$/.test(op) ? { data: { op } } : {};
-};
-
 export const rpcActionLayer = (session: Pick<AuthenticatedSession, "subject" | "sessionId">) => {
   const member = memberOfSubject(session.subject);
   return Layer.succeed(RpcInstrumentation)((effect, { rpc, payload }) => {
     const measured = instrumentRpc(effect, rpc._tag);
-    return rpcChangesState(rpc._tag)
+    return rpcChangesState(rpc._tag) && !isRpcPoll(rpc._tag, payload)
       ? traced({
           kind: "rpc.call",
           // A paired session is a device he signed in, not proof it is him at it right now.

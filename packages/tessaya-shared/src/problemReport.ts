@@ -93,7 +93,8 @@ const REPORTED_RULES = new Set([
   "owner_turn_unverified",
   "double_turn",
 ]);
-const HEALTH_FAULT = /^(down|loop|brain|restart|stalls|memory|offline):/;
+/** Not `offline`: a Tessel without power or Wi-Fi is no fault of hers, and the pulse says it once (M-132). */
+const HEALTH_FAULT = /^(down|loop|brain|restart|stalls|memory):/;
 
 /**
  * The real faults in a beat: the log's bug rules (repeated failures, retry storms, two loops on one device, Voice ID

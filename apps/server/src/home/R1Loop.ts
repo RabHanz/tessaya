@@ -11,6 +11,7 @@ import * as NodePath from "node:path";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -33,6 +34,7 @@ import {
 } from "./R1VoiceInstall.ts";
 import { DEVICE } from "@t3tools/tessaya-shared/productNames";
 import { emitAction } from "../provenance/ActionLog.ts";
+import { sharedRecognisers } from "../speech/recognisers.ts";
 import { brainOn, makeBrainLink } from "../tessaya/BrainHost.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -186,6 +188,8 @@ export const loopPlan = (input: {
   /** A phone vessel has bound to this hub since boot: the loop runs for it with no Tessel, on the hub's own key. */
   readonly phones?: boolean;
   readonly folderEnv: Readonly<Record<string, string>>;
+  /** This server's recognisers (`sharedRecognisers`): the loop hears on those, as dictation does, not on one of its own. */
+  readonly recognisers?: string;
   /** Installed from a release bundle: its own recogniser, Pocket and voice, unless the folder's env says otherwise. */
   readonly bundled?: boolean;
   /**
@@ -213,6 +217,8 @@ export const loopPlan = (input: {
             R1_VOICE: "eve",
           }
         : {}),
+      // Named recognisers win over the bundled one, which then never starts (room/main.ts startRecogniser).
+      ...(input.recognisers ? { R1_RECOGNIZERS: input.recognisers } : {}),
       ...input.folderEnv,
       R1_MQTT_USER: "tessaya-bus",
       R1_MQTT_PASS_FILE: NodePath.join(secrets, "hub-bus"),
@@ -449,6 +455,10 @@ export const layer = Layer.effect(
       return brainHub;
     });
     const setting = yield* deviceSetting("LOOP").pipe(Effect.orDie);
+    const recognisers = yield* Config.String("TESSAYA_RECOGNIZERS").pipe(
+      Config.withDefault(""),
+      Effect.orDie,
+    );
     const dir = NodePath.join(NodePath.dirname(config.dbPath), "r1-voice");
     let child: NodeChildProcess.ChildProcess | null = null;
     let planned: string | null = null;
@@ -641,6 +651,7 @@ export const layer = Layer.effect(
         busKey,
         phones,
         folderEnv,
+        recognisers: sharedRecognisers(recognisers),
         bundled: bundleMark !== null,
         brain: installed ? yield* brainHubNow(now) : null,
       });

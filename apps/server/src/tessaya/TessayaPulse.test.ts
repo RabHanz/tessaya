@@ -251,13 +251,19 @@ it.effect(
         ...(asleep ? { asleep: true } : {}),
       });
       const registry = Layer.mock(DeviceRegistry)({
-        list: Effect.succeed([device("Tumble", 20), device("Dock", 5), device("Nap", 60, true)]),
+        list: Effect.succeed([
+          device("Tessel", 20),
+          device("Dock", 5),
+          device("Nap", 60, true),
+          device("Tuft", 8 * 24 * 60),
+        ]),
+        value: (id) => Effect.succeed(id === "Tessel" ? "Tumble" : null),
       });
       const state = yield* sense(emptyPulseState(NOON - 60_000)).pipe(Effect.provide(registry));
       const offline = state.digest.filter((e) => e.id.startsWith("offline:"));
       assert.deepStrictEqual(
-        offline.map((e) => e.text.replace(/\d\d:\d\d/, "HH:MM")),
-        ["Tumble has been offline since HH:MM"],
+        offline.map((e) => e.text.replace(/\d\d:\d\d/, "HH:MM").replace(/\d+ \w+/, "D Mon")),
+        ["Tuft has been offline since D Mon, HH:MM", "Tumble has been offline since HH:MM"],
       );
     }).pipe(Effect.provide(base)),
 );

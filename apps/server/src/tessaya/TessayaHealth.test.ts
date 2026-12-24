@@ -1,6 +1,14 @@
+import { it as effectIt } from "@effect/vitest";
+import { diagnose } from "@t3tools/tessaya-shared/health";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it } from "vite-plus/test";
 
-import { loginMismatch } from "./TessayaHealth.ts";
+import { DeviceRegistry } from "../home/DeviceRegistry.ts";
+import { HomeDevices } from "../home/HomeDevices.ts";
+import { loginMismatch, snapshot } from "./TessayaHealth.ts";
 
 const account = (active: boolean, headroomPercent: number) =>
   ({
@@ -29,3 +37,46 @@ describe("her login against the active account", () => {
     expect(loginMismatch(null, pool)).toBeNull();
   });
 });
+
+effectIt.effect(
+  "names the Tessel that is gone and since when, though its own flag still says online",
+  () =>
+    Effect.gen(function* () {
+      const now = 1_797_800_000_000;
+      yield* TestClock.setTime(now);
+      const devices = (online: boolean | null, heardOnline: boolean) => {
+        const registered = {
+          deviceId: "r1-1",
+          online: heardOnline,
+          lastSeenAt: DateTime.formatIso(DateTime.makeUnsafe(now - 8 * 86_400_000)),
+        };
+        return Layer.mergeAll(
+          Layer.mock(HomeDevices)({
+            overview: Effect.succeed({
+              devices: [
+                { id: "r1-1", name: "Tessel (r1-1)", configured: true, online, rssi: null },
+              ],
+              registry: [registered],
+            } as never),
+            heardHealth: Effect.succeed([]),
+          }),
+          Layer.mock(DeviceRegistry)({
+            list: Effect.succeed([]),
+            value: (_, item) => Effect.succeed(item === "body.current" ? "Tumble" : null),
+          }),
+        );
+      };
+      for (const online of [true, null])
+        expect(
+          diagnose(yield* snapshot().pipe(Effect.provide(devices(online, false)))).findings.filter(
+            (f) => /^(loop|offline):/.test(f.key),
+          ),
+        ).toMatchObject([{ key: "offline:r1-1", says: "Tumble has been offline for 8 days" }]);
+      // On, and its loop silent: the loop's fault, as before.
+      expect(
+        diagnose(yield* snapshot().pipe(Effect.provide(devices(true, true)))).findings.map(
+          (f) => f.key,
+        ),
+      ).toContain("loop:r1-1");
+    }),
+);
