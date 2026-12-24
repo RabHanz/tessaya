@@ -1125,6 +1125,7 @@ export const r1Envelope = (
   return {
     vessel: { kind: "device", id: input.device ?? "room" },
     origin: DEVICE,
+    turnRef: globalThis.crypto.randomUUID(),
     text: input.heard,
     persona: persona?.id ?? pack.personas.find((p) => p.lead)?.id,
     speaker: speakerOf(input.voice),

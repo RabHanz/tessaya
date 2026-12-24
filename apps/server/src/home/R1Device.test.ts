@@ -129,6 +129,9 @@ describe("R1Device", () => {
     const owner = { kind: "owner", personId: "owner", verified: true, inherited: false };
     const live = r1Envelope({ ...heard, voice: { speaker: owner } }, DEFAULT_OS_PACK, undefined);
     expect(notLearnable(live)).toBeNull();
+    // every turn is named, each its own, so the memories it uses are kept as used
+    expect(live.turnRef).toMatch(/^[\da-f-]{36}$/);
+    expect(r1Envelope(heard, DEFAULT_OS_PACK, undefined).turnRef).not.toBe(live.turnRef);
     // voice ID is the guard: a voice only near his, carried over or lifted by his session, never teaches his memory
     for (const near of [
       { ...owner, verified: false },

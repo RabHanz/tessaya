@@ -24,6 +24,7 @@ import {
   type LearnInput,
   waitsForItsPerson,
 } from "@t3tools/tessaya-shared/memoryLearning";
+import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -35,7 +36,7 @@ import * as NodePath from "node:path";
 import * as ServerConfig from "../config.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { dayOf } from "./TessayaMemoryEpisode.ts";
-import { TessayaMemoryService, MemoryViewer } from "./TessayaMemoryService.ts";
+import { isLived, TessayaMemoryService, MemoryViewer } from "./TessayaMemoryService.ts";
 import { OWNER_PERSON_ID } from "@t3tools/tessaya-shared/privateMemory";
 import { readPack } from "./OperatingSystemPack.ts";
 import { isWalled } from "@t3tools/tessaya-shared/osPack";
@@ -91,8 +92,15 @@ export interface EpisodeInput {
   readonly tainted: boolean;
   /** When it happened (a conversation's last turn); the write time when absent. */
   readonly atMs?: number;
-  /** The soul that took part and who it was with: its own line goes into its stream (REQ-04-097). */
-  readonly soul?: { readonly persona: string; readonly name: string; readonly speaker: string };
+  /**
+   * The soul that took part and who it was with, null when nobody was identified: its own line goes into its stream
+   * (REQ-04-097).
+   */
+  readonly soul?: {
+    readonly persona: string;
+    readonly name: string;
+    readonly speaker: string | null;
+  };
 }
 
 /** Kept; skipped for good (nothing worth one, a secret, already written); or to try again (the model or store failed). */
@@ -100,6 +108,21 @@ export interface EpisodeResult {
   readonly outcome: "kept" | "skip" | "retry";
   readonly item: MemoryItem | null;
 }
+
+/**
+ * What the tidy may fold together, group by group: items behind one wall; and of a soul's own lived moments only the
+ * very same one twice, since two days' touches read alike and are still two memories.
+ */
+const tidyGroups = (items: ReadonlyArray<MemoryItem>): ReadonlyArray<ReadonlyArray<MemoryItem>> =>
+  Object.values(
+    Arr.groupBy(items, (i) =>
+      isLived(i)
+        ? `lived|${i.persona}|${i.speaker ?? ""}|${i.text}`
+        : i.visibility === "persona"
+          ? `walled|${i.persona}`
+          : "house",
+    ),
+  );
 
 /** A zone name Intl knows; anything else is ignored. */
 const validZone = (zone: string): boolean => {
@@ -217,7 +240,10 @@ export const make = Effect.gen(function* () {
           kind: "episode",
           text: episodeText(
             input.atMs ?? (yield* Clock.currentTimeMillis),
-            "my own memory of it",
+            // said in the memory itself, so a later thought never puts it down to someone
+            input.soul.speaker === null
+              ? "my own memory of it, not sure who I was with"
+              : "my own memory of it",
             mine,
             yield* zone,
           ),
@@ -435,7 +461,7 @@ export const make = Effect.gen(function* () {
       includeProposed: true,
       limit: 100_000,
     });
-    const plans = planMerges(all);
+    const plans = tidyGroups(all).flatMap(planMerges);
     for (const { keep, drop } of plans) {
       // Saying it twice is repetition: re-adding the survivor reinforces it (MEMORY.md section 2).
       yield* memory
@@ -446,6 +472,8 @@ export const make = Effect.gen(function* () {
           sourceRef: keep.sourceRef,
           scope: keep.scope,
           scopeRef: keep.scopeRef,
+          persona: keep.persona ?? null,
+          visibility: keep.visibility ?? "household",
         })
         .pipe(Effect.ignore);
       yield* memory.forget(drop.id);
@@ -458,7 +486,7 @@ export const make = Effect.gen(function* () {
   const rewriteNearDuplicates = Effect.gen(function* () {
     const all = yield* memory.list({ includeSuperseded: true, limit: 100_000 });
     let done = 0;
-    for (const { keep, drop, text } of planRewrites(all)) {
+    for (const { keep, drop, text } of tidyGroups(all).flatMap(planRewrites)) {
       if (text !== keep.text)
         yield* memory.rewrite(keep.id, text, "consolidate").pipe(Effect.ignore);
       yield* memory.forget(drop.id);

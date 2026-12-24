@@ -23,6 +23,7 @@ import { ServerSettingsService } from "../serverSettings.ts";
 import { TessayaMood, layer as moodLayer } from "./TessayaMood.ts";
 import { AffectCause } from "./AffectCause.ts";
 import { reflectSouls } from "./SoulReflection.ts";
+import { feel } from "./TessayaBody.ts";
 import { TurnOrigin } from "./TurnOrigin.ts";
 import { TessayaPeople } from "./TessayaPeople.ts";
 import { TessayaPresence, layer as presenceLayer } from "./TessayaPresence.ts";
@@ -779,4 +780,31 @@ it.effect(
       Effect.provideService(MemoryViewer, "desktop"),
       Effect.provide(setup()),
     ),
+);
+
+it.effect("a few days of being touched give a soul something to reflect on; one day does not", () =>
+  Effect.gen(function* () {
+    let asked = 0;
+    const oneShot = TessayaOneShot.of({
+      run: () => {
+        asked++;
+        return Effect.succeed({ souls: [] }) as never;
+      },
+    });
+    const evening = Effect.fn("evening")(function* (day: string) {
+      const at = Date.parse(`${day}T19:00:00.000Z`);
+      yield* TestClock.setTime(at);
+      for (const kind of ["pat", "stroke", "hold"] as const)
+        yield* feel({ vessel: "r1-a", part: "head", kind, persona: "companion" });
+      yield* reflectSouls(at).pipe(
+        Effect.provideService(TessayaOneShot, oneShot),
+        Effect.provideService(MemoryViewer, "server"),
+      );
+      return asked;
+    });
+    assert.strictEqual(yield* evening("1970-01-04"), 0);
+    yield* evening("1970-01-05");
+    yield* evening("1970-01-06");
+    assert.strictEqual(yield* evening("1970-01-07"), 1);
+  }).pipe(Effect.provideService(MemoryViewer, "desktop"), Effect.provide(setup())),
 );

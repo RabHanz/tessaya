@@ -728,6 +728,11 @@ export interface LiveThread {
   readonly vessel: TurnEnvelope["vessel"];
   /** The verified person or the member's own device; null for a voice she does not know. */
   readonly person: string | null;
+  /**
+   * Whose its soul's memory of this talk is: the last person identified in it, kept through turns Voice ID could not
+   * place; null again once a guest speaks.
+   */
+  readonly known?: string | null;
   readonly openedAt: number;
   readonly lastAt: number;
   /** Where he is with her in it. */
@@ -1085,8 +1090,9 @@ export const make = Effect.gen(function* () {
   yield* sql`DELETE FROM tessaya_conversations WHERE at <= ${keptSince - KEPT_CLOSED_MS}`.pipe(
     Effect.ignore,
   );
+  // One gone quiet while the server was away is read too: closeIdle still owes its soul a memory of it.
   for (const r of yield* sql<{ key: string; at: number; turns: string }>`
-    SELECT key, at, turns FROM tessaya_conversations WHERE at > ${keptSince}
+    SELECT key, at, turns FROM tessaya_conversations
   `.pipe(Effect.orElseSucceed(() => []))) {
     const turns = yield* parsedOr<Array<ConversationTurn>>(r.turns, []);
     if (turns.length > 0) conversations.set(r.key, { at: Number(r.at), turns });
@@ -1253,7 +1259,7 @@ export const make = Effect.gen(function* () {
     Effect.ignore,
   );
   for (const r of yield* sql<{ id: string; row: string }>`
-    SELECT id, row FROM tessaya_live_threads WHERE at > ${keptSince}
+    SELECT id, row FROM tessaya_live_threads
   `.pipe(Effect.orElseSucceed(() => []))) {
     const row = yield* parsedOr<LiveThread | null>(r.row, null);
     if (row !== null) live.set(r.id, row);
@@ -1337,6 +1343,8 @@ export const make = Effect.gen(function* () {
     const persona = turn.persona ?? null;
     const id = threadId(turn);
     const now = yield* Clock.currentTimeMillis;
+    // Before this turn takes a quiet talk's row over: that talk's memory went with it (13 Dec, two of Alfred's).
+    if (yield* brain.isBrain) yield* closeIdle(now);
     const held = live.get(id);
     const person =
       turn.speaker?.verified === true && turn.speaker.personId !== null
@@ -1357,6 +1365,7 @@ export const make = Effect.gen(function* () {
       conversation,
       vessel: turn.vessel,
       person,
+      known: person ?? (fresh || turn.speaker?.kind === "guest" ? null : (held.known ?? null)),
       openedAt: fresh ? now : held.openedAt,
       lastAt: now,
       surface: surfaceOf(turn),
@@ -1443,13 +1452,18 @@ export const make = Effect.gen(function* () {
       rows.find(([, t]) => t.persona !== null && t.persona !== target.id)?.[1].persona ??
       (origin.persona !== target.id ? (origin.persona ?? null) : null);
     const mine = rows.find(([, t]) => t.persona === target.id)?.[1] ?? rows[0]?.[1];
-    for (const [key, t] of rows) if (t.persona !== target.id) yield* dropThread(key);
+    for (const [key, t] of rows)
+      if (t.persona !== target.id) {
+        yield* dropThread(key);
+        yield* talkEpisode(t);
+      }
     const vessel = mine?.vessel ?? { kind: origin.kind, id: origin.id };
     yield* keepThread(`${target.id}|${conversation}`, {
       persona: target.id,
       conversation,
       vessel,
       person: mine?.person ?? null,
+      known: mine?.known ?? null,
       openedAt: Math.min(now, ...rows.map(([, t]) => t.openedAt)),
       lastAt: now,
       surface: mine?.surface ?? surfaceOf({ vessel, text: "" }),
@@ -1505,17 +1519,23 @@ export const make = Effect.gen(function* () {
   /**
    * A talk on a Tessel gone quiet (REQ-04-097): the house's diary line and the soul's own first-person line of it, in
    * the one episode call the desktop's talks already get. The desktop writes its own window's talks; a Tessel's live
-   * only here. Each soul reads the talk with the others' lines under their names (asReadBy).
+   * only here. Each soul reads the talk with the others' lines under their names (asReadBy), up to its own last line:
+   * what others said on the same conversation after it left is not its memory.
    */
   const talkEpisode = Effect.fn("TessayaTurn.talkEpisode")(function* (t: LiveThread) {
+    if (t.tier !== "public" || t.vessel.kind !== "device") return;
     const held = conversations.get(t.conversation);
-    if (t.persona === null || held === undefined || !held.turns.some((x) => x.role === "user"))
-      return;
+    // A talk whose words went to another conversation (keyOf) has none here: never the last talk's a second time.
+    const kept = held === undefined || held.at < t.openedAt ? [] : held.turns;
+    // shortcut: only the last CONVERSATION_TURNS lines are held, so a soul whose lines others' talk pushed out keeps
+    // none; name the soul on tessaya_room_transcript's lines and read the talk from there if that happens often.
+    const lived = kept.slice(0, kept.findLastIndex((x) => x.persona === t.persona) + 1);
+    if (t.persona === null || !lived.some((x) => x.role === "user")) return;
     const { personas } = yield* personasList;
     const name = personas.find((p) => p.id === t.persona)?.name;
     if (name === undefined) return;
     const nameOf = (id: string) => personas.find((p) => p.id === id)?.name;
-    const transcript = asReadBy(held.turns, t.persona, nameOf)
+    const transcript = asReadBy(lived, t.persona, nameOf)
       .map((x) =>
         x.role === "user"
           ? `He: ${x.content}`
@@ -1524,18 +1544,23 @@ export const make = Effect.gen(function* () {
             : `${name}: ${x.content}`,
       )
       .join("\n");
-    yield* learning
-      .episode({
-        origin: "conversation",
-        title: `with ${name}`,
-        transcript,
-        sourceRef: `conversation:${t.persona}:${t.openedAt}-${t.lastAt}`,
-        project: null,
-        tainted: false,
-        atMs: t.lastAt,
-        ...(t.person === null ? {} : { soul: { persona: t.persona, name, speaker: t.person } }),
-      })
-      .pipe(Effect.ignoreCause({ log: true }));
+    const write = learning.episode({
+      origin: "conversation",
+      title: `with ${name}`,
+      transcript,
+      sourceRef: `conversation:${t.persona}:${t.openedAt}-${t.lastAt}`,
+      project: null,
+      tainted: false,
+      atMs: t.lastAt,
+      // It lived the talk whoever it was with: most voices are only near someone's, never verified.
+      soul: { persona: t.persona, name, speaker: t.known ?? null },
+    });
+    // On its own: a turn cut short by the next word took the memory it was writing with it, and waited on it.
+    yield* (
+      Option.isNone(pools)
+        ? write
+        : pools.value.run("learn", { vessel: t.vessel.id, class: "background" }, write)
+    ).pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach({ startImmediately: true }));
   });
   /**
    * What crosses back when a private moment ends (architecture §2b.4, D5): one content-free episode her own everyday
@@ -1555,6 +1580,19 @@ export const make = Effect.gen(function* () {
       })
       .pipe(Effect.ignore);
   });
+
+  /**
+   * Talks gone quiet leave the list, each leaving its soul what it lived of it (a private one only that it was). Never
+   * cut short: a cancelled turn must not fall between the list and the memory.
+   */
+  const closeIdle = Effect.fn("TessayaTurn.closeIdle")(function* (now: number) {
+    for (const [id, t] of live)
+      if (now - t.lastAt > CONVERSATION_IDLE_MS) {
+        yield* dropThread(id);
+        if (t.tier === "private" && t.person === OWNER_MEMBER_ID) yield* privateTrace(t);
+        else yield* talkEpisode(t);
+      }
+  }, Effect.uninterruptible);
 
   const setDoing = Effect.fn("TessayaTurn.setDoing")(function* (
     thread: string,
@@ -1578,13 +1616,7 @@ export const make = Effect.gen(function* () {
       if (Option.isSome(theirs) && Array.isArray(theirs.value))
         return theirs.value as ReadonlyArray<LiveThread>;
     }
-    const now = yield* Clock.currentTimeMillis;
-    for (const [id, t] of live)
-      if (now - t.lastAt > CONVERSATION_IDLE_MS) {
-        yield* dropThread(id);
-        if (t.tier === "private" && t.person === OWNER_MEMBER_ID) yield* privateTrace(t);
-        else if (t.tier === "public" && t.vessel.kind === "device") yield* talkEpisode(t);
-      }
+    yield* closeIdle(yield* Clock.currentTimeMillis);
     return [...live.values()]
       .filter((t) => persona === undefined || t.persona === persona)
       .toSorted((a, b) => b.lastAt - a.lastAt);
@@ -1708,7 +1740,12 @@ export const make = Effect.gen(function* () {
       ranked.filter((i) => !held.has(i.id)),
       SENTENCE_TOKENS,
     ).block;
-    if (turn.turnRef !== undefined && sentence.ids.length > 0 && turn.private !== true)
+    if (
+      turn.turnRef !== undefined &&
+      sentence.ids.length > 0 &&
+      turn.private !== true &&
+      turn.rehearsal !== true
+    )
       yield* memory.markUsed(turn.turnRef, sentence.ids);
     const member = turnIdentity(turn).member;
     const person = yield* personFor(turn);

@@ -665,6 +665,11 @@ withMemory("felt moments become memories (REQ-05-115)", (it) => {
           "Sunday, 29 November 2026, in the morning on phone: he carried your body",
         ]);
         expect(felt[0]).toMatchObject({ persona: "mira", visibility: "persona", speaker: "owner" });
+        // each weighs something, so a night's reflection has them to think over: a pat more than being carried
+        const weight = (verb: string) => felt.find((i) => i.text.includes(verb))?.importance ?? 0;
+        expect(weight("carried")).toBe(0.1);
+        expect(weight("patted")).toBeGreaterThan(0.15);
+        expect(weight("patted")).toBeLessThan(0.4);
         expect(felt.map((i) => i.sourceRef).toSorted()).toEqual(
           [events[0], events[3]].map((id) => `body.felt:${id}`).toSorted(),
         );

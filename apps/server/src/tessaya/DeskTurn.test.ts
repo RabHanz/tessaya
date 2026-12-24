@@ -170,6 +170,8 @@ effectIt.effect(
           { text: "on", p: null },
         ],
         recogniser: "parakeet-tdt-0.6b-v3-Q8_0",
+        // names the turn, so the memories it uses are kept as used (`markUsed`)
+        turnRef: expect.stringMatching(/^[\da-f-]{36}$/),
       });
       expect(said).toBe("It's Notepad. ");
       expect(turn.system.startsWith(AGENT_PROMPT)).toBe(true);

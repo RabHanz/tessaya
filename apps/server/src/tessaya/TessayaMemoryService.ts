@@ -229,6 +229,13 @@ const fromRow = (row: ItemRow): MemoryItem => ({
   ...(row.unsure_json == null ? {} : { unsure: unsureOf(row.unsure_json) }),
 });
 
+/**
+ * A soul's own lived moment (its episodic stream, REQ-04-097). One day's is never another day's, nor one soul's
+ * another's, however alike the words: only the very same one is a duplicate.
+ */
+export const isLived = (i: Pick<MemoryDraft, "kind" | "persona" | "visibility">): boolean =>
+  i.kind === "episode" && i.visibility === "persona" && i.persona != null;
+
 const refuse = (reason: string) => new BatonMemoryRefusedError({ reason });
 
 /**
@@ -517,6 +524,9 @@ export const make = Effect.gen(function* () {
       : query.kinds.includes(item.kind)) &&
     (query.scope === undefined || item.scope === query.scope);
 
+  /** `isLived`, as the store asks it. */
+  const livedRow = sql.literal("(kind = 'episode' AND visibility = 'persona')");
+
   const listAll = Effect.fn("BatonMemoryService.listAll")(function* (query: MemoryQuery = {}) {
     // Kinds are narrowed in the query, so a read of episodes (the team board) does not load every item.
     const rows = yield* (
@@ -621,9 +631,11 @@ export const make = Effect.gen(function* () {
     const at = yield* nowIso;
     const ms = yield* nowMs;
 
+    const lived = isLived(draft);
     const peers = yield* sql<ItemRow>`
       SELECT * FROM fabric_memory_items
       WHERE superseded_by IS NULL AND scope = ${scope} AND scope_ref IS ${scopeRef}
+        AND ${lived ? sql`(${livedRow} AND persona = ${draft.persona ?? null} AND text = ${text})` : sql`NOT ${livedRow}`}
       ORDER BY updated_at DESC LIMIT 500
     `.pipe(Effect.orDie);
     // A reader that cannot see a walled item neither merges into it nor replaces it: it gets its own.
@@ -635,7 +647,7 @@ export const make = Effect.gen(function* () {
         (p) =>
           draft.kind !== "understanding" &&
           visible(p) &&
-          similarity(p.text, text) >= SAME_ITEM_OVERLAP,
+          (lived || similarity(p.text, text) >= SAME_ITEM_OVERLAP),
       );
     if (same !== undefined) {
       const hers = draft.source === "user";
@@ -649,7 +661,7 @@ export const make = Effect.gen(function* () {
       `.pipe(Effect.orDie);
       return yield* requireItem(same.id);
     }
-    if (draft.source !== "user" && draft.source !== "import") yield* refuseForgotten(text);
+    if (draft.source !== "user" && draft.source !== "import") yield* refuseForgotten(text, lived);
 
     const id = globalThis.crypto.randomUUID();
     const expiresAt =
@@ -990,8 +1002,16 @@ export const make = Effect.gen(function* () {
     ).pipe(Effect.as(rows.length));
 
   /** Learning and rewrites never bring back what he forgot; his own words may, as he said it again. */
-  const refuseForgotten = Effect.fn("BatonMemoryService.refuseForgotten")(function* (text: string) {
-    if ((yield* itemBin).some((b) => similarity(b.row.text, text) >= SAME_ITEM_OVERLAP))
+  const refuseForgotten = Effect.fn("BatonMemoryService.refuseForgotten")(function* (
+    text: string,
+    lived = false,
+  ) {
+    // What the tidy folded away nobody forgot: a touch like it, on the same weekday a week on, is lived anew.
+    if (
+      (yield* itemBin).some(
+        (b) => !(lived && b.by === "tidy") && similarity(b.row.text, text) >= SAME_ITEM_OVERLAP,
+      )
+    )
       return yield* refuse("that was forgotten; it comes back only if he puts it back");
   });
 
@@ -1198,6 +1218,7 @@ export const make = Effect.gen(function* () {
       SELECT i.*, v.vector AS vector, v.text_hash AS text_hash FROM fabric_memory_vectors v
       JOIN fabric_memory_items i ON i.id = v.item_id
       WHERE v.model = ${model} AND i.superseded_by IS NULL AND i.proposed = 0
+        AND NOT ${livedRow}
     `.pipe(Effect.orDie);
     // shortcut: every pair is compared (fine to a few thousand items, nightly); an ANN index past ~5k.
     const live = rows

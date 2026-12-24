@@ -163,6 +163,7 @@ export const deskTurnStream = (
       const turn: TurnEnvelope = {
         vessel: { kind: from.kind, id: body.vessel ?? from.kind },
         origin: from.origin,
+        turnRef: globalThis.crypto.randomUUID(),
         ...(from.tainted === true ? { tainted: true } : {}),
         text: body.text,
         ...(body.persona === undefined ? {} : { persona: body.persona }),
