@@ -502,7 +502,7 @@ export const startDesktopDevice = (input: {
           acks.push(
             isMascotAct(w.value) && input.onMascot(w.value, persona)
               ? { id: w.id, ok: true }
-              : { id: w.id, ok: false, error: "She is not on the desktop right now." },
+              : { id: w.id, ok: false, error: "She is away or asleep on the desktop right now." },
           );
           continue;
         }

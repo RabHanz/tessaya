@@ -32,6 +32,7 @@ import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import {
   layer as memoryLayer,
   MemoryViewer,
+  OWNER_READER,
   TessayaMemoryService,
 } from "./TessayaMemoryService.ts";
 import * as TessayaVoiceLibrary from "./TessayaVoiceLibrary.ts";
@@ -372,7 +373,11 @@ it.layer(NodeServices.layer)("the voice library a server serves", (it) => {
           // a later turn, as DeskTurn reads memory: her own touch is there, not another soul's
           const recall = (agent: string) =>
             memory
-              .related({ text: "do you remember when I stroked your head?", agent })
+              .related({
+                reader: OWNER_READER,
+                text: "do you remember when I stroked your head?",
+                agent,
+              })
               .pipe(Effect.provideService(MemoryViewer, "desktop"));
           expect((yield* recall("nova")).map((i) => i.text)).toContainEqual(
             expect.stringMatching(/on his desktop: he stroked your head/),

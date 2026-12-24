@@ -277,7 +277,7 @@ it.effect(
       yield* registry.report("mqtt", R1, [{ itemId: "imu.posture", value: "face_down" }]);
       yield* PubSub.take(fired);
       yield* PubSub.take(fired);
-      const turn = { vessel: "desk", persona: null, spend: true } as const;
+      const turn = { vessel: "desk", persona: null, owner: true, spend: true } as const;
       const first = yield* live.take(turn);
       assert.include(first, "R1 reported Posture is now");
       assert.notInclude(first, "Volume");

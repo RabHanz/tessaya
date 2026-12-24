@@ -1369,6 +1369,63 @@ index 98188b0becdc8d3772b1dd0d58344aa04560aae4..c52967cae15343da50df58bb144c85e4
      elapsedSeconds: global.elapsedSeconds,
      isBusy,
      freezesEditor: isBusy,
+diff --git a/apps/mobile/src/features/voice-input/voiceRecordingPermission.test.ts b/apps/mobile/src/features/voice-input/voiceRecordingPermission.test.ts
+index ccb108811f78ad521d43651bd254950697c6077c..5c3196a15a439775f8e4217b36057f7b586ef667 100644
+--- a/apps/mobile/src/features/voice-input/voiceRecordingPermission.test.ts
++++ b/apps/mobile/src/features/voice-input/voiceRecordingPermission.test.ts
+@@ -20,6 +20,7 @@ vi.mock("react-native", () => ({
+   },
+ }));
+ 
++import { isForegroundHandoffActive } from "../../lib/foreground-handoff";
+ import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
+ 
+ function changeAppState(state: string) {
+@@ -39,12 +40,15 @@ it("keeps dictation alive while Android's permission activity backgrounds the ap
+   });
+ 
+   changeAppState("background");
++  // A downloaded update restarts the app in the background, except during a handoff.
++  expect(isForegroundHandoffActive()).toBe(true);
+   permission.resolve({ granted: true, canAskAgain: true });
+   await Promise.resolve();
+   expect(settled).toBe(false);
+   changeAppState("active");
+   expect(await result).toMatchObject({ granted: true });
+   expect(interrupted).not.toHaveBeenCalled();
++  expect(isForegroundHandoffActive()).toBe(false);
+ 
+   changeAppState("background");
+   expect(interrupted).toHaveBeenCalledOnce();
+diff --git a/apps/mobile/src/features/voice-input/voiceRecordingPermission.ts b/apps/mobile/src/features/voice-input/voiceRecordingPermission.ts
+index 21ff1df02dd7e7414bdb35768157a8f1f72cd617..f5ecc8de5c1e079eed1e044708a205c8b0dea3d7 100644
+--- a/apps/mobile/src/features/voice-input/voiceRecordingPermission.ts
++++ b/apps/mobile/src/features/voice-input/voiceRecordingPermission.ts
+@@ -1,6 +1,8 @@
+ import { requestRecordingPermissionsAsync } from "expo-audio";
+ import { AppState, Platform } from "react-native";
+ 
++import { beginForegroundHandoff } from "../../lib/foreground-handoff";
++
+ export function createVoiceRecordingPermission(onBackground: () => void) {
+   let requesting = false;
+   let disposed = false;
+@@ -14,6 +16,7 @@ export function createVoiceRecordingPermission(onBackground: () => void) {
+       if (Platform.OS !== "android") return requestRecordingPermissionsAsync();
+       // Android's permission activity backgrounds the app; resume before preparing Google's model.
+       requesting = true;
++      const endHandoff = beginForegroundHandoff();
+       try {
+         const permission = await requestRecordingPermissionsAsync();
+         if (!disposed && AppState.currentState !== "active") {
+@@ -25,6 +28,7 @@ export function createVoiceRecordingPermission(onBackground: () => void) {
+       } finally {
+         requesting = false;
+         resume = null;
++        endHandoff();
+       }
+     },
+     dispose: () => {
 diff --git a/apps/mobile/src/lib/audioSession.ts b/apps/mobile/src/lib/audioSession.ts
 index 3944ad9000901ff92b506a4bc980abd2f65ea987..433fb0a3aa801eefc651a568e87c70606b22df98 100644
 --- a/apps/mobile/src/lib/audioSession.ts
@@ -1391,6 +1448,27 @@ index 3944ad9000901ff92b506a4bc980abd2f65ea987..433fb0a3aa801eefc651a568e87c7060
        shouldPlayInBackground: options.backgroundPlayback ?? false,
      });
      if (!isAudioSessionOwner(token)) return false;
+diff --git a/apps/mobile/src/lib/foreground-handoff.ts b/apps/mobile/src/lib/foreground-handoff.ts
+index 28591f37b65dee56ac6f711f01b7254fbb71ecfb..b199da677220cc7960042a7b1df0f6249d0daf26 100644
+--- a/apps/mobile/src/lib/foreground-handoff.ts
++++ b/apps/mobile/src/lib/foreground-handoff.ts
+@@ -12,6 +12,16 @@ export function beginForegroundHandoff(): () => void {
+   };
+ }
+ 
++/** Runs a system dialog or picker as a handoff, so a waiting app update cannot restart the app under it. */
++export async function duringForegroundHandoff<T>(open: () => Promise<T>): Promise<T> {
++  const endHandoff = beginForegroundHandoff();
++  try {
++    return await open();
++  } finally {
++    endHandoff();
++  }
++}
++
+ export function isForegroundHandoffActive(): boolean {
+   return activeHandoffs > 0;
+ }
 diff --git a/apps/mobile/src/state/use-remote-environment-registry.ts b/apps/mobile/src/state/use-remote-environment-registry.ts
 index 5a55087e887beec1bc7f9c22936bfca58d1f03e7..02d64ed7fd2707eee99ac0a4430fb94e2fc49fa6 100644
 --- a/apps/mobile/src/state/use-remote-environment-registry.ts

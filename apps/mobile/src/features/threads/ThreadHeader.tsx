@@ -16,6 +16,7 @@ import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
+import { useAllWorkAction } from "./tessayaAllWork";
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import {
@@ -40,6 +41,7 @@ export function ThreadHeader(props: {
   readonly batonAction?: AppBarAction | null;
 }) {
   const gt = useGT();
+  const allWorkAction = useAllWorkAction();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
   const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
@@ -109,7 +111,7 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={props.batonAction ? [props.batonAction, ...actions] : actions}
+      actions={[allWorkAction, ...(props.batonAction ? [props.batonAction] : []), ...actions]}
       menus={menus}
       hideBottomBorder
     />

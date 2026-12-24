@@ -177,6 +177,54 @@ layer("BatonMemoryLearning", (it) => {
       }).pipe(Effect.provideService(MemoryViewer, "desktop")),
   );
 
+  it.effect(
+    "the tidy leaves a soul's own days alone, and folds only the same moment kept twice",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const learning = yield* TessayaMemoryLearning;
+        const sql = yield* SqlClient.SqlClient;
+        const touch = (persona: string, text: string) =>
+          memory.add({
+            kind: "episode",
+            text,
+            source: "felt",
+            persona,
+            visibility: "persona",
+            speaker: "owner",
+            importance: 0.2,
+          });
+        const lines = [
+          "Sunday, 6 December 2026, in the evening on Tumble: he patted your head (you felt a firm press)",
+          // another spot in the same minute, the next day, and the same weekday a week on
+          "Sunday, 6 December 2026, in the evening on Tumble: he patted your cheek (you felt a firm press)",
+          "Monday, 7 December 2026, in the evening on Tumble: he patted your head (you felt a firm press)",
+          "Sunday, 13 December 2026, in the evening on Tumble: he patted your head (you felt a firm press)",
+        ];
+        for (const text of lines) yield* touch("companion", text);
+        // Alfred was patted that evening too: his own memory, not a repeat of Freya's
+        yield* touch("butler", lines[0]!);
+        // the same moment twice, as two servers that met later each hold it
+        const [twin] = yield* sql<Record<string, string>>`
+        SELECT * FROM fabric_memory_items WHERE persona = 'butler' AND source = 'felt'`;
+        yield* sql`INSERT INTO fabric_memory_items ${sql.insert({ ...twin!, id: "twin" })}`;
+        const kept = Effect.map(memory.list({ kinds: ["episode"], limit: 1_000 }), (l) =>
+          l.filter((i) => i.source === "felt").map((i) => [i.persona, i.visibility, i.text]),
+        );
+        yield* learning.consolidate;
+        yield* learning.rewriteNearDuplicates;
+        assert.sameDeepMembers(yield* kept, [
+          ...lines.map((text) => ["companion", "persona", text]),
+          ["butler", "persona", lines[0]!],
+        ]);
+        // one the tidy binned before this rule does not stop a like touch a week later being kept
+        const old = (yield* memory.list({ kinds: ["episode"] })).find((i) => i.text === lines[3])!;
+        yield* memory.forget(old.id);
+        const next = yield* touch("companion", lines[3]!.replace("13", "20"));
+        assert.include(next.text, "20 December");
+      }).pipe(Effect.provideService(MemoryViewer, "server")),
+  );
+
   it.effect("stores what the extractor proposes, replacing the belief it contradicts", () =>
     Effect.gen(function* () {
       const memory = yield* TessayaMemoryService;
@@ -574,6 +622,15 @@ it.effect(
       const gymOld = yield* add("The gym is on Tuesdays", "thread", "2026-10-01T00:00:00.000Z");
       const gymNew = yield* add("Gym moved to Thursdays now", "thread", "2026-11-11T00:00:00.000Z");
       yield* add("The bins go out on Tuesday night", "user", "2026-11-02T00:00:00.000Z");
+      // Two of Freya's own evenings at the gym read alike and are never put to the judge.
+      for (const day of ["Monday, 2", "Tuesday, 3"])
+        yield* memory.add({
+          kind: "episode",
+          text: `${day} November 2026, my own memory of it: the gym, together`,
+          source: "thread",
+          persona: "companion",
+          visibility: "persona",
+        });
       for (const i of yield* memory.list({ limit: 100 }))
         yield* sql`INSERT INTO fabric_memory_vectors (item_id, model, text_hash, vector, updated_at)
           VALUES (${i.id}, 'topics', ${textHash(i.text)}, ${vectorToBytes(topicVector(i.text))}, '')`;

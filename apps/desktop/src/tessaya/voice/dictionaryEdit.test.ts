@@ -164,6 +164,22 @@ describe("the vocabulary", () => {
     expect(readSettings(file).mascotHands).toBe("arms");
   });
 
+  it("keeps her body's sounds off until the owner picks a level", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "voice-settings-"));
+    const file = NodePath.join(dir, "fabric-voice.json");
+    const at = (saved: object) => {
+      NodeFS.writeFileSync(file, JSON.stringify(saved));
+      return readSettings(file).mascotSounds;
+    };
+    expect(readSettings(NodePath.join(dir, "none.json")).mascotSounds).toBe("off");
+    expect(at({})).toBe("off");
+    // every settings file saved the old default as "normal"
+    expect(at({ mascotSounds: "normal" })).toBe("off");
+    // never a default, so a pick from before picks were marked
+    expect(at({ mascotSounds: "soft" })).toBe("soft");
+    expect(at({ mascotSounds: "normal", mascotSoundsChosen: true })).toBe("normal");
+  });
+
   it("keeps one of the others hidden across a restart while the rest stay, with mirror and mute", () => {
     const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "voice-settings-"));
     const file = NodePath.join(dir, "fabric-voice.json");

@@ -203,6 +203,12 @@ const MemoryAsk = Schema.Struct({
   m: Schema.Literals(ON_BRAIN),
   args: Schema.Array(Schema.Unknown),
   viewer: Schema.Literals(["server", "desktop", "client"]),
+  reader: Schema.optionalKey(
+    Schema.Union([
+      Schema.Struct({ person: Schema.String, sure: Schema.Boolean }),
+      Schema.Literals(["unknown voice", "session"]),
+    ]),
+  ),
 });
 const decodeMemoryAsk = Schema.decodeUnknownOption(MemoryAsk);
 const decodeCommitmentAsk = Schema.decodeUnknownOption(CommitmentAsk);
@@ -410,7 +416,7 @@ const applyAtBrain = Effect.fn("BrainHost.apply")(function* (op: BrainOp, payloa
       const here = yield* Effect.serviceOption(TessayaMemoryService);
       if (Option.isNone(here)) return refused("No memory here.");
       return done(
-        yield* memoryAtBrain(ask.value.m, ask.value.args, ask.value.viewer).pipe(
+        yield* memoryAtBrain(ask.value.m, ask.value.args, ask.value.viewer, ask.value.reader).pipe(
           Effect.provideService(TessayaMemoryService, here.value),
         ),
       );

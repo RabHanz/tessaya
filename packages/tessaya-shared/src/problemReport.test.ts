@@ -57,6 +57,14 @@ describe("faults", () => {
           symptoms: [],
         },
         {
+          key: "offline:t1",
+          severity: "down" as const,
+          says: "Tumble has been offline for 8 days",
+          evidence: [],
+          fix: null,
+          symptoms: [],
+        },
+        {
           key: "wifi:t1",
           severity: "degraded" as const,
           says: "weak wifi",
@@ -69,7 +77,7 @@ describe("faults", () => {
     const faults = faultsOf({
       findings: [finding("double_turn", "double_turn|t1"), finding("uncaused_state_change", "x")],
       diagnosis,
-      heldBefore: new Set(["loop:t1", "wifi:t1"]),
+      heldBefore: new Set(["loop:t1", "offline:t1", "wifi:t1"]),
     });
     expect(faults.map((f) => f.key)).toEqual(["double_turn|t1", "health:loop:t1"]);
     expect(faults[0]!.vessel).toBe("t1");

@@ -17,12 +17,16 @@ import { receiveAtBrain } from "./BrainReceive.ts";
 
 import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import * as ServerConfig from "../config.ts";
+import { TurnOrigin } from "./TurnOrigin.ts";
 import {
   DEVICE_CLAIM,
   DEVICE_HOLD,
   MemberConsent,
   TessayaMemoryService,
   MemoryViewer,
+  asking,
+  type MemoryReader,
+  OWNER_READER,
   SyncCredential,
   layer as memoryLayer,
   oneBrain,
@@ -37,7 +41,8 @@ layer("BatonMemoryService", (it) => {
     () =>
       Effect.gen(function* () {
         const memory = yield* TessayaMemoryService;
-        const recall = (text: string) => Effect.map(memory.recall({ text }), (r) => r.block);
+        const recall = (text: string) =>
+          Effect.map(memory.recall({ reader: OWNER_READER, text }), (r) => r.block);
         // Said about her before he named her: the name reaches back.
         const allergy = yield* memory.add({
           kind: "fact",
@@ -170,7 +175,10 @@ layer("BatonMemoryService", (it) => {
         assert.isTrue(held.proposed);
         assert.deepStrictEqual(held.unsure, unsure);
         assert.lengthOf(yield* memory.search({ text: "oat milk" }), 0);
-        assert.notInclude((yield* memory.recall({ text: "oat milk tea" })).block, "oat milk");
+        assert.notInclude(
+          (yield* memory.recall({ reader: OWNER_READER, text: "oat milk tea" })).block,
+          "oat milk",
+        );
         // Another person's proof, another vessel's verified turn or another turn's yes places nothing.
         const none = [
           yield* memory.resolveUnsure({ person: "p1", how: "device", turn: unsure.turn }),
@@ -276,7 +284,10 @@ layer("BatonMemoryService", (it) => {
           source: "user",
         });
         // A sentence about invoices recalls the fact, never the skill.
-        const recalled = yield* memory.recall({ text: "when do the invoices go out?" });
+        const recalled = yield* memory.recall({
+          reader: OWNER_READER,
+          text: "when do the invoices go out?",
+        });
         assert.include(recalled.block, "first");
         assert.notInclude(recalled.block, "export window");
         assert.isFalse(
@@ -353,11 +364,13 @@ layer("BatonMemoryService", (it) => {
           VALUES (${item.id}, 'm', 'h', ${new Uint8Array(4)}, '')
         `;
         assert.include(
-          (yield* memory.recall({ text: "tin robots", turnRef: "t-zora" })).ids,
+          (yield* memory.recall({ reader: OWNER_READER, text: "tin robots", turnRef: "t-zora" }))
+            .ids,
           item.id,
         );
         assert.include(
-          (yield* memory.recall({ text: "what does my goddaughter like" })).ids,
+          (yield* memory.recall({ reader: OWNER_READER, text: "what does my goddaughter like" }))
+            .ids,
           item.id,
         );
         const { upTo } = yield* memory.changesSince(null);
@@ -372,11 +385,18 @@ layer("BatonMemoryService", (it) => {
           item.id,
         );
         assert.lengthOf(yield* memory.search({ text: "tin robots" }), 0);
-        assert.notInclude((yield* memory.recall({ text: "tin robots" })).ids, item.id);
-        // By the name it was linked to, not only by its words.
-        assert.notInclude((yield* memory.recall({ text: "what does Zora like" })).ids, item.id);
         assert.notInclude(
-          (yield* memory.recall({ text: "what does my goddaughter like" })).ids,
+          (yield* memory.recall({ reader: OWNER_READER, text: "tin robots" })).ids,
+          item.id,
+        );
+        // By the name it was linked to, not only by its words.
+        assert.notInclude(
+          (yield* memory.recall({ reader: OWNER_READER, text: "what does Zora like" })).ids,
+          item.id,
+        );
+        assert.notInclude(
+          (yield* memory.recall({ reader: OWNER_READER, text: "what does my goddaughter like" }))
+            .ids,
           item.id,
         );
         assert.notInclude(ids(yield* memory.used("t-zora")), item.id);
@@ -440,11 +460,15 @@ layer("BatonMemoryService", (it) => {
           pinned: true,
         });
         yield* memory.add({ kind: "fact", text: "Staging lives on the second box", source: "job" });
-        const standing = yield* memory.recall({});
+        const standing = yield* memory.recall({ reader: OWNER_READER });
         assert.include(standing.block, "Call him Rab");
         assert.notInclude(standing.block, "Staging lives");
         // The sentence's block carries what matches it; the standing note is already in the session.
-        const out = yield* memory.recall({ text: "staging box", turnRef: "turn-1" });
+        const out = yield* memory.recall({
+          reader: OWNER_READER,
+          text: "staging box",
+          turnRef: "turn-1",
+        });
         assert.notInclude(out.block, "Call him Rab");
         assert.include(out.block, "Staging lives");
         const used = yield* memory.used("turn-1");
@@ -454,7 +478,11 @@ layer("BatonMemoryService", (it) => {
         );
         assert.strictEqual(used.length, out.ids.length);
         assert.isNotNull(used[0]?.lastUsedAt);
-        const tiny = yield* memory.recall({ text: "staging box", budgetTokens: 5 });
+        const tiny = yield* memory.recall({
+          reader: OWNER_READER,
+          text: "staging box",
+          budgetTokens: 5,
+        });
         assert.strictEqual(tiny.block, "");
       }),
   );
@@ -518,7 +546,11 @@ it.effect(
       });
       const recalled = (agent?: string) =>
         memory
-          .recall({ text: "deploy key", ...(agent === undefined ? {} : { agent }) })
+          .recall({
+            reader: OWNER_READER,
+            text: "deploy key",
+            ...(agent === undefined ? {} : { agent }),
+          })
           .pipe(Effect.map((r) => r.block.includes("shop deploy key")));
       // Freya is not on the shop's team; Alfred is, Sebastian leads it, Tessaya leads everything.
       assert.isFalse(yield* recalled("companion"));
@@ -529,7 +561,8 @@ it.effect(
       assert.isFalse(yield* recalled());
       // An unwalled project is everyone's.
       assert.include(
-        (yield* memory.recall({ text: "deploy key", agent: "companion" })).block,
+        (yield* memory.recall({ reader: OWNER_READER, text: "deploy key", agent: "companion" }))
+          .block,
         "site deploy key",
       );
       // Freya's memory_search cannot reach it either.
@@ -542,7 +575,12 @@ it.effect(
       assert.isFalse(yield* found());
       const own = yield* memory.search({ text: "deploy key", admin: true });
       assert.isTrue(own.some((h) => h.item.scopeRef === "shop"));
-      yield* memory.recall({ text: "deploy key", agent: "butler", turnRef: "t1" });
+      yield* memory.recall({
+        reader: OWNER_READER,
+        text: "deploy key",
+        agent: "butler",
+        turnRef: "t1",
+      });
       assert.isTrue((yield* memory.used("t1")).some((i) => i.scopeRef === "shop"));
       assert.include(yield* memory.exportMarkdown, "shop deploy key");
 
@@ -638,6 +676,7 @@ it.effect(
       const sees = (memory: typeof a, agent?: string) =>
         Effect.map(
           memory.recall({
+            reader: OWNER_READER,
             text: "how should the butler talk about the weather",
             ...(agent === undefined ? {} : { agent }),
           }),
@@ -656,15 +695,61 @@ it.effect(
         visibility: "persona",
         speaker: "maya",
       });
-      const recalled = (person: string | null) =>
-        Effect.map(a.recall({ text: "butler weather first", agent: "alfred", person }), (r) => [
-          r.ids.includes(hers.id),
-          r.ids.includes(own.id),
-        ]).pipe(Effect.provideService(MemoryViewer, "desktop"));
-      assert.deepStrictEqual(yield* recalled("maya"), [true, true]);
-      assert.deepStrictEqual(yield* recalled("owner"), [false, true]);
-      // A voice she does not know reads as before: every person's notes stay persona-only, not person-only.
-      assert.deepStrictEqual(yield* recalled(null), [true, true]);
+      const house = yield* a.add({
+        kind: "fact",
+        text: "The butler keeps the weather station key in the hall",
+        source: "user",
+      });
+      const all = [hers.id, own.id, house.id];
+      const recalled = (reader: MemoryReader) =>
+        Effect.map(a.recall({ text: "butler weather first", agent: "alfred", reader }), (r) =>
+          all.map((id) => r.ids.includes(id)),
+        ).pipe(Effect.provideService(MemoryViewer, "desktop"));
+      // One that names nobody is the owner's, never another member's.
+      assert.deepStrictEqual(yield* recalled({ person: "maya", sure: true }), [true, false, true]);
+      assert.deepStrictEqual(yield* recalled(OWNER_READER), [false, true, true]);
+      // Only near the owner's voice, or a session with no voice in it: the household's, no soul's own.
+      assert.deepStrictEqual(yield* recalled({ person: "owner", sure: false }), [
+        false,
+        false,
+        true,
+      ]);
+      assert.deepStrictEqual(yield* recalled("session"), [false, false, true]);
+      // A voice nobody could place is an unknown person, not no person: nothing of anyone's.
+      assert.deepStrictEqual(yield* recalled("unknown voice"), [false, false, false]);
+      // ...by every other road a tool in its turn can take, whoever forgot to say who is asking.
+      const roads = Effect.gen(function* () {
+        const ask = { text: "butler weather", agent: "alfred" };
+        const seen = [
+          ...(yield* a.search(ask)).map((h) => h.item.id),
+          ...(yield* a.list({ agent: "alfred" })).map((i) => i.id),
+          ...(yield* Effect.forEach(all, (id) => a.item(id, { agent: "alfred" }))).map(
+            (i) => i?.id,
+          ),
+          ...(yield* Effect.forEach(all, (id) =>
+            Effect.option(a.history(id, { agent: "alfred" })).pipe(
+              Effect.map((h) => (h._tag === "Some" ? id : undefined)),
+            ),
+          )),
+        ];
+        return all.map((id) => seen.filter((s) => s === id).length);
+      }).pipe(Effect.provideService(MemoryViewer, "desktop"));
+      const heard = (member: string | null, assurance: 0 | 2) =>
+        Effect.provideService(roads, TurnOrigin, {
+          kind: "device",
+          id: "tumble",
+          label: "Tumble",
+          member,
+          assurance,
+        });
+      assert.deepStrictEqual(yield* heard(null, 0), [0, 0, 0]);
+      assert.deepStrictEqual(yield* heard("maya", 2), [4, 0, 4]);
+      assert.deepStrictEqual(yield* heard("owner", 2), [0, 4, 4]);
+      // Upkeep still sees all.
+      const upkeep = (yield* a.list().pipe(Effect.provideService(MemoryViewer, "server"))).map(
+        (i) => i.id,
+      );
+      assert.isTrue(all.every((id) => upkeep.includes(id)));
       // Another client (a browser, an agent) never names a persona, so never sees it.
       assert.isFalse(
         (yield* a.search({ text: "butler weather", agent: "alfred" })).some(
@@ -922,11 +1007,17 @@ it.layer(memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)))(
             Effect.forEach(ids, (id) =>
               Effect.map(memory.list({ admin: true }), (all) => all.find((i) => i.id === id)?.kind),
             );
-          const now = yield* memory.recall({ text: "where does the staging server run" });
+          const now = yield* memory.recall({
+            reader: OWNER_READER,
+            text: "where does the staging server run",
+          });
           assert.strictEqual(now.ids[0], fact.id);
           assert.isAtMost((yield* kinds(now.ids)).filter((k) => k === "episode").length, 2);
           // Asked about what happened, every matching episode may come back.
-          const past = yield* memory.recall({ text: "what did we do with the staging server" });
+          const past = yield* memory.recall({
+            reader: OWNER_READER,
+            text: "what did we do with the staging server",
+          });
           assert.strictEqual((yield* kinds(past.ids)).filter((k) => k === "episode").length, 3);
           // The test clock is Thursday 1 January 1970: "yesterday" is Wednesday 31 December, for episodes only.
           const note = yield* memory.add({
@@ -939,7 +1030,10 @@ it.layer(memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)))(
             text: "Wednesday, 31 December 1969, with Freya: he asked about the caterer; she booked one",
             source: "thread",
           });
-          const yesterday = yield* memory.recall({ text: "what did Freya say yesterday" });
+          const yesterday = yield* memory.recall({
+            reader: OWNER_READER,
+            text: "what did Freya say yesterday",
+          });
           assert.include(yesterday.ids, party.id);
           assert.notInclude(yesterday.ids, note.id);
         }),
@@ -1022,6 +1116,74 @@ it.effect(
         1,
       );
     }).pipe(Effect.scoped),
+);
+
+it.effect("the brain knows who asked on a worker, by every read, also one from .278", () =>
+  Effect.gen(function* () {
+    const brainCtx = yield* Layer.build(
+      memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
+    );
+    const brainMemory = Context.get(brainCtx, TessayaMemoryService);
+    const workerCtx = yield* workerOf(brainCtx as never, () => true);
+    const worker = Context.get(workerCtx, TessayaMemoryService);
+    const sql = Context.get(workerCtx, SqlClient.SqlClient);
+    yield* sql`INSERT INTO fabric_settings (key, value) VALUES (${HOME_KEY}, 'brain')`;
+    const text = "The heron nests by the boathouse";
+    const own = yield* brainMemory.add({
+      kind: "preference",
+      text: `${text}, and he likes to be told`,
+      source: "thread",
+      persona: "alfred",
+      visibility: "persona",
+      speaker: "owner",
+    });
+    const house = yield* brainMemory.add({ kind: "fact", text, source: "user" });
+    const both = [own.id, house.id];
+    const ask = { text: "heron boathouse", agent: "alfred" };
+    const reads = Effect.gen(function* () {
+      const seen = [
+        (yield* worker.search(ask)).map((h) => h.item.id),
+        (yield* worker.list({ agent: "alfred" })).map((i) => i.id),
+        (yield* Effect.forEach(both, (id) => worker.item(id, { agent: "alfred" }))).map(
+          (i) => i?.id,
+        ),
+        yield* Effect.filter(both, (id) =>
+          Effect.isSuccess(worker.history(id, { agent: "alfred" })),
+        ),
+        (yield* worker.recall({ ...ask, reader: yield* asking })).ids,
+      ];
+      return both.map((id) => seen.filter((s) => s.includes(id)).length);
+    });
+    const from = (viewer: "desktop" | "client", said: object) =>
+      reads.pipe(
+        Effect.provideService(MemoryViewer, viewer),
+        Effect.provideService(TurnOrigin, {
+          kind: "device",
+          id: "tumble",
+          label: "Tumble",
+          ...said,
+        }),
+      );
+    // An origin that names no member is a voice nobody placed, whatever session carried it.
+    assert.deepStrictEqual(yield* from("desktop", {}), [0, 0]);
+    assert.deepStrictEqual(yield* from("client", {}), [0, 0]);
+    assert.deepStrictEqual(yield* from("desktop", { member: null, assurance: 0 }), [0, 0]);
+    assert.deepStrictEqual(yield* from("desktop", { member: "maya", assurance: 2 }), [0, 5]);
+    assert.deepStrictEqual(yield* from("desktop", { member: "owner", assurance: 2 }), [5, 5]);
+
+    // A .278 worker sends no reader: its turns name a person, or null for a voice nobody placed.
+    const old = (m: string, query: object) =>
+      receiveAtBrain("memory" as never, { m, args: [query], viewer: "desktop" }).pipe(
+        Effect.provideContext(brainCtx as never),
+        Effect.map((answer) => both.map((id) => JSON.stringify(answer).includes(id))),
+      );
+    for (const m of ["related", "recall"]) {
+      assert.deepStrictEqual(yield* old(m, { ...ask, person: null }), [false, false]);
+      assert.deepStrictEqual(yield* old(m, { ...ask, person: "owner" }), [false, true]);
+      assert.deepStrictEqual(yield* old(m, ask), [false, true]);
+    }
+    for (const m of ["search", "list"]) assert.deepStrictEqual(yield* old(m, ask), [false, true]);
+  }).pipe(Effect.scoped),
 );
 
 it.effect(

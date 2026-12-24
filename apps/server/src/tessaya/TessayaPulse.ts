@@ -352,10 +352,13 @@ export const sense = Effect.fn("TessayaPulse.sense")(function* (state: PulseStat
       // Asleep because he asked is never a fault.
       if (d.via !== "mqtt" || d.online || d.asleep === true || !(now - since > OFFLINE_RAISE_MS))
         continue;
+      // The body the owner calls it by ("Tumble"), and the day once it is not the last few hours.
+      const body = yield* registry.value.value(d.deviceId, "body.current");
+      const day = now - since > DAY / 2 ? ({ day: "numeric", month: "short" } as const) : {};
       events.push({
         id: `offline:${d.deviceId}:${since}`,
         category: "home",
-        text: `${d.name} has been offline since ${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(since)}`,
+        text: `${typeof body === "string" && body !== "" ? body : d.name} has been offline since ${new Intl.DateTimeFormat("en-GB", { ...day, hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(since)}`,
         at: since,
         member: null,
         weight: 70,

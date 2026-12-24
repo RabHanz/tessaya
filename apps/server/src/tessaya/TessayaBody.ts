@@ -5,6 +5,7 @@
  */
 import { touchSound } from "@t3tools/tessaya-shared/touchReaction";
 import type { MascotAct } from "@t3tools/tessaya-shared/companion";
+import { deskActsOf } from "@t3tools/tessaya-shared/deskActs";
 import {
   BODY_CAPABILITIES,
   decodeBodyMove,
@@ -14,7 +15,6 @@ import {
   rateGate,
   STREAM_LAPSE_MS,
   STREAM_RATE,
-  type BodyMove,
   type RateState,
 } from "@t3tools/tessaya-shared/bodyControl";
 import type { BodyCue } from "@t3tools/tessaya-shared/bodyCues";
@@ -133,21 +133,6 @@ export interface BodyMoveAnswer {
   readonly retryMs?: number;
 }
 
-/** The desk character draws a few things of a move; the rest needs her full body. */
-const DESK: Readonly<Record<string, MascotAct>> = {
-  wave: "wave",
-  nod: "nod",
-  nodSoft: "nod",
-  nodSmall: "nod",
-  bow: "nod",
-  hop: "hop",
-  giggle: "hop",
-  giggleOnce: "hop",
-  bounce: "hop",
-  stretch: "yawn",
-  yawn: "yawn",
-  dizzy: "dizzy",
-};
 const MASCOT_ITEM = "mascot.do";
 
 // Which conversation drives her body (bodyFocus.ts). shortcut: one body for his desk, per process; a crew's bodies get
@@ -185,6 +170,7 @@ const moveFocus = Effect.fn("TessayaBody.focus")(function* (key: string, e: Focu
   if (was === undefined || now === undefined || now.person !== OWNER_MEMBER_ID) return step;
   yield* live.value.inject({
     key: `focus:${h.to}`,
+    ownerOnly: true,
     source: "body",
     vessel: now.vessel.id,
     expiresAfterTurns: 1,
@@ -450,24 +436,6 @@ const rates = new Map<string, RateState>();
 // when each caller's stream last sent a frame: a stream is recorded once as it starts, not at 30 a second
 const streaming = new Map<string, number>();
 
-/** The nearest of the desk character's few acts to a performance's feeling: a hop of joy, a drained yawn, a nod. */
-const deskFeel = (p: NonNullable<BodyMove["perform"]>): MascotAct | undefined =>
-  p.feel.valence > 0.3 && p.feel.arousal > 0.3
-    ? "hop"
-    : p.feel.arousal < -0.5
-      ? "yawn"
-      : p.feel.valence > 0.3
-        ? "nod"
-        : undefined;
-const deskActsOf = (m: BodyMove): MascotAct[] =>
-  [m, ...(m.then ?? [])].flatMap((s) => {
-    const a =
-      (s.act !== undefined ? DESK[s.act] : undefined) ??
-      (s.gesture !== undefined ? DESK[s.gesture] : undefined) ??
-      (s.perform !== undefined ? deskFeel(s.perform) : undefined);
-    return a === undefined ? [] : [a];
-  });
-
 export const moveBody = Effect.fn("TessayaBody.move")(function* (raw: unknown, caller: BodyCaller) {
   // a weaker model's intent finds its library motion by meaning, not only by shared words
   const decoded = decodeBodyMove(yield* resolveIntents(raw));
@@ -623,7 +591,7 @@ const route = Effect.fn("TessayaBody.route")(function* (
     return {
       ok: false,
       route: "none",
-      said: "Her full body isn't open anywhere now; on the desk she can wave, nod, hop, stretch or look dizzy.",
+      said: "Her full body isn't open anywhere now; on the desk she can wave, nod, hop, stretch, look dizzy, sit, lean in, turn away, walk over or dance.",
     } satisfies BodyMoveAnswer;
   // Her desk character on his own desktops only, never a member's.
   const desks = (yield* registry.value.list).filter(
@@ -886,6 +854,24 @@ const keptBy = new WeakMap<object, Map<string, string>>();
 /** Her nerves' 0..1 (`feltOf`): a pat or a stroke is ~0.45-0.55, a light touch ~0.15, a hard squeeze ~0.56+. */
 const NOTICED = 0.3;
 const STRONG = 0.55;
+/** Her whole body handled, which her skin does not measure: being picked up is everyday, a fall is not. */
+const HANDLED_WEIGHT: Readonly<Partial<Record<Felt["kind"], number>>> = {
+  lift: 0.1,
+  carry: 0.1,
+  shake: 0.3,
+  drop: 0.5,
+  throw: 0.5,
+};
+/**
+ * How much a felt moment matters to its soul, on the scale its talks are weighed by (`episodePrompt`: an errand 0.1, a
+ * pleasant chat 0.4, a sharp word 0.7): a touch by how strongly her nerves felt it, a hurt a little under a sharp word.
+ */
+const feltWeight = (kind: Felt["kind"], nerves: ReturnType<typeof nervesFor>): number =>
+  nerves === null
+    ? (HANDLED_WEIGHT[kind] ?? 0.2)
+    : nerves.tone === "hurt"
+      ? 0.5
+      : 0.4 * nerves.intensity;
 /**
  * A felt moment into her one memory for the soul wearing that body (REQ-05-115): the first of each kind of touch in
  * a day, and a strong one (a hurt, being handled whole, a firm touch she is not used to) once per part of the day.
@@ -943,6 +929,7 @@ const remember = Effect.fn("TessayaBody.remember")(function* (
       ...(f.persona == null ? {} : { visibility: "persona" as const }),
       surface: f.vessel,
       speaker,
+      importance: feltWeight(f.kind, nerves),
     })
     .pipe(Effect.orElseSucceed(() => null));
   if (item !== null) kept.set(key, stamp);

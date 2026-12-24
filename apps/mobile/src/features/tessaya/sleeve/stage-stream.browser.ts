@@ -31,7 +31,6 @@ interface Mascot {
   line(text: string): void;
   play(name: string): void;
   prop(name: string, on: boolean): void;
-  use(name: string): void;
   react(kind: string, speed: number): void;
   press(a: number): void;
   release(): void;
@@ -151,7 +150,7 @@ const hold = (next: StageCard) => {
     leaving = window.setTimeout(putAway, RING_MS);
   }, 1000);
 };
-// his hand on what she holds: a tap and she uses it; flicked away, she puts it away
+// a hand on what she holds: a tap and she answers it; flicked away, she puts it away
 let cardFrom: { readonly x: number; readonly y: number } | null = null;
 card.addEventListener("pointerdown", (e) => {
   e.stopPropagation();
@@ -163,8 +162,8 @@ card.addEventListener("pointerup", (e) => {
   const moved = Math.hypot(e.clientX - cardFrom.x, e.clientY - cardFrom.y);
   cardFrom = null;
   if (moved > 60) putAway();
-  else if (heldProp !== null) mascot.use(heldProp);
-  else if (held?.gesture != null) mascot.play(held.gesture);
+  // with no hands to use it, a tap still gets her answer
+  else mascot.play(held?.gesture ?? "nodSmall");
 });
 
 // the shared page script talks to its host through mascotIpc: here the host is the app
@@ -390,8 +389,8 @@ const onMessage = (raw: unknown) => {
   } catch {
     return;
   }
-  if (m.type === "persona" && typeof m["id"] === "string") {
-    mascot.init({ persona: m["id"], quiet: false, calm: true, reduced, hands: "arms" });
+  if (m.type === "persona" && typeof m["body"] === "object") {
+    mascot.init({ persona: m["body"], quiet: false, calm: true, reduced, hands: m["hands"] });
     quietSoon();
   } else if (m.type === "cue") {
     const c = m["cue"] as { kind?: string; mood?: string; gesture?: string; intensity?: number };

@@ -148,8 +148,8 @@ describe("the desktop as a vessel", () => {
     expect(asked).toEqual(["wave", "otherScreen", "alfred:nod"]);
     expect(sent[1]?.["acks"]).toEqual([
       { id: "w1", ok: true },
-      { id: "w2", ok: false, error: "She is not on the desktop right now." },
-      { id: "w3", ok: false, error: "She is not on the desktop right now." },
+      { id: "w2", ok: false, error: "She is away or asleep on the desktop right now." },
+      { id: "w3", ok: false, error: "She is away or asleep on the desktop right now." },
       { id: "w4", ok: true },
       { id: "w5", ok: false, error: "This computer cannot do that now." },
       { id: "w6", ok: true },

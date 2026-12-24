@@ -118,3 +118,36 @@ export const scoredWords = (
   }
   return { words: out, model };
 };
+
+/** One health answer from a recogniser: the turns it has begun and not finished, or null when it did not answer within 1.5 s. */
+export const recogniserQueue = (url: string, token: string) =>
+  new Promise<number | null>((resolve) => {
+    const ws = new WebSocket(url, {
+      headers: { authorization: `Bearer ${token}` },
+    } as unknown as string[]);
+    const done = (q: number | null) => {
+      clearTimeout(timer);
+      ws.close();
+      resolve(q);
+    };
+    const timer = setTimeout(() => done(null), 1_500);
+    ws.addEventListener("open", () => ws.send(JSON.stringify({ cmd: "health" })));
+    ws.addEventListener("message", (e) => {
+      const m =
+        typeof e.data === "string" ? (JSON.parse(e.data) as { ev?: string; queue?: number }) : {};
+      if (m.ev === "health") done(typeof m.queue === "number" ? m.queue : 0);
+    });
+    ws.addEventListener("error", () => done(null));
+  });
+
+/** Faint noise, not silence, so a recogniser really decodes: that is what is slow after a quiet spell. */
+export const WARM_CLIP = Int16Array.from({ length: 9_600 }, (_, i) => ((i * 7919) % 401) - 200);
+
+/** Decodes the warm clip, which keeps an idle model in memory: how long it took, or null when it failed. */
+export const probeRecogniser = async (url: string, token: string): Promise<number | null> => {
+  const turn = recogniserTurn(url, token);
+  const at = performance.now();
+  turn.feed(WARM_CLIP);
+  await turn.finish();
+  return turn.failed() ? null : performance.now() - at;
+};

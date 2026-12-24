@@ -112,9 +112,11 @@ effectIt.effect(
       });
       yield* Fiber.join(reading);
       const live = yield* TurnLiveContext;
-      const next = yield* live.take({ vessel: "desk", persona: null, spend: true });
+      const next = yield* live.take({ vessel: "desk", persona: null, owner: true, spend: true });
       expect(next).toContain("Inbox - Google Chrome (screen 2, right)");
       expect(next).not.toContain("PIN");
-      expect(yield* live.take({ vessel: "phone", persona: null, spend: true })).toBe("");
+      expect(yield* live.take({ vessel: "phone", persona: null, owner: true, spend: true })).toBe(
+        "",
+      );
     }).pipe(Effect.provide(liveLayer)),
 );

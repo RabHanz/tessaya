@@ -10,7 +10,7 @@ import { STEER_REPLIED_AT_DESK } from "@t3tools/tessaya-shared/sessionInsight";
 import type { PlanLease } from "@t3tools/tessaya-shared/planLease";
 import { shoulderSurf } from "@t3tools/tessaya-shared/biometrics";
 import { screenOfBox } from "@t3tools/tessaya-shared/screenCompanion";
-import { effectFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
+import { effectFor, VESSELS } from "@t3tools/tessaya-shared/expressionMap";
 import type { Nonverbal } from "@t3tools/tessaya-shared/interjections";
 import { OWNER_MEMBER_ID, wakeTrainingOn } from "@t3tools/tessaya-shared/household";
 import { listenPhrases, listenWaitMs } from "@t3tools/tessaya-shared/listenMode";
@@ -552,11 +552,11 @@ import type {
 import { focusedFolder } from "../screen/focusedFolder.ts";
 import { createVoicePill, wantsMoving, type VoicePill } from "./voicePill.ts";
 import type { BodyCue } from "@t3tools/tessaya-shared/bodyCues";
+import { reactToJobs, wearMood } from "../companion/deskMoods.ts";
 import { mirrorBody } from "../companion/mirrorBody.ts";
 import { parsePillDesign, parsePillWave, type PillDesign, type PillWave } from "./pillLook.ts";
 import {
   awayUntil,
-  bodyOf,
   createDesktopMascot,
   mascotAway,
   mascotChoices,
@@ -571,6 +571,7 @@ import {
   parseMascotSize,
   desktopChoices,
   parseMascotSound,
+  savedBodySounds,
   parsePrivateBodySize,
   SOUND_LEVELS,
   type Crowd,
@@ -582,7 +583,6 @@ import {
   type MascotScreens,
   type MascotSize,
   type MascotSound,
-  type PersonaBody,
   type PrivateBodySize,
   sayOf,
 } from "../companion/desktopMascot.ts";
@@ -593,12 +593,15 @@ import {
   setCharacterPlace,
 } from "../companion/everyDesktop.ts";
 import {
+  bodyOf,
   islandFaceShows,
   jobLeadMoves,
-  jobMoments,
   parseCompanionMotion,
+  restFaceOf,
   type CompanionMotion,
   type JobSnapshot,
+  type MoodFace,
+  type PersonaBody,
 } from "@t3tools/tessaya-shared/companion";
 import { setPillSettings } from "./pillTheme.ts";
 import {
@@ -847,6 +850,7 @@ interface VoiceSettings {
   readonly mascotMorph: MascotMorph;
   /** Her body's sounds (poked, squished, dropped) and the warm bed under her presence. */
   readonly mascotSounds: MascotSound;
+  readonly mascotSoundsChosen: boolean;
   readonly mascotBed: MascotSound;
   /** Other personas' characters with her on the desktop: none, all of them (up to three), or one by name. */
   readonly mascotCrew: string;
@@ -1063,7 +1067,8 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   mascotMirror: false,
   mascotMute: false,
   mascotMorph: "original",
-  mascotSounds: "normal",
+  mascotSounds: "off",
+  mascotSoundsChosen: false,
   mascotBed: "normal",
   mascotCrew: "none",
   pillFace: false,
@@ -1265,7 +1270,8 @@ export const readSettings = (path: string): VoiceSettings => {
         saved["mascotHandsChosen"] === true ? parseMascotHands(saved["mascotHands"]) : "none",
       mascotHandsChosen: saved["mascotHandsChosen"] === true,
       mascotMorph: parseMascotMorph(saved["mascotMorph"]),
-      mascotSounds: parseMascotSound(saved["mascotSounds"]),
+      mascotSounds: savedBodySounds(saved["mascotSounds"], saved["mascotSoundsChosen"] === true),
+      mascotSoundsChosen: saved["mascotSoundsChosen"] === true,
       mascotBed: parseMascotSound(saved["mascotBed"]),
       mascotCrew: parseMascotCrew(saved["mascotCrew"]),
       pillFace: saved["pillFace"] === true,
@@ -5518,44 +5524,39 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
   let browsSent: boolean | null = null;
   /** What he pinned for her to wear or hold on every body (the server's tessayaProp), as the last mood read said. */
   let pinnedProp = "";
-  /** Her mood from the spine (CS6) for her body at rest: read when she appears, after each turn, and every few minutes. */
+  /** Her mood as her face wears it, for the pill's. */
+  let leadFace: MoodFace | null = null;
+  /**
+   * Each body's own mood from the spine (CS6), hers and the others' alike: read when they appear, after each turn, and
+   * every few minutes.
+   */
   const readMood = () => {
-    if (!settings.mascot || input.direct === undefined) return;
-    void input
-      .direct(
+    const direct = input.direct;
+    if ((!settings.mascot && !settings.pillFace) || direct === undefined) return;
+    // Its device: its owner's relationship when nobody else was just heard here (the device rule).
+    const read = (who: { readonly persona?: string }) => () =>
+      direct(
         BATON_VOICE_WS_METHODS.call,
-        // Its device: its owner's relationship when nobody else was just heard here (the device rule).
-        {
-          kind: "read",
-          op: "mood",
-          args: { ...mascotPersonaArg(), device: desktopDeviceId(NodeOS.hostname()) },
-        },
+        { kind: "read", op: "mood", args: { ...who, device: desktopDeviceId(NodeOS.hostname()) } },
         8_000,
-      )
-      .then((answer) => {
-        const felt = (
-          answer as {
-            value?: { label?: unknown; intensity?: unknown; props?: unknown; brows?: unknown };
-          } | null
-        )?.value;
+      );
+    for (const [id, m] of crew) void wearMood(m, read({ persona: id })).catch(() => undefined);
+    void wearMood(mascot, read(mascotPersonaArg()))
+      .then((felt) => {
+        if (felt === null) return;
+        leadFace = restFaceOf(felt.label, felt.intensity, felt.props);
         // her brows over her fringe as he set them (tessayaBrows), sent to her body only when it changes
-        const brows = typeof felt?.brows === "boolean" ? felt.brows : null;
-        if (felt !== undefined && brows !== browsSent) {
+        const brows = felt.brows ?? null;
+        if (brows !== browsSent) {
           browsSent = brows;
           input.bodyCue?.({ kind: "brows", dark: brows });
         }
-        const props =
-          typeof felt?.props === "object" && felt.props !== null
-            ? (felt.props as PropState)
-            : undefined;
-        const pinned = typeof props?.pinned === "string" ? props.pinned : "";
-        if (felt !== undefined && pinned !== pinnedProp) {
+        const pinned = typeof felt.props?.pinned === "string" ? felt.props.pinned : "";
+        if (pinned !== pinnedProp) {
           pinnedProp = pinned;
           syncMascot?.();
           pushHome();
         }
-        if (typeof felt?.label === "string" && typeof felt.intensity === "number")
-          mascot.mood(felt.label, felt.intensity, props);
       })
       .catch(() => undefined);
   };
@@ -5613,7 +5614,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     },
     face: (phase) =>
       islandFaceShows({ phase, faceOn: settings.pillFace, mascotOn: settings.mascot })
-        ? mascotBody()
+        ? { ...mascotBody(), mood: leadFace }
         : null,
     who: () => pillWho(speakerIdentity.session(), (m) => memberNames.get(m) ?? null),
     shows: (phase, own) =>
@@ -5699,7 +5700,6 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     input.fullBody?.(settings.mascot && settings.mascotCharacter === "body");
     // Jobs are read on a timer only once something wants them; she does.
     if (settings.mascot) wantJobs();
-    readMood();
     const want = crewPersonas();
     for (const [id, m] of crew)
       if (!want.some((p) => p.id === id)) {
@@ -5731,6 +5731,7 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         outfit: pinnedProp,
       });
     });
+    readMood();
   };
   let lastFront: string | null = null;
   // Where he works and whether it fills its screen, every 3 s while she is on: her edge, and stepping away.
@@ -6674,7 +6675,10 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
         state: j.state,
         ...(j.terms.lead === undefined ? {} : { lead: j.terms.lead }),
       }));
-      for (const { moment } of jobMoments(jobsSeen, snapshots)) mascot.react(moment);
+      reactToJobs(jobsSeen, snapshots, (lead) => {
+        const own = crew.get(lead ?? "");
+        return own === undefined || own.bounds() === null ? mascot : own;
+      });
       // One persona handing a job to another (B-033), when both are on his desktop: a wave across, a nod back.
       for (const move of jobLeadMoves(jobsSeen, snapshots)) {
         const main = mascotPersonaArg().persona;
@@ -9820,7 +9824,8 @@ export const startDesktopTessayaVoice = (input: DesktopTessayaVoiceInput): Deskt
     else if (id === "v.mascotHands")
       save({ mascotHands: parseMascotHands(value), mascotHandsChosen: true });
     else if (id === "v.mascotMorph") save({ mascotMorph: parseMascotMorph(value) });
-    else if (id === "v.mascotSounds") save({ mascotSounds: parseMascotSound(value) });
+    else if (id === "v.mascotSounds")
+      save({ mascotSounds: parseMascotSound(value), mascotSoundsChosen: true });
     else if (id === "v.mascotBed") save({ mascotBed: parseMascotSound(value) });
     else if (id === "v.mascotCrew") save({ mascotCrew: parseMascotCrew(value) });
     else if (id === "v.mascotHover") save({ mascotHover: on });

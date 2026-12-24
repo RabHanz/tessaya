@@ -12,6 +12,16 @@ export function beginForegroundHandoff(): () => void {
   };
 }
 
+/** Runs a system dialog or picker as a handoff, so a waiting app update cannot restart the app under it. */
+export async function duringForegroundHandoff<T>(open: () => Promise<T>): Promise<T> {
+  const endHandoff = beginForegroundHandoff();
+  try {
+    return await open();
+  } finally {
+    endHandoff();
+  }
+}
+
 export function isForegroundHandoffActive(): boolean {
   return activeHandoffs > 0;
 }

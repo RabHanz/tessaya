@@ -502,6 +502,7 @@ export const routes = HttpRouter.use((router) =>
               ? Effect.void
               : live.value.inject({
                   key: "screen",
+                  ownerOnly: true,
                   vessel: "desktop",
                   source: "screen",
                   expiresAfterTurns: 2,

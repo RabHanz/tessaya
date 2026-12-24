@@ -21,6 +21,7 @@ import { TessayaMemoryLearning, layer as learningLayer } from "./TessayaMemoryLe
 import {
   TessayaMemoryService,
   MemoryViewer,
+  OWNER_READER,
   layer as memoryLayer,
   textHash,
 } from "./TessayaMemoryService.ts";
@@ -203,8 +204,10 @@ const deviceIds = (
       member: "eval-guest",
     };
     for (const line of history) yield* turn.end({ ...said, text: line }, { reply: "" });
+    // The owner asks: a soul's own memories are read to a verified voice only.
     const c = yield* turn.begin({
       ...said,
+      speaker: { kind: "owner", personId: "owner", verified: true, inherited: false },
       text,
       sessionless: true,
       ...(persona === undefined ? {} : { persona }),
@@ -248,7 +251,12 @@ const retrieval = (arm: Arm, model: Layer.Layer<TessayaMemoryEmbedder>, withMode
           arm === "device"
             ? yield* deviceIds(c.query, c.agent, c.scopeRef, c.history)
             : c.recall
-              ? (yield* memory.recall({ text: c.query, budgetTokens: 300, ...scope })).ids
+              ? (yield* memory.recall({
+                  reader: OWNER_READER,
+                  text: c.query,
+                  budgetTokens: 300,
+                  ...scope,
+                })).ids
               : (yield* memory.search({ text: c.query, ...scope })).map((h) => h.item.id);
         const keys = ids.map((id) => keyOf.get(id) ?? id);
         const expected = [...(c.top === undefined ? [] : [c.top]), ...(c.present ?? [])];
@@ -492,7 +500,7 @@ describe.runIf(hasModel && process.env["MEMORY_EVAL_LATENCY"] === "1")("latency"
       yield* embedAll;
       const paths: Record<string, (text: string) => Effect.Effect<unknown>> = {
         keyword: (text) => memory.search({ text }),
-        fused: (text) => memory.recall({ text, budgetTokens: 300 }),
+        fused: (text) => memory.recall({ reader: OWNER_READER, text, budgetTokens: 300 }),
         device: (text) => deviceIds(text).pipe(Effect.provideService(TessayaTurn, turn)),
       };
       for (const [arm, ask] of Object.entries(paths)) {

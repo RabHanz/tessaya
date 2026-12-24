@@ -5,6 +5,7 @@
  * The desktop sends only what it sees (his window, the persona he woke); memory, the conversation and his work are read here.
  */
 import { resumeBody } from "./TessayaBody.ts";
+import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -163,6 +164,7 @@ export const deskTurnStream = (
       const turn: TurnEnvelope = {
         vessel: { kind: from.kind, id: body.vessel ?? from.kind },
         origin: from.origin,
+        turnRef: NodeCrypto.randomUUID(),
         ...(from.tainted === true ? { tainted: true } : {}),
         text: body.text,
         ...(body.persona === undefined ? {} : { persona: body.persona }),

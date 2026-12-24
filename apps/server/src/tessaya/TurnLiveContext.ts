@@ -18,6 +18,8 @@ export interface LiveContext {
   readonly vessel?: string | undefined;
   /** The persona it is about (her body felt it): only her turns read it, and a turn with none named (the lead's). */
   readonly persona?: string | undefined;
+  /** About the owner's own affairs (their screen, a job they apply for): only a turn that is theirs reads or spends it. */
+  readonly ownerOnly?: true | undefined;
   /** What fed it, for provenance ("motion", "screen", "device", "presence"). */
   readonly source: string;
 }
@@ -33,6 +35,7 @@ export class TurnLiveContext extends Context.Service<
     readonly take: (input: {
       readonly vessel: string;
       readonly persona: string | null;
+      readonly owner: boolean;
       readonly spend: boolean;
     }) => Effect.Effect<string>;
   }
@@ -57,6 +60,7 @@ export const make = Effect.sync(() => {
   const take = Effect.fn("TurnLiveContext.take")(function* (input: {
     readonly vessel: string;
     readonly persona: string | null;
+    readonly owner: boolean;
     readonly spend: boolean;
   }) {
     const lines: string[] = [];
@@ -64,6 +68,7 @@ export const make = Effect.sync(() => {
       if (live.vessel !== undefined && live.vessel !== input.vessel) continue;
       if (live.persona !== undefined && input.persona !== null && live.persona !== input.persona)
         continue;
+      if (live.ownerOnly === true && !input.owner) continue;
       lines.push(live.line);
       if (!input.spend) continue;
       live.left -= 1;

@@ -25,6 +25,7 @@ import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import {
   layer as memoryLayer,
   MemoryViewer,
+  OWNER_READER,
   TessayaMemoryService,
 } from "./TessayaMemoryService.ts";
 import { TessayaMood } from "./TessayaMood.ts";
@@ -572,9 +573,9 @@ describe("TessayaBody", () => {
           Effect.provideService(TessayaMood, mood),
         );
         expect(noted).toHaveLength(2);
-        expect(yield* live.take({ vessel: "tessel-1", persona: "freya", spend: false })).toMatch(
-          /on his desktop, you clapped your hands/,
-        );
+        expect(
+          yield* live.take({ vessel: "tessel-1", persona: "freya", owner: true, spend: false }),
+        ).toMatch(/on his desktop, you clapped your hands/);
         // a private moment's touch is sealed: recorded, but never in shared context
         yield* feel({ vessel: "window", part: "hand", kind: "hold", private: true });
         off();
@@ -586,7 +587,12 @@ describe("TessayaBody", () => {
           ["persona", "freya", { vessel: "desktop", pressure: 0.9 }],
         ]);
         expect(rows.at(-2)).toMatchObject({ persona: "freya" });
-        const onTumble = yield* live.take({ vessel: "tessel-1", persona: null, spend: true });
+        const onTumble = yield* live.take({
+          vessel: "tessel-1",
+          persona: null,
+          owner: true,
+          spend: true,
+        });
         expect(onTumble).toMatch(/on his desktop, someone in the household patted your head/);
         // her nerves say what it was like: a slow stroke on hairy skin reaches her caress fibres
         expect(onTumble).toMatch(
@@ -596,7 +602,7 @@ describe("TessayaBody", () => {
         expect(onTumble).toMatch(/sebastian's hand patted your shoulder/);
         // and it is hers: his own turn doesn't read it as his shoulder
         expect(
-          yield* live.take({ vessel: "tessel-1", persona: "sebastian", spend: false }),
+          yield* live.take({ vessel: "tessel-1", persona: "sebastian", owner: true, spend: false }),
         ).not.toMatch(/patted your shoulder/);
         expect(onTumble).toMatch(/held your hair \(you felt a pull that hurts\)/);
       }).pipe(Effect.provide(TurnLiveContext.layer)),
@@ -619,7 +625,7 @@ describe("TessayaBody", () => {
           );
         expect(yield* stroke("desktop", "freya")).toMatchObject({ tone: "pleasant" });
         expect(yield* stroke("r1-a", "sebastian")).toMatchObject({ tone: "firm" });
-        const told = yield* live.take({ vessel: "x", persona: null, spend: true });
+        const told = yield* live.take({ vessel: "x", persona: null, owner: true, spend: true });
         expect(told).toMatch(/on his desktop, he stroked your head \(you felt a slow stroke/);
         expect(told).toMatch(/on r1-a, he stroked your head \(you felt a firm press\)/);
       }).pipe(Effect.provide(TurnLiveContext.layer)),
@@ -665,6 +671,11 @@ withMemory("felt moments become memories (REQ-05-115)", (it) => {
           "Sunday, 29 November 2026, in the morning on phone: he carried your body",
         ]);
         expect(felt[0]).toMatchObject({ persona: "mira", visibility: "persona", speaker: "owner" });
+        // each weighs something, so a night's reflection has them to think over: a pat more than being carried
+        const weight = (verb: string) => felt.find((i) => i.text.includes(verb))?.importance ?? 0;
+        expect(weight("carried")).toBe(0.1);
+        expect(weight("patted")).toBeGreaterThan(0.15);
+        expect(weight("patted")).toBeLessThan(0.4);
         expect(felt.map((i) => i.sourceRef).toSorted()).toEqual(
           [events[0], events[3]].map((id) => `body.felt:${id}`).toSorted(),
         );
@@ -674,7 +685,11 @@ withMemory("felt moments become memories (REQ-05-115)", (it) => {
         // and "this morning" in his words finds this morning's, for her and no other soul
         const recall = (agent: string) =>
           memory
-            .related({ text: "do you remember when I patted you this morning?", agent })
+            .related({
+              reader: OWNER_READER,
+              text: "do you remember when I patted you this morning?",
+              agent,
+            })
             .pipe(Effect.provideService(MemoryViewer, "desktop"));
         expect((yield* recall("mira")).map((i) => i.text)).toContainEqual(
           expect.stringMatching(

@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
+import { duringForegroundHandoff } from "../../lib/foreground-handoff";
 import { m } from "../../i18n/messages";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
@@ -71,7 +72,7 @@ function useMicrophonePermission() {
   const permission = useAtomValue(microphonePermissionAtom);
   const setPermission = useAtomSet(microphonePermissionAtom);
   const request = () =>
-    void requestRecordingPermissionsAsync()
+    void duringForegroundHandoff(requestRecordingPermissionsAsync)
       .then(toMicrophonePermission, readMicrophonePermission)
       .then(setPermission);
   return { permission, request };

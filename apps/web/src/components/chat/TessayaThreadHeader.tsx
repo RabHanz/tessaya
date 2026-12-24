@@ -7,7 +7,13 @@ import { threadAccount } from "@t3tools/tessaya-shared/accounts";
 import { maskedEmail, roomDetail, roomText, roomTone } from "@t3tools/tessaya-shared/accountRoom";
 import { isLiveThreadId, LIVE_INSTANCE } from "@t3tools/tessaya-shared/liveThread";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { EllipsisIcon, GaugeIcon, SquareTerminalIcon } from "lucide-react";
+import {
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
+  EllipsisIcon,
+  GaugeIcon,
+  SquareTerminalIcon,
+} from "lucide-react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useComposerHandleContext } from "../../composerHandleContext";
@@ -26,6 +32,8 @@ import { useLiveAccounts } from "./TessayaLiveModel";
 import { useTessayaAccounts } from "../../state/tessayaAccounts";
 import { tessayaPickerFocusAtom } from "./TessayaPickerAccount";
 import { useAtomSet } from "@effect/atom-react";
+import { useGT } from "gt-react";
+import { toggleAllWork, useKeepWorkExpanded } from "./workGroupPreference";
 
 const TONE_VARIANT = { ok: "outline", warn: "warning", limit: "error" } as const;
 
@@ -228,6 +236,34 @@ function OpenInTerminalMenu(props: { readonly threadRef: ScopedThreadRef }) {
   );
 }
 
+/** One click opens or closes every "Worked for" group in the thread. */
+export function AllWorkButton() {
+  const gt = useGT();
+  const expanded = useKeepWorkExpanded();
+  const label = expanded ? gt`Collapse all work` : gt`Expand all work`;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="xs"
+            variant="ghost"
+            className="shrink-0"
+            aria-label={label}
+            aria-pressed={expanded}
+            data-testid="thread-all-work"
+            onClick={toggleAllWork}
+          />
+        }
+      >
+        {expanded ? <ChevronsDownUpIcon aria-hidden /> : <ChevronsUpDownIcon aria-hidden />}
+        <span className="@max-3xl/thread-header:hidden">{label}</span>
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">{label}</TooltipPopup>
+    </Tooltip>
+  );
+}
+
 export function TessayaThreadHeader(props: {
   readonly threadRef: ScopedThreadRef;
   readonly shell: EnvironmentThreadShell;
@@ -249,6 +285,7 @@ export function TessayaThreadHeader(props: {
           </Badge>
         </span>
       ) : null}
+      <AllWorkButton />
       <LimitChip threadRef={props.threadRef} shell={props.shell} terminal={terminal} />
       {terminal ? (
         <PaneMenu threadRef={props.threadRef} pane={props.pane} />

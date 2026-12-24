@@ -30,12 +30,27 @@ describe("companion cues", () => {
     });
     expect(cueFor("failed", "calm")).toEqual({ expression: "concerned", fx: "sweat" });
     expect(cueFor("failed", "important")).toEqual({ expression: "concerned" });
-    expect(cueFor("speaking", "important")).toEqual({ expression: "happy" });
     expect([wanders("lively"), wanders("calm"), wanders("important")]).toEqual([
       true,
       false,
       false,
     ]);
+  });
+
+  it("speaks and rests with the face of her real mood, never a smile of its own", () => {
+    const sad = restFaceOf("sad", 0.8);
+    for (const motion of ["lively", "calm", "important"] as const)
+      for (const moment of ["speaking", "rest"] as const) {
+        expect(cueFor(moment, motion, sad)).toEqual({
+          expression: "sad",
+          intensity: 0.9,
+          prop: "tissue",
+        });
+        // no mood to show: plain, and a mood's prop goes away
+        expect(cueFor(moment, motion)).toEqual({ expression: "neutral", prop: null });
+      }
+    // what is happening still shows on its own: she listens and thinks as herself, whatever her mood
+    expect(cueFor("listening", "calm", sad)).toEqual({ expression: "attentive" });
   });
 
   it("shows her face in the pill only while he talks to her and the mascot is off", () => {

@@ -154,6 +154,8 @@ export const VesselHealth = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   online: Schema.NullOr(Schema.Boolean),
+  /** When this server last heard from it, epoch ms; kept over a restart. */
+  lastSeenAt: Schema.optionalKey(Num),
   rssi: Num,
   route: Schema.NullOr(Schema.Literals(["wifi", "hotspot"])),
   /** The hub it is connected to now. */

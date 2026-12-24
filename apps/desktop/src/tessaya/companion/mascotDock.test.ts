@@ -14,6 +14,7 @@ import {
   landing,
   pathBetween,
   standAt,
+  walkToward,
   wanderTo,
   type DisplayArea,
   bodyWithin,
@@ -35,6 +36,20 @@ const DISPLAYS: ReadonlyArray<DisplayArea> = [
     workArea: { x: 1920, y: 0, width: 1280, height: 720 },
   },
 ];
+
+describe("walkToward", () => {
+  const edge = { kind: "floor", x1: 0, x2: 1920, y: 1032, display: 1 } as const;
+  it("goes a short way toward the owner and stops clear of the cursor", () => {
+    expect(walkToward(edge, 1_000, 200, SIZE)).toBe(840);
+    expect(walkToward(edge, 1_000, 1_900, SIZE)).toBe(1_160);
+    expect(walkToward(edge, 1_000, 1_320, SIZE)).toBe(1_095);
+  });
+  it("stays where she is when the cursor is near, or her edge ends", () => {
+    expect(walkToward(edge, 1_000, 1_200, SIZE)).toBeNull();
+    expect(walkToward({ ...edge, x2: 1_060 }, 1_000, 1_900, SIZE)).toBeNull();
+    expect(walkToward({ ...edge, x1: 990 }, 1_000, 100, SIZE)).toBeNull();
+  });
+});
 
 describe("edgesFor", () => {
   it("offers the top of his window when there is room above it, and every screen's floor", () => {

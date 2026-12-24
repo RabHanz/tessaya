@@ -232,6 +232,41 @@ it.effect("keeps a device to its own topics, and gives the bus and the server ev
   }),
 );
 
+it.effect("a relay's word that a Tessel is online ends with the relay (16 Dec)", () =>
+  Effect.gen(function* () {
+    const hub = hubForTest();
+    const online = "freya/r1/r1-a/state/online";
+    const heard: Array<string> = [];
+    hub.attach(["freya/r1/+/state/online"], (t, p) => heard.push(`${t.split("/")[2]}=${p}`));
+    const relay = Effect.fn(function* (clientId: string) {
+      const s = socketOn(hub);
+      yield* s.send(connectPacket({ clientId, user: "tessaya-bus", pass: "bus", keepAliveS: 30 }));
+      yield* s.send(publishPacket(online, Buffer.from("1"), true));
+      yield* s.send(publishPacket("freya/r1/r1-b/state/online", Buffer.from("0"), true));
+      return s;
+    });
+    const first = yield* relay("relay-1");
+    // Its host dies: no goodbye, no will. The Tessel it spoke for is offline, retained for a later listener.
+    first.session.gone();
+    expect(heard).toEqual(["r1-a=1", "r1-b=0", "r1-a=0"]);
+    const later: Array<string> = [];
+    hub.attach([online], (_, p) => later.push(p.toString("utf8")));
+    expect(later).toEqual(["0"]);
+    // Back under a new name before the old socket is given up: the old one's end changes nothing.
+    const second = yield* relay("relay-2");
+    yield* relay("relay-3");
+    second.session.gone();
+    expect(later.at(-1)).toBe("1");
+    // Once the Tessel speaks for itself here, a relay's end is not its own.
+    const relayed = yield* relay("relay-4");
+    const a = socketOn(hub);
+    yield* a.send(connectPacket({ clientId: "r1-a", user: "r1-a", pass: KEY, keepAliveS: 60 }));
+    yield* a.send(publishPacket(online, Buffer.from("1"), true));
+    relayed.session.gone();
+    expect(later.at(-1)).toBe("1");
+  }),
+);
+
 it.effect(
   "hands retained messages to a later subscriber, and publishes the will only on a drop",
   () =>

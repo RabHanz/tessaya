@@ -37,6 +37,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { AllWorkButton } from "./TessayaThreadHeader";
 import { ScrollToEndButton } from "./TimelineOverlays";
 import { useTimelineFollow } from "./useTimelineFollow";
 import { resolveTimelineIsAtEnd } from "./MessagesTimeline.logic";
@@ -399,6 +400,44 @@ describe("MessagesTimeline work rows", () => {
       }
     },
   );
+
+  it("the header's one button opens every Worked group, later ones too, and closes them all", async () => {
+    const turn = (index: number) => {
+      const runId = RunId.make(`all-work-run-${index}`);
+      return [
+        message(`Prompt ${index}`, { runId }, `prompt-${index}`),
+        message(`Hidden note ${index}`, { role: "assistant", runId }, `note-${index}`),
+        work(`step-${index}`, { runId, label: "Ran check", tone: "tool" }),
+        message(`Answer ${index}`, { role: "assistant", runId }, `answer-${index}`),
+      ];
+    };
+    const props = baseProps();
+    const view = (count: number) => (
+      <>
+        <AllWorkButton />
+        <MessagesTimeline
+          {...props}
+          timelineEntries={Array.from({ length: count }, (_, index) => turn(index)).flat()}
+        />
+      </>
+    );
+    await using screen = await render(view(2));
+    const headings = screen.getByRole("button", { name: /^Worked for/ });
+    await expect.poll(() => headings.elements().length).toBe(2);
+    await expect.element(screen.getByText("Hidden note 0")).not.toBeInTheDocument();
+
+    await screen.getByRole("button", { name: "Expand all work" }).click();
+    await expect.element(screen.getByText("Hidden note 0")).toBeInTheDocument();
+    await expect.element(screen.getByText("Hidden note 1")).toBeInTheDocument();
+
+    await screen.rerender(view(3));
+    await expect.element(screen.getByText("Hidden note 2")).toBeInTheDocument();
+
+    await screen.getByRole("button", { name: "Collapse all work" }).click();
+    await expect.element(screen.getByText("Hidden note 0")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Hidden note 2")).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Expand all work" })).toBeVisible();
+  });
 
   it("keeps following a streaming turn after a heading is expanded at the bottom", async () => {
     const props = { ...baseProps(), isWorking: true };

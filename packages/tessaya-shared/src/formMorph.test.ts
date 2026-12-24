@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { bodyOf } from "./companion.ts";
 import {
+  drawnAs,
   formSteps,
   formsOf,
   isOwnFormFile,
@@ -14,6 +16,7 @@ import {
   swapSeconds,
   wPart,
 } from "./formMorph.ts";
+import { DEFAULT_OS_PACK } from "./osPack.ts";
 
 const frames = (dir: "in" | "out") => Math.round(morphSeconds(dir) * MORPH.FPS * 2) / 2;
 
@@ -131,6 +134,24 @@ describe("form route", () => {
     // a persona with no forms of its own gets none, never the lead's
     expect(formsOf("someone-new")).toBeNull();
     expect(formsOf(undefined)).toBeNull();
+  });
+
+  it("gives each soul one look: its 2D cartoon is the one its forms name", () => {
+    const personas = DEFAULT_OS_PACK.personas;
+    const looks = personas.map((p) => [p.name, bodyOf(personas, p.name).character]);
+    expect(Object.fromEntries(looks)).toEqual({
+      Tessaya: "selvedge",
+      Alfred: "tweed",
+      Onyx: "pebble",
+      Sebastian: "spool",
+      Freya: "felt",
+    });
+    for (const p of personas) {
+      const drawn = drawnAs(p.character!);
+      // named by either, the same forms
+      expect(formsOf(drawn)).toEqual(formsOf(p.character));
+    }
+    expect(drawnAs("someone-new")).toBe("someone-new");
   });
 
   it("takes only a character's own form files from a server's forms", () => {

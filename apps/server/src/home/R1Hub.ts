@@ -213,6 +213,8 @@ export const makeHub = (
 ) => {
   const guard = makeLoginGuard();
   const retained = new Map<string, Buffer>();
+  /** The relay that last said a Tessel is online, by topic: its word lasts as long as its socket. */
+  const vouched = new Map<string, object>();
   const subscribers = new Set<Subscriber>();
   const taps = new Map<string, HubTap>();
   const sessions = new Map<
@@ -383,13 +385,14 @@ export const makeHub = (
           const topic = inside(t.toString("utf8"));
           if (qos === 1) io.send(ack(0x40, p.body.readUInt16BE(at)));
           // A topic a login may not use is dropped quietly, as mosquitto does.
-          if (hubAllows(g, topic) && !/[+#]/.test(topic))
-            route(
-              topic,
-              Buffer.from(p.body.subarray(at + (qos === 1 ? 2 : 0))),
-              (p.flags & 1) === 1,
-              bridge ? sub : undefined,
-            );
+          if (hubAllows(g, topic) && !/[+#]/.test(topic)) {
+            const payload = Buffer.from(p.body.subarray(at + (qos === 1 ? 2 : 0)));
+            if (topic.endsWith("/state/online")) {
+              if (g.kind === "bus" && payload.toString("utf8") === "1") vouched.set(topic, self);
+              else vouched.delete(topic);
+            }
+            route(topic, payload, (p.flags & 1) === 1, bridge ? sub : undefined);
+          }
           return;
         }
         case 8: {
@@ -451,6 +454,12 @@ export const makeHub = (
         const will = self.will;
         self.will = null;
         if (will !== null) route(will.topic, will.payload, will.retain);
+        // A relay's host that dies sends no last word: without this its Tessels stayed online here for 8 days (16 Dec).
+        for (const [topic, by] of vouched)
+          if (by === self) {
+            vouched.delete(topic);
+            route(topic, Buffer.from("0"), true);
+          }
       },
       idleMs: () => (grant === null ? 10_000 : keepAliveS === 0 ? 3_600_000 : keepAliveS * 1_500),
     };

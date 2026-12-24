@@ -12,10 +12,17 @@ import {
   TessayaRpcGroup,
 } from "@t3tools/tessaya-contracts";
 import { ORCHESTRATION_V2_WS_METHODS, WsRpcGroup } from "@t3tools/contracts";
+import { it as effectIt } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
 
+import { RpcInstrumentation } from "../observability/RpcInstrumentation.ts";
+import { layerMemory } from "../tessaya/TessayaDatabase.ts";
+import { ActionLog, layer as actionLogLayer } from "./ActionLog.ts";
+import { isToolPoll, toolOpOf } from "./polls.ts";
 import { repeatedFault, roomActionOf } from "./roomActions.ts";
-import { rpcChangesState } from "./rpcActions.ts";
+import { rpcActionLayer, rpcChangesState } from "./rpcActions.ts";
 
 const src = (file: string) =>
   NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", file), "utf8");
@@ -31,6 +38,9 @@ describe("every action reaches the log", () => {
       "Layer.effectDiscard(withToolAnalytics(withToolResultCapture(withToolSpans(register))))",
     );
     expect(mcp).toMatch(/kind: "tool\.call"/);
+    // The one way past it is a linked server's named poll.
+    expect(mcp.match(/isToolPoll\(/g)).toHaveLength(1);
+    expect(mcp).toContain("isToolPoll(name, payload, caller?.client?.linked === true)");
     // No toolkit registers anywhere else.
     for (const file of NodeFS.readdirSync(NodePath.join(import.meta.dirname, ".."), {
       recursive: true,
@@ -56,6 +66,107 @@ describe("every action reaches the log", () => {
     expect(rpcChangesState(BATON_RECORD_WS_METHODS.list)).toBe(false);
     expect(rpcChangesState(BATON_DEVICES_WS_METHODS.call)).toBe(true);
     expect(rpcChangesState("a.method.nobody.mapped")).toBe(true);
+  });
+
+  it("a linked server's polls are not actions; its changes, and anything not known to only ask, are (24 Dec)", () => {
+    const brain = (op: string, payload: unknown) =>
+      isToolPoll("tessaya_brain", { op, payload }, true);
+    const polls: ReadonlyArray<readonly [string, unknown]> = [
+      ["actions", { rows: [] }],
+      ["fingerprint", { id: "x" }],
+      ["moodView", { p: null, m: null, z: null }],
+      ["voiceLearning", {}],
+      ["voiceIdGate", {}],
+      ["pronounce", {}],
+      ["vocabulary", { change: null }],
+      ["consent", { a: "read" }],
+      ["householdSettings", { a: "read" }],
+      ["preferences", { a: "rows", member: null }],
+      ["threads", { a: "list", persona: null }],
+      ["memory", { m: "list", args: [], viewer: "server" }],
+      ["cast", { a: "view" }],
+      ["cast", { a: "desks", server: "s", desks: [] }],
+      ["cast", { a: "call", input: { op: "view" }, verified: false, visitOk: false }],
+      ["inbox", { op: "pending", args: {} }],
+      ["inbox", { op: "desk", args: { op: "take", args: {} } }],
+    ];
+    const acts: ReadonlyArray<readonly [string, unknown]> = [
+      ["voiceIdGate", { set: {} }],
+      ["pronounce", { word: "Freya", sayAs: "Fray-uh" }],
+      ["vocabulary", { change: { verb: "learn", entries: [] } }],
+      ["vocabulary", { change: null, pairs: [{}] }],
+      ["consent", { a: "set", key: "k", allow: false }],
+      ["consent", { a: "merge", grants: [] }],
+      ["householdSettings", { a: "set", patch: {} }],
+      ["preferences", { a: "set", member: "m", key: "k", value: null }],
+      ["threads", { a: "said", lines: [] }],
+      ["memory", { m: "forget", args: ["id"], viewer: "server" }],
+      ["cast", { a: "call", input: { op: "sendHome" }, verified: true, visitOk: true }],
+      ["inbox", { op: "answerPrompt", args: { id: "i", index: 0 } }],
+      ["inbox", { op: "desk", args: { op: "answer", args: {} } }],
+      ["mood", { e: { kind: "praise" } }],
+      ["privatePepper", {}],
+      // Queued while the brain was away: always a change.
+      ["outbox", { id: "1", op: "consent", payload: { a: "read" } }],
+      // A shape or an op this doesn't know.
+      ["consent", null],
+      ["voiceIdGate", "off"],
+      ["constructor", {}],
+    ];
+    expect(polls.filter(([op, payload]) => !brain(op, payload))).toEqual([]);
+    expect(acts.filter(([op, payload]) => brain(op, payload))).toEqual([]);
+
+    const peer = (op: string) => isToolPoll("household_peer", { input: { op } }, true);
+    expect([peer("list"), peer("voices"), peer("invite"), peer("remove")]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    // Asked by a model or an outside agent it is that agent's act, refused or not.
+    expect(isToolPoll("tessaya_fleet", {}, true)).toBe(true);
+    expect(isToolPoll("tessaya_fleet", {}, false)).toBe(false);
+    expect(isToolPoll("tessaya_brain", { op: "consent", payload: { a: "read" } }, false)).toBe(
+      false,
+    );
+    expect(isToolPoll("home_do", { op: "list" }, true)).toBe(false);
+    // What is recorded says which change it was, and no other tool's arguments are kept.
+    expect(toolOpOf("tessaya_brain", { op: "mood", payload: {} })).toEqual({
+      data: { op: "mood" },
+    });
+    expect(toolOpOf("home_do", { op: "unlock" })).toEqual({});
+  });
+
+  effectIt.live("a client's polls leave no row, and the same method doing something does", () => {
+    const calls: ReadonlyArray<readonly [string, unknown]> = [
+      ["baton.desktopSettings.get", {}],
+      ["baton.desktopSettings.set", {}],
+      ["baton.sessions.kept", { sessionId: "s" }],
+      ["tessaya.sessions.kept", { sessionId: "s", retryId: "r" }],
+      ["baton.sessions.autoresume", { action: "status" }],
+      ["baton.sessions.autoresume", { action: "off" }],
+    ];
+    return Effect.gen(function* () {
+      const instrument = yield* RpcInstrumentation;
+      for (const [tag, payload] of calls)
+        yield* instrument(Effect.void as never, { rpc: { _tag: tag }, payload } as never);
+      const log = yield* ActionLog;
+      yield* log.flush;
+      const recorded = yield* log.list({ since: 0, kindPrefix: "rpc", limit: 20 });
+      expect(recorded.map((e) => e.subject).sort()).toEqual([
+        "baton.desktopSettings.set",
+        "baton.sessions.autoresume",
+        "tessaya.sessions.kept",
+      ]);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          rpcActionLayer({ subject: "owner", sessionId: "s1" } as never),
+          actionLogLayer.pipe(Layer.provide(layerMemory)),
+        ),
+      ),
+      Effect.scoped,
+    );
   });
 
   it("device commands, model calls, Record rows (jobs, schedules, the pulse) and outcomes emit at their one door", () => {

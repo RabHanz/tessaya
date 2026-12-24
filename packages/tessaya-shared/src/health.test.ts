@@ -145,6 +145,31 @@ describe("diagnose", () => {
     );
     expect(missed.summary).toMatch(/server did not answer 2 times lately, last 3 min ago/);
   });
+  it("says a Tessel gone from its hub is offline and since when, never that its voice loop stopped (16 Dec)", () => {
+    const DAY = 24 * 60 * 60_000;
+    const lastReport = { ...tumble().voiceHost!, at: NOW - 8 * DAY };
+    // Unknown since the server started, or said to be off: the same fact.
+    for (const online of [null, false])
+      for (const voiceHost of [null, lastReport]) {
+        const gone = diagnose(
+          snap({ vessels: [tumble({ online, voiceHost, lastSeenAt: NOW - 8 * DAY })] }),
+        );
+        expect(gone.findings.map((f) => f.key)).toEqual(["offline:t1"]);
+        expect(gone.summary).toBe(
+          "Tumble has been offline for 8 days. Tumble is not connected to the hub.",
+        );
+        // The pulse raises it itself, once: no second notice, whatever else holds.
+        expect(
+          healthNotice({ key: "offline:t1", since: 0, count: 9 }, gone, NOW).notice,
+        ).toBeNull();
+      }
+    // Just restarted, or never heard of: nothing to say yet.
+    for (const lastSeenAt of [NOW - 60_000, null])
+      expect(
+        diagnose(snap({ vessels: [tumble({ online: null, voiceHost: null, lastSeenAt })] }))
+          .findings,
+      ).toEqual([]);
+  });
   it("says when the replay check could not judge his recent turns, unless the check is already known down", () => {
     const turn = (at: number, verdict: "pass" | "unchecked") => ({
       at,

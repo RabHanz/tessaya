@@ -78,6 +78,7 @@ import {
 } from "@t3tools/provider-core/server/mcpSession";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { traced } from "../provenance/ActionLog.ts";
+import { isToolPoll, toolOpOf } from "../provenance/polls.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
@@ -1434,7 +1435,10 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, 
               Effect.flatMap(
                 Effect.serviceOption(McpInvocationContext.McpInvocationContext),
                 (invocation) => {
-                  const thread = Option.getOrUndefined(invocation)?.thread;
+                  const caller = Option.getOrUndefined(invocation);
+                  const thread = caller?.thread;
+                  if (isToolPoll(name, payload, caller?.client?.linked === true))
+                    return options.handle(payload);
                   // Every tool call is an action (B-046); arguments stay out, as they carry prompts.
                   return traced({
                     kind: "tool.call",
@@ -1444,6 +1448,7 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, 
                       certainty: 1,
                     },
                     subject: name,
+                    ...toolOpOf(name, payload),
                     evidence:
                       thread === undefined
                         ? []

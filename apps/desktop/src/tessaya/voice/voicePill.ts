@@ -74,9 +74,13 @@ import {
   type TurnState,
   type WaveMode,
 } from "@t3tools/tessaya-shared/voiceTurn";
-import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
+import {
+  cueFor,
+  momentOf,
+  type MoodFace,
+  type PersonaBody,
+} from "@t3tools/tessaya-shared/companion";
 import { ownSpeech } from "@t3tools/tessaya-shared/pillVisibility";
-import type { PersonaBody } from "../companion/desktopMascot.ts";
 import { PILL_FACE_SCRIPT, studioScripts } from "../companion/pillFace.ts";
 
 // As wide as the island's words; outside the capsule the window is click-through (hitTest).
@@ -467,7 +471,7 @@ export const createVoicePill = (input: {
   readonly holdEscape: (onPress: () => void) => () => void;
   readonly onChange?: (state: TurnState) => void;
   /** The persona whose face goes in place of the mark for this phase, or null for the mark (tessaya-shared/companion). */
-  readonly face?: (phase: TurnPhase) => PersonaBody | null;
+  readonly face?: (phase: TurnPhase) => (PersonaBody & { readonly mood?: MoodFace | null }) | null;
   /** The verified speaker's initial beside her mark (`pillWho`): null for none, "" for a person with no name yet. */
   readonly who?: () => string | null;
   /** Her characters' folder (COMPANION_DIR): the face needs the studio's scripts. */
@@ -1008,7 +1012,7 @@ export const createVoicePill = (input: {
     faceOf = persona;
     call(`window.pillFace.show(${JSON.stringify(persona)})`);
     const moment = momentOf(state.phase);
-    const cue = moment === null ? null : cueFor(moment, "calm");
+    const cue = moment === null ? null : cueFor(moment, "calm", persona.mood);
     if (cue !== null) call(`window.pillFace.cue(${JSON.stringify(cue)})`);
     if ((state.phase === "speaking") !== (was === "speaking"))
       call(`window.pillFace.speak(${state.phase === "speaking"})`);

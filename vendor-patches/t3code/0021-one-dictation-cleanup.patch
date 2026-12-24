@@ -1,8 +1,16 @@
 diff --git a/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx
-index c4581bf678c1b558a3dfdfa178f713dec4fd5d2b..4c1048ecc86598aaec32060ecf99daabee8ec14a 100644
+index c4581bf678c1b558a3dfdfa178f713dec4fd5d2b..57c4c4f8714887b4401711167bea4f87b7b2759b 100644
 --- a/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx
-@@ -36,10 +36,12 @@ import {
+@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
+ import { type AppSymbolName } from "../../components/ui/AppSymbol";
+ import { AppText as Text } from "../../components/ui/AppText";
+ import { cn } from "../../lib/cn";
++import { duringForegroundHandoff } from "../../lib/foreground-handoff";
+ import { m } from "../../i18n/messages";
+ import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
+ import {
+@@ -36,10 +37,12 @@ import {
  import { LocalModelChoice } from "./VoiceModelSection";
  import { CloudVoiceChoice } from "./CloudVoiceSection";
  import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
@@ -15,7 +23,16 @@ index c4581bf678c1b558a3dfdfa178f713dec4fd5d2b..4c1048ecc86598aaec32060ecf99daab
  import { SettingsScreen } from "./components/SettingsScreen";
  import { SettingsSection } from "./components/SettingsSection";
  import {
-@@ -338,6 +340,7 @@ export function SettingsVoiceRouteScreen() {
+@@ -69,7 +72,7 @@ function useMicrophonePermission() {
+   const permission = useAtomValue(microphonePermissionAtom);
+   const setPermission = useAtomSet(microphonePermissionAtom);
+   const request = () =>
+-    void requestRecordingPermissionsAsync()
++    void duringForegroundHandoff(requestRecordingPermissionsAsync)
+       .then(toMicrophonePermission, readMicrophonePermission)
+       .then(setPermission);
+   return { permission, request };
+@@ -338,6 +341,7 @@ export function SettingsVoiceRouteScreen() {
              }
            />
          ) : null}
@@ -23,7 +40,7 @@ index c4581bf678c1b558a3dfdfa178f713dec4fd5d2b..4c1048ecc86598aaec32060ecf99daab
          {!grant && transcriber === null ? (
            <Text className="px-2 text-sm text-foreground-muted">{m(UNAVAILABLE_EXPLANATION)}</Text>
          ) : null}
-@@ -399,6 +402,7 @@ export function SettingsVoiceRouteScreen() {
+@@ -399,6 +403,7 @@ export function SettingsVoiceRouteScreen() {
              : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`}
          </Text>
          <ReadAloudSection />

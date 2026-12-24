@@ -85,10 +85,13 @@ const NOTE_RECENT_MS = 30 * 60_000;
 const BRAIN_FAIL_WINDOW_MS = 15 * 60_000;
 
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-const ago = (now: number, at: number) => {
-  const min = Math.max(1, Math.round((now - at) / 60_000));
-  return min < 90 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
+const lasting = (ms: number) => {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  if (min < 90) return `${min} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`;
 };
+const ago = (now: number, at: number) => `${lasting(now - at)} ago`;
 
 const hostFindings = (h: HostHealth, now: number): Array<HealthFinding> => {
   if (now - h.at > REPORT_STALE_MS) return [];
@@ -165,6 +168,10 @@ const serviceFindings = (services: ReadonlyArray<ServiceHealth>, now: number) =>
 const vesselFindings = (v: VesselHealth, now: number): Array<HealthFinding> => {
   const out: Array<HealthFinding> = [];
   const r = v.voiceHost;
+  const seen = v.lastSeenAt ?? null;
+  // Not on this hub since the server started, and silent for a while: gone too, never "online".
+  const gone =
+    v.online === false || (v.online === null && seen !== null && now - seen > REPORT_STALE_MS);
   // Asked through it while its hub has it offline (17 Nov): the link to this server is what is down.
   if (v.heard === true && v.online === false)
     out.push({
@@ -175,16 +182,20 @@ const vesselFindings = (v: VesselHealth, now: number): Array<HealthFinding> => {
       fix: `${v.name} is likely on another server's hub; it comes back when it reconnects here`,
       symptoms: [],
     });
-  if (v.heard !== true && v.online === false)
+  if (v.heard !== true && gone)
     out.push({
       key: `offline:${v.id}`,
       severity: "down",
-      says: `${v.name} is offline`,
+      says:
+        seen === null
+          ? `${v.name} is offline`
+          : `${v.name} has been offline for ${lasting(now - seen)}`,
       evidence: [`${v.name} is not connected to the hub`],
       fix: `check ${v.name} is powered and on Wi-Fi`,
       symptoms: ["wake"],
     });
-  if (v.heard !== true && v.online !== false && (r === null || now - r.at > REPORT_STALE_MS))
+  // The loop reports only for a Tessel that is on, so its silence means something only then.
+  if (v.heard !== true && v.online === true && (r === null || now - r.at > REPORT_STALE_MS))
     out.push({
       key: `loop:${v.id}`,
       severity: "down",
@@ -441,7 +452,10 @@ export const healthNotice = (
   readonly episode: HealthEpisode | null;
   readonly notice: { readonly id: string; readonly text: string; readonly weight: number } | null;
 } => {
-  const top = d.findings.find((f) => RANK[f.severity] >= RANK.degraded);
+  // A Tessel gone from its hub is the pulse's own event already (M-132): said once, not twice.
+  const top = d.findings.find(
+    (f) => RANK[f.severity] >= RANK.degraded && !f.key.startsWith("offline:"),
+  );
   if (top === undefined) return { episode: null, notice: null };
   const episode =
     prev?.key === top.key

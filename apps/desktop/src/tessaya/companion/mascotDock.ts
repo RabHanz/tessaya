@@ -241,6 +241,21 @@ export const wanderTo = (edge: Edge, x: number, random: number): number | null =
   return Math.round(options.at(-1)![1]);
 };
 
+/** The longest walk toward the owner: short, and slow enough that her body's sounds never start (sounds.js `move`). */
+const TOWARD_MAX = 160;
+/**
+ * A short walk along her edge toward the owner (`cursor` is the cursor's x), stopping clear of it, never onto what it
+ * points at; null when she is as near as she goes.
+ */
+export const walkToward = (edge: Edge, x: number, cursor: number, size: number): number | null => {
+  const far = Math.min(Math.abs(cursor - x) - size * 1.5, TOWARD_MAX);
+  if (far < MIN_WALK) return null;
+  const to = Math.max(edge.x1 + 40, Math.min(edge.x2 - 40, x + Math.sign(cursor - x) * far));
+  return Math.abs(to - x) < MIN_WALK || Math.sign(to - x) !== Math.sign(cursor - x)
+    ? null
+    : Math.round(to);
+};
+
 /**
  * After his window moved, closed or another took its place: the window edge she should be on now (riding along by the
  * same offset), or null when she should drop to the edge below.

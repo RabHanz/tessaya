@@ -4,6 +4,7 @@ import { assert, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Clock from "effect/Clock";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -13,6 +14,7 @@ import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import { receiveAtBrain } from "./BrainReceive.ts";
 import { HOME_KEY } from "./BrainHost.ts";
+import { TessayaSessionInsight } from "./TessayaSessionInsight.ts";
 import * as TestClock from "effect/testing/TestClock";
 
 import { onAction } from "../provenance/ActionLog.ts";
@@ -20,6 +22,7 @@ import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import { TessayaMemoryLearning, type EpisodeInput } from "./TessayaMemoryLearning.ts";
 import {
   MemoryViewer,
+  OWNER_READER,
   TessayaMemoryService,
   layer as memoryLayer,
 } from "./TessayaMemoryService.ts";
@@ -1182,6 +1185,216 @@ layer("TessayaTurn", (it) => {
       }),
   );
 
+  it.effect(
+    "a talk on a Tessel is its soul's to remember only when it knows who it was with; the diary keeps every one",
+    () =>
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        episodes.length = 0;
+        const near = owner({ verified: false, lifted: true });
+        const child = owner({ kind: "unverified", personId: null, verified: false });
+        const vessel = { kind: "device" as const, id: "tumble-all" };
+        const say = (
+          conversation: string | undefined,
+          persona: string,
+          text: string,
+          speaker: SpeakerLike,
+        ) =>
+          Effect.gen(function* () {
+            const env = { vessel, conversation, persona, speaker, text };
+            yield* turn.begin(env);
+            yield* turn.end(env, { reply: `Answer to ${text}` });
+          });
+        const of = (persona: string) =>
+          episodes
+            .filter((e) => e.soul?.persona === persona)
+            .map((e) => [e.soul!.speaker, e.transcript]);
+        const diary = (name: string) =>
+          episodes.filter((e) => e.title === `with ${name}`).map((e) => e.transcript);
+
+        // a voice only near the owner's, and a voice she does not know: the diary's line, no memory of her own
+        yield* say("all-near", "companion", "it was a long day", near);
+        yield* say("all-child", "butler", "do you like otters", child);
+        // the owner verified, then a turn too short to verify: still the owner's talk
+        yield* say("all-his", "executive", "wish me luck for tomorrow", owner());
+        yield* say("all-his", "executive", "okay", near);
+        // another soul talking on after she left is not in her memory of it
+        yield* say("all-his", "engineering", "now the build", owner());
+        yield* TestClock.adjust("11 minutes");
+        // the same soul spoken to again before anything asked for the list: the first talk is not written over
+        yield* say("all-near", "companion", "I'm back", near);
+        assert.deepEqual(diary("Freya"), [
+          "He: it was a long day\nFreya: Answer to it was a long day",
+        ]);
+        assert.lengthOf(diary("Alfred"), 1);
+        assert.deepEqual([...of("companion"), ...of("butler")], []);
+        const [[who, talk] = []] = of("executive");
+        assert.strictEqual(who, "owner");
+        assert.include(talk!, "wish me luck for tomorrow");
+        assert.notInclude(talk!, "now the build");
+
+        // handed over: the soul that had it keeps its part
+        const ann = owner({ kind: "saved", personId: "ann" });
+        yield* say(undefined, "companion", "my recital went well", ann);
+        yield* turn
+          .handOff({ to: "Alfred" })
+          .pipe(
+            Effect.provideService(
+              TurnOrigin,
+              originOf({ vessel, text: "", speaker: ann, persona: "companion" }),
+            ),
+          );
+        assert.deepEqual(of("companion").at(-1), [
+          "ann",
+          "He: my recital went well\nFreya: Answer to my recital went well",
+        ]);
+        // a talk that went quiet while the server was down is written by the one that comes up
+        yield* say("all-down", "engineering", "see you after the update", near);
+        yield* TestClock.adjust("40 minutes");
+        const before = episodes.length;
+        const again = yield* makeTurn;
+        yield* again.threads();
+        assert.isTrue(
+          episodes.slice(before).some((e) => e.transcript.includes("see you after the update")),
+        );
+
+        // a guest's words are never put down to the owner who spoke before them
+        yield* say("all-guest", "executive", "meet my neighbour", owner());
+        yield* say(
+          "all-guest",
+          "executive",
+          "hello",
+          owner({ kind: "guest", personId: null, verified: false }),
+        );
+        // no conversation named: "yes" goes on in the owner's, and the household's older talk is not told again
+        yield* TestClock.adjust("11 minutes");
+        yield* say(undefined, "butler", "an old household talk", child);
+        yield* TestClock.adjust("11 minutes");
+        yield* say(undefined, "butler", "is the oven off", owner());
+        yield* say(undefined, "butler", "yes", child);
+        yield* TestClock.adjust("11 minutes");
+        yield* turn.threads();
+        assert.isFalse(of("executive").some(([, talk]) => talk!.includes("meet my neighbour")));
+        const butlers = diary("Alfred");
+        assert.lengthOf(
+          butlers.filter((talk) => talk.includes("an old household talk")),
+          1,
+        );
+        assert.lengthOf(
+          butlers.filter((talk) => talk.includes("is the oven off") && talk.includes("He: yes")),
+          1,
+        );
+      }),
+  );
+
+  it.effect("a voice nobody could place is told nothing of anyone's; the owner is", () =>
+    Effect.gen(function* () {
+      const memory = yield* TessayaMemoryService;
+      const turn = yield* TessayaTurn;
+      const text = "Quokka lantern festival";
+      const own = yield* memory.add({
+        kind: "episode",
+        text: `${text}: he told me he was scared of it`,
+        source: "thread",
+        persona: "companion",
+        visibility: "persona",
+        speaker: "owner",
+      });
+      const house = yield* memory.add({
+        kind: "fact",
+        text: `${text} is on Friday`,
+        source: "user",
+      });
+      const told = (speaker: SpeakerLike | null, sharedRoom = false) =>
+        Effect.gen(function* () {
+          const env = {
+            vessel: { kind: "device" as const, id: "tumble-walls" },
+            conversation: `walls-${speaker?.kind}-${speaker?.personId}-${speaker?.verified}-${sharedRoom}`,
+            persona: "companion",
+            sessionless: true,
+            sharedRoom,
+            speaker,
+            text: `tell me about the ${text}`,
+          };
+          const begun = yield* turn.begin(env);
+          const asked = yield* turn
+            .about(text)
+            .pipe(Effect.provideService(TurnOrigin, originOf(env)));
+          return [own, house].map((i) => [
+            begun.ids.includes(i.id) || begun.block.includes(i.text),
+            asked.some((a) => a.id === i.id),
+          ]);
+        }).pipe(Effect.provideService(MemoryViewer, "desktop"));
+      const yes = [true, true];
+      const no = [false, false];
+      const unplaced = { personId: null, verified: false } as const;
+      assert.deepEqual(yield* told(owner()), [yes, yes]);
+      assert.deepEqual(yield* told(owner({ kind: "unverified", ...unplaced })), [no, no]);
+      assert.deepEqual(yield* told(owner({ kind: "guest", ...unplaced })), [no, no]);
+      assert.deepEqual(yield* told(owner({ kind: "saved", personId: "ann" })), [no, yes]);
+      assert.deepEqual(yield* told(owner({ verified: false, lifted: true })), [no, yes]);
+      // heard among others, the owner's own memories with her are not for the room
+      assert.isFalse((yield* told(owner(), true))[0]![0]);
+    }),
+  );
+
+  it.effect("a talk kept before lines were marked private is read by no diary and no memory", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* Clock.currentTimeMillis;
+      episodes.length = 0;
+      for (const [id, mark] of [
+        ["old", {}],
+        ["marked", { private: false }],
+      ] as const) {
+        const vessel = { kind: "device", id: `tumble-${id}` };
+        const line = (role: string, content: string) => ({
+          role,
+          content,
+          vessel: vessel.id,
+          ...(role === "assistant" ? { persona: "companion" } : {}),
+          ...mark,
+        });
+        const turns = JSON.stringify([line("user", `${id} words`), line("assistant", "I see")]);
+        const row = JSON.stringify({
+          id,
+          conversation: id,
+          persona: "companion",
+          vessel,
+          person: "owner",
+          known: "owner",
+          tier: "public",
+          openedAt: now,
+          lastAt: now,
+        });
+        yield* sql`INSERT INTO tessaya_conversations (key, at, turns) VALUES (${id}, ${now}, ${turns})`;
+        yield* sql`INSERT INTO tessaya_live_threads (id, at, row) VALUES (${id}, ${now}, ${row})`;
+      }
+      yield* TestClock.adjust("40 minutes");
+      yield* (yield* makeTurn).threads();
+      const read = episodes.map((e) => e.transcript).filter((t) => t.includes(" words"));
+      assert.deepEqual(read, ["He: marked words\nFreya: I see"]);
+    }),
+  );
+
+  it.effect("the memories a turn used are kept as used, never a rehearsal's", () =>
+    Effect.gen(function* () {
+      const memory = yield* TessayaMemoryService;
+      const turn = yield* TessayaTurn;
+      const { id } = yield* memory.add({
+        kind: "fact",
+        text: "The spare violin strings are in the piano stool",
+        source: "user",
+      });
+      const ask = { vessel: device, text: "where are the violin strings" };
+      const used = (ref: string) => Effect.map(memory.used(ref), (l) => l.map((i) => i.id));
+      yield* turn.begin({ ...ask, turnRef: "used-1", rehearsal: true });
+      assert.deepEqual(yield* used("used-1"), []);
+      yield* turn.begin({ ...ask, turnRef: "used-2" });
+      assert.include(yield* used("used-2"), id);
+    }),
+  );
+
   it.effect("a hand-off on a Tessel wears the persona there, or says plainly it could not", () =>
     Effect.gen(function* () {
       const turn = yield* TessayaTurn;
@@ -1238,7 +1451,10 @@ layer("TessayaTurn", (it) => {
       // A device has no session holding standing memory, so it also carries the standing block.
       const viaDevice = yield* turn.begin({ vessel: device, text: said, sessionless: true });
       assert.deepStrictEqual(viaDevice.ids, viaDesktop.ids);
-      assert.deepStrictEqual(viaDesktop.ids, (yield* memory.recall({ text: said })).ids);
+      assert.deepStrictEqual(
+        viaDesktop.ids,
+        (yield* memory.recall({ reader: OWNER_READER, text: said })).ids,
+      );
       assert.isAbove(viaDesktop.ids.length, 0);
       // Standing and the sentence both hold the coffee: the device's block says it once.
       assert.lengthOf(viaDevice.block.split("coffee black"), 2);
@@ -1312,6 +1528,35 @@ layer("TessayaTurn", (it) => {
       );
       assert.strictEqual(lines[0]!.text, "remember the boiler code is in the drawer");
     }),
+  );
+
+  it.effect(
+    "a mock interview inside a talk on a Tessel stays out of the diary and her memory",
+    () =>
+      Effect.gen(function* () {
+        setup();
+        const turn = yield* TessayaTurn;
+        const say = Effect.fn(function* (text: string, reply: string) {
+          const env = { vessel: device, persona: "companion", speaker: owner(), text };
+          yield* turn.begin(env);
+          yield* turn.end(env, { reply });
+        });
+        yield* TestClock.adjust("11 minutes");
+        yield* turn.threads();
+        episodes.length = 0;
+        yield* say("I have an interview tomorrow", "Shall we practise?");
+        mockWords.add("I would double the sales team");
+        yield* say("I would double the sales team", "That answer scores 58.");
+        mockWords.clear();
+        yield* say("thanks, that helped", "Good luck tomorrow.");
+        yield* TestClock.adjust("11 minutes");
+        yield* turn.threads();
+        const kept = episodes.filter((e) => e.soul?.persona === "companion");
+        assert.lengthOf(kept, 1);
+        assert.include(kept[0]!.transcript, "Good luck tomorrow.");
+        assert.notInclude(kept[0]!.transcript, "sales team");
+        assert.notInclude(kept[0]!.transcript, "58");
+      }),
   );
 
   it.effect(
@@ -1645,6 +1890,29 @@ layer("TessayaTurn", (it) => {
       assert.include(yield* block(device), "dropped");
       assert.include(yield* block(device), "dropped");
       assert.notInclude(yield* block(device), "dropped");
+      // What is about the owner's own affairs waits for a turn that is theirs.
+      yield* live.inject({
+        key: "interview",
+        ownerOnly: true,
+        source: "interview",
+        expiresAfterTurns: 1,
+        line: "A mock for the lighthouse keeper job is running.",
+      });
+      const heard = (speaker: SpeakerLike) =>
+        Effect.map(turn.begin({ vessel: device, speaker, text: "hello" }), (c) => c.block);
+      const guest = owner({ kind: "guest", personId: null, verified: false });
+      assert.notInclude(yield* heard(guest), "lighthouse");
+      assert.include(yield* heard(owner()), "lighthouse");
+      // So does the name of the session they are talking with.
+      const talking = Effect.provideService(TessayaSessionInsight, {
+        talkingWith: Effect.succeed("Lantern build"),
+      } as never);
+      assert.notInclude(yield* heard(guest).pipe(talking), "Lantern build");
+      assert.notInclude(
+        yield* heard(owner({ verified: false, lifted: true })).pipe(talking),
+        "Lantern build",
+      );
+      assert.include(yield* heard(owner()).pipe(talking), "Lantern build");
     }),
   );
 });

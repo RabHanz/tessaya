@@ -24,7 +24,7 @@ export const MASCOT_SCRIPT = String.raw`(() => {
  };
  window.cancelAnimationFrame = () => { queued = []; };
  const svg = document.getElementById("c");
- let gone = false, rig = null, held = false, persona = "", level = 0, sound = { zcr: 0, bright: 0 }, speaking = false, moodProp = null;
+ let gone = false, rig = null, held = false, persona = "", level = 0, sound = { zcr: 0, bright: 0 }, speaking = false, moodProp = null, wishT = 0, sat = false;
  // her body's sounds and her bed (sounds.js), silent until the main process sends his levels
  const snd = TCS.SOUND ? TCS.SOUND.create({ P: () => (rig && rig.physics ? rig.physics() : null) }) : null;
  const ipc = window.mascotIpc;
@@ -48,6 +48,7 @@ export const MASCOT_SCRIPT = String.raw`(() => {
   hold -= dt; if (sound.viseme || (next !== shapeNow && hold <= 0)) { if (next !== shapeNow) hold = 0.045; shapeNow = next; }
   return { open: jaw, shape: shapeNow };
  };
+ const endWish = () => { clearTimeout(wishT); wishT = 0; rig.look(null); if (sat) rig.release(); sat = false; };
  const forever = { words: [], syl: [], events: [], vis: [], end: 1e9 };
  let lineNext = "";
  const planOf = (text) => typeof TCS.plan === "function" ? Object.assign({}, TCS.plan(String(text).slice(0, 600)), { vis: [], end: 1e9 }) : forever;
@@ -62,7 +63,7 @@ export const MASCOT_SCRIPT = String.raw`(() => {
  svg.addEventListener("contextmenu", (e) => { e.preventDefault(); ipc.send("baton-mascot:menu"); });
  window.mascot = {
   init(o) {
-   // Her persona record's body over the studio's preset (desktopMascot.ts bodyOf).
+   // Her persona record's body over the studio's preset (companion.ts bodyOf).
    const b = typeof o.persona === "string" ? { persona: o.persona } : o.persona;
    const B = TCS.PERSONAS[b.persona] || TCS.PERSONAS.custom;
    const P = { character: b.character || B.character, traits: Object.assign({}, B.traits, b.traits) };
@@ -95,6 +96,7 @@ export const MASCOT_SCRIPT = String.raw`(() => {
   morphProbe(dir) { return new Promise((done) => { this.morph(dir); raf((t) => done(performance.timeOrigin + t)); }); },
   cue(c) {
    if (!rig) return;
+   if (wishT) endWish();
    still = c.expression === "asleep" ? 6 : c.expression === "thinking" ? 15 : Infinity;
    if (!speaking) fps = still;
    const name = TCS.EXPRESSIONS[c.expression] ? c.expression : "neutral";
@@ -134,6 +136,18 @@ export const MASCOT_SCRIPT = String.raw`(() => {
   audio(o) { if (snd) snd.state(o); },
   walk(ms, dir) { if (rig && rig.walk) rig.walk(ms, dir); else if (rig) rig.play("hop"); },
   look(gx, gy) { if (rig && rig.look) rig.look(gx, gy); },
+  // a small wish of her own (tessaya-shared WISH_ACTS), about the side it concerns (-1 left, 1 right); it passes by itself or
+  // with her next cue, and goes to the rig alone: nothing she does on her own is heard
+  wish(name, side) {
+   if (!rig) return;
+   endWish();
+   const ends = (ms, then) => { wishT = setTimeout(() => { endWish(); if (then) then(); }, ms); };
+   if (name === "sit") { sat = true; rig.press(-0.5); rig.play("slowBlink"); ends(4000); }
+   else if (name === "turnAway") { rig.play("hmph"); rig.look(-side, 0.15, 8000); ends(8000, () => rig.look(side * 0.5, 0, 1500)); }
+   else if (name === "lean") { rig.play("leanIn"); rig.look(side * 0.7, 0.1, 3000); }
+   else if (name === "dance") { for (let i = 0; i < 4; i++) rig.play("waddle", { delay: i * 420, dur: 420, amp: i % 2 ? -1 : 1 }); rig.play("spin", { delay: 1700 }); }
+   else if (name === "walk") rig.look(side * 0.9, 0, 4000);
+  },
   impact(speed, landed) { if (rig && rig.impact) rig.impact(speed, landed !== false); },
   // a moment as the brain worded it (tessaya-shared expression): her face and gesture, and the words above her head
   say(e) {

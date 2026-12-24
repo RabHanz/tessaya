@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -284,6 +285,41 @@ it.effect(
       assert.deepStrictEqual(sent, ["audio.volume=40"]);
       assert.isUndefined((yield* registry.get("tumble"))!.asleep);
     }).pipe(Effect.provide(layer)),
+);
+
+it.effect(
+  "knows after a restart when a Tessel was last heard, not when it last connected (16 Dec)",
+  () =>
+    Effect.gen(function* () {
+      const database = yield* Layer.build(TessayaDatabaseMemory);
+      const start = Layer.build(registryLayer).pipe(
+        Effect.provideContext(database),
+        Effect.map((built) => Context.get(built, DeviceRegistry)),
+      );
+      const tessel = { ...manifest, deviceId: "r1-t", kind: "r1" };
+      const reading = (on: boolean) => [{ itemId: "power.on_battery", value: on }];
+      const lastSeen = Effect.fn(function* (r: DeviceRegistry["Service"]) {
+        return Date.parse((yield* r.get("r1-t"))!.lastSeenAt!);
+      });
+      const first = yield* start;
+      yield* first.seen("r1-t", true);
+      yield* first.publish("mqtt", tessel);
+      yield* TestClock.adjust("60 minutes");
+      yield* first.report("mqtt", "r1-t", reading(true));
+      // This server stops with it, so nobody said goodbye: its last reading is the last sight of it.
+      yield* TestClock.adjust("3 days");
+      const second = yield* start;
+      assert.strictEqual(yield* lastSeen(second), 60 * 60_000);
+      // A retained reading served again later is not it, here or after the next restart.
+      yield* second.report("mqtt", "r1-t", reading(false));
+      assert.strictEqual(yield* lastSeen(yield* start), 60 * 60_000);
+      // Back for a while, then gone with a word: that word's time is kept.
+      yield* second.seen("r1-t", true);
+      yield* TestClock.adjust("5 minutes");
+      yield* second.seen("r1-t", false);
+      const left = yield* lastSeen(second);
+      assert.strictEqual(yield* lastSeen(yield* start), left);
+    }).pipe(Effect.scoped),
 );
 
 it.effect(
