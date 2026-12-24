@@ -1,11 +1,12 @@
 /**
  * What her character does on the companion surfaces (the desktop mascot, her face in the pill, a phone): one cue per
  * change of state, never a loop, so a surface draws nothing at rest. The names are the Character Studio's
- * (apps/desktop/resources/tessaya/companion/rig.js).
+ * (apps/web/public/companion/rig.js).
  */
 import type { TessayaSessionState } from "@t3tools/tessaya-contracts";
 
 import { faceFor, renderFor, VESSELS, type PropState } from "./expressionMap.ts";
+import { drawnAs } from "./formMorph.ts";
 import type { TurnPhase } from "./voiceTurn.ts";
 
 /** Lively: every reaction and an occasional wander. Calm (default): reactions without the extra acts. Important
@@ -52,6 +53,13 @@ export const rigGestureOf = (gesture: string): string =>
 /** A mood weaker than this (TessayaMood intensity, 0 to 1) is her plain rest. */
 const MOOD_SHOWN = 0.2;
 
+/** Her mood as a face she wears: its strength, and the prop it brings (null puts a mood's prop away). */
+export interface MoodFace {
+  readonly expression: string;
+  readonly intensity: number;
+  readonly prop: string | null;
+}
+
 /**
  * Her spine mood (TessayaMood's label and intensity) as her face at rest: a mild mood shows mild, a strong one in full.
  * Steps of a tenth, so a small drift between turns redraws nothing. What's going on (`state`) may bring a prop to any
@@ -61,12 +69,7 @@ export const restFaceOf = (
   label: string,
   intensity: number,
   state: PropState = {},
-): {
-  readonly expression: string;
-  readonly intensity: number;
-  /** The prop the mood brings (expressionMap.ts), null to put a mood's prop away. */
-  readonly prop: string | null;
-} | null => {
+): MoodFace | null => {
   if (!/^[a-z]{2,20}$/.test(label) || label === "neutral" || intensity < MOOD_SHOWN) {
     const prop = renderFor(VESSELS.mascot, "neutral", 0, state).prop ?? null;
     return prop === null ? null : { expression: "neutral", intensity: 0.85, prop };
@@ -83,7 +86,7 @@ const CUES: Readonly<Record<CompanionMoment, CompanionCue>> = {
   rest: { expression: "neutral" },
   listening: { expression: "attentive", clip: "leanIn" },
   thinking: { expression: "thinking" },
-  speaking: { expression: "happy" },
+  speaking: { expression: "neutral" },
   done: { expression: "proud", clip: "hop", fx: "sparkle" },
   failed: { expression: "concerned", fx: "sweat" },
   needs: { expression: "curious", clip: "raiseHand" },
@@ -124,9 +127,20 @@ export const momentOf = (phase: TurnPhase): CompanionMoment | null => {
   }
 };
 
-/** The cue for a moment at his motion level; null means she stays exactly as she is. */
-export const cueFor = (moment: CompanionMoment, motion: CompanionMotion): CompanionCue | null => {
+/** Moments that say nothing of their own, so her face is her mood's: at rest, and while she speaks. */
+const MOOD_MOMENTS = new Set<CompanionMoment>(["rest", "speaking"]);
+
+/**
+ * The cue for a moment at the motion level set; null means she stays exactly as she is. `mood` is her one mood from the
+ * spine (restFaceOf), worn at rest and while she speaks; without one she is plain, with any mood's prop put away.
+ */
+export const cueFor = (
+  moment: CompanionMoment,
+  motion: CompanionMotion,
+  mood: MoodFace | null = null,
+): CompanionCue | null => {
   const cue = CUES[moment];
+  if (MOOD_MOMENTS.has(moment)) return { ...cue, prop: null, ...mood };
   if (motion === "lively") return cue;
   if (motion === "important" && !IMPORTANT.has(moment)) return null;
   if (CALM_ACTS.has(moment)) return cue;
@@ -184,12 +198,16 @@ const JOB_MOMENT: Partial<Record<TessayaSessionState, CompanionMoment>> = {
 
 /**
  * What changed between two reads of the jobs, as moments: a job that just finished, failed or started waiting for him.
- * The first read (prev null) is what was already there, so it says nothing.
+ * The first read (prev null) is what was already there, so it says nothing. `lead` is whose job it is, when known.
  */
 export const jobMoments = (
   prev: ReadonlyArray<JobSnapshot> | null,
   next: ReadonlyArray<JobSnapshot>,
-): ReadonlyArray<{ readonly moment: CompanionMoment; readonly title: string }> => {
+): ReadonlyArray<{
+  readonly moment: CompanionMoment;
+  readonly title: string;
+  readonly lead?: string;
+}> => {
   if (prev === null) return [];
   const before = new Map(prev.map((job) => [job.id, job.state]));
   return next.flatMap((job) => {
@@ -197,8 +215,47 @@ export const jobMoments = (
     if (moment === undefined || before.get(job.id) === job.state) return [];
     // Done to done_unseen and back are the same news.
     if (moment === JOB_MOMENT[before.get(job.id) ?? "idle"]) return [];
-    return [{ moment, title: job.title }];
+    return [{ moment, title: job.title, ...(job.lead === undefined ? {} : { lead: job.lead }) }];
   });
+};
+
+/** Her own small wishes as her desk character plays them (deskActs.ts, mascotPage `wish`): silent, on her own edge. */
+export const WISH_ACTS = ["sit", "turnAway", "lean", "walk", "dance"] as const;
+export type WishAct = (typeof WISH_ACTS)[number];
+export const isWishAct = (value: string): value is WishAct =>
+  (WISH_ACTS as ReadonlyArray<string>).includes(value);
+
+/**
+ * The body a persona wears, from her persona record (SPINE-UNIFY §10, P3): `persona` names the studio's preset
+ * (bodies.js TCS.PERSONAS, "custom" for one the studio has no preset for), and the record's character, as its forms
+ * draw it (formMorph PERSONA_FORMS), and traits win.
+ */
+export interface PersonaBody {
+  readonly persona: string;
+  readonly character?: string;
+  readonly traits?: Readonly<Record<string, number>>;
+}
+
+const STUDIO_PRESETS = new Set(["tessaya", "freya", "alfred", "sebastian"]);
+
+/** A persona (its name or id, any case) in the roster, as the body the mascot, the pill and the phone's stage draw. */
+export const bodyOf = (
+  personas: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly character?: string | undefined;
+    readonly traits?: Readonly<Record<string, number>> | undefined;
+  }>,
+  chosen: string,
+): PersonaBody => {
+  const key = chosen.toLowerCase();
+  const p = personas.find((x) => x.id === key || x.name.toLowerCase() === key);
+  const preset = STUDIO_PRESETS.has(key) ? key : "custom";
+  return {
+    persona: preset,
+    ...(p?.character === undefined ? {} : { character: drawnAs(p.character) }),
+    ...(p?.traits === undefined ? {} : { traits: p.traits }),
+  };
 };
 
 /** What the desktop mascot can be asked to do (the device registry's `mascot.do`): a gesture, a funny moment, a place. */
@@ -219,6 +276,7 @@ export const MASCOT_ACTS = [
   "window",
   "taskbar",
   "otherScreen",
+  ...WISH_ACTS,
 ] as const;
 export type MascotAct = (typeof MASCOT_ACTS)[number];
 export const isMascotAct = (value: unknown): value is MascotAct =>

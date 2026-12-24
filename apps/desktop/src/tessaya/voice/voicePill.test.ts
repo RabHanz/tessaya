@@ -257,3 +257,25 @@ describe("the pill at rest", () => {
     pill.dispose();
   });
 });
+
+describe("her face in the pill", () => {
+  it("speaks with the mood she is in, as her body does", async () => {
+    using t = setup();
+    const pill = t.make({
+      companionDir: NodePath.join(__dirname, "../../../../web/public/companion"),
+      face: () => ({
+        persona: "tessaya",
+        mood: { expression: "sad", intensity: 0.9, prop: null },
+      }),
+    });
+    pill.on({ type: "speaking", active: true });
+    await vi.advanceTimersByTimeAsync(100);
+    const cues = (page() as unknown as { calls: string[] }).calls.filter((c) =>
+      c.startsWith("window.pillFace.cue("),
+    );
+    expect(cues.at(-1)).toBe(
+      'window.pillFace.cue({"expression":"sad","prop":null,"intensity":0.9})',
+    );
+    pill.dispose();
+  });
+});

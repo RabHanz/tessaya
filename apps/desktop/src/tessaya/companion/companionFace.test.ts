@@ -6,10 +6,10 @@ import * as NodeVM from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { EXPRESSION_GESTURES, EXPRESSION_MOODS } from "@t3tools/tessaya-contracts";
-import { restFaceOf } from "@t3tools/tessaya-shared/companion";
+import { bodyOf, restFaceOf } from "@t3tools/tessaya-shared/companion";
 import { DEFAULT_OS_PACK, mergePack } from "@t3tools/tessaya-shared/osPack";
 
-import { bodyOf, sayOf } from "./desktopMascot.ts";
+import { sayOf } from "./desktopMascot.ts";
 
 /** The shipped Character Studio rig (apps/web/public/companion), loaded as the stage page loads it. */
 const loadRig = () => {
@@ -93,11 +93,12 @@ describe("the body a persona wears (SPINE-UNIFY §10, P3)", () => {
   it("is the persona record's, which for the default pack is the studio's own; a custom persona gets one too", () => {
     for (const p of DEFAULT_OS_PACK.personas) {
       const preset = TCS.PERSONAS[p.name.toLowerCase()];
-      // A default persona the studio has no rig for yet (Onyx, 14 Nov roster) wears its record's look, like a custom one.
+      // A default persona with no studio preset (Onyx) wears the cartoon his forms name, as his 3D body and phone do.
       if (preset === undefined) {
+        expect(p.name).toBe("Onyx");
         expect(bodyOf(DEFAULT_OS_PACK.personas, p.name)).toEqual({
           persona: "custom",
-          character: p.character,
+          character: "pebble",
           traits: p.traits,
         });
         continue;

@@ -11,6 +11,7 @@ import * as NodeURL from "node:url";
 
 import {
   cueFor,
+  isWishAct,
   momentOf,
   restFaceOf,
   rigGestureOf,
@@ -19,6 +20,9 @@ import {
   type CompanionMoment,
   type CompanionMotion,
   type MascotAct,
+  type MoodFace,
+  type PersonaBody,
+  type WishAct,
 } from "@t3tools/tessaya-shared/companion";
 import type { PropState } from "@t3tools/tessaya-shared/expressionMap";
 import type { TurnPhase } from "@t3tools/tessaya-shared/voiceTurn";
@@ -45,6 +49,7 @@ import {
   landing,
   pathBetween,
   standAt,
+  walkToward,
   wanderTo,
   type DisplayArea,
   type Edge,
@@ -280,6 +285,12 @@ export const parseMascotMorph = (value: unknown): MascotMorph =>
 export type MascotSound = "off" | "soft" | "normal" | "full";
 export const parseMascotSound = (value: unknown): MascotSound =>
   value === "off" || value === "soft" || value === "full" ? value : "normal";
+/**
+ * Her body's sounds as saved: off unless the owner picked a level (the Director rejected them on 27 and 28 Nov).
+ * Soft and Full were never the default, so they were picked; a Normal saved before `chosen` may be the old default.
+ */
+export const savedBodySounds = (value: unknown, chosen: boolean): MascotSound =>
+  chosen || value === "soft" || value === "full" ? parseMascotSound(value) : "off";
 /** Each level's gain over sounds.js's own; her bed as it plays is about -25 LUFS at Normal, -27.5 Soft, -22.5 Full. */
 export const SOUND_GAIN: Readonly<Record<MascotSound, number>> = {
   off: 0,
@@ -299,30 +310,6 @@ export const SOUND_LEVELS: ReadonlyArray<{ readonly value: MascotSound; readonly
 export type MascotScreens = "one" | "span";
 export const parseMascotScreens = (value: unknown): MascotScreens =>
   value === "one" ? "one" : "span";
-
-/**
- * The body a persona wears, from her persona record (SPINE-UNIFY §10, P3): `persona` names the studio's preset
- * (bodies.js TCS.PERSONAS, "custom" for one the studio has no preset for), and the record's character and traits win.
- */
-export interface PersonaBody {
-  readonly persona: string;
-  readonly character?: string;
-  readonly traits?: Readonly<Record<string, number>>;
-}
-
-const STUDIO_PRESETS = new Set(["tessaya", "freya", "alfred", "sebastian"]);
-
-/** His chosen persona (its name or id, any case) in the roster, as the body the mascot and the pill draw. */
-export const bodyOf = (personas: ReadonlyArray<Persona>, chosen: string): PersonaBody => {
-  const key = chosen.toLowerCase();
-  const p = personas.find((x) => x.id === key || x.name.toLowerCase() === key);
-  const preset = STUDIO_PRESETS.has(key) ? key : "custom";
-  return {
-    persona: preset,
-    ...(p?.character === undefined ? {} : { character: p.character }),
-    ...(p?.traits === undefined ? {} : { traits: p.traits }),
-  };
-};
 
 /** The mascot's persona choices: every persona in his pack, custom ones included. */
 export const mascotChoices = (personas: ReadonlyArray<Persona>) =>
@@ -814,7 +801,7 @@ export const createDesktopMascot = (input: {
     screens: "span",
     character: "persona",
     hands: "none",
-    sounds: "normal",
+    sounds: "off",
     bed: "off",
     hiddenUntil: 0,
     snoozeUntil: 0,
@@ -863,7 +850,21 @@ export const createDesktopMascot = (input: {
   let worn = false;
   let aside = false;
   let morphTimer: ReturnType<typeof setTimeout> | undefined;
-  const wanted = () => options.on && !hidden() && !fullscreen && !worn && !aside;
+  // Snoozed, her 3D body is put away (bodyMayShow), so her cartoon is the one asleep on the taskbar.
+  const wanted = () =>
+    options.on && !hidden() && !fullscreen && !aside && (!worn || (snoozed() && veil !== null));
+  /** Her 3D body shows by the same rules her cartoon does: never over a hide, a snooze or a full-screen app. */
+  const bodyMayShow = () => !hidden() && !snoozed() && !fullscreen;
+  /** Her 3D body has been revealed, so a hide or snooze that ends brings it back (never one still waiting unseen). */
+  let bodyRevealed = false;
+  const showBody = () => {
+    const target = veil;
+    if (target === null || target.isDestroyed() || !bodyRevealed) return;
+    const may = bodyMayShow();
+    if (may === target.isVisible()) return;
+    if (may) target.showInactive();
+    else target.hide();
+  };
   const others = () => [...(input.crowd ?? [])].filter((m) => m !== self);
   /** The heads of the others at rest: edges she can land and stand on. */
   const heads = () => others().flatMap((m) => m.head() ?? []);
@@ -1036,9 +1037,15 @@ export const createDesktopMascot = (input: {
   let handOff: "on" | "back" | null = null;
   let backTimer: ReturnType<typeof setTimeout> | undefined;
   const handIn = async (target: Electron.BrowserWindow) => {
-    const until = Date.now() + HAND_IN_MS;
+    let until = Date.now() + HAND_IN_MS;
     while (Date.now() < until) {
       if (veil !== target || target.isDestroyed() || handOff !== "on") return;
+      // put away by a hide, snooze or full-screen app: her time to be seen starts when she may show
+      if (!bodyMayShow()) {
+        until = Date.now() + HAND_IN_MS;
+        await new Promise((ok) => setTimeout(ok, 2_000));
+        continue;
+      }
       // drawn while still unseen (warm) is not her standing on the desk
       const image = target.isVisible()
         ? await target.webContents.capturePage().catch(() => null)
@@ -1064,6 +1071,7 @@ export const createDesktopMascot = (input: {
     clearTimeout(backTimer);
     handOff = null;
     veilWarm = null;
+    bodyRevealed = false;
     putDown();
     if (placesTimer !== null) clearInterval(placesTimer);
     placesTimer = null;
@@ -1082,7 +1090,9 @@ export const createDesktopMascot = (input: {
     if (was !== wanted()) clearTimeout(morphTimer);
     if (was && !wanted()) morphTimer = setTimeout(apply, instant ? 0 : MORPH_MS);
     else if (!was && wanted()) apply();
-    if (!instant) call(`window.mascot.morph(${JSON.stringify(worn || aside ? "out" : "in")})`);
+    // snoozed, she is the one asleep on the taskbar whatever stands for her
+    const gone = aside || (worn && !snoozed());
+    if (!instant) call(`window.mascot.morph(${JSON.stringify(gone ? "out" : "in")})`);
   };
 
   const call = (code: string) => {
@@ -1092,15 +1102,15 @@ export const createDesktopMascot = (input: {
         void target.webContents.executeJavaScript(code).catch(() => undefined);
     });
   };
-  /** Her mood from the spine (CS6), worn whenever she is at rest; null is her plain rest. */
-  let restMood: ReturnType<typeof restFaceOf> = null;
+  /** Her mood from the spine (CS6), worn at rest and while she speaks; null is her plain rest. */
+  let restMood: MoodFace | null = null;
+  /** A mood that came while she was moving or held: her face takes it once she stands (hitTest). */
+  let moodWaits = false;
   const cue = (moment: CompanionMoment) => {
+    moodWaits = false;
     const shown = sleeping ? "asleep" : snoozed() && moment === "rest" ? "asleep" : moment;
-    const next = cueFor(shown, options.motion);
-    if (next === null) return;
-    // Plain rest puts a mood's prop away.
-    const worn = shown === "rest" ? { ...next, ...(restMood ?? { prop: null }) } : next;
-    call(`window.mascot.cue(${JSON.stringify(worn)})`);
+    const next = cueFor(shown, options.motion, restMood);
+    if (next !== null) call(`window.mascot.cue(${JSON.stringify(next)})`);
   };
 
   const stopMoving = () => {
@@ -1169,6 +1179,13 @@ export const createDesktopMascot = (input: {
   /** Something happened to her body: her character reacts in its own way and returns to her mood by itself (rig.react). */
   const react = (kind: "pickup" | "land" | "wall" | "poke" | "pet" | "bump" | "trace", speed = 0) =>
     call(`window.mascot.react(${JSON.stringify(kind)},${Math.round(speed)})`);
+  /** Her face follows a new mood at once, at rest or mid-sentence. */
+  const wearMood = () => {
+    if (win === null || !win.isVisible()) return;
+    moodWaits = moving !== null || dragging !== null;
+    const moment = momentOf(phase);
+    if (!moodWaits && (moment === "rest" || moment === "speaking")) cue(moment);
+  };
   /** Her eyes follow the cursor while it is near; sent only when the look changes. */
   let looking = "";
   const lookAt = (gx: number | null, gy = 0) => {
@@ -1187,6 +1204,7 @@ export const createDesktopMascot = (input: {
     hitTimer = null;
     const target = win;
     if (target === null || target.isDestroyed() || !target.isVisible()) return;
+    if (moodWaits) wearMood();
     const cursor = Electron.screen.getCursorScreenPoint();
     const b = bodyBox(target);
     const body = bodyRect(b.width);
@@ -1335,6 +1353,7 @@ export const createDesktopMascot = (input: {
 
   /** Shows, hides or builds her window to match his settings, a snooze or hide, and a full-screen app. */
   const apply = () => {
+    showBody();
     if (!wanted()) {
       if (win !== null && !win.isDestroyed()) {
         audio();
@@ -1348,6 +1367,8 @@ export const createDesktopMascot = (input: {
     init();
     audio();
     if (edge === null || !target.isVisible()) settle();
+    // standing in while her 3D body is put away: drawn, not morphed out
+    if (worn) call(`window.mascot.morph("in")`);
     if (!target.isVisible()) target.showInactive();
     cue(momentOf(phase) ?? "rest");
     if (hitTimer === null) hitTest();
@@ -1944,12 +1965,29 @@ export const createDesktopMascot = (input: {
   const walk = () => {
     if (edge === null || moving !== null || dragging !== null) return;
     const to = wanderTo(edge, x, Math.random());
-    if (to === null) return;
+    if (to !== null) walkTo(edge, to);
+  };
+  const walkTo = (on: Edge, to: number) => {
     // a walk in her own gait (hops, a waddle, a glide) for the length of the glide
     call(`window.mascot.walk(1600,${to > x ? 1 : -1})`);
     x = to;
     save({ x: to });
-    glide(standAt(edge, to, size()), 48);
+    glide(standAt(on, to, size()), 48);
+  };
+  /**
+   * A small wish of her own (tessaya-shared motives), in her own motions and only while she may move: on her own edge,
+   * toward the owner or the window in front, and she walks only between keystrokes. Still in Important only.
+   */
+  const wish = (what: WishAct): boolean => {
+    if (options.motion === "important" || moving !== null || edge === null) return false;
+    const cursor = Electron.screen.getCursorScreenPoint().x;
+    const about = what === "lean" && fg !== null ? fg.x + fg.width / 2 : cursor;
+    call(`window.mascot.wish(${JSON.stringify(what)},${about < middle() ? -1 : 1})`);
+    if (what === "walk" && Electron.powerMonitor.getSystemIdleTime() >= WANDER_IDLE_S[0]) {
+      const to = walkToward(edge, x, cursor, size());
+      if (to !== null) walkTo(edge, to);
+    }
+    return true;
   };
 
   scheduleWake();
@@ -2080,14 +2118,7 @@ export const createDesktopMascot = (input: {
       const next = restFaceOf(label, intensity, props);
       if (JSON.stringify(next) === JSON.stringify(restMood)) return;
       restMood = next;
-      if (
-        win !== null &&
-        win.isVisible() &&
-        phase === "idle" &&
-        moving === null &&
-        dragging === null
-      )
-        cue("rest");
+      wearMood();
     },
     expression: (face) => {
       if (win === null || !win.isVisible()) return false;
@@ -2120,6 +2151,9 @@ export const createDesktopMascot = (input: {
     act: (what) => {
       if (win === null || !win.isVisible() || dragging !== null) return false;
       if (what === "window" || what === "taskbar" || what === "otherScreen") return goTo(what);
+      // quiet hours, Do not disturb and a snooze keep her asleep, whoever asks
+      if (sleeping || snoozed()) return false;
+      if (isWishAct(what)) return wish(what);
       const clip = ACT_CLIPS[what];
       if (clip !== undefined) call(`window.mascot.play(${JSON.stringify(clip)})`);
       else if (what === "signature") call(`window.mascot.signature()`);
@@ -2248,9 +2282,10 @@ export const createDesktopMascot = (input: {
             y: Math.round(feet.y - b.height),
           });
         }
-        shown.showInactive();
+        bodyRevealed = true;
+        showBody();
         // beside layer_unlock_sent in the turn log: his PIN to her private body on the desk
-        if (page.private === true)
+        if (page.private === true && shown.isVisible())
           input.onNote?.("layer_body_shown", {
             ms: Math.round(performance.now() - madeAt),
             warmed: page.warm === true,

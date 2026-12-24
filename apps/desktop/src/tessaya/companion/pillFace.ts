@@ -37,7 +37,7 @@ export const PILL_FACE_SCRIPT = String.raw`(() => {
  const forever = { words: [], syl: [], events: [], vis: [], end: 1e9 };
  window.pillFace = {
   show(o) {
-   // Her persona record's body over the studio's preset (desktopMascot.ts bodyOf).
+   // Her persona record's body over the studio's preset (companion.ts bodyOf).
    const b = typeof o === "string" ? { persona: o } : o;
    const B = TCS.PERSONAS[b.persona] || TCS.PERSONAS.custom;
    const P = { character: b.character || B.character, traits: Object.assign({}, B.traits, b.traits) };
@@ -55,7 +55,7 @@ export const PILL_FACE_SCRIPT = String.raw`(() => {
    speaking = false;
    if (mk.classList.contains("face")) { mk.classList.remove("face"); mk.innerHTML = mark; }
   },
-  cue(c) { if (rig) rig.setExpression(c.expression, { noCut: true }); },
+  cue(c) { if (rig) rig.setExpression(c.expression, { noCut: true, intensity: c.intensity ?? 1 }); },
   speak(on) {
    if (!rig || on === speaking) return;
    speaking = on;

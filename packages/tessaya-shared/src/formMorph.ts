@@ -222,6 +222,8 @@ export function formSteps(from: DrawnForm, to: DrawnForm): ReadonlyArray<FormSte
   return [{ kind: "shift", to: to === "animal" ? "animal" : "body" }];
 }
 
+// "As for the Onyx we can go with the Pebble" (Director, 27 Nov): `shuttle` names Onyx's body file and wardrobe only
+const ONYX_FORMS = { cartoon: "pebble", animal: "wolf" };
 /**
  * Each persona's cartoon and animal (Library film-shapeshift-morph-live), by the persona's own `character` (its pack
  * file, TessayaPersona.character); none for a character with no forms yet, never another persona's.
@@ -234,10 +236,20 @@ export const PERSONA_FORMS: Readonly<
   felt: { cartoon: "felt", animal: "cat" },
   tweed: { cartoon: "tweed", animal: "dog" },
   spool: { cartoon: "spool", animal: "owl" },
-  shuttle: { cartoon: "pebble", animal: "wolf" },
+  shuttle: ONYX_FORMS,
+  // the same soul named by the character he is drawn as (a desk body handing him over to his 3D one)
+  pebble: ONYX_FORMS,
 };
 export const formsOf = (character: string | null | undefined) =>
   PERSONA_FORMS[character ?? ""] ?? null;
+/**
+ * The studio character (rig.js) that draws a persona's cartoon in 2D, from the same entry, so a soul has one look on
+ * every surface; a character with no forms is its own. Her 3D cartoon's files are under her name, not the studio's.
+ */
+export const drawnAs = (character: string): string => {
+  const cartoon = formsOf(character)?.cartoon ?? character;
+  return cartoon === "tessaya" ? "selvedge" : cartoon;
+};
 /** Whether a form file a server keeps (its forms dir) is this character's own: its cartoon's files or its animal. */
 export const isOwnFormFile = (character: string | null | undefined, file: string) => {
   const f = formsOf(character);

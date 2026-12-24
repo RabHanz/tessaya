@@ -13,9 +13,10 @@ import type { TessayaBodyForm } from "@t3tools/contracts";
 import { formOf, knownForm } from "@t3tools/tessaya-shared/cast";
 import { formsOf, isOwnFormFile } from "@t3tools/tessaya-shared/formMorph";
 import { OWN_OUTFIT } from "@t3tools/tessaya-shared/wardrobe";
-import { cueFor, momentOf } from "@t3tools/tessaya-shared/companion";
+import { restFaceOf, type MoodFace } from "@t3tools/tessaya-shared/companion";
 import { GESTURES, lineCues } from "@t3tools/tessaya-shared/bodyCues";
 import { renderFor, VESSELS, type PropState } from "@t3tools/tessaya-shared/expressionMap";
+import { LEVEL_FRAME_MS } from "@t3tools/tessaya-shared/voiceLevel";
 import { touchOpKind } from "@t3tools/tessaya-shared/touchReaction";
 import type { OfferedModel } from "@t3tools/tessaya-shared/playgroundOrder";
 import * as Battery from "expo-battery";
@@ -67,7 +68,10 @@ import {
   askRefused,
   bodyCacheName,
   pronounsOf,
+  stageMoment,
+  stageSoul,
   talkPersona,
+  wavLevels,
   wavMs,
 } from "./talk.logic";
 import { lastExchange, mergeLines, talkRows, type TalkLine } from "./talkHistory.logic";
@@ -120,6 +124,8 @@ const TIER_SCRIPT = `window.tessayaTier=${startTierFor(Device.totalMemory, Devic
 const POLL_MS = 1500;
 // under the registry's 45 s online window for a client vessel
 const VESSEL_BEAT_MS = 30_000;
+// her mood drifts with the day: read again this often while she shows, besides after each turn (as on the desk)
+const MOOD_READ_MS = 5 * 60_000;
 // a held talk button stays held wherever his finger goes; this far up (pt) locks it on
 const HOLD_ANYWHERE = { top: 2000, bottom: 2000, left: 2000, right: 2000 };
 const LOCK_SLIDE = 64;
@@ -169,6 +175,8 @@ export function TalkView(props: {
   const [pending, setPending] = useState<string | null>(null);
   // her mood here, the brain's one label for this persona (the Sleeve shows it under her name)
   const [mood, setMood] = useState("neutral");
+  // that mood as her cartoon wears it at rest and while she speaks, with what it has her hold
+  const [faceNow, setFaceNow] = useState<{ readonly of: string; readonly face: MoodFace | null }>();
   // the microphone, asked for by a tap with its reason first, never as a system prompt in the middle of a hold
   const [mic, setMic] = useState<"unknown" | "ask" | "granted" | "denied">("unknown");
   const [typed, setTyped] = useState("");
@@ -230,6 +238,8 @@ export function TalkView(props: {
   const voiceCall = useAtomCommand(tessayaWorkSessions.voiceCall, { reportFailure: false });
   const persona = talkPersona(personas, picked ?? props.wearing ?? castWearing);
   const bodyless = persona !== null && bodylessFor === persona.id;
+  // never another soul's mood on this one's face
+  const moodFace = faceNow !== undefined && faceNow.of === persona?.id ? faceNow.face : null;
   // the private layer opens for the soul he is talking to here
   phoneSoulIs(persona?.id ?? null);
   const drawing = focused && active;
@@ -556,13 +566,15 @@ export function TalkView(props: {
     if (!cartoon && drawnForm !== null) post({ type: "form", form: drawnForm });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- post writes to the current page
   }, [cartoon, drawnForm]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- her stage (a WebView, outside React) shows each turn phase on her face
+  const showMoment = () => {
+    const moment = stageMoment(phase, moodFace);
+    if (cartoon && moment !== null) post(moment);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- her stage (a WebView, outside React) shows each turn phase and mood on her face
   useEffect(() => {
-    const moment = momentOf(phase);
-    const cue = moment === null ? null : cueFor(moment, "calm");
-    if (cartoon && cue !== null) post({ type: "moment", cue });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- post writes to the current page
-  }, [cartoon, phase]);
+    showMoment();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- showMoment writes to the current page
+  }, [cartoon, phase, moodFace]);
 
   const readHistory = async (before?: number) => {
     if (environmentId === null) return;
@@ -613,14 +625,28 @@ export function TalkView(props: {
             brows?: unknown;
           } | null)
         : null;
-    if (typeof felt?.label === "string") setMood(felt.label);
+    if (typeof felt?.label === "string") {
+      setMood(felt.label);
+      const face = restFaceOf(
+        felt.label,
+        typeof felt.intensity === "number" ? felt.intensity : 0.4,
+        felt.props,
+      );
+      const next = { of: persona.id, face };
+      setFaceNow((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+    }
     return felt;
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Sleeve shows her mood from her brain as she comes on screen
+  const resting = phase === "idle";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Sleeve shows her mood from her brain as she comes on screen, after each turn and as it drifts
   useEffect(() => {
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies, react/set-state-in-effect -- readMood closes over this persona; its mood arrives later from her brain
-    if (sleeve && drawing) void readMood();
-  }, [sleeve, drawing, persona?.id]);
+    if (!sleeve || !drawing || !resting) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- her mood arrives later from her brain
+    void readMood();
+    const beat = setInterval(() => void readMood(), MOOD_READ_MS);
+    return () => clearInterval(beat);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- readMood closes over this persona
+  }, [sleeve, drawing, resting, environmentId, persona?.id]);
 
   // her voice now, so a new line, his hold (barge-in) or her leaving the screen stops it at once
   const speech = useRef<{ readonly stop: () => void } | null>(null);
@@ -711,6 +737,15 @@ export function TalkView(props: {
         post({ type: "speak", on: true, line: parts[i] });
         const now = createAudioPlayer(file.uri);
         player = now;
+        // her stage's mouth opens on the sound itself, where the player is in it; her full body has its own cues above
+        const level = cartoon ? wavLevels(got.base64) : null;
+        const mouth =
+          level === null
+            ? undefined
+            : setInterval(
+                () => post({ type: "level", v: level(now.currentTime * 1000) }),
+                LEVEL_FRAME_MS,
+              );
         await new Promise<void>((done) => {
           ended = done;
           const sub = now.addListener("playbackStatusUpdate", (status) => {
@@ -719,7 +754,8 @@ export function TalkView(props: {
             done();
           });
           now.play();
-        });
+        }).finally(() => clearInterval(mouth));
+        if (level !== null) post({ type: "level", v: 0 });
         ended = null;
         if (!stopped) disposeAudioPlayer(now);
         player = null;
@@ -942,9 +978,10 @@ export function TalkView(props: {
           }}
           onMessage={(e) => {
             const data = e.nativeEvent.data;
-            if (data.includes('"ready"') && cartoon && persona !== null)
-              post({ type: "persona", id: persona.id });
-            else if (data.includes('"ready"')) {
+            if (data.includes('"ready"') && cartoon && persona !== null) {
+              post(stageSoul(persona));
+              showMoment();
+            } else if (data.includes('"ready"')) {
               if (model !== null) postModel(model);
               if (forms !== null) postForms(forms);
               if (outfit !== null) postOutfit(outfit);
