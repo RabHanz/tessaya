@@ -15,7 +15,6 @@ import {
   rateGate,
   STREAM_LAPSE_MS,
   STREAM_RATE,
-  type BodyMove,
   type RateState,
 } from "@t3tools/tessaya-shared/bodyControl";
 import type { BodyCue } from "@t3tools/tessaya-shared/bodyCues";

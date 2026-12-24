@@ -12,6 +12,7 @@ import {
   TessayaRpcGroup,
 } from "@t3tools/tessaya-contracts";
 import { ORCHESTRATION_V2_WS_METHODS, WsRpcGroup } from "@t3tools/contracts";
+import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
@@ -136,7 +137,7 @@ describe("every action reaches the log", () => {
     expect(toolOpOf("home_do", { op: "unlock" })).toEqual({});
   });
 
-  it("a client's polls leave no row, and the same method doing something does", async () => {
+  effectIt.live("a client's polls leave no row, and the same method doing something does", () => {
     const calls: ReadonlyArray<readonly [string, unknown]> = [
       ["baton.desktopSettings.get", {}],
       ["baton.desktopSettings.set", {}],
@@ -145,29 +146,27 @@ describe("every action reaches the log", () => {
       ["baton.sessions.autoresume", { action: "status" }],
       ["baton.sessions.autoresume", { action: "off" }],
     ];
-    const recorded = await Effect.runPromise(
-      Effect.gen(function* () {
-        const instrument = yield* RpcInstrumentation;
-        for (const [tag, payload] of calls)
-          yield* instrument(Effect.void as never, { rpc: { _tag: tag }, payload } as never);
-        const log = yield* ActionLog;
-        yield* log.flush;
-        return (yield* log.list({ since: 0, kindPrefix: "rpc", limit: 20 })).map((e) => e.subject);
-      }).pipe(
-        Effect.provide(
-          Layer.merge(
-            rpcActionLayer({ subject: "owner", sessionId: "s1" } as never),
-            actionLogLayer.pipe(Layer.provide(layerMemory)),
-          ),
+    return Effect.gen(function* () {
+      const instrument = yield* RpcInstrumentation;
+      for (const [tag, payload] of calls)
+        yield* instrument(Effect.void as never, { rpc: { _tag: tag }, payload } as never);
+      const log = yield* ActionLog;
+      yield* log.flush;
+      const recorded = yield* log.list({ since: 0, kindPrefix: "rpc", limit: 20 });
+      expect(recorded.map((e) => e.subject).sort()).toEqual([
+        "baton.desktopSettings.set",
+        "baton.sessions.autoresume",
+        "tessaya.sessions.kept",
+      ]);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          rpcActionLayer({ subject: "owner", sessionId: "s1" } as never),
+          actionLogLayer.pipe(Layer.provide(layerMemory)),
         ),
-        Effect.scoped,
-      ) as Effect.Effect<ReadonlyArray<string | null>>,
+      ),
+      Effect.scoped,
     );
-    expect([...recorded].sort()).toEqual([
-      "baton.desktopSettings.set",
-      "baton.sessions.autoresume",
-      "tessaya.sessions.kept",
-    ]);
   });
 
   it("device commands, model calls, Record rows (jobs, schedules, the pulse) and outcomes emit at their one door", () => {

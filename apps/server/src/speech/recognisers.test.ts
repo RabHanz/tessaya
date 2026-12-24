@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -17,9 +17,11 @@ let turns: Array<{ url: string; samples: number }> = [];
 let decoding = 0;
 class FakeSocket extends EventTarget {
   binaryType = "";
+  readonly url: string;
   private samples = 0;
-  constructor(readonly url: string) {
+  constructor(url: string) {
     super();
+    this.url = url;
     queueMicrotask(() => recogniser.up && this.dispatchEvent(new Event("open")));
   }
   private say(message: object) {

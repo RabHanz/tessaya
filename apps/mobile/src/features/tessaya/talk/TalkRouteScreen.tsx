@@ -572,8 +572,8 @@ export function TalkView(props: {
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- her stage (a WebView, outside React) shows each turn phase and mood on her face
   useEffect(() => {
-    showMoment();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- showMoment writes to the current page
+    showMoment();
   }, [cartoon, phase, moodFace]);
 
   const readHistory = async (before?: number) => {
@@ -641,11 +641,10 @@ export function TalkView(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Sleeve shows her mood from her brain as she comes on screen, after each turn and as it drifts
   useEffect(() => {
     if (!sleeve || !drawing || !resting) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- her mood arrives later from her brain
+    // oxlint-disable-next-line react/set-state-in-effect, react/exhaustive-effect-dependencies -- her mood arrives later from her brain; readMood closes over this persona
     void readMood();
     const beat = setInterval(() => void readMood(), MOOD_READ_MS);
     return () => clearInterval(beat);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- readMood closes over this persona
   }, [sleeve, drawing, resting, environmentId, persona?.id]);
 
   // her voice now, so a new line, his hold (barge-in) or her leaving the screen stops it at once

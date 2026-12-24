@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off
 import type * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -36,7 +37,7 @@ vi.mock("electron", async () => {
         return Promise.resolve(null);
       },
     });
-    constructor(options: Partial<typeof this.bounds>) {
+    constructor(options: Partial<BrowserWindow["bounds"]>) {
       super();
       this.setBounds(options);
       fake.windows.push(this);
@@ -86,6 +87,8 @@ import * as Electron from "electron";
 import { createDesktopMascot, type MascotOptions } from "./desktopMascot.ts";
 
 const HOUR = 60 * 60_000;
+/** The pretend clock starts here for every test. */
+const NOW = 1_800_000_000_000;
 const OPTIONS: MascotOptions = {
   on: true,
   motion: "calm",
@@ -103,7 +106,7 @@ const OPTIONS: MascotOptions = {
 
 /** Her on the desk, standing still, with the calls her page got since the last look. */
 const onDesk = async (more: Partial<MascotOptions> = {}) => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: NOW });
   fake.windows.length = 0;
   fake.idle = 10;
   for (const e of [Electron.ipcMain, Electron.screen])
@@ -194,7 +197,7 @@ describe("her own small wishes on the desk", () => {
   });
 
   it("gives way to quiet hours, a snooze, a hide, a full-screen app and Important only", async () => {
-    const later = Date.now() + HOUR;
+    const later = NOW + HOUR;
     const quiet = await onDesk();
     quiet.mascot.asleep(true);
     expect([quiet.mascot.act("dance"), quiet.mascot.act("hop")]).toEqual([false, false]);
@@ -224,7 +227,7 @@ describe("her 3D body on the desk", () => {
 
   it("is hidden until the time asked for, then stands there again by itself", async () => {
     const { mascot, win, body } = await withBody();
-    mascot.setOptions({ ...OPTIONS, hiddenUntil: Date.now() + HOUR });
+    mascot.setOptions({ ...OPTIONS, hiddenUntil: NOW + HOUR });
     expect([body.shown, win.shown]).toEqual([false, false]);
     await vi.advanceTimersByTimeAsync(HOUR + 100);
     expect([body.shown, win.shown]).toEqual([true, false]);
@@ -233,7 +236,7 @@ describe("her 3D body on the desk", () => {
   it("sleeps through a snooze as her cartoon on the taskbar", async () => {
     const { mascot, win, body, heard } = await withBody();
     await heard();
-    mascot.setOptions({ ...OPTIONS, snoozeUntil: Date.now() + HOUR });
+    mascot.setOptions({ ...OPTIONS, snoozeUntil: NOW + HOUR });
     expect([body.shown, win.shown]).toEqual([false, true]);
     const calls = await heard();
     expect(calls).toContain('window.mascot.morph("in")');
@@ -244,7 +247,7 @@ describe("her 3D body on the desk", () => {
 
   it("asked for in a snooze, waits while her cartoon sleeps on, still drawn", async () => {
     const { mascot, win, settle, heard } = await onDesk();
-    mascot.setOptions({ ...OPTIONS, snoozeUntil: Date.now() + HOUR });
+    mascot.setOptions({ ...OPTIONS, snoozeUntil: NOW + HOUR });
     await heard();
     mascot.layerBody({ url: "https://body.test/", session: {} as Electron.Session });
     await settle();
@@ -254,7 +257,7 @@ describe("her 3D body on the desk", () => {
 
   it("asked for while she is hidden, waits unseen until she may show", async () => {
     const { mascot, settle } = await onDesk();
-    mascot.setOptions({ ...OPTIONS, hiddenUntil: Date.now() + HOUR });
+    mascot.setOptions({ ...OPTIONS, hiddenUntil: NOW + HOUR });
     mascot.layerBody({ url: "https://body.test/", session: {} as Electron.Session });
     await settle();
     expect(fake.windows[1]!.shown).toBe(false);

@@ -122,7 +122,7 @@ const tidyGroups = (items: ReadonlyArray<MemoryItem>): ReadonlyArray<ReadonlyArr
           ? `walled|${i.persona}`
           : "house",
     ),
-  );
+  ).filter((group) => group !== undefined);
 
 /** A zone name Intl knows; anything else is ignored. */
 const validZone = (zone: string): boolean => {
