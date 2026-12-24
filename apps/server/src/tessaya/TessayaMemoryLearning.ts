@@ -36,7 +36,12 @@ import * as NodePath from "node:path";
 import * as ServerConfig from "../config.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { dayOf } from "./TessayaMemoryEpisode.ts";
-import { isLived, TessayaMemoryService, MemoryViewer } from "./TessayaMemoryService.ts";
+import {
+  isLived,
+  OWNER_READER,
+  TessayaMemoryService,
+  MemoryViewer,
+} from "./TessayaMemoryService.ts";
 import { OWNER_PERSON_ID } from "@t3tools/tessaya-shared/privateMemory";
 import { readPack } from "./OperatingSystemPack.ts";
 import { isWalled } from "@t3tools/tessaya-shared/osPack";
@@ -92,15 +97,8 @@ export interface EpisodeInput {
   readonly tainted: boolean;
   /** When it happened (a conversation's last turn); the write time when absent. */
   readonly atMs?: number;
-  /**
-   * The soul that took part and who it was with, null when nobody was identified: its own line goes into its stream
-   * (REQ-04-097).
-   */
-  readonly soul?: {
-    readonly persona: string;
-    readonly name: string;
-    readonly speaker: string | null;
-  };
+  /** The soul that took part and who it was with: its own line goes into its stream (REQ-04-097). */
+  readonly soul?: { readonly persona: string; readonly name: string; readonly speaker: string };
 }
 
 /** Kept; skipped for good (nothing worth one, a secret, already written); or to try again (the model or store failed). */
@@ -240,10 +238,7 @@ export const make = Effect.gen(function* () {
           kind: "episode",
           text: episodeText(
             input.atMs ?? (yield* Clock.currentTimeMillis),
-            // said in the memory itself, so a later thought never puts it down to someone
-            input.soul.speaker === null
-              ? "my own memory of it, not sure who I was with"
-              : "my own memory of it",
+            "my own memory of it",
             mine,
             yield* zone,
           ),
@@ -307,6 +302,7 @@ export const make = Effect.gen(function* () {
     }
     if (!worthLearningFrom(input)) return none;
     const reader = {
+      reader: OWNER_READER, // it learns only from the owner's own turns
       ...(input.agent === undefined ? {} : { agent: input.agent }),
       ...(input.project === null ? {} : { scopeRef: input.project }),
     };

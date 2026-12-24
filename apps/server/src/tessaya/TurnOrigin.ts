@@ -1,5 +1,5 @@
 /** Outside TessayaTurn.ts: services its tools use (HomeAssistantService) read this, and importing the turn pipeline from them is a load-order cycle. */
-import type { Assurance } from "@t3tools/tessaya-shared/household";
+import { OWNER_MEMBER_ID, type Assurance } from "@t3tools/tessaya-shared/household";
 import type { SpeakerLike } from "@t3tools/tessaya-shared/privateMemory";
 import * as Context from "effect/Context";
 
@@ -30,3 +30,14 @@ export const TurnOrigin = Context.Reference<{
   /** A replay or test of the vessel: its writes are dry runs. */
   readonly rehearsal?: boolean;
 } | null>("t3/tessaya/TessayaTurn/TurnOrigin", { defaultValue: () => null });
+
+/**
+ * The member a request's session acts for (`memberOfSubject` of its subject), set by the transport as `MemoryViewer`
+ * is. Unset (upkeep, a device's own key) is the owner, as before the household model.
+ */
+export const SessionMember = Context.Reference<string | null>(
+  "t3/tessaya/TessayaTurn/SessionMember",
+  {
+    defaultValue: () => OWNER_MEMBER_ID,
+  },
+);

@@ -38,7 +38,7 @@ import {
   MEMORY_VERSIONS_KEPT,
   LESSONS_CAP,
   isLesson,
-  type MemoryQuery,
+  type MemoryQuery as WireQuery,
   type MemoryUnsure,
 } from "@t3tools/tessaya-shared/memory";
 import { DEFAULT_OS_PACK, mayRecall } from "@t3tools/tessaya-shared/osPack";
@@ -68,6 +68,7 @@ import {
 import * as ServerConfig from "../config.ts";
 import { readPack } from "./OperatingSystemPack.ts";
 import { emitAction, type TurnAction } from "./turnActions.ts";
+import { SessionMember, TurnOrigin } from "./TurnOrigin.ts";
 import { JOINED_KEY, makeBrainLink } from "./BrainHost.ts";
 
 export const BIN_DAYS_KEY = "people.binDays";
@@ -294,6 +295,45 @@ export const MemoryPrivateTexts = Context.Reference<() => ReadonlyArray<string>>
   { defaultValue: () => () => [] },
 );
 
+/**
+ * Who is asking, beside the session that carries it (`MemoryViewer`; upkeep is its "server"). A known person, `sure` only
+ * at A2 and heard alone; a voice nobody could place, which gets a guest's reach (REQ-13-042: never fail open); or a
+ * signed-in session's own look with no voice in it, which sees the household's and no soul's own.
+ */
+export type MemoryReader =
+  | { readonly person: string; readonly sure: boolean }
+  | "unknown voice"
+  | "session";
+
+/** A query as this server asks it: `reader` never comes over the wire, and left out it is whoever is asking (`asking`). */
+export type MemoryQuery = WireQuery & { readonly reader?: MemoryReader | undefined };
+
+/** The reader an identity makes: a voice that is nobody's is an unknown person, never "no person". */
+export const readerOf = (who: {
+  readonly member: string | null;
+  readonly assurance: number;
+}): MemoryReader =>
+  who.member === null ? "unknown voice" : { person: who.member, sure: who.assurance >= 2 };
+
+/** The owner at their own desktop, typing. */
+export const OWNER_READER: MemoryReader = { person: OWNER_PERSON_ID, sure: true };
+
+/**
+ * Who is asking right now, for every read that names no reader: the voice of the turn a tool runs in, whichever road it
+ * took here; outside any turn, the member whose desktop it is, or the signed-in session.
+ */
+export const asking: Effect.Effect<MemoryReader> = Effect.gen(function* () {
+  const origin = yield* TurnOrigin;
+  if (origin === null)
+    return (yield* MemoryViewer) === "desktop"
+      ? readerOf({ member: yield* SessionMember, assurance: 2 })
+      : "session";
+  // The owner's other server forwards only that the voice was verified as theirs.
+  return origin.member === undefined && origin.hisVoice === true
+    ? OWNER_READER
+    : readerOf({ member: origin.member ?? null, assurance: origin.assurance ?? 0 });
+});
+
 export interface MemoryRecall {
   readonly block: string;
   readonly ids: ReadonlyArray<string>;
@@ -413,8 +453,8 @@ export class TessayaMemoryService extends Context.Service<
       readonly scopeRef?: string | null | undefined;
       readonly agent?: string | undefined;
       readonly timeZone?: string | undefined;
-      /** Who the turn is with, when known: a persona's notes learned from others stay out (P7). */
-      readonly person?: string | null | undefined;
+      /** Who is asking: never left out, so a voice nobody placed cannot pass for no voice. */
+      readonly reader: MemoryReader;
     }) => Effect.Effect<ReadonlyArray<MemoryItem>>;
     /** The memory block for a prompt; with `turnRef` it records which items the turn used. */
     readonly recall: (context: {
@@ -425,7 +465,7 @@ export class TessayaMemoryService extends Context.Service<
       readonly agent?: string | undefined;
       /** His zone, so "yesterday" is his day; the last one the desktop sent when absent. */
       readonly timeZone?: string | undefined;
-      readonly person?: string | null | undefined;
+      readonly reader: MemoryReader;
     }) => Effect.Effect<MemoryRecall>;
     readonly markUsed: (turnRef: string, ids: ReadonlyArray<string>) => Effect.Effect<void>;
     readonly used: (turnRef?: string) => Effect.Effect<ReadonlyArray<MemoryItem>>;
@@ -510,7 +550,7 @@ export const make = Effect.gen(function* () {
   /** An item this reader may change: one behind a wall it cannot see is "no such memory" to it. */
   const requireSeen = (id: string) =>
     Effect.flatMap(requireItem(id), (item) =>
-      Effect.flatMap(viewFor(undefined, true), (visible) =>
+      Effect.flatMap(viewFor(undefined, true, "session"), (visible) =>
         visible(item) ? Effect.succeed(item) : Effect.fail(refuse("there is no such memory")),
       ),
     );
@@ -548,7 +588,7 @@ export const make = Effect.gen(function* () {
   /** Decision 6: a walled project's items reach only its team; the wall is a label, not a second store. */
   const walls = Effect.fn("BatonMemoryService.walls")(function* (
     agent: string | undefined,
-    person: string | null = null,
+    reader: MemoryReader,
   ) {
     const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
     const pack = Option.isNone(config)
@@ -556,11 +596,16 @@ export const make = Effect.gen(function* () {
       : readPack(NodePath.dirname(config.value.dbPath));
     return (item: MemoryItem) =>
       // A persona's own memory reaches only that persona (Memory v2 §2.3); his own view and upkeep see all.
-      // ...and persona x person (P7): what it learned from one person reaches its turns with that person only.
-      (item.visibility !== "persona" ||
-        (agent !== undefined &&
+      // ...and persona x person (P7): what it learned from one person reaches its turns with that person only, and one
+      // that names nobody is the owner's (all from before speakers were kept). A voice nobody could place gets neither
+      // these nor the household's: a guest hears nothing about anyone.
+      (item.visibility === "persona"
+        ? agent !== undefined &&
           item.persona === agent &&
-          (person === null || item.speaker == null || item.speaker === person))) &&
+          typeof reader === "object" &&
+          reader.sure &&
+          reader.person === (item.speaker ?? OWNER_PERSON_ID)
+        : reader !== "unknown voice") &&
       (item.scope !== "project" || item.scopeRef === null || mayRecall(pack, agent, item.scopeRef));
   });
 
@@ -568,15 +613,15 @@ export const make = Effect.gen(function* () {
   const viewFor = Effect.fn("BatonMemoryService.viewFor")(function* (
     agent: string | undefined,
     admin: boolean | undefined,
-    person: string | null = null,
+    reader: MemoryReader,
   ) {
     const viewer = yield* MemoryViewer;
     if (viewer === "server" || (viewer === "desktop" && admin === true)) return () => true;
-    return yield* walls(viewer === "desktop" ? agent : undefined, person);
+    return yield* walls(viewer === "desktop" ? agent : undefined, reader);
   });
 
   const list = Effect.fn("BatonMemoryService.list")(function* (query: MemoryQuery = {}) {
-    const seen = yield* viewFor(query.agent, query.admin);
+    const seen = yield* viewFor(query.agent, query.admin, query.reader ?? (yield* asking));
     return (yield* listAll({ ...query, limit: 100_000 })).filter(seen).slice(0, query.limit ?? 500);
   });
 
@@ -584,7 +629,7 @@ export const make = Effect.gen(function* () {
     const words = tokens(query.text ?? "");
     const limit = query.limit ?? DEFAULT_LIMIT;
     // A caller that forgets to name its persona sees nothing walled.
-    const seen = yield* viewFor(query.agent, query.admin);
+    const seen = yield* viewFor(query.agent, query.admin, query.reader ?? (yield* asking));
     if (words.length === 0) {
       const items = (yield* listAll(query)).filter(seen);
       return items.slice(0, limit).map((item) => ({ item, score: item.pinned ? 1 : 0.5 }));
@@ -639,7 +684,7 @@ export const make = Effect.gen(function* () {
       ORDER BY updated_at DESC LIMIT 500
     `.pipe(Effect.orDie);
     // A reader that cannot see a walled item neither merges into it nor replaces it: it gets its own.
-    const visible = yield* viewFor(undefined, true);
+    const visible = yield* viewFor(undefined, true, "session");
     // An understanding's next version is close to its last by design: it is always a new version, never a merge.
     const same = peers
       .map(fromRow)
@@ -926,7 +971,11 @@ export const make = Effect.gen(function* () {
   ) {
     const item = yield* read(id);
     // An understanding is never wiped by id: one fact goes at a time, confirmed, into its bin (TessayaUnderstanding).
-    if (item === null || item.kind === "understanding" || !(yield* viewFor(undefined, true))(item))
+    if (
+      item === null ||
+      item.kind === "understanding" ||
+      !(yield* viewFor(undefined, true, "session"))(item)
+    )
       return false;
     const at = yield* nowIso;
     const [row] = yield* sql`SELECT * FROM fabric_memory_items WHERE id = ${id}`.pipe(Effect.orDie);
@@ -1149,7 +1198,9 @@ export const make = Effect.gen(function* () {
     view: { readonly agent?: string | undefined } = {},
   ) {
     const found = yield* read(id);
-    return found !== null && (yield* viewFor(view.agent, false))(found) ? found : null;
+    return found !== null && (yield* viewFor(view.agent, false, yield* asking))(found)
+      ? found
+      : null;
   });
 
   const history = Effect.fn("BatonMemoryService.history")(function* (
@@ -1158,7 +1209,7 @@ export const make = Effect.gen(function* () {
   ) {
     // Walls apply as they do to the item: one behind a wall this reader cannot see has no history to it either.
     const item = yield* requireItem(id);
-    if (!(yield* viewFor(view.agent, view.admin))(item))
+    if (!(yield* viewFor(view.agent, view.admin, yield* asking))(item))
       return yield* refuse("there is no such memory");
     const rows = yield* sql<{
       version: number;
@@ -1263,15 +1314,15 @@ export const make = Effect.gen(function* () {
     readonly scopeRef?: string | null | undefined;
     readonly agent?: string | undefined;
     readonly timeZone?: string | undefined;
-    /** Who the turn is with, when known ("owner" or a member id): a persona's notes from others stay out. */
-    readonly person?: string | null | undefined;
+    readonly reader: MemoryReader;
   }) {
     const now = yield* nowMs;
-    const seen = yield* viewFor(context.agent, false, context.person ?? null);
+    const seen = yield* viewFor(context.agent, false, context.reader);
     const words = context.text === undefined ? [] : tokens(context.text);
     const where = {
       ...(context.scopeRef === undefined ? {} : { scopeRef: context.scopeRef }),
       ...(context.agent === undefined ? {} : { agent: context.agent }),
+      reader: context.reader,
     };
     // "yesterday" also asks for that day's name as an episode writes it (MEM-18): episodes only, so a note that
     // happens to name the day is not pulled in.
@@ -1386,7 +1437,7 @@ export const make = Effect.gen(function* () {
     readonly turnRef?: string | undefined;
     readonly agent?: string | undefined;
     readonly timeZone?: string | undefined;
-    readonly person?: string | null | undefined;
+    readonly reader: MemoryReader;
   }) {
     const ranked = yield* related(context);
     const out = memoryBlock(ranked, context.budgetTokens ?? DEFAULT_RECALL_TOKENS);
@@ -1406,7 +1457,7 @@ export const make = Effect.gen(function* () {
       )
       ORDER BY i.pinned DESC, i.updated_at DESC
     `.pipe(Effect.orDie);
-    return rows.map(fromRow).filter(yield* viewFor(undefined, true));
+    return rows.map(fromRow).filter(yield* viewFor(undefined, true, "session"));
   });
 
   const sweep = Effect.gen(function* () {
@@ -1527,7 +1578,7 @@ export const make = Effect.gen(function* () {
       WHERE COALESCE(received_at, deleted_at) >= ${from}
       ORDER BY arrived LIMIT ${BATCH}
     `.pipe(Effect.orDie);
-    const seen = yield* viewFor(undefined, true);
+    const seen = yield* viewFor(undefined, true, "session");
     const changes: MemoryChange[] = [
       ...rows
         .map((row) => ({ item: fromRow(row), tombstone: null, writer: row.origin }))

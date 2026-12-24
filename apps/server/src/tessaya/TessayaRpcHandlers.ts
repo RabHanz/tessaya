@@ -121,7 +121,7 @@ import { TessayaUpcoming } from "./TessayaUpcoming.ts";
 import { TessayaRecordService } from "./TessayaRecordService.ts";
 import { TessayaDesktopSettings } from "./TessayaDesktopSettings.ts";
 import { DictationCleanupApi } from "../speech/DictationCleanupApi.ts";
-import { TessayaMemoryService, MemoryViewer } from "./TessayaMemoryService.ts";
+import { asking, TessayaMemoryService, MemoryViewer } from "./TessayaMemoryService.ts";
 import { TessayaPrivateMemoryService } from "./TessayaPrivateMemoryService.ts";
 import { TessayaMemorySync } from "./TessayaMemorySync.ts";
 import * as JobFlow from "./TessayaJobFlow.ts";
@@ -1003,7 +1003,9 @@ export const makeHandlers = Effect.gen(function* () {
       run(
         input.text === undefined
           ? // Standing memory for a session's first prompt; a sentence goes through the turn pipeline.
-            Effect.flatMap(TessayaMemoryService, (memory) => memory.recall(input))
+            Effect.flatMap(Effect.all([TessayaMemoryService, asking]), ([memory, reader]) =>
+              memory.recall({ ...input, reader }),
+            )
           : Effect.flatMap(Effect.all([TessayaTurn, MemoryViewer]), ([turn, viewer]) =>
               Effect.map(
                 turn.begin({

@@ -177,33 +177,6 @@ layer("BatonMemoryLearning", (it) => {
       }).pipe(Effect.provideService(MemoryViewer, "desktop")),
   );
 
-  it.effect("a soul keeps its own line of a talk with someone she could not place, nobody's", () =>
-    Effect.gen(function* () {
-      const memory = yield* TessayaMemoryService;
-      const learning = yield* TessayaMemoryLearning;
-      reply = {
-        summary: "A visitor asked for a joke about otters and laughed at it.",
-        mine: "We laughed over otters together and I did not want it to end.",
-        importance: 5,
-      };
-      yield* learning.episode({
-        origin: "conversation",
-        title: "with Freya",
-        transcript: "He: tell me a joke about otters\nFreya: You otter know this one already.",
-        sourceRef: "conversation:companion:50-51",
-        project: null,
-        tainted: false,
-        soul: { persona: "companion", name: "Freya", speaker: null },
-      });
-      const mine = (yield* memory.list({ kinds: ["episode"], admin: true })).find(
-        (i) => i.sourceRef === "conversation:companion:50-51:mine",
-      );
-      assert.include(mine?.text ?? "", "not sure who I was with: We laughed over otters");
-      assert.deepEqual([mine?.visibility, mine?.speaker, mine?.importance], ["persona", null, 0.5]);
-      reply = { items: [] };
-    }).pipe(Effect.provideService(MemoryViewer, "desktop")),
-  );
-
   it.effect(
     "the tidy leaves a soul's own days alone, and folds only the same moment kept twice",
     () =>

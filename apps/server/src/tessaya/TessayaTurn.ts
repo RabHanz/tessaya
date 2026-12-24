@@ -66,11 +66,17 @@ import {
   BatonMemoryRefusedError,
   type TessayaHouseholdCallInput,
 } from "@t3tools/tessaya-contracts";
-import { consentRefusal, readBinDays, TessayaMemoryService } from "./TessayaMemoryService.ts";
+import {
+  asking,
+  consentRefusal,
+  readBinDays,
+  readerOf,
+  TessayaMemoryService,
+} from "./TessayaMemoryService.ts";
 import { TessayaPrivateMemoryService, PrivateCaller } from "./TessayaPrivateMemoryService.ts";
 import { TessayaComms } from "./TessayaComms.ts";
 import { commsWaitingLine } from "@t3tools/tessaya-shared/comms";
-import { TurnOrigin, type VesselKind } from "./TurnOrigin.ts";
+import { SessionMember, TurnOrigin, type VesselKind } from "./TurnOrigin.ts";
 import { TurnPools } from "./TurnPools.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { CurrentPersona } from "./CurrentPersona.ts";
@@ -105,7 +111,7 @@ import type {
 } from "@t3tools/tessaya-contracts";
 import { toneFor } from "@t3tools/tessaya-shared/expressionMap";
 
-export { TurnOrigin, type VesselKind } from "./TurnOrigin.ts";
+export { SessionMember, TurnOrigin, type VesselKind } from "./TurnOrigin.ts";
 
 export interface TurnEnvelope {
   readonly vessel: { readonly kind: VesselKind; readonly id: string };
@@ -187,17 +193,6 @@ export const conversationKey = (turn: TurnEnvelope): string =>
       ? `person:${turn.member}`
       : "household");
 
-/**
- * The member a request's session acts for (`memberOfSubject` of its subject), set by the transport as `MemoryViewer`
- * is. Unset (upkeep, a device's own key) is the owner, as before the household model.
- */
-export const SessionMember = Context.Reference<string | null>(
-  "t3/tessaya/TessayaTurn/SessionMember",
-  {
-    defaultValue: () => OWNER_MEMBER_ID,
-  },
-);
-
 export interface ConversationTurn {
   readonly role: "user" | "assistant";
   readonly content: string;
@@ -205,8 +200,11 @@ export interface ConversationTurn {
   readonly vessel: string;
   /** The soul that said it (its pack id), on its own replies: the conversation is shared, the words are its own. */
   readonly persona?: string | undefined;
-  /** Said in a private moment or a mock interview: it carries the talk on, and no diary, memory or gist reads it. */
-  readonly private?: true | undefined;
+  /**
+   * Said in a private moment or a mock interview: it carries the talk on, and no diary, memory or gist reads it. A line
+   * without the mark was kept before there was one, and is read by none of them either.
+   */
+  readonly private?: boolean | undefined;
 }
 
 /**
@@ -1211,7 +1209,7 @@ export const make = Effect.gen(function* () {
     lastOn.set(turn.vessel.id, { key, at: now });
     const held = conversations.get(key);
     const turns = held === undefined || now - held.at > CONVERSATION_IDLE_MS ? [] : held.turns;
-    const apart = turn.private === true ? { private: true as const } : {};
+    const apart = { private: turn.private === true };
     const said: Array<ConversationTurn> = [
       ...(turn.group?.first === false
         ? []
@@ -1392,7 +1390,7 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(oneShot)) return;
     const { personas } = yield* personasList;
     const lines = (conversations.get(conversationKey(turn))?.turns ?? [])
-      .filter((t) => t.private !== true)
+      .filter((t) => t.private === false)
       .slice(-6)
       .map(
         (t) =>
@@ -1534,7 +1532,7 @@ export const make = Effect.gen(function* () {
     const kept =
       held === undefined || held.at < t.openedAt
         ? []
-        : held.turns.filter((x) => x.private !== true);
+        : held.turns.filter((x) => x.private === false);
     // shortcut: only the last CONVERSATION_TURNS lines are held, so a soul whose lines others' talk pushed out keeps
     // none; name the soul on tessaya_room_transcript's lines and read the talk from there if that happens often.
     const lived = kept.slice(0, kept.findLastIndex((x) => x.persona === t.persona) + 1);
@@ -1560,8 +1558,8 @@ export const make = Effect.gen(function* () {
       project: null,
       tainted: false,
       atMs: t.lastAt,
-      // It lived the talk whoever it was with: most voices are only near someone's, never verified.
-      soul: { persona: t.persona, name, speaker: t.known ?? null },
+      // Nobody identified, no memory of its own: one that names nobody would be anyone's to hear.
+      ...(t.known == null ? {} : { soul: { persona: t.persona, name, speaker: t.known } }),
     });
     // On its own: a turn cut short by the next word took the memory it was writing with it, and waited on it.
     yield* (
@@ -1703,13 +1701,12 @@ export const make = Effect.gen(function* () {
     yield* touchThread(turn);
     const view = {
       ...(turn.persona === undefined ? {} : { agent: turn.persona }),
-      // Persona x person (P7): a known person's turn reads none of the persona's notes from someone else.
-      person:
-        turn.speaker?.verified === true && turn.speaker.personId !== null
-          ? turn.speaker.personId
-          : typeof turn.member === "string"
-            ? turn.member
-            : null,
+      // Persona x person (P7), and nothing of anyone's for a voice nobody could place. Heard among others, nobody is sure.
+      reader: readerOf(
+        turn.sharedRoom === true
+          ? { member: turnIdentity(turn).member, assurance: 0 }
+          : turnIdentity(turn),
+      ),
       ...(turn.timeZone === undefined ? {} : { timeZone: turn.timeZone }),
       ...(turn.project === undefined ? {} : { scopeRef: turn.project }),
     };
@@ -2659,6 +2656,7 @@ export const make = Effect.gen(function* () {
       if (herself || input.restore === true) return null;
       const [nearest] = yield* memory.related({
         text: input.fact,
+        reader: yield* asking,
         ...(origin?.persona == null ? {} : { agent: origin.persona }),
       });
       return nearest === undefined
@@ -2692,6 +2690,7 @@ export const make = Effect.gen(function* () {
     const origin = yield* TurnOrigin;
     const ranked = yield* memory.related({
       text: subject,
+      reader: yield* asking,
       ...(origin?.persona == null ? {} : { agent: origin.persona }),
     });
     return ranked.slice(0, limit).map((item) => ({

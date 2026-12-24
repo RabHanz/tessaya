@@ -275,6 +275,7 @@ export const startJob = Effect.fn("BatonJobFlow.start")(function* (
   const remembered = yield* (yield* TessayaMemoryService)
     .recall({
       text: input.goal,
+      reader: "session",
       budgetTokens: 300,
       ...(own === undefined ? {} : { agent: own.id }),
       scopeRef: projectTitle ?? undefined,

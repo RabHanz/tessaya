@@ -8,7 +8,11 @@ import type { UnderstandingRewrite } from "@t3tools/tessaya-shared/understanding
 import { vectorToBase64 } from "@t3tools/tessaya-voice/speakerStore";
 
 import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
-import { TessayaMemoryService, layer as memoryLayer } from "./TessayaMemoryService.ts";
+import {
+  OWNER_READER,
+  TessayaMemoryService,
+  layer as memoryLayer,
+} from "./TessayaMemoryService.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
 import { make as makePeople, type PeopleCaller, TessayaPeople } from "./TessayaPeople.ts";
 import { TessayaUnderstanding, layer as understandingLayer } from "./TessayaUnderstanding.ts";
@@ -113,7 +117,10 @@ it.effect("an understanding never reaches a sentence's recall or the default lis
       source: "user",
     });
     yield* understanding.evidence(sam, "I coach football", "t1");
-    const recalled = yield* memory.related({ text: "when does Sam play football" });
+    const recalled = yield* memory.related({
+      reader: OWNER_READER,
+      text: "when does Sam play football",
+    });
     assert.deepStrictEqual(
       recalled.map((i) => i.kind),
       ["fact"],

@@ -25,6 +25,7 @@ import { layerMemory as SqlitePersistenceMemory } from "./TessayaDatabase.ts";
 import {
   layer as memoryLayer,
   MemoryViewer,
+  OWNER_READER,
   TessayaMemoryService,
 } from "./TessayaMemoryService.ts";
 import { TessayaMood } from "./TessayaMood.ts";
@@ -679,7 +680,11 @@ withMemory("felt moments become memories (REQ-05-115)", (it) => {
         // and "this morning" in his words finds this morning's, for her and no other soul
         const recall = (agent: string) =>
           memory
-            .related({ text: "do you remember when I patted you this morning?", agent })
+            .related({
+              reader: OWNER_READER,
+              text: "do you remember when I patted you this morning?",
+              agent,
+            })
             .pipe(Effect.provideService(MemoryViewer, "desktop"));
         expect((yield* recall("mira")).map((i) => i.text)).toContainEqual(
           expect.stringMatching(
