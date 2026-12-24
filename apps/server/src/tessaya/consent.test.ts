@@ -94,6 +94,36 @@ describe("the brain goes silent", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect(
+    "a scoped yes stands for nobody else and no other machine while the brain is silent",
+    () =>
+      Effect.gen(function* () {
+        const { link, atBrain, atDesk } = yield* brainAndWorker;
+        const other = yield* brainAndWorker;
+        yield* atBrain(setGrant(job, true, { device: "laptop", persona: "companion" }));
+        expect(yield* atDesk(readGrants)).toEqual([job]);
+        link.reachable = false;
+        other.link.reachable = false;
+        const freya = { ...owner, id: "laptop", persona: "companion" };
+        expect(yield* atDesk(holds(job, freya))).toBe(true);
+        expect(yield* atDesk(holds(job, { ...freya, persona: "butler" }))).toBe(false);
+        expect(yield* atDesk(holds(job, { ...freya, id: "phone" }))).toBe(false);
+        expect(yield* atDesk(holds(job, { ...freya, member: "guest-1", kind: "mcp" }))).toBe(false);
+        expect(yield* atDesk(holds(job, { ...freya, kind: "mcp" }))).toBe(false);
+        // Another machine that never had the brain's answer gets nothing from this one's.
+        expect(yield* other.atDesk(readGrants)).toEqual([]);
+        expect(yield* other.atDesk(holds(job, freya))).toBe(false);
+        // Linked to another brain, the first one's answer no longer counts.
+        yield* atDesk(
+          Effect.flatMap(
+            SqlClient.SqlClient,
+            (sql) => sql`UPDATE fabric_settings SET value = 'elsewhere' WHERE key = ${HOME_KEY}`,
+          ),
+        );
+        expect(yield* atDesk(readGrants)).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
   it.effect("a yes with an end still ends while the brain is silent", () =>
     Effect.gen(function* () {
       const { link, atBrain, atDesk } = yield* brainAndWorker;

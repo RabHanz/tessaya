@@ -205,6 +205,8 @@ export interface ConversationTurn {
   readonly vessel: string;
   /** The soul that said it (its pack id), on its own replies: the conversation is shared, the words are its own. */
   readonly persona?: string | undefined;
+  /** Said in a private moment or a mock interview: it carries the talk on, and no diary, memory or gist reads it. */
+  readonly private?: true | undefined;
 }
 
 /**
@@ -1209,10 +1211,11 @@ export const make = Effect.gen(function* () {
     lastOn.set(turn.vessel.id, { key, at: now });
     const held = conversations.get(key);
     const turns = held === undefined || now - held.at > CONVERSATION_IDLE_MS ? [] : held.turns;
+    const apart = turn.private === true ? { private: true as const } : {};
     const said: Array<ConversationTurn> = [
       ...(turn.group?.first === false
         ? []
-        : [{ role: "user" as const, content: turn.text, vessel: turn.vessel.id }]),
+        : [{ role: "user" as const, content: turn.text, vessel: turn.vessel.id, ...apart }]),
       ...(reply.trim() === ""
         ? []
         : [
@@ -1221,6 +1224,7 @@ export const make = Effect.gen(function* () {
               content: reply,
               vessel: turn.vessel.id,
               persona: turn.persona ?? (yield* personasList).personas.find((p) => p.lead)?.id,
+              ...apart,
             },
           ]),
     ];
@@ -1388,6 +1392,7 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(oneShot)) return;
     const { personas } = yield* personasList;
     const lines = (conversations.get(conversationKey(turn))?.turns ?? [])
+      .filter((t) => t.private !== true)
       .slice(-6)
       .map(
         (t) =>
@@ -1526,7 +1531,10 @@ export const make = Effect.gen(function* () {
     if (t.tier !== "public" || t.vessel.kind !== "device") return;
     const held = conversations.get(t.conversation);
     // A talk whose words went to another conversation (keyOf) has none here: never the last talk's a second time.
-    const kept = held === undefined || held.at < t.openedAt ? [] : held.turns;
+    const kept =
+      held === undefined || held.at < t.openedAt
+        ? []
+        : held.turns.filter((x) => x.private !== true);
     // shortcut: only the last CONVERSATION_TURNS lines are held, so a soul whose lines others' talk pushed out keeps
     // none; name the soul on tessaya_room_transcript's lines and read the talk from there if that happens often.
     const lived = kept.slice(0, kept.findLastIndex((x) => x.persona === t.persona) + 1);

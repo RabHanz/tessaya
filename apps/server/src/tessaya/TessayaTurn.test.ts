@@ -1435,6 +1435,35 @@ layer("TessayaTurn", (it) => {
   );
 
   it.effect(
+    "a mock interview inside a talk on a Tessel stays out of the diary and her memory",
+    () =>
+      Effect.gen(function* () {
+        setup();
+        const turn = yield* TessayaTurn;
+        const say = Effect.fn(function* (text: string, reply: string) {
+          const env = { vessel: device, persona: "companion", speaker: owner(), text };
+          yield* turn.begin(env);
+          yield* turn.end(env, { reply });
+        });
+        yield* TestClock.adjust("11 minutes");
+        yield* turn.threads();
+        episodes.length = 0;
+        yield* say("I have an interview tomorrow", "Shall we practise?");
+        mockWords.add("I would double the sales team");
+        yield* say("I would double the sales team", "That answer scores 58.");
+        mockWords.clear();
+        yield* say("thanks, that helped", "Good luck tomorrow.");
+        yield* TestClock.adjust("11 minutes");
+        yield* turn.threads();
+        const kept = episodes.filter((e) => e.soul?.persona === "companion");
+        assert.lengthOf(kept, 1);
+        assert.include(kept[0]!.transcript, "Good luck tomorrow.");
+        assert.notInclude(kept[0]!.transcript, "sales team");
+        assert.notInclude(kept[0]!.transcript, "58");
+      }),
+  );
+
+  it.effect(
     "the turn that ends a mock interview keeps its debrief out of the transcript and memory",
     () =>
       Effect.gen(function* () {
