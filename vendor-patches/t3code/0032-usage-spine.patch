@@ -225,7 +225,7 @@ index b0b3ac1cfed2276d1de21104a2e18053cd12c6cd..d79364eebdd94d929601c95f45afdb28
 +
 +export const layer = layerOnUsage.pipe(Layer.provide(BrainUsage.layer));
 diff --git a/apps/server/src/speech/SpeechService.ts b/apps/server/src/speech/SpeechService.ts
-index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2ef5feb9b 100644
+index d4b2856ec272da4b8f580bc724b822775378120e..690b6cb1cd8b1a1a4e9b3eac1f62718f1ec69d94 100644
 --- a/apps/server/src/speech/SpeechService.ts
 +++ b/apps/server/src/speech/SpeechService.ts
 @@ -8,15 +8,22 @@ import {
@@ -271,7 +271,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
  import { nativeSpeechLanguage } from "./nativeLanguage.ts";
  import { SILERO_VAD } from "./silero.ts";
  import { isSpeechPlatformSupported } from "./platform.ts";
-+import { recogniserPool, toInt16, type RecogniserPool } from "./recognisers.ts";
++import { keepWarm, recogniserPool, toInt16, type RecogniserPool } from "./recognisers.ts";
  import * as SpeechModelStore from "./SpeechModelStore.ts";
  
  const PREPARED_MODEL_IDLE_MS = 5 * 60_000;
@@ -403,13 +403,14 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
        (definition) =>
          Effect.all([store.isReady(definition), store.linkedFrom(definition)]).pipe(
            Effect.map(([ready, linkedFrom]): EnvironmentSpeechModel => {
-@@ -558,6 +633,59 @@ const make = Effect.gen(function* () {
+@@ -558,6 +633,52 @@ const make = Effect.gen(function* () {
      ).trim();
    };
  
 +  const pool = recogniserPool(
 +    yield* Config.String("TESSAYA_RECOGNIZERS").pipe(Config.withDefault("")),
 +  );
++  if (pool !== null) yield* keepWarm(pool);
 +  /** His recognisers run the default English model; another model, language or a translation stays here. */
 +  const poolFor = (
 +    settings: { readonly speechModelId: string },
@@ -421,7 +422,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
 +    (options.speechLanguage === "auto" || options.speechLanguage.startsWith("en"))
 +      ? pool
 +      : null;
-+  /** One recording on his recognisers, with his words for the decoder; none when they all failed or were too slow. */
++  /** One recording on his recognisers, with his words for the decoder; none when they all failed or stopped. */
 +  const onPool = (pool: RecogniserPool, options: SpeechTranscriptionOptions) => {
 +    const dictionary = normalizeSpeechCustomWords(options.speechCustomWords);
 +    const words = writableTerms(
@@ -434,26 +435,18 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
 +    const turn = pool.turn(words);
 +    const finish = (chunks: ReadonlyArray<Float32Array>) => {
 +      const seconds = chunks.reduce((n, c) => n + c.length, 0) / SAMPLE_RATE;
-+      return Effect.promise(() => turn.finish()).pipe(
-+        // A whole recording decodes at about a tenth of real time there; a recogniser this late is stuck.
-+        Effect.timeoutOption(Duration.millis(4_000 + seconds * 250)),
++      return Effect.promise(() => turn.answer(seconds)).pipe(
 +        Effect.map((text) =>
-+          Option.isNone(text) || turn.failed()
++          text === null
 +            ? Option.none<string>()
-+            : Option.some(
-+                noteHeard(chunks, finalizeTranscript(correct(text.value), options, "en")),
-+              ),
++            : Option.some(noteHeard(chunks, finalizeTranscript(correct(text), options, "en"))),
 +        ),
 +        Effect.tap((heard) =>
 +          Option.isSome(heard)
 +            ? Effect.void
-+            : Effect.sync(turn.cancel).pipe(
-+                Effect.andThen(
-+                  Effect.logWarning("his recognisers did not answer; decoding on this server", {
-+                    recognisers: pool.urls,
-+                  }),
-+                ),
-+              ),
++            : Effect.logWarning("his recognisers did not answer; decoding on this server", {
++                recognisers: pool.urls,
++              }),
 +        ),
 +      );
 +    };
@@ -463,7 +456,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
    const prepareModel = readSettings("model preparation").pipe(
      Effect.flatMap((settings) =>
        exclusive(
-@@ -596,118 +724,204 @@ const make = Effect.gen(function* () {
+@@ -596,118 +717,204 @@ const make = Effect.gen(function* () {
      return yield* acquireSilenceModel("recording");
    });
  
@@ -768,7 +761,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
      yield* requireSupported;
      const released = Promise.withResolvers<void>();
      // @effect-diagnostics-next-line abortControllerInEffect:off - Stream cancellation must abort native work independently of the caller fiber.
-@@ -757,12 +971,15 @@ const make = Effect.gen(function* () {
+@@ -757,12 +964,15 @@ const make = Effect.gen(function* () {
        }),
      );
      const settings = yield* readSettings(operation);
@@ -785,7 +778,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
      let correct = makeSpeechTextCorrector(customWords, dictionary);
      const modelPath = yield* installedModelPath(definition);
      let streamModel = yield* attempt(operation, () =>
-@@ -881,10 +1098,13 @@ const make = Effect.gen(function* () {
+@@ -881,10 +1091,13 @@ const make = Effect.gen(function* () {
            throw cause;
          }
          finished = true;
@@ -803,7 +796,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
          );
        }),
      };
-@@ -905,6 +1125,7 @@ const make = Effect.gen(function* () {
+@@ -905,6 +1118,7 @@ const make = Effect.gen(function* () {
        ),
      ),
      transcribe,
@@ -811,7 +804,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
      startStream: Effect.fn("SpeechService.startStream")(function* (options) {
        const session = yield* Scope.fork(yield* Effect.scope);
        return yield* openStream(options).pipe(
-@@ -924,7 +1145,7 @@ const make = Effect.gen(function* () {
+@@ -924,7 +1138,7 @@ const make = Effect.gen(function* () {
        exclusive(
          "model selection",
          Effect.gen(function* () {
@@ -820,7 +813,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
            if (!definition || !(yield* store.isReady(definition)))
              return yield* new SpeechModelNotFoundError({ modelId });
            yield* attempt("model selection", () => disposeModel());
-@@ -945,7 +1166,7 @@ const make = Effect.gen(function* () {
+@@ -945,7 +1159,7 @@ const make = Effect.gen(function* () {
          "model removal",
          Effect.gen(function* () {
            const settings = yield* readSettings("model removal");
@@ -829,7 +822,7 @@ index d4b2856ec272da4b8f580bc724b822775378120e..abdfad2cf2defa3decc0ae74c607dfc2
            if (!definition) return yield* new SpeechModelNotFoundError({ modelId });
            yield* attempt("model removal", async () => {
              await loading?.catch(() => undefined);
-@@ -956,7 +1177,7 @@ const make = Effect.gen(function* () {
+@@ -956,7 +1170,7 @@ const make = Effect.gen(function* () {
              .pipe(Effect.mapError((cause) => speechError("model removal", cause)));
            if (selectedModel(settings).id !== modelId) return;
            const candidates = yield* Effect.forEach(

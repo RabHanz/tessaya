@@ -3,18 +3,19 @@ action log. McpHttpServer wraps each tool in `traced`; RpcInstrumentation expose
 per-socket `rpcActionLayer` can add the record around the same metrics and span.
 
 diff --git a/apps/server/src/mcp/McpHttpServer.ts b/apps/server/src/mcp/McpHttpServer.ts
-index e1a109195a0fda7ae895fddbd5eb70d8fa3579dc..6b9ac346abc96ce49cf9d318877f9ed99d340221 100644
+index e1a109195a0fda7ae895fddbd5eb70d8fa3579dc..34225567efe14ed5a4dbe6eefa05ebc85ff1cdb3 100644
 --- a/apps/server/src/mcp/McpHttpServer.ts
 +++ b/apps/server/src/mcp/McpHttpServer.ts
-@@ -77,6 +77,7 @@ import {
+@@ -77,6 +77,8 @@ import {
    parseMcpToolExposureMode,
  } from "@t3tools/provider-core/server/mcpSession";
  import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 +import { traced } from "../provenance/ActionLog.ts";
++import { isToolPoll, toolOpOf } from "../provenance/polls.ts";
  import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
  import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
  import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
-@@ -1429,7 +1430,27 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
+@@ -1429,7 +1431,31 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E,
                  "mcp.tool.name": name,
                },
              },
@@ -23,7 +24,10 @@ index e1a109195a0fda7ae895fddbd5eb70d8fa3579dc..6b9ac346abc96ce49cf9d318877f9ed9
 +              Effect.flatMap(
 +                Effect.serviceOption(McpInvocationContext.McpInvocationContext),
 +                (invocation) => {
-+                  const thread = Option.getOrUndefined(invocation)?.thread;
++                  const caller = Option.getOrUndefined(invocation);
++                  const thread = caller?.thread;
++                  if (isToolPoll(name, payload, caller?.client?.linked === true))
++                    return options.handle(payload);
 +                  // Every tool call is an action (B-046); arguments stay out, as they carry prompts.
 +                  return traced({
 +                    kind: "tool.call",
@@ -33,6 +37,7 @@ index e1a109195a0fda7ae895fddbd5eb70d8fa3579dc..6b9ac346abc96ce49cf9d318877f9ed9
 +                      certainty: 1,
 +                    },
 +                    subject: name,
++                    ...toolOpOf(name, payload),
 +                    evidence:
 +                      thread === undefined
 +                        ? []
@@ -43,7 +48,7 @@ index e1a109195a0fda7ae895fddbd5eb70d8fa3579dc..6b9ac346abc96ce49cf9d318877f9ed9
            ),
        });
      }),
-@@ -1655,6 +1676,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
+@@ -1655,6 +1681,27 @@ export const layerInProcessMcpServer = McpServer.middleware<{
    { global: true },
  ).pipe(Layer.provideMerge(McpServer.McpServer.layer));
  
@@ -71,7 +76,7 @@ index e1a109195a0fda7ae895fddbd5eb70d8fa3579dc..6b9ac346abc96ce49cf9d318877f9ed9
  export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
    McpServer.layerHttp({
      name: "T3 Code",
-@@ -1662,7 +1704,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
+@@ -1662,7 +1709,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
      path: MCP_HTTP_PATH,
      protocols: mcpProtocols,
      allowSessionTermination: true,
