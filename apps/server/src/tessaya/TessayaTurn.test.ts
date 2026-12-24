@@ -14,6 +14,7 @@ import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import { receiveAtBrain } from "./BrainReceive.ts";
 import { HOME_KEY } from "./BrainHost.ts";
+import { TessayaSessionInsight } from "./TessayaSessionInsight.ts";
 import * as TestClock from "effect/testing/TestClock";
 
 import { onAction } from "../provenance/ActionLog.ts";
@@ -1889,6 +1890,29 @@ layer("TessayaTurn", (it) => {
       assert.include(yield* block(device), "dropped");
       assert.include(yield* block(device), "dropped");
       assert.notInclude(yield* block(device), "dropped");
+      // What is about the owner's own affairs waits for a turn that is theirs.
+      yield* live.inject({
+        key: "interview",
+        ownerOnly: true,
+        source: "interview",
+        expiresAfterTurns: 1,
+        line: "A mock for the lighthouse keeper job is running.",
+      });
+      const heard = (speaker: SpeakerLike) =>
+        Effect.map(turn.begin({ vessel: device, speaker, text: "hello" }), (c) => c.block);
+      const guest = owner({ kind: "guest", personId: null, verified: false });
+      assert.notInclude(yield* heard(guest), "lighthouse");
+      assert.include(yield* heard(owner()), "lighthouse");
+      // So does the name of the session they are talking with.
+      const talking = Effect.provideService(TessayaSessionInsight, {
+        talkingWith: Effect.succeed("Lantern build"),
+      } as never);
+      assert.notInclude(yield* heard(guest).pipe(talking), "Lantern build");
+      assert.notInclude(
+        yield* heard(owner({ verified: false, lifted: true })).pipe(talking),
+        "Lantern build",
+      );
+      assert.include(yield* heard(owner()).pipe(talking), "Lantern build");
     }),
   );
 });

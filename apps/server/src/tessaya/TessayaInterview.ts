@@ -240,6 +240,7 @@ export const make = Effect.gen(function* () {
       ? Effect.void
       : liveStore.value.inject({
           key: "interview",
+          ownerOnly: true,
           source: "interview",
           expiresAfterTurns: s === null ? 1 : LIVE_TURNS,
           line: interviewLiveLine(s),

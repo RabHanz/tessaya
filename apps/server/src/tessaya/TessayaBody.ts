@@ -170,6 +170,7 @@ const moveFocus = Effect.fn("TessayaBody.focus")(function* (key: string, e: Focu
   if (was === undefined || now === undefined || now.person !== OWNER_MEMBER_ID) return step;
   yield* live.value.inject({
     key: `focus:${h.to}`,
+    ownerOnly: true,
     source: "body",
     vessel: now.vessel.id,
     expiresAfterTurns: 1,

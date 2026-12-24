@@ -318,11 +318,19 @@ export const readerOf = (who: {
 /** The owner at their own desktop, typing. */
 export const OWNER_READER: MemoryReader = { person: OWNER_PERSON_ID, sure: true };
 
+/** Who asked on the worker server a read came from: its turn does not travel here with it. */
+const AskedFrom = Context.Reference<MemoryReader | null>(
+  "t3/tessaya/TessayaMemoryService/AskedFrom",
+  { defaultValue: () => null },
+);
+
 /**
  * Who is asking right now, for every read that names no reader: the voice of the turn a tool runs in, whichever road it
  * took here; outside any turn, the member whose desktop it is, or the signed-in session.
  */
 export const asking: Effect.Effect<MemoryReader> = Effect.gen(function* () {
+  const sent = yield* AskedFrom;
+  if (sent !== null) return sent;
   const origin = yield* TurnOrigin;
   if (origin === null)
     return (yield* MemoryViewer) === "desktop"
@@ -1926,20 +1934,36 @@ const QUIET: Readonly<Partial<Record<OnBrain, unknown>>> = {
   markUsed: undefined,
 };
 
-/** The brain's side: one memory method as a worker asked it, under the worker's viewer. */
+/**
+ * Who a worker from before readers were sent (.278) asks for: its turns name a `person`, null for a voice nobody could
+ * place; a read that names none is no turn's and gets a session's view, never a soul's own.
+ */
+const readerOfOldWorker = (query: unknown): MemoryReader => {
+  if (typeof query !== "object" || query === null || !("person" in query)) return "session";
+  return typeof query.person === "string" ? { person: query.person, sure: false } : "unknown voice";
+};
+
+/** The brain's side: one memory method as a worker asked it, under the worker's viewer and for who asked there. */
 export const memoryAtBrain = Effect.fn("TessayaMemoryService.atBrain")(function* (
   method: OnBrain,
   args: ReadonlyArray<unknown>,
   viewer: "server" | "desktop" | "client",
+  reader: MemoryReader = readerOfOldWorker(args[0]),
 ) {
   const memory = yield* TessayaMemoryService;
+  // Recall names its reader in the query; an old worker's does not.
+  const asked =
+    method === "related" || method === "recall"
+      ? [{ reader, ...(args[0] as object | undefined) }]
+      : args;
   const run = (
     memory[method] as (
       ...a: ReadonlyArray<unknown>
     ) => Effect.Effect<unknown, BatonMemoryRefusedError>
-  )(...args);
+  )(...asked);
   return yield* run.pipe(
     Effect.provideService(MemoryViewer, viewer),
+    Effect.provideService(AskedFrom, reader),
     Effect.map((value) => ({ value })),
     Effect.catch((e: BatonMemoryRefusedError) => Effect.succeed({ refused: e.reason })),
   );
@@ -2052,7 +2076,7 @@ export const oneBrain = Layer.effect(
           if (yield* brain.isBrain) return yield* mine;
           yield* moveUp();
           const viewer = yield* MemoryViewer;
-          const ask = { m: method, args, viewer };
+          const ask = { m: method, args, viewer, reader: yield* asking };
           // a read asks now; a write is sent now or queued in order for when the brain is back (never lost)
           // what waited for the brain lands first, so a read sees it
           if (READS.has(method)) yield* brain.replay();

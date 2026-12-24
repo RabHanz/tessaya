@@ -1761,6 +1761,7 @@ export const make = Effect.gen(function* () {
     const live = yield* liveStore.take({
       vessel: turn.vessel.id,
       persona: turn.persona ?? null,
+      owner: member === OWNER_MEMBER_ID,
       spend: turn.sharedRoom !== true,
     });
     // Her lines name them by name or their own pronouns, never "he" for everyone (MA-021).
@@ -1795,7 +1796,9 @@ export const make = Effect.gen(function* () {
     // His conversation with a session through her: in every turn, so "who am I talking to?" needs no tool.
     const sessions = yield* Effect.serviceOption(TessayaSessionInsight);
     const talkingWith = Option.isNone(sessions) ? null : yield* sessions.value.talkingWith;
-    const talking = talkingWith === null ? "" : talkingLine(talkingWith);
+    // The owner's name and forms of address, and what they work on, go to their verified voice only (the owner, 14 Dec).
+    const verifiedOwner = member === OWNER_MEMBER_ID && turnIdentity(turn).assurance >= 2;
+    const talking = talkingWith === null || !verifiedOwner ? "" : talkingLine(talkingWith);
     // A child of this home: child mode, in her instruction (identity I-5; evals/tessaya-room child-mode-gentle).
     const household = yield* Effect.serviceOption(TessayaHousehold);
     const grants =
@@ -1803,8 +1806,6 @@ export const make = Effect.gen(function* () {
         ? null
         : yield* household.value.grantsOf(member);
     const child = grants?.role === "child" ? childModeLine(preferences.name ?? grants.name) : "";
-    // The owner's name and forms of address go to their verified voice only (the owner, 14 Dec).
-    const verifiedOwner = member === OWNER_MEMBER_ID && turnIdentity(turn).assurance >= 2;
     const { name: _ownerName, ...unnamed } = preferences;
     const pack = yield* personasList;
     const answering = pack.personas.find((p) =>

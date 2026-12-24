@@ -24,6 +24,7 @@ import {
   MemberConsent,
   TessayaMemoryService,
   MemoryViewer,
+  asking,
   type MemoryReader,
   OWNER_READER,
   SyncCredential,
@@ -1115,6 +1116,74 @@ it.effect(
         1,
       );
     }).pipe(Effect.scoped),
+);
+
+it.effect("the brain knows who asked on a worker, by every read, also one from .278", () =>
+  Effect.gen(function* () {
+    const brainCtx = yield* Layer.build(
+      memoryLayer.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
+    );
+    const brainMemory = Context.get(brainCtx, TessayaMemoryService);
+    const workerCtx = yield* workerOf(brainCtx as never, () => true);
+    const worker = Context.get(workerCtx, TessayaMemoryService);
+    const sql = Context.get(workerCtx, SqlClient.SqlClient);
+    yield* sql`INSERT INTO fabric_settings (key, value) VALUES (${HOME_KEY}, 'brain')`;
+    const text = "The heron nests by the boathouse";
+    const own = yield* brainMemory.add({
+      kind: "preference",
+      text: `${text}, and he likes to be told`,
+      source: "thread",
+      persona: "alfred",
+      visibility: "persona",
+      speaker: "owner",
+    });
+    const house = yield* brainMemory.add({ kind: "fact", text, source: "user" });
+    const both = [own.id, house.id];
+    const ask = { text: "heron boathouse", agent: "alfred" };
+    const reads = Effect.gen(function* () {
+      const seen = [
+        (yield* worker.search(ask)).map((h) => h.item.id),
+        (yield* worker.list({ agent: "alfred" })).map((i) => i.id),
+        (yield* Effect.forEach(both, (id) => worker.item(id, { agent: "alfred" }))).map(
+          (i) => i?.id,
+        ),
+        yield* Effect.filter(both, (id) =>
+          Effect.isSuccess(worker.history(id, { agent: "alfred" })),
+        ),
+        (yield* worker.recall({ ...ask, reader: yield* asking })).ids,
+      ];
+      return both.map((id) => seen.filter((s) => s.includes(id)).length);
+    });
+    const from = (viewer: "desktop" | "client", said: object) =>
+      reads.pipe(
+        Effect.provideService(MemoryViewer, viewer),
+        Effect.provideService(TurnOrigin, {
+          kind: "device",
+          id: "tumble",
+          label: "Tumble",
+          ...said,
+        }),
+      );
+    // An origin that names no member is a voice nobody placed, whatever session carried it.
+    assert.deepStrictEqual(yield* from("desktop", {}), [0, 0]);
+    assert.deepStrictEqual(yield* from("client", {}), [0, 0]);
+    assert.deepStrictEqual(yield* from("desktop", { member: null, assurance: 0 }), [0, 0]);
+    assert.deepStrictEqual(yield* from("desktop", { member: "maya", assurance: 2 }), [0, 5]);
+    assert.deepStrictEqual(yield* from("desktop", { member: "owner", assurance: 2 }), [5, 5]);
+
+    // A .278 worker sends no reader: its turns name a person, or null for a voice nobody placed.
+    const old = (m: string, query: object) =>
+      receiveAtBrain("memory" as never, { m, args: [query], viewer: "desktop" }).pipe(
+        Effect.provideContext(brainCtx as never),
+        Effect.map((answer) => both.map((id) => JSON.stringify(answer).includes(id))),
+      );
+    for (const m of ["related", "recall"]) {
+      assert.deepStrictEqual(yield* old(m, { ...ask, person: null }), [false, false]);
+      assert.deepStrictEqual(yield* old(m, { ...ask, person: "owner" }), [false, true]);
+      assert.deepStrictEqual(yield* old(m, ask), [false, true]);
+    }
+    for (const m of ["search", "list"]) assert.deepStrictEqual(yield* old(m, ask), [false, true]);
+  }).pipe(Effect.scoped),
 );
 
 it.effect(
