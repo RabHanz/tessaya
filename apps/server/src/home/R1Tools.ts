@@ -15,14 +15,9 @@ import {
   steerSentLine,
   steerText,
 } from "@t3tools/tessaya-shared/sessionInsight";
-import {
-  type Assurance,
-  type MemberRole,
-  OWNER_MEMBER_ID,
-} from "@t3tools/tessaya-shared/household";
+import { type Assurance, OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
 import {
   decideTrust,
-  principalRefusal,
   reachAssurance,
   toolReach,
   type TrustAgent,
@@ -60,6 +55,7 @@ import { TessayaToolkit } from "../mcp/toolkits/tessaya/tools.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { RoomTools, type RoomTool, type RoomToolSet, type ToolOutcome } from "./R1Brain.ts";
 import { TurnOrigin } from "../tessaya/TessayaTurn.ts";
+import { roomRefusal } from "../tessaya/turnWall.ts";
 import { traced } from "../provenance/ActionLog.ts";
 import { Consent, hisOwnTurn } from "../tessaya/consent.ts";
 import { trustAgentOf } from "../tessaya/OperatingSystemPack.ts";
@@ -384,35 +380,8 @@ export const setRoomVolume = Effect.fn("R1Tools.volume")(function* (
     );
 });
 
-/**
- * Why a room turn may not use this tool, or null. Only a guest's voice or a member other than the owner is narrowed; a
- * voice that names nobody we know is a guest.
- */
-export const roomRefusal = (
-  origin: {
-    readonly member?: string | null | undefined;
-    readonly assurance?: Assurance | undefined;
-  },
-  grants: {
-    readonly role: MemberRole;
-    readonly machine: boolean;
-    readonly quietNow?: boolean | undefined;
-  } | null,
-  tool: string,
-  input?: unknown,
-): string | null =>
-  origin.member === undefined || origin.member === OWNER_MEMBER_ID
-    ? null
-    : principalRefusal(
-        {
-          role: grants?.role ?? "guest",
-          machine: grants?.machine ?? false,
-          assurance: origin.assurance ?? 0,
-          ...(grants?.quietNow === true ? { quiet: true } : {}),
-        },
-        tool,
-        input,
-      );
+// With the wall (`turnWall.ts`): one function judges a tool's call and the same thing read into a turn unasked.
+export { roomRefusal };
 
 const decoders = new Map(
   [...new Set<SharedName>([...ROOM_TOOLS, ...DESK_TOOLS])].map((name) => [

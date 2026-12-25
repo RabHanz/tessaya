@@ -776,8 +776,11 @@ describe("one voice profile per member, on the home", () => {
           as(owner)(
             h.callHere({ op: "saveVoice", profile: voice("owner", samples, centroid), fresh }),
           );
+        // A room turn without a verdict is anyone's only while no owner's voice is enrolled (R1Device's roomVoice).
+        assert.isFalse(yield* h.knowsOwnersVoice);
         // The R1's enrolment lands first; the desktop's older copy with more samples then wins; a fresh one replaces it.
         assert.strictEqual((yield* saved(true, 4)).status, "done");
+        assert.isTrue(yield* h.knowsOwnersVoice);
         assert.strictEqual((yield* saved(false, 3)).line.includes("kept"), true);
         yield* saved(false, 9, "AAAAAAAAgD8=");
         yield* saved(true, 2);

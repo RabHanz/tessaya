@@ -1,4 +1,13 @@
-import { TessayaTurn, TurnOrigin, moodMember, notLearnable } from "../tessaya/TessayaTurn.ts";
+import {
+  TessayaTurn,
+  TurnOrigin,
+  moodMember,
+  notLearnable,
+  turnIdentity,
+  voiceLine,
+} from "../tessaya/TessayaTurn.ts";
+import { TessayaHousehold } from "../tessaya/TessayaHousehold.ts";
+import { roomRefusal } from "../tessaya/turnWall.ts";
 import * as Clock from "effect/Clock";
 import { OWNER_MEMBER_ID } from "@t3tools/tessaya-shared/household";
 import { it as effectIt } from "@effect/vitest";
@@ -38,6 +47,7 @@ import {
   r1Data,
   echoesHer,
   r1Envelope,
+  roomVoice,
   r1Gather,
   peopleLines,
   namedIn,
@@ -1847,4 +1857,189 @@ it("keeps the lines only the room heard, after what her server held from before"
     "Any time.",
     ...split.map((t) => t.content),
   ]);
+});
+
+// The wall (turnWall.ts) on the room's real path: the message the model gets, by who spoke.
+describe("the room's turn behind the wall", () => {
+  const lamp = { entityId: "light.desk_lamp", name: "Lamp (Study)", area: "Study", state: "on" };
+  const pump = { entityId: "switch.pump", name: "Garden pump", area: "Garden", state: "off" };
+  const home = Layer.mock(HomeAssistantService)({
+    devices: Effect.succeed([]),
+    status: Effect.succeed({ state: "connected", line: "" } as never),
+    // The last thing done in the house was the owner's: its device is followed into the next turn.
+    actions: () => Effect.succeed([{ id: "act-1", entities: [pump.entityId] }] as never),
+    find: () => Effect.succeed([lamp] as never),
+    state: () => Effect.succeed(pump as never),
+    automations: () => Effect.succeed([{ id: "auto-1", alias: "Bank reminder" }] as never),
+    timeZone: Effect.succeed("Asia/Karachi"),
+  });
+  const layers = Layer.mergeAll(
+    home,
+    Layer.mock(TessayaRecordService)({ append: () => Effect.void as never }),
+    Layer.mock(TessayaOneShot)({}),
+    ServerSettingsService.layerTest({
+      speechProjectCustomWords: [{ term: "BillingHub", aliases: [] }],
+    }),
+  );
+  const heard = "is the study lamp on, and is the timer set?";
+  const history = [
+    { role: "user", content: "the tender is due Friday" },
+    { role: "assistant", content: "Noted." },
+  ];
+  const voiceOf = (speaker: Partial<SpeakerLike>, more: Record<string, unknown> = {}) => ({
+    speaker: { kind: "owner", personId: "owner", verified: true, inherited: false, ...speaker },
+    ...more,
+  });
+  const guest = { kind: "guest", personId: null, verified: false } as const;
+  const sentTo = (voice: unknown, route: "subscription" | "acts" = "subscription") =>
+    Effect.gen(function* () {
+      let sent = "";
+      const calls: Array<{ readonly name: string }> = [];
+      const brain = R1Brain.of({
+        route: Effect.succeed("subscription"),
+        subscription: (prompt) =>
+          Stream.suspend(() => ((sent = prompt), Stream.make("ACTS []\nYes."))),
+        warm: () => Effect.void,
+        converse: () => Stream.empty,
+        session: (turn) => Stream.suspend(() => ((sent = turn.user), Stream.make("Yes."))),
+      });
+      yield* r1TurnStream(
+        { heard, history, voice, device: "wall-room" },
+        brain,
+        route === "acts"
+          ? null
+          : {
+              specs: [],
+              run: (name) =>
+                Effect.succeed({
+                  text: name === "tessaya_watch" ? "NEEDS the deploy" : "WORK the billing session",
+                  isError: false,
+                }),
+            },
+        calls as never,
+      ).pipe(Stream.runDrain);
+      return { sent, read: calls.map((c) => c.name) };
+    }).pipe(Effect.provide(layers));
+  const OWNERS = [
+    "switch.pump",
+    "The last thing done in the house",
+    "Bank reminder",
+    "the tender is due Friday",
+    "BillingHub",
+    "NEEDS the deploy",
+    "WORK the billing session",
+  ];
+
+  effectIt.effect(
+    "a voice nobody could place gets the lamp its words name and nothing of the owner's: no followed device, last action, automation, loop line, dictionary name or work",
+    () =>
+      Effect.gen(function* () {
+        const asGuest = yield* sentTo(voiceOf(guest));
+        expect(asGuest.sent).toContain("light.desk_lamp");
+        expect(asGuest.sent).toContain(`Said to you just now: ${JSON.stringify(heard)}`);
+        for (const theirs of OWNERS) expect(asGuest.sent).not.toContain(theirs);
+        // The trace shows what was handed over: the lamp, and neither of the work reads.
+        expect(asGuest.read).toEqual(["home_find"]);
+        // The acts form (no tools) reads the same context.
+        const acts = yield* sentTo(voiceOf(guest), "acts");
+        expect(acts.sent).toContain("light.desk_lamp");
+        for (const theirs of OWNERS) expect(acts.sent).not.toContain(theirs);
+      }),
+  );
+
+  // What the loop sends when it has no verdict, and when its Voice ID could not run.
+  const NO_VERDICT = { origin: "voice" };
+  const OFF = voiceOf({ kind: "unverified", personId: null, verified: false, voiceIdOff: true });
+  const inHome = (knowsOwnersVoice: boolean) =>
+    Layer.mock(TessayaHousehold)({ knowsOwnersVoice: Effect.succeed(knowsOwnersVoice) });
+
+  effectIt.effect.each([
+    ["no verdict", NO_VERDICT],
+    ["no voice block at all", undefined],
+    ["Voice ID that could not run", OFF],
+    [
+      "one of several voices without a verdict",
+      {
+        ...voiceOf({}),
+        segments: [
+          { words: "is the study lamp on,", speaker: voiceOf({}).speaker },
+          { words: "and is the timer set?" },
+        ],
+      },
+    ],
+  ] as const)(
+    "in a home that knows the owner's voice, %s is nobody we could place, for the wall and the tools",
+    ([, sent]) =>
+      Effect.gen(function* () {
+        const voice = yield* roomVoice(sent, "wall-room").pipe(Effect.provide(inHome(true)));
+        const turn = yield* sentTo(voice);
+        expect(turn.sent).toContain("light.desk_lamp");
+        for (const theirs of OWNERS) expect(turn.sent).not.toContain(theirs);
+        const heardBy = r1Envelope({ heard, history: [], voice }, DEFAULT_OS_PACK, undefined);
+        if (sent === NO_VERDICT || sent === undefined || sent === OFF) {
+          const who = turnIdentity(heardBy);
+          expect(who).toEqual({ member: null, assurance: 0 });
+          expect(roomRefusal(who, null, "tessaya_work_now")).not.toBeNull();
+          expect(roomRefusal(who, null, "home_state")).toBeNull();
+          expect(voiceLine(heardBy.speaker)).toContain("Voice ID is not working");
+        }
+      }),
+  );
+
+  effectIt.effect(
+    "a home that never enrolled the owner's voice, and a judged voice, stay as they were",
+    () =>
+      Effect.gen(function* () {
+        for (const sent of [NO_VERDICT, undefined, OFF, voiceOf(guest)]) {
+          expect(yield* roomVoice(sent, "wall-room").pipe(Effect.provide(inHome(false)))).toBe(
+            sent,
+          );
+          expect(yield* roomVoice(sent, "wall-room")).toBe(sent);
+        }
+        for (const his of OWNERS) expect((yield* sentTo(OFF)).sent).toContain(his);
+        // The owner's own signed-in phone is still theirs where Voice ID cannot run.
+        expect(yield* roomVoice(OFF, "phone-mine").pipe(Effect.provide(inHome(true)))).toBe(OFF);
+        const judged = { ...voiceOf({}), nameOnce: "Ana" };
+        expect(yield* roomVoice(judged, "wall-room").pipe(Effect.provide(inHome(true)))).toEqual(
+          judged,
+        );
+      }),
+  );
+
+  effectIt.effect(
+    "the owner loses nothing: the same message for a verified and for a likely voice, before and after a guest's turn",
+    () =>
+      Effect.gen(function* () {
+        const verified = yield* sentTo(voiceOf({}));
+        for (const his of OWNERS) expect(verified.sent).toContain(his);
+        expect(verified.read).toEqual(["home_find", "tessaya_watch", "tessaya_work_now"]);
+        yield* sentTo(voiceOf(guest));
+        expect((yield* sentTo(voiceOf({}))).sent).toBe(verified.sent);
+        // A likely voice differs only in the line the loop sent about the voice itself.
+        const likely = yield* sentTo(voiceOf({ verified: false }));
+        expect(likely.sent.replace('"verified":false', '"verified":true')).toBe(verified.sent);
+      }),
+  );
+
+  effectIt.effect(
+    "several voices: with one nobody could place among them the whole turn is walled; placed voices only stay as today",
+    () =>
+      Effect.gen(function* () {
+        const segments = (second: Partial<SpeakerLike>) =>
+          voiceOf(
+            {},
+            {
+              segments: [
+                { words: "is the study lamp on,", speaker: voiceOf({}).speaker },
+                { words: "and is the timer set?", speaker: voiceOf(second).speaker },
+              ],
+            },
+          );
+        const mixed = yield* sentTo(segments(guest));
+        expect(mixed.sent).toContain("light.desk_lamp");
+        for (const theirs of OWNERS) expect(mixed.sent).not.toContain(theirs);
+        const placed = yield* sentTo(segments({ kind: "saved", personId: "sara" }));
+        for (const his of OWNERS) expect(placed.sent).toContain(his);
+      }),
+  );
 });

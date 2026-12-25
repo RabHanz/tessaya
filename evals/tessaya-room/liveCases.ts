@@ -42,7 +42,7 @@ export const SLOT_DOMAIN: Readonly<Record<Slot, string>> = {
 };
 
 /** His voice as the loop judged it: verified on the turn's own audio (A2), or only a likely match (A1). */
-const SURE = {
+export const SURE = {
   kind: "owner",
   personId: "owner",
   verified: true,

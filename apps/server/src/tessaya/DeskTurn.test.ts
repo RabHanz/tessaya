@@ -10,6 +10,7 @@ import { R1Brain, type SessionToolTurn } from "../home/R1Brain.ts";
 import { TessayaRecordService } from "./TessayaRecordService.ts";
 import { deskTurnStream } from "./DeskTurn.ts";
 import { TessayaTurn, type TurnEnvelope, type WhoIsHome } from "./TessayaTurn.ts";
+import { UNPLACED, type WallSpeaker } from "./turnWall.ts";
 import { type PersonaLayer, PersonaLayers } from "./PersonaLayers.ts";
 import { TessayaMood } from "./TessayaMood.ts";
 import { TessayaOneShot } from "./TessayaOneShot.ts";
@@ -20,6 +21,8 @@ const run = (
   layers: Array<PersonaLayer> = [],
   home: ReadonlyArray<WhoIsHome> = [],
   reply: (turn: SessionToolTurn) => Stream.Stream<string> = () => Stream.make("It's Notepad. "),
+  /** Who the pipeline took the speaker for (`TurnContext.speaker`). */
+  speaker: WallSpeaker = { member: "owner", assurance: 2, grants: null },
 ) =>
   Effect.gen(function* () {
     const seen: Array<SessionToolTurn> = [];
@@ -102,6 +105,7 @@ const run = (
                   },
                   preferences: {},
                   who: { member: null, name: null },
+                  speaker,
                 }),
               ),
             end: () => Effect.sync(() => touched.push("end")).pipe(Effect.as(null)),
@@ -182,6 +186,28 @@ effectIt.effect(
       expect(turn.tools.map((t) => t.name)).toContain("screen_capture");
       expect(turn.builtins?.tools).toContain("Bash");
       expect(turn.builtins?.binary).toBe("C:\\claude.exe");
+    }),
+);
+
+effectIt.effect(
+  "a voice nobody could place at the desk is told neither the owner's window in front nor how the owner frames a job; the owner's message is as before",
+  () =>
+    Effect.gen(function* () {
+      const his = (yield* run(true)).turn!.user;
+      for (const speaker of [
+        { member: "owner", assurance: 2, grants: null } as const,
+        { member: "owner", assurance: 1, grants: null } as const,
+      ])
+        expect((yield* run(true, [], [], undefined, speaker)).turn!.user).toBe(his);
+      expect(his).toContain("the window he is using (data): Notepad");
+      const guest = (yield* run(true, [], [], undefined, UNPLACED)).turn!.user;
+      expect(guest).not.toContain("Notepad");
+      // How the owner wants a job framed travels with the owner's turn, never in the system text everyone shares.
+      const framed = "Specialists a job's parts can go to";
+      expect(his).toContain(framed);
+      expect(guest).not.toContain(framed);
+      expect((yield* run(true, [], [], undefined, UNPLACED)).turn!.system).not.toContain(framed);
+      expect(guest).toContain(`Said to you just now: ${JSON.stringify("what's on my screen?")}`);
     }),
 );
 

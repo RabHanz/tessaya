@@ -53,6 +53,7 @@ effectIt.effect(
                   conversation: { key: "household", turns: [] },
                   preferences: {},
                   who: { member: null, name: null },
+                  speaker: { member: "owner", assurance: 2 as const, grants: null },
                 }),
               end: () => Effect.succeed(null),
             }),

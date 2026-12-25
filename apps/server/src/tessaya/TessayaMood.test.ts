@@ -423,27 +423,32 @@ it.effect(
         // shown for him with nobody placed there: never proof he is there
         faceAssumed: true,
       });
-      const guest: TurnEnvelope = {
+      const sara: TurnEnvelope = {
         vessel: { kind: "device", id: "tessel-1" },
         text: "are you angry with me?",
         persona: "companion",
         timeZone: "UTC",
-        member: null,
+        speaker: { kind: "saved", personId: "sara", verified: true, inherited: false },
       };
-      const block = yield* blockOf(guest);
+      const guest = {
+        ...sara,
+        speaker: { kind: "guest", personId: null, verified: false, inherited: false },
+      } as TurnEnvelope;
+      // A voice nobody could place is not told whose face it was (the wall, turnWall.ts).
+      assert.notInclude(yield* blockOf(guest), "you were just showing");
+      const block = yield* blockOf(sara);
       assert.include(block, "you were just showing hurt toward");
       assert.include(block, "never why");
       // His own next turn there is about him: no "someone else" line.
       const him = {
-        ...guest,
-        member: OWNER_MEMBER_ID,
+        ...sara,
         speaker: { kind: "owner", personId: "owner", verified: true, inherited: false },
       } as TurnEnvelope;
       assert.notInclude(yield* blockOf(him), "you were just showing");
       // A face a private moment moved is never named or hinted at.
       yield* mood.note("companion", { kind: "close", warmth: 1 }, OWNER_MEMBER_ID);
       yield* mood.atDevice("tessel-1", "companion");
-      const later = yield* blockOf(guest);
+      const later = yield* blockOf(sara);
       assert.notInclude(later, "you were just showing");
       assert.include(later, "never name or hint at that feeling");
     }).pipe(
