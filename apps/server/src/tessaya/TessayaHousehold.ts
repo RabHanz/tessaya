@@ -266,6 +266,8 @@ export class TessayaHousehold extends Context.Service<
     readonly forgetVoiceHere: (member: string) => Effect.Effect<void>;
     /** On the home: another server's copy of a member's voice, joined to this one; false when it can't be joined. */
     readonly mergeVoice: (profile: TessayaVoiceProfile) => Effect.Effect<boolean>;
+    /** Whether this home has the owner's voice enrolled. Not knowing (the home unreachable since the start) is yes. */
+    readonly knowsOwnersVoice: Effect.Effect<boolean>;
   }
 >()("t3/tessaya/TessayaHousehold") {}
 
@@ -543,6 +545,8 @@ export const make = Effect.gen(function* () {
       );
     }
   }).pipe(Effect.withSpan("TessayaHousehold.moveVoicesUp"));
+  /** The voices the home last told this server of, where the members live elsewhere; null until it answered. */
+  let toldVoices: ReadonlyArray<TessayaVoiceProfile> | null = null;
   /** Every vessel here gets the profiles: from this server's table, or from the home where the members live elsewhere. */
   const shareVoices = Effect.gen(function* () {
     if (Option.isNone(voices)) return;
@@ -559,8 +563,21 @@ export const make = Effect.gen(function* () {
             }),
           ))?.voices ?? null);
     // An unreachable home leaves every vessel with what it has.
-    if (list !== null) yield* voices.value.setProfiles(list);
+    if (list === null) return;
+    toldVoices = list;
+    yield* voices.value.setProfiles(list);
   }).pipe(Effect.withSpan("TessayaHousehold.shareVoices"));
+
+  const knowsOwnersVoice = Effect.gen(function* () {
+    const here =
+      yield* sql`SELECT 1 FROM tessaya_voice_profiles WHERE member_id = ${OWNER_MEMBER_ID} LIMIT 1`;
+    if (here.length > 0) return true;
+    if ((yield* homeOn) === null) return false;
+    return toldVoices === null || toldVoices.some((v) => v.id === OWNER_MEMBER_ID);
+  }).pipe(
+    Effect.catchCause(() => Effect.succeed(true)),
+    Effect.withSpan("TessayaHousehold.knowsOwnersVoice"),
+  );
 
   const purge = Effect.fn("TessayaHousehold.purge")(function* (row: Row) {
     // A guest pass that ran out was never removed: its devices sign out here.
@@ -1616,6 +1633,7 @@ export const make = Effect.gen(function* () {
     consented,
     forgetVoiceHere,
     mergeVoice,
+    knowsOwnersVoice,
   });
 });
 

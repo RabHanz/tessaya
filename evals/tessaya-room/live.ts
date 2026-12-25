@@ -15,6 +15,7 @@ import {
   hasDevices,
   HELD,
   liveCases,
+  SURE,
   liveFailureOf,
   slotsOf,
   SLOT_DOMAIN,
@@ -84,7 +85,8 @@ const turn = async (
       stream: true,
       device: "replay-suite",
       trace: true,
-      ...(voice === undefined ? {} : { tessaya: voice }),
+      // As the loop sends it: every turn carries a verdict, his unless the case says otherwise.
+      tessaya: { speaker: SURE, ...voice },
     }),
     signal: AbortSignal.timeout(120_000),
   });

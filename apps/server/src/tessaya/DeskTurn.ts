@@ -33,6 +33,7 @@ import { Consent } from "./consent.ts";
 import { VesselHands, vesselTools } from "./VesselHands.ts";
 import { layerPresence, replyFor } from "./PersonaLayers.ts";
 import { groupFor, groupTurn } from "./GroupTalk.ts";
+import { DESK_DATA, walled } from "./turnWall.ts";
 import type { DeskSaid } from "@t3tools/tessaya-shared/deskTurnStream";
 import type { HandsBroker } from "@t3tools/tessaya-shared/remoteHands";
 import { InputQuality, TessayaVoicePrint } from "@t3tools/tessaya-contracts";
@@ -93,10 +94,16 @@ const OWN_MACHINE_TOOLS = [
   "WebSearch",
 ] as const;
 
-const deskData = (input: {
-  readonly body: DeskTurnBody;
+/** The desk's turn, part by part, before the wall (`DESK_DATA`). */
+export interface DeskData {
+  /** How the owner wants a job framed, and the owner's job templates: with the turn, so the system text is anyone's. */
+  readonly frame: string;
   /** Who answers, in its own manner (`personaLine`): composed here from the pack for every vessel. */
   readonly persona: string;
+  /** What the desktop sees (`DeskTurnBody.context`). */
+  readonly context: string;
+  /** What was said. */
+  readonly text: string;
   readonly memory: string;
   readonly feeling: string;
   readonly tone: AffectVariant | null;
@@ -106,10 +113,13 @@ const deskData = (input: {
   readonly preferences: Readonly<Record<string, string>>;
   readonly conversation: ReadonlyArray<{ readonly role: string; readonly content: string }>;
   readonly notes: TurnNotes;
-}) =>
+}
+
+const deskData = (input: DeskData) =>
   [
+    input.frame,
     input.persona,
-    input.body.context ?? "",
+    input.context,
     input.feeling,
     input.tone === null ? "" : toneLine(input.tone),
     input.owner,
@@ -126,7 +136,7 @@ const deskData = (input: {
     input.conversation.length === 0
       ? ""
       : `The conversation so far: ${JSON.stringify(input.conversation.slice(-12))}`,
-    `Said to you just now: ${JSON.stringify(input.body.text)}`,
+    `Said to you just now: ${JSON.stringify(input.text)}`,
   ]
     .filter((line) => line !== "")
     .join("\n");
@@ -227,7 +237,7 @@ export const deskTurnStream = (
       const brainAnswer = (turn: TurnEnvelope, groupNote: string) =>
         brainTurn(
           {
-            system: `${AGENT_PROMPT}\n\n${assistantFrame(pack)}${templateFrame(readTemplates(userdata))}`,
+            system: AGENT_PROMPT,
             // Her reply's tone: the desktop says it in that tone of his clone (`lineAffect`), as a layer's.
             tone: (tone) => Queue.offerUnsafe(queue, { affect: tone }),
             tools,
@@ -251,24 +261,29 @@ export const deskTurnStream = (
                 .pipe(Effect.provideService(MemoryViewer, "desktop"));
               return {
                 turn,
+                speaker: begun.speaker,
                 names: pack.personas.map((p) => p.name),
                 allowed: pack.personas.find((p) => p.id === turn.persona)?.tools ?? null,
                 user: (notes: TurnNotes) =>
                   [
                     groupNote,
-                    deskData({
-                      body,
-                      persona: personaOf(turn),
-                      memory: begun.block,
-                      feeling: begun.feeling,
-                      tone: begun.tone,
-                      notice: begun.notice ?? "",
-                      privateBlock: begun.privateBlock,
-                      owner: begun.owner ?? "",
-                      preferences: begun.preferences,
-                      conversation: begun.conversation.turns,
-                      notes,
-                    }),
+                    deskData(
+                      walled(DESK_DATA, begun.speaker, {
+                        frame: `${assistantFrame(pack)}${templateFrame(readTemplates(userdata))}`,
+                        persona: personaOf(turn),
+                        context: body.context ?? "",
+                        text: body.text,
+                        memory: begun.block,
+                        feeling: begun.feeling,
+                        tone: begun.tone,
+                        notice: begun.notice ?? "",
+                        privateBlock: begun.privateBlock,
+                        owner: begun.owner ?? "",
+                        preferences: begun.preferences,
+                        conversation: begun.conversation.turns,
+                        notes,
+                      }),
+                    ),
                   ]
                     .filter((l) => l !== "")
                     .join("\n"),

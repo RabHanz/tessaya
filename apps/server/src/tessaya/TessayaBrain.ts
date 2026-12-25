@@ -46,6 +46,7 @@ import { TessayaMood } from "./TessayaMood.ts";
 import { expressOr } from "./TessayaExpression.ts";
 import { TurnPools } from "./TurnPools.ts";
 import { turnSkills } from "./TurnSkills.ts";
+import { BRAIN_READS, walled, type WallSpeaker } from "./turnWall.ts";
 
 /** What one thing she did came to, as the vessel reports it. */
 export interface ActOutcome {
@@ -88,6 +89,14 @@ const workKept = new WeakMap<
 interface WorkRead {
   readonly name: string;
   readonly text: string;
+}
+/** What the brain reads beside the vessel before the model starts, part by part, before the wall (`BRAIN_READS`). */
+export interface BrainReads {
+  readonly needs: WorkRead | null;
+  readonly work: WorkRead | null;
+  readonly skills: string;
+  readonly openers: string;
+  readonly brain: string;
 }
 
 /** A turn's brain call takes one of the shared brain slots, so many vessels at once never overload the box (§2.0a). */
@@ -343,6 +352,8 @@ export const personaTools = (tools: RoomToolSet, allowed: ReadonlyArray<string>)
 /** What the vessel read before the model starts. */
 export interface Gathered<R> {
   readonly turn: TurnEnvelope;
+  /** Who the wall took the speaker for (`TurnContext.speaker`): the brain's own reads pass the same wall. */
+  readonly speaker: WallSpeaker;
   /** Persona names: an opener with one of them is never spoken. */
   readonly names: ReadonlyArray<string>;
   /** The turn's message, with the brain's notes on his work and on Opus. */
@@ -427,7 +438,8 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
       Effect.map(Option.getOrNull),
     );
   });
-  const [gathered, needs, work] = yield* Effect.all(
+  // Read while the vessel gathers, since who speaks is known only then: the wall below drops what is not theirs.
+  const [gathered, needsRead, workNow] = yield* Effect.all(
     [vessel.gather, workRead("tessaya_watch"), workRead("tessaya_work_now")],
     { concurrency: "unbounded" },
   );
@@ -467,7 +479,9 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
   }
   const toolNames = [...tools.specs, ...own.map((t) => t.spec)].map((t) => t.name);
   const soul = turn.persona ?? "";
-  const user = gathered.user({
+  const { needs, work, ...notes } = walled(BRAIN_READS, gathered.speaker, {
+    needs: needsRead,
+    work: workNow,
     openers: openersLine(openersKept.get(soul) ?? []),
     skills: yield* turnSkills(turn, toolNames),
     brain: escalationNote(
@@ -476,6 +490,9 @@ export const brainTurn = Effect.fn("TessayaBrain.turn")(function* <E, R>(
       turn.text,
       yield* Clock.currentTimeMillis,
     ),
+  } satisfies BrainReads);
+  const user = gathered.user({
+    ...notes,
     work: [
       needs === null ? null : `What needs him (tessaya_watch), live as of this turn: ${needs.text}`,
       work === null

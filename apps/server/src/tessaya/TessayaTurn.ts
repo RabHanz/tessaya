@@ -110,6 +110,7 @@ import type {
   TessayaVoicePrint,
 } from "@t3tools/tessaya-contracts";
 import { toneFor } from "@t3tools/tessaya-shared/expressionMap";
+import { TURN_PARTS, UNPLACED, mayHear, ownTalk, walled, type WallSpeaker } from "./turnWall.ts";
 
 export { SessionMember, TurnOrigin, type VesselKind } from "./TurnOrigin.ts";
 
@@ -153,6 +154,8 @@ export interface TurnEnvelope {
   readonly conversation?: string | undefined;
   /** One of several people heard in the same turn: the reply is heard by all, so nothing private is read. */
   readonly sharedRoom?: boolean | undefined;
+  /** Several people were heard and one of them is a voice nobody could place: the wall holds for the whole turn. */
+  readonly amongUnplaced?: boolean | undefined;
   /**
    * The member whose own signed-in device sent a typed turn (its session's `member:<id>` subject), or null for a
    * subject that names a member badly. Filled from `SessionMember` by `begin` and `end` when the vessel does not say.
@@ -205,6 +208,8 @@ export interface ConversationTurn {
    * without the mark was kept before there was one, and is read by none of them either.
    */
   readonly private?: boolean | undefined;
+  /** Said by, or to, a voice nobody could place: the only lines such a voice reads back (`ownTalk`). */
+  readonly unplaced?: boolean | undefined;
 }
 
 /**
@@ -409,8 +414,14 @@ export const NOT_OWNER_LINE =
 const NO_FORMS_YET =
   "Until Voice ID verifies the owner, use no form of address the owner asked for (sir, Master or the like) and not their name; say nothing about why.";
 
+/** A room whose Voice ID could not run, in a home that knows its owner's voice (`closedVoice`). */
+const NO_VOICE_ID_LINE =
+  "Voice ID is not working on this device right now, so you cannot tell voices apart. If they ask for something you cannot give for that reason, say so once, simply, and do not guess who they are.";
+
 /** What Voice ID says of this turn, in her words: the only ground she has for saying whether it is him. */
 export const voiceLine = (speaker: SpeakerLike | null | undefined): string => {
+  if (speaker?.kind === "guest" && speaker.voiceIdOff === true)
+    return `${NOT_OWNER_LINE} ${NO_VOICE_ID_LINE}`;
   if (speaker == null || speaker.voiceIdOff === true) return "";
   if (speaker.kind !== "owner") return NOT_OWNER_LINE;
   if (!speaker.verified && speaker.placed !== undefined)
@@ -484,7 +495,48 @@ export interface TurnContext {
   readonly owner?: string;
   /** How the words were heard (V-018): absent when taken as heard; "drop" means the vessel answers nothing. */
   readonly repair?: Exclude<RepairVerdict, { kind: "accept" }>;
+  /** Who the wall took the speaker for: a vessel walls its own parts for the same one. */
+  readonly speaker: WallSpeaker;
 }
+
+/** What `begin` reads for a turn, part by part, before the wall (`TURN_PARTS`) and before the parts are joined. */
+export interface TurnParts {
+  readonly repair: string;
+  readonly input: string;
+  readonly waiting: string;
+  readonly voice: string;
+  readonly address: string;
+  readonly child: string;
+  readonly mood: string;
+  readonly theirs: string;
+  readonly self: string;
+  readonly room: string;
+  readonly face: string;
+  readonly since: string;
+  readonly news: string;
+  readonly tone: AffectVariant | null;
+  readonly vessel: string;
+  readonly here: string;
+  readonly live: string;
+  readonly handed: string;
+  readonly talking: string;
+  readonly board: string;
+  readonly lead: string;
+  readonly standing: string;
+  readonly matched: string;
+  readonly ids: ReadonlyArray<string>;
+  readonly nameOnce: string;
+  readonly person: string;
+  readonly privateBlock: string;
+  readonly conversation: TurnContext["conversation"];
+  readonly preferences: TurnContext["preferences"];
+  readonly who: TurnContext["who"];
+  readonly owner: string;
+}
+
+/** Who the wall takes a turn for; `grants` are a member's, read by the caller that needs a tool-backed entry. */
+const speakerOf = (turn: TurnEnvelope, grants: WallSpeaker["grants"] = null): WallSpeaker =>
+  turn.amongUnplaced === true ? UNPLACED : { ...turnIdentity(turn), grants };
 
 /** The most one turn's "where you are" line may add (P8): a few dozen tokens, flat however many people are home. */
 // room for her embodiment (M-077) beside the readings; still one bounded line
@@ -1126,7 +1178,12 @@ export const make = Effect.gen(function* () {
       key,
       // Carried over, only what was said aloud through this vessel: its room heard that already.
       turns: asReadBy(
-        key === conversationKey(turn) ? turns : turns.filter((t) => t.vessel === turn.vessel.id),
+        ownTalk(
+          speakerOf(turn),
+          turn.vessel.id,
+          key === conversationKey(turn) ? turns : turns.filter((t) => t.vessel === turn.vessel.id),
+          // The mark is the wall's own: a line is handed on as it was before there was one.
+        ).map(({ unplaced: _unplaced, ...line }) => line),
         turn.persona ?? personas.find((p) => p.lead)?.id,
         nameOf,
       ),
@@ -1209,7 +1266,10 @@ export const make = Effect.gen(function* () {
     lastOn.set(turn.vessel.id, { key, at: now });
     const held = conversations.get(key);
     const turns = held === undefined || now - held.at > CONVERSATION_IDLE_MS ? [] : held.turns;
-    const apart = { private: turn.private === true };
+    const apart = {
+      private: turn.private === true,
+      ...(turnIdentity(turn).member === null ? { unplaced: true } : {}),
+    };
     const said: Array<ConversationTurn> = [
       ...(turn.group?.first === false
         ? []
@@ -1697,6 +1757,7 @@ export const make = Effect.gen(function* () {
         preferences: {},
         who: { member: turnIdentity(turn).member, name: null },
         repair,
+        speaker: speakerOf(turn),
       } satisfies TurnContext;
     yield* touchThread(turn);
     const view = {
@@ -1757,13 +1818,23 @@ export const make = Effect.gen(function* () {
     yield* notePresence(turn);
     const preferences = yield* preferencesOf(member);
     const waiting = yield* waitingLine(turn, member, preferences.name ?? null);
-    // One person's context among several heard at once (beginMany) does not spend the turn again.
-    const live = yield* liveStore.take({
-      vessel: turn.vessel.id,
-      persona: turn.persona ?? null,
-      owner: member === OWNER_MEMBER_ID,
-      spend: turn.sharedRoom !== true,
-    });
+    // A child of this home: child mode, in her instruction (identity I-5; evals/tessaya-room child-mode-gentle).
+    const household = yield* Effect.serviceOption(TessayaHousehold);
+    const grants =
+      member === null || member === OWNER_MEMBER_ID || Option.isNone(household)
+        ? null
+        : yield* household.value.grantsOf(member);
+    const speaker = speakerOf(turn, grants);
+    // One person's context among several heard at once (beginMany) does not spend the turn again. A voice nobody
+    // could place does not read it at all, so the lines wait for whoever they are for.
+    const live = mayHear(TURN_PARTS.live, speaker)
+      ? yield* liveStore.take({
+          vessel: turn.vessel.id,
+          persona: turn.persona ?? null,
+          owner: member === OWNER_MEMBER_ID,
+          spend: turn.sharedRoom !== true,
+        })
+      : "";
     // Her lines name them by name or their own pronouns, never "he" for everyone (MA-021).
     const identified = moodMember(turn) !== null;
     const who: Who = identified
@@ -1773,9 +1844,8 @@ export const make = Effect.gen(function* () {
     const felt = yield* moodFor(turn, person?.id ?? null, who).pipe(
       Effect.provideService(AffectCause, yield* causeOf(turn)),
     );
-    const board = [yield* boardFor(turn, member), yield* leadFor(turn, member)]
-      .filter((l) => l !== "")
-      .join(" ");
+    const board = yield* boardFor(turn, member);
+    const lead = yield* leadFor(turn, member);
     // Once after a release, on his own turn: one new thing in her she may mention (TessayaSelf).
     const news =
       member === OWNER_MEMBER_ID && turn.sharedRoom !== true && turn.rehearsal !== true
@@ -1799,53 +1869,46 @@ export const make = Effect.gen(function* () {
     // The owner's name and forms of address, and what they work on, go to their verified voice only (the owner, 14 Dec).
     const verifiedOwner = member === OWNER_MEMBER_ID && turnIdentity(turn).assurance >= 2;
     const talking = talkingWith === null || !verifiedOwner ? "" : talkingLine(talkingWith);
-    // A child of this home: child mode, in her instruction (identity I-5; evals/tessaya-room child-mode-gentle).
-    const household = yield* Effect.serviceOption(TessayaHousehold);
-    const grants =
-      member === null || member === OWNER_MEMBER_ID || Option.isNone(household)
-        ? null
-        : yield* household.value.grantsOf(member);
     const child = grants?.role === "child" ? childModeLine(preferences.name ?? grants.name) : "";
     const { name: _ownerName, ...unnamed } = preferences;
     const pack = yield* personasList;
     const answering = pack.personas.find((p) =>
       turn.persona === undefined ? p.lead : p.id === turn.persona,
     );
-    return {
-      // An instruction, not remembered data: the brain reads `notice` as hers to act on, the block as his data.
-      notice: [
-        repair === null ? "" : repairLine(repair, turn.text),
-        inputLine(turn.input),
-        waiting,
-        voiceLine(turn.speaker),
-        addressLine(
-          answering,
-          verifiedOwner,
-          conversation.turns.filter((t) => t.role === "assistant").map((t) => t.content),
-        ),
-        child,
-      ]
-        .filter((l) => l !== "")
-        .join(" "),
-      feeling: [felt.line, since, news].filter((l) => l !== "").join(" "),
+    // Every part the turn read, through the one wall, before any is joined into a line the brain reads.
+    const p = walled(TURN_PARTS, speaker, {
+      repair: repair === null ? "" : repairLine(repair, turn.text),
+      input: inputLine(turn.input),
+      waiting,
+      voice: voiceLine(turn.speaker),
+      address: addressLine(
+        answering,
+        verifiedOwner,
+        conversation.turns.filter((t) => t.role === "assistant").map((t) => t.content),
+      ),
+      child,
+      mood: felt.mood,
+      theirs: felt.theirs,
+      self: felt.self,
+      room: felt.room,
+      face: felt.face,
+      since,
+      news,
       tone: felt.tone,
-      block: [
-        here,
-        live,
-        handed,
-        talking,
-        board,
-        standing.block,
-        extra,
-        nameOnceLine(turn.nameOnce),
-        person?.line ?? "",
-      ]
-        .filter((b) => b !== "")
-        .join("\n\n"),
+      vessel: here.vessel,
+      here: here.all,
+      live,
+      handed,
+      talking,
+      board,
+      lead,
+      standing: standing.block,
+      matched: extra,
       ids: sentence.ids,
+      nameOnce: nameOnceLine(turn.nameOnce),
+      person: person?.line ?? "",
       privateBlock: turn.sharedRoom === true ? "" : yield* privateFor(turn),
       conversation,
-      ...(repair === null ? {} : { repair }),
       // The persona's own address replaces the household name for it alone: the name beside "Master" won.
       preferences:
         member === OWNER_MEMBER_ID && (!verifiedOwner || answering?.address !== undefined)
@@ -1860,6 +1923,36 @@ export const make = Effect.gen(function* () {
         member === OWNER_MEMBER_ID && turn.tainted !== true
           ? yield* ownerLineFor(turn.persona)
           : "",
+    } satisfies TurnParts);
+    const said = (lines: ReadonlyArray<string>, between: string) =>
+      lines.filter((l) => l !== "").join(between);
+    return {
+      // An instruction, not remembered data: the brain reads `notice` as hers to act on, the block as his data.
+      notice: said([p.repair, p.input, p.waiting, p.voice, p.address, p.child], " "),
+      feeling: said([p.mood, p.theirs, p.self, p.room, p.face, p.since, p.news], " "),
+      tone: p.tone,
+      block: said(
+        [
+          p.here === "" ? p.vessel : p.here,
+          p.live,
+          p.handed,
+          p.talking,
+          said([p.board, p.lead], " "),
+          p.standing,
+          p.matched,
+          p.nameOnce,
+          p.person,
+        ],
+        "\n\n",
+      ),
+      ids: p.ids,
+      privateBlock: p.privateBlock,
+      conversation: p.conversation,
+      ...(repair === null ? {} : { repair }),
+      preferences: p.preferences,
+      who: p.who,
+      owner: p.owner,
+      speaker,
     };
   });
 
@@ -1900,13 +1993,15 @@ export const make = Effect.gen(function* () {
               })),
             crew: (here?.on ?? []).filter((p) => p !== turn.persona).map(nameOf),
           };
+    // The vessel in front of whoever speaks, alone: all a voice nobody could place has of where she is.
+    const vessel = hereLine(device, null, now, turn.plays, turn.volume);
     if (member === null || turn.sharedRoom === true)
-      return hereLine(device, null, now, turn.plays, turn.volume, embody);
+      return { vessel, all: hereLine(device, null, now, turn.plays, turn.volume, embody) };
     const names: string[] = [];
     for (const p of (yield* presence.estimate()).members)
       if (p.confidence >= PRESENCE_BARS.around)
         names.push(p.guest ? GUEST_NAME : ((yield* memberName(p.member)) ?? p.member));
-    return hereLine(device, names, now, turn.plays, turn.volume, embody);
+    return { vessel, all: hereLine(device, names, now, turn.plays, turn.volume, embody) };
   });
 
   /**
@@ -1921,7 +2016,9 @@ export const make = Effect.gen(function* () {
     who: Who,
   ) {
     const mood = yield* Effect.serviceOption(TessayaMood);
-    if (Option.isNone(mood) || turn.rehearsal === true) return { line: "", tone: null };
+    // Her line in the parts the wall judges one by one; joined in this order, with a space, they are the line.
+    const none = { mood: "", theirs: "", self: "", room: "", face: "", tone: null };
+    if (Option.isNone(mood) || turn.rehearsal === true) return none;
     const member = moodMember(turn) ?? (turn.addressed === false ? null : person);
     const zone = turn.timeZone ?? (yield* memory.meta("timeZone")) ?? undefined;
     const spoken = turn.vessel.kind === "device";
@@ -1964,7 +2061,7 @@ export const make = Effect.gen(function* () {
     const understanding = yield* Effect.serviceOption(TessayaUnderstanding);
     const self = yield* understood({ about: "self", persona: turn.persona });
     if (member === null) {
-      if (turn.addressed === false) return { line: "", tone: null };
+      if (turn.addressed === false) return none;
       // Likely them (their voice carried over, not yet verified): only that they were around, as presence would say.
       // Nothing else is written under them below the bar: no bond, no return, no opinion (voice ID is the guard).
       const likely = turnIdentity(turn);
@@ -1980,14 +2077,11 @@ export const make = Effect.gen(function* () {
           ? yield* mood.value.roomView(turn.persona, room.here, zone)
           : yield* mood.value.view(turn.persona, zone);
       return {
-        line: [
-          moodLine(privateOut(view), spoken),
-          self,
-          roomLine({ ...room, drawIn: view.leanings?.drawIn ?? 0.6 }),
-          yield* face("", null),
-        ]
-          .filter((l) => l !== "")
-          .join(" "),
+        mood: moodLine(privateOut(view), spoken),
+        theirs: "",
+        self,
+        room: roomLine({ ...room, drawIn: view.leanings?.drawIn ?? 0.6 }),
+        face: yield* face("", null),
         tone: toneFor(view.label, view.intensity),
       };
     }
@@ -2019,15 +2113,11 @@ export const make = Effect.gen(function* () {
     // Her understanding of them is theirs alone: on their own turn, never with anyone else here.
     const theirs = others ? "" : yield* understood({ about: "person", id: member }, who.name);
     return {
-      line: [
-        line,
-        theirs,
-        self,
-        others ? roomLine({ ...room, drawIn: view.leanings?.drawIn ?? 0.6 }) : "",
-        yield* face(view.label, member),
-      ]
-        .filter((l) => l !== "")
-        .join(" "),
+      mood: line,
+      theirs,
+      self,
+      room: others ? roomLine({ ...room, drawIn: view.leanings?.drawIn ?? 0.6 }) : "",
+      face: yield* face(view.label, member),
       tone: toneFor(view.label, view.intensity),
     };
   });

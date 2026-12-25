@@ -1782,12 +1782,10 @@ layer("TessayaTurn", (it) => {
         yield* said(device, "my private plans", { speaker: owner() });
         assert.lengthOf(yield* heard({ speaker: owner() }), 4);
         assert.notInclude((yield* heard()).join(" "), "private plans");
-        // A turn too short for Voice ID goes on with his thread on that device, only what it said aloud (17 Nov).
+        // A turn too short for Voice ID is kept in his thread on that device (17 Nov), but reads none of his lines
+        // back unless something places it as his (the wall, 25 Dec): only what unplaced turns said there.
         const unsure = owner({ kind: "unverified", personId: null, verified: false });
-        assert.deepStrictEqual(yield* heard({ speaker: unsure }), [
-          "desk-1 user: my private plans",
-          "desk-1 assistant: About my private plans.",
-        ]);
+        assert.deepStrictEqual(yield* heard({ speaker: unsure }), []);
         assert.notInclude(
           (yield* heard({
             speaker: owner({ kind: "guest", personId: null, verified: false }),
@@ -1796,6 +1794,10 @@ layer("TessayaTurn", (it) => {
         );
         yield* said(device, "can you?", { speaker: unsure });
         assert.include((yield* heard({ speaker: owner() })).join(" "), "can you?");
+        assert.deepStrictEqual(yield* heard({ speaker: unsure }), [
+          "desk-1 user: can you?",
+          "desk-1 assistant: About can you?.",
+        ]);
         yield* TestClock.adjust("3 minutes");
         assert.notInclude((yield* heard({ speaker: unsure })).join(" "), "private plans");
         // A conversation the arbiter names is the one continued.
@@ -2330,3 +2332,211 @@ it.effect(
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+// The wall (turnWall.ts) on the real pipeline: what `begin` hands a voice nobody could place.
+layer("TessayaTurn behind the wall", (it) => {
+  const guest: SpeakerLike = { kind: "guest", personId: null, verified: false, inherited: false };
+  const unsure: SpeakerLike = { ...guest, kind: "unverified" };
+  const likely = owner({ verified: false });
+  const said = (c: {
+    readonly conversation: { readonly turns: ReadonlyArray<{ content: string }> };
+  }) => c.conversation.turns.map((t) => t.content);
+
+  it.effect(
+    "the conversation: only what unplaced turns left on its own vessel, and the owner still reads every line as before",
+    () =>
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        const room: TurnEnvelope["vessel"] = { kind: "device", id: "wall-room" };
+        const hall: TurnEnvelope["vessel"] = { kind: "device", id: "wall-hall" };
+        // The household's conversation: the owner typing at the desk, a likely owner voice, and two guests.
+        yield* turn.end({ vessel: desktop, text: "the tender is due Friday" }, { reply: "Noted." });
+        yield* turn.end(
+          { vessel: room, text: "remind me about the bank", speaker: likely },
+          { reply: "I will." },
+        );
+        yield* turn.end(
+          { vessel: hall, text: "hello from the hall", speaker: guest },
+          { reply: "Hi." },
+        );
+        yield* turn.end(
+          { vessel: room, text: "do you like tea?", speaker: guest },
+          { reply: "I do." },
+        );
+        const asGuest = yield* turn.begin({ vessel: room, text: "and coffee?", speaker: guest });
+        assert.deepStrictEqual(said(asGuest), ["do you like tea?", "I do."]);
+        assert.isNull(asGuest.speaker.member);
+        // The owner, verified or likely, reads all of it, and no line carries the wall's own mark.
+        for (const speaker of [likely, undefined]) {
+          const his = yield* turn.begin({ vessel: desktop, text: "where were we?", speaker });
+          assert.includeMembers(said(his), ["the tender is due Friday", "do you like tea?"]);
+          assert.notInclude(JSON.stringify(his.conversation.turns), "unplaced");
+        }
+      }),
+  );
+
+  it.effect(
+    "the owner first, then a stranger or a voice too short to judge right after in the same conversation: none of the owner's lines",
+    () =>
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        const room: TurnEnvelope["vessel"] = { kind: "device", id: "wall-carry" };
+        yield* turn.end(
+          { vessel: room, text: "what is on my calendar?", speaker: owner() },
+          { reply: "The dentist at four." },
+        );
+        // Within the two minutes a short turn carries its vessel's conversation on.
+        const his = { vessel: room, text: "and after?", speaker: owner() };
+        const { key } = (yield* turn.begin(his)).conversation;
+        for (const speaker of [guest, unsure])
+          for (const conversation of [undefined, key]) {
+            const next = yield* turn.begin({ ...his, speaker, conversation });
+            assert.deepStrictEqual(said(next), []);
+            assert.notInclude(JSON.stringify(next), "dentist");
+          }
+        // The owner, right after them, still has it.
+        assert.include(said(yield* turn.begin(his)), "The dentist at four.");
+      }),
+  );
+
+  it.effect("the since line: what was said last hours ago stays with whoever is placed", () =>
+    Effect.gen(function* () {
+      const turn = yield* TessayaTurn;
+      const room: TurnEnvelope["vessel"] = { kind: "device", id: "wall-since" };
+      const thread = { vessel: room, conversation: "wall-since-thread" };
+      yield* turn.end(
+        { ...thread, speaker: likely, text: "I am off to the notary." },
+        { reply: "Good luck." },
+      );
+      yield* TestClock.adjust("2 hours");
+      const asGuest = yield* turn.begin({ ...thread, speaker: guest, text: "hello" });
+      assert.notInclude(asGuest.feeling, "notary");
+      assert.notInclude(asGuest.feeling, "ago");
+      const his = yield* turn.begin({ ...thread, speaker: likely, text: "I am back" });
+      assert.include(his.feeling, "notary");
+    }),
+  );
+
+  it.effect(
+    "live lines are not read for a voice nobody could place, so they wait for whoever they are for",
+    () =>
+      Effect.gen(function* () {
+        const live = yield* TurnLiveContext;
+        const turn = yield* TessayaTurn;
+        const room: TurnEnvelope["vessel"] = { kind: "device", id: "wall-live" };
+        yield* live.inject({
+          key: "screen-windows",
+          vessel: room.id,
+          source: "screen",
+          expiresAfterTurns: 1,
+          line: "Open on his screen: the payroll sheet.",
+        });
+        const block = (speaker: SpeakerLike) =>
+          Effect.map(turn.begin({ vessel: room, text: "hello", speaker }), (c) => c.block);
+        assert.notInclude(yield* block(guest), "payroll");
+        assert.notInclude(yield* block(unsure), "payroll");
+        // One turn was all it had: neither guest spent it.
+        assert.include(yield* block(likely), "payroll");
+      }),
+  );
+
+  it.effect(
+    "where she is: the vessel in front of the voice, never her other bodies or what they show",
+    () =>
+      Effect.gen(function* () {
+        const turn = yield* TessayaTurn;
+        const room: TurnEnvelope["vessel"] = { kind: "device", id: "wall-here" };
+        const block = (speaker: SpeakerLike) =>
+          Effect.map(
+            turn.begin({ vessel: room, text: "hello", speaker, persona: "companion" }),
+            (c) => c.block,
+          );
+        assert.include(yield* block(likely), "Your other bodies right now");
+        assert.notInclude(yield* block(guest), "other bodies");
+        assert.notInclude(yield* block(guest), "his desk");
+      }),
+  );
+
+  it.effect(
+    "memories and preferences: nothing for a voice nobody could place, the owner's as before",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const turn = yield* TessayaTurn;
+        const room: TurnEnvelope["vessel"] = { kind: "device", id: "wall-memory" };
+        yield* memory.add({
+          kind: "fact",
+          text: "The lighthouse tender closes in March",
+          source: "user",
+        });
+        yield* (yield* MemberPreferences).set("owner", "timeFormat", "24h");
+        const ask = (speaker: SpeakerLike) =>
+          turn.begin({ vessel: room, text: "when does the lighthouse tender close?", speaker });
+        const asGuest = yield* ask(guest);
+        assert.notInclude(asGuest.block, "lighthouse");
+        assert.deepStrictEqual(asGuest.ids, []);
+        assert.deepStrictEqual(asGuest.preferences, {});
+        assert.strictEqual(asGuest.privateBlock, "");
+        assert.strictEqual(asGuest.owner ?? "", "");
+        const his = yield* ask(owner());
+        assert.include(his.block, "lighthouse tender closes in March");
+        assert.strictEqual(his.preferences.timeFormat, "24h");
+        yield* (yield* MemberPreferences).set("owner", "timeFormat", null);
+      }),
+  );
+
+  it.effect(
+    "several voices with one nobody could place: the owner's own turn in it is walled whole; placed voices only stay as today",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const turn = yield* TessayaTurn;
+        const room: TurnEnvelope["vessel"] = { kind: "device", id: "wall-many" };
+        yield* memory.add({
+          kind: "fact",
+          text: "The harbour lease is signed in May",
+          source: "user",
+        });
+        const his = { vessel: room, text: "when is the harbour lease signed?", speaker: owner() };
+        const mixed = yield* turn.begin({ ...his, amongUnplaced: true });
+        assert.notInclude(mixed.block, "harbour");
+        assert.isNull(mixed.speaker.member);
+        const alone = yield* turn.begin(his);
+        assert.include(alone.block, "harbour lease is signed in May");
+        assert.strictEqual(alone.speaker.member, "owner");
+      }),
+  );
+
+  it.effect(
+    "the owner's context is the same with a guest's turn in between, verified and likely",
+    () =>
+      Effect.gen(function* () {
+        const memory = yield* TessayaMemoryService;
+        const turn = yield* TessayaTurn;
+        yield* memory.add({
+          kind: "fact",
+          text: "The ferry contract renews in June",
+          source: "user",
+        });
+        for (const [id, speaker] of [
+          ["wall-same-a", owner()],
+          ["wall-same-b", likely],
+        ] as const) {
+          const room: TurnEnvelope["vessel"] = { kind: "device", id };
+          const his = { vessel: room, text: "when does the ferry contract renew?", speaker };
+          const before = yield* turn.begin(his);
+          yield* turn.begin({
+            vessel: room,
+            text: "when does the ferry contract renew?",
+            speaker: guest,
+          });
+          const after = yield* turn.begin(his);
+          assert.include(before.block, "ferry contract renews in June");
+          assert.deepStrictEqual(
+            { ...after, feeling: "", tone: null },
+            { ...before, feeling: "", tone: null },
+          );
+        }
+      }),
+  );
+});

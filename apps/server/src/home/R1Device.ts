@@ -83,7 +83,22 @@ import { houseZone } from "../tessaya/houseZone.ts";
 import { personasList, readPack } from "../tessaya/OperatingSystemPack.ts";
 import { ordinaryHere } from "../tessaya/stylePairsStore.ts";
 import { TessayaVocabulary } from "../tessaya/TessayaVocabulary.ts";
-import { TessayaTurn, inMockTurn, moodMember, type TurnEnvelope } from "../tessaya/TessayaTurn.ts";
+import {
+  TessayaTurn,
+  inMockTurn,
+  moodMember,
+  turnIdentity,
+  type TurnEnvelope,
+} from "../tessaya/TessayaTurn.ts";
+import {
+  ROOM_CONTEXT,
+  ROOM_READS,
+  UNPLACED,
+  mayHear,
+  walled,
+  type WallSpeaker,
+} from "../tessaya/turnWall.ts";
+import { TessayaHousehold } from "../tessaya/TessayaHousehold.ts";
 import { TessayaVoiceLibrary } from "../tessaya/TessayaVoiceLibrary.ts";
 import { TessayaMood } from "../tessaya/TessayaMood.ts";
 import { CurrentPersona } from "../tessaya/CurrentPersona.ts";
@@ -129,7 +144,7 @@ import * as ServerConfig from "../config.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { serveHomeCall } from "./HomeCalls.ts";
 import { DeviceRegistry } from "./DeviceRegistry.ts";
-import { HomeDevices, routedAct } from "./HomeDevices.ts";
+import { HomeDevices, PHONE_VESSEL, routedAct } from "./HomeDevices.ts";
 import {
   R1Brain,
   RoomTools,
@@ -1007,6 +1022,57 @@ const speakerOf = (voice: unknown): SpeakerLike | null => {
   return speaker;
 };
 
+/**
+ * The loop's `voice` in a home that knows its owner's voice: a missing verdict, or one from a loop whose Voice ID could
+ * not run (no profile there yet, a model that did not load), is nobody we could place, for the wall and the tools alike.
+ * `memberOfSpeaker` takes both for the owner's, which only a home that never enrolled a voice may do.
+ */
+const closedVoice = (voice: unknown): unknown => {
+  const close = (v: object) => {
+    const s = speakerOf(v);
+    return s !== null && s.voiceIdOff !== true
+      ? v
+      : {
+          ...v,
+          speaker: {
+            ...s,
+            kind: "guest",
+            personId: null,
+            verified: false,
+            inherited: false,
+            voiceIdOff: true,
+          },
+        };
+  };
+  const all: { readonly segments?: unknown } =
+    typeof voice === "object" && voice !== null ? voice : {};
+  return close({
+    ...all,
+    ...(Array.isArray(all.segments)
+      ? {
+          segments: all.segments.map((s: unknown) =>
+            typeof s === "object" && s !== null ? close(s) : s,
+          ),
+        }
+      : {}),
+  });
+};
+
+/**
+ * The loop's `voice` as every part of the turn takes it. A home that never enrolled its owner's voice stays open, and
+ * so does the owner's own signed-in phone, theirs where Voice ID cannot run (the owner, 14 Dec).
+ */
+export const roomVoice = Effect.fn("R1Device.roomVoice")(function* (
+  voice: unknown,
+  device: string | undefined,
+) {
+  if (device?.startsWith(PHONE_VESSEL) === true) return voice;
+  const household = yield* Effect.serviceOption(TessayaHousehold);
+  return Option.isSome(household) && (yield* household.value.knowsOwnersVoice)
+    ? closedVoice(voice)
+    : voice;
+});
+
 const decodePrint = Schema.decodeUnknownOption(TessayaVoicePrint);
 /** `voice.speaker.print` from the loop: a guest's voiceprint for the people graph, only when well formed. */
 const printOf = (voice: unknown): { readonly print?: TessayaVoicePrint } => {
@@ -1311,10 +1377,20 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
   /** The acts form (the subscription's one-shot, no tools): it never reads his private memories. */
   acts = withHouse,
 ) {
-  // His names, as dictation fixes them ("Tessa" → "Tessaya"), from his one dictionary.
-  const entries = yield* vocabularyEntries;
-  const ordinary = yield* ordinaryHere;
   const pack = yield* r1Pack;
+  // One pipeline for every vessel: this device is a thin adapter over TessayaTurn (MEMORY-V2-DESIGN.md §2.0).
+  const pipeline = yield* Effect.serviceOption(TessayaTurn);
+  // A voice Voice ID could not tell is his when his own device places him just now (REQ-13-206). Placed first, so
+  // every read below already knows whether the voice is anyone's.
+  const first = r1Envelope(raw, pack, undefined);
+  const placed = Option.isNone(pipeline) ? first : yield* pipeline.value.place(first);
+  const voices = turnsOf(placed, raw.voice);
+  // The room hears the reply: with a voice nobody could place among several, the wall holds for the whole turn.
+  const amongUnplaced = voices.length > 1 && voices.some((v) => turnIdentity(v).member === null);
+  const early: WallSpeaker = amongUnplaced ? UNPLACED : { ...turnIdentity(placed), grants: null };
+  // His names, as dictation fixes them ("Tessa" → "Tessaya"), from his one dictionary.
+  const entries = mayHear(ROOM_READS.dictionary, early) ? yield* vocabularyEntries : [];
+  const ordinary = yield* ordinaryHere;
   // A device he named, misheard ("the battle van"), put right against the house's own names.
   const houseNames = withHouse ? (yield* houseDevices).map((e) => e.name) : [];
   const input = {
@@ -1324,7 +1400,7 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
         biasTranscript(raw.heard, entries, { names: pack.personas.map((p) => p.name), ordinary }),
         houseNames,
       ),
-      raw.history,
+      mayHear(ROOM_READS.loop, early) ? raw.history : [],
       hisNames(
         pack.personas.map((p) => p.name),
         [DEVICE, "Tumble"],
@@ -1356,7 +1432,7 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
   const found = matches.filter((d) => namedIn(d, input.heard));
   // "Turn it back off" names no device: the one she last acted on stays in view, with its live state.
   const followed = yield* Effect.forEach(
-    withHouse
+    withHouse && mayHear(ROOM_READS.followed, early)
       ? (lastAction?.entities ?? []).filter((e) => !found.some((f) => f.entityId === e)).slice(0, 4)
       : [],
     (e) => home.state(e).pipe(Effect.orElseSucceed(() => null)),
@@ -1367,11 +1443,11 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
       ? yield* home.automations({}).pipe(Effect.orElseSucceed(() => null))
       : null;
   const persona = calledPersona(pack, input.voice);
-  // One pipeline for every vessel: this device is a thin adapter over TessayaTurn (MEMORY-V2-DESIGN.md §2.0).
-  const pipeline = yield* Effect.serviceOption(TessayaTurn);
-  // A voice Voice ID could not tell is his when his own device places him just now (REQ-13-206).
-  const heard = r1Envelope(input, pack, timeZone);
-  const turn = Option.isNone(pipeline) ? heard : yield* pipeline.value.place(heard);
+  const turn: TurnEnvelope = {
+    ...r1Envelope(input, pack, timeZone),
+    speaker: placed.speaker,
+    ...(amongUnplaced ? { amongUnplaced } : {}),
+  };
   const begun = Option.isNone(pipeline)
     ? {
         block: "",
@@ -1382,6 +1458,7 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
         conversation: { key: "household", turns: [] },
         preferences: {},
         who: { member: null, name: null },
+        speaker: early,
       }
     : yield* (
         pipeline.value
@@ -1400,15 +1477,18 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
           said: many[i]!.text,
           preferences: c.preferences,
         }));
-  const context: R1Context = {
+  const context = walled(ROOM_CONTEXT, begun.speaker, {
     heard: input.heard,
     // Several voices: the room hears the reply, so nothing private, and each person's own preferences below.
     privateBlock: acts || people.length > 0 ? "" : begun.privateBlock,
     // The acts form has no tool to open his documents or keep a correction, so it goes without.
     ...(acts || people.length > 0 || !begun.owner ? {} : { owner: begun.owner }),
     // The conversation he is having with her on any vessel, with every line this room heard (roomHistory).
+    // The loop's lines do not say who spoke: a voice nobody could place has her server's own lines for it alone.
     history: withoutSelfIntros(
-      roomHistory(begun.conversation.turns, input.history, turn.vessel.id),
+      mayHear(ROOM_READS.loop, begun.speaker)
+        ? roomHistory(begun.conversation.turns, input.history, turn.vessel.id)
+        : begun.conversation.turns,
       pack.personas.map((p) => p.name),
     ),
     devices: status.state === "connected" ? devices : `Home is ${status.state}: ${status.line}`,
@@ -1444,11 +1524,12 @@ export const r1Gather = Effect.fn("R1Device.gather")(function* (
       timeZone,
       clockStyleOf(people.length > 0 ? undefined : begun.preferences.timeFormat),
     ),
-  };
+  } satisfies R1Context);
   return {
     device,
     context,
     turn,
+    speaker: begun.speaker,
     names: pack.personas.map((p) => p.name),
     // The pipeline's conversation is empty after its idle window, the same one a greeting starts afresh after.
     justSpoke: begun.conversation.turns.length > 0,
@@ -1826,9 +1907,10 @@ const r1Vessel = (
   // On a guess, anything that changes something waits for the loop to confirm his final words.
   hold: (name: string) => heldForGuess(input.voice, name),
   gather: r1Gather(input, true, false).pipe(
-    Effect.map(({ device, context, turn, names, allowed }) => ({
+    Effect.map(({ device, context, turn, speaker, names, allowed }) => ({
       turn:
         group === undefined ? turn : { ...turn, group: { name: group.name, first: group.first } },
+      speaker,
       names,
       allowed,
       user: (notes: TurnNotes) =>
@@ -2230,6 +2312,9 @@ export const routes = HttpRouter.use((router) =>
         });
         return error(400, "Nothing was heard.");
       }
+      const voice = yield* roomVoice(body.value.tessaya, body.value.device).pipe(
+        Effect.provideContext(context),
+      );
       const id = `chatcmpl-${NodeCrypto.randomBytes(8).toString("hex")}`;
       const model = body.value.model ?? "tessaya-r1";
       const created = Math.floor((yield* Clock.currentTimeMillis) / 1000);
@@ -2244,7 +2329,7 @@ export const routes = HttpRouter.use((router) =>
             {
               heard,
               history: turns.slice(0, -1),
-              voice: body.value.tessaya,
+              voice,
               ...(body.value.device === undefined ? {} : { device: body.value.device }),
               signed: signedBy(keyOf.deviceId, body.value.device),
             },
@@ -2270,7 +2355,7 @@ export const routes = HttpRouter.use((router) =>
       const heardBy: R1Heard = {
         heard,
         history: turns.slice(0, -1),
-        voice: body.value.tessaya,
+        voice,
         ...(body.value.device === undefined ? {} : { device: body.value.device }),
         signed: signedBy(keyOf.deviceId, body.value.device),
       };
