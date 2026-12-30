@@ -92,13 +92,35 @@ pub fn ways(cover: Cover) -> &'static [Way] {
     }
 }
 
-/// The first way for what is in the way now that has not been tried: the cover can change in between (a window brought
-/// forward shows a notice above it), and three tries is the end of it.
+/// The first way for this cover that has not been tried; three tries is the end of it.
 pub fn next(cover: Cover, tried: &[Way]) -> Option<Way> {
     if tried.len() >= 3 {
         return None;
     }
     ways(cover).iter().copied().find(|w| !tried.contains(w))
+}
+
+/// What was tried on the way to one control. Things lie on top of each other (a notice over a stranger's window): one
+/// that is found underneath gets its own ways, up to three things in all.
+#[derive(Default)]
+pub struct Tries {
+    seen: Vec<isize>,
+    tried: Vec<Way>,
+}
+
+impl Tries {
+    pub fn next(&mut self, cover: Cover, window: isize) -> Option<Way> {
+        if !self.seen.contains(&window) {
+            if self.seen.len() >= 3 {
+                return None;
+            }
+            self.seen.push(window);
+            self.tried.clear();
+        }
+        let way = next(cover, &self.tried)?;
+        self.tried.push(way);
+        Some(way)
+    }
 }
 
 #[cfg(test)]
@@ -179,8 +201,22 @@ mod tests {
     }
 
     #[test]
-    fn three_ways_is_the_end_even_when_the_cover_changes() {
-        assert_eq!(next(Cover::Notice, &[Way::Front]), Some(Way::Around));
+    fn what_lies_under_the_first_thing_gets_its_own_tries_but_only_three_things_do() {
+        let mut t = Tries::default();
+        for way in [Way::Around, Way::Wait, Way::Close] {
+            assert_eq!(t.next(Cover::Notice, OTHER), Some(way));
+        }
+        assert_eq!(t.next(Cover::Notice, OTHER), None);
+        assert_eq!(t.next(Cover::Window, OTHER + 1), Some(Way::Front));
+        // The first one coming back starts nothing anew.
+        assert_eq!(t.next(Cover::Notice, OTHER), Some(Way::Around));
+        assert_eq!(t.next(Cover::Window, OTHER + 2), Some(Way::Front));
+        assert_eq!(t.next(Cover::Window, OTHER + 3), None);
+        assert_eq!(Tries::default().next(Cover::Guarded, OTHER), None);
+    }
+
+    #[test]
+    fn three_ways_is_the_end_for_one_cover() {
         assert_eq!(next(Cover::Notice, &[Way::Front, Way::Around, Way::Wait]), None);
         assert_eq!(next(Cover::Window, &[Way::Front, Way::Around, Way::Wait]), None);
     }

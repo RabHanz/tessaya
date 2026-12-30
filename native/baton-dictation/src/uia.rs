@@ -366,9 +366,8 @@ unsafe fn clear_way(automation: &IUIAutomation, element: &IUIAutomationElement, 
         (rect, POINT { x: x as i32, y: y as i32 })
     };
     let mut by = first;
-    let mut tried: Vec<Way> = Vec::new();
-    while let Some(way) = cover::next(by.kind, &tried) {
-        tried.push(way);
+    let mut tries = cover::Tries::default();
+    while let Some(way) = tries.next(by.kind, by.window.0 as isize) {
         match way {
             Way::Front => {
                 let _ = crate::capture::focus_window(window.0 as isize);
