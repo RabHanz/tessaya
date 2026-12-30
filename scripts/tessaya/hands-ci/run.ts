@@ -708,3 +708,4 @@ $f.Controls.Add($b)
 host.dispose();
 const passed = results.filter((r) => r.result === "pass").length;
 console.log(`hands-loop: ${passed}/${results.length} passed`);
+if (passed < results.length) process.exitCode = 1;

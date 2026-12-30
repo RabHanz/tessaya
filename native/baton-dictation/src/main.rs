@@ -6,6 +6,8 @@ mod desktop_unix;
 #[cfg(windows)]
 mod escape_windows;
 mod chord;
+#[cfg(any(windows, test))]
+mod cover;
 #[cfg(windows)]
 mod chord_windows;
 mod keygate;

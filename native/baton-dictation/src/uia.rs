@@ -1,5 +1,6 @@
 //! The real element behind a guess: Windows UI Automation, searched inside the top-level window
 //! under the model's point. A pointer lands on something that exists or says it could not check.
+use crate::cover::{self, Hit};
 use serde_json::{json, Value};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
@@ -276,31 +277,15 @@ unsafe fn at_point(automation: &IUIAutomation, label: &str, x: i32, y: i32) -> w
     Ok(None)
 }
 
-/// How what is under a point relates to the element meant to be clicked there.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Hit {
-    /// The element, or something inside it.
-    Inside,
-    /// Something that holds the element: a coarse hit test (Chrome's tab strip answers for its buttons).
-    Holder,
-    Unrelated,
-}
-
-/// Whether a click at the element's centre lands somewhere else. `same_window` is the mouse's own hit test
-/// (WindowFromPoint skips click-through layers such as her pointer overlay, which UIA's hit test does not), so
-/// another window there always covers it, and inside its own window only an unrelated control does (a banner, a menu).
-fn covers(same_window: bool, hit: Hit) -> bool {
-    !same_window || hit == Hit::Unrelated
-}
-
 /// The name of what is on top at the element's centre when a click there would not reach it; None when it would (or
 /// the hit test cannot tell, which counts as reachable). `window` is the top-level window the element was found in.
 unsafe fn covered_by(automation: &IUIAutomation, element: &IUIAutomationElement, rect: &RECT, window: HWND) -> Option<String> {
     let (cx, cy) = centre(rect);
     let point = POINT { x: cx as i32, y: cy as i32 };
     let under = GetAncestor(WindowFromPoint(point), GA_ROOT);
-    let same_window = under.0.is_null() || under == window;
-    if !same_window {
+    let own: Vec<isize> = popups_of(window).iter().map(|p| p.0 as isize).collect();
+    let whose = cover::whose(under.0 as isize, window.0 as isize, &own);
+    if whose == cover::Under::Foreign {
         let mut title = [0u16; 256];
         let length = GetWindowTextW(under, &mut title).max(0) as usize;
         let name = String::from_utf16_lossy(&title[..length]);
@@ -338,7 +323,7 @@ unsafe fn covered_by(automation: &IUIAutomation, element: &IUIAutomationElement,
             top = again;
         }
     }
-    if !covers(same_window, hit) {
+    if !cover::covers(whose, hit) {
         return None;
     }
     let name = top.CurrentName().map(|n| n.to_string()).unwrap_or_default();
@@ -1031,15 +1016,5 @@ mod tests {
         assert_eq!(name_score("export", "Important"), 0.0);
         assert!(name_score("export", "Export") > name_score("export", "Export as PDF"));
         assert!(name_score("Export button", "Export") == 0.0);
-    }
-
-    #[test]
-    fn a_click_is_covered_only_by_another_window_or_an_unrelated_control() {
-        // Her click-through overlay and Chrome's coarse tab-strip hit test refused two monitors' clicks (D-004).
-        assert!(!covers(true, Hit::Inside));
-        assert!(!covers(true, Hit::Holder));
-        assert!(covers(true, Hit::Unrelated));
-        assert!(covers(false, Hit::Inside));
-        assert!(covers(false, Hit::Holder));
     }
 }
