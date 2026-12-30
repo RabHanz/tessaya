@@ -1,6 +1,6 @@
 //! The real element behind a guess: Windows UI Automation, searched inside the top-level window
 //! under the model's point. A pointer lands on something that exists or says it could not check.
-use crate::cover::{self, Hit};
+use crate::cover::{self, Cover, Hit, Way};
 use serde_json::{json, Value};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
@@ -13,7 +13,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_PaneControlTypeId, UIA_WindowControlTypeId, UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId,
     UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId, UIA_ListControlTypeId, UIA_MenuItemControlTypeId,
     UIA_RadioButtonControlTypeId, UIA_TreeControlTypeId,
-    UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId, UIA_DataItemControlTypeId, UIA_DocumentControlTypeId,
+    UIA_AutomationIdPropertyId, UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId, UIA_DataItemControlTypeId, UIA_DocumentControlTypeId,
     UIA_EditControlTypeId, UIA_ExpandCollapseExpandCollapseStatePropertyId, UIA_ExpandCollapsePatternId,
     UIA_HasKeyboardFocusPropertyId, UIA_InvokePatternId, UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId,
     UIA_IsPasswordPropertyId, UIA_ListItemControlTypeId, UIA_LocalizedControlTypePropertyId, UIA_NamePropertyId,
@@ -28,7 +28,8 @@ use windows::core::{BOOL, BSTR};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowTextW, GetWindowThreadProcessId,
-    IsWindow, IsWindowVisible, WindowFromPoint, GA_ROOT, GW_OWNER,
+    GetWindowLongW, IsWindow, IsWindowVisible, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GW_OWNER, WS_EX_NOACTIVATE,
+    WS_EX_TOPMOST,
 };
 
 const MAX_ELEMENTS: i32 = 4000;
@@ -277,19 +278,41 @@ unsafe fn at_point(automation: &IUIAutomation, label: &str, x: i32, y: i32) -> w
     Ok(None)
 }
 
-/// The name of what is on top at the element's centre when a click there would not reach it; None when it would (or
-/// the hit test cannot tell, which counts as reachable). `window` is the top-level window the element was found in.
-unsafe fn covered_by(automation: &IUIAutomation, element: &IUIAutomationElement, rect: &RECT, window: HWND) -> Option<String> {
-    let (cx, cy) = centre(rect);
-    let point = POINT { x: cx as i32, y: cy as i32 };
+/// What is on top at a spot of the element when a click there would not reach it.
+struct Covered {
+    name: String,
+    window: HWND,
+    kind: Cover,
+}
+
+/// None when a click at `point` reaches the element (or the hit test cannot tell, which counts as reachable). `window`
+/// is the top-level window the element was found in. `exact`: nothing inside the element counts either, for a spot
+/// other than its centre, where a list row may hold a button of its own.
+unsafe fn covered_at(automation: &IUIAutomation, element: &IUIAutomationElement, point: POINT, window: HWND, exact: bool) -> Option<Covered> {
     let under = GetAncestor(WindowFromPoint(point), GA_ROOT);
-    let own: Vec<isize> = popups_of(window).iter().map(|p| p.0 as isize).collect();
-    let whose = cover::whose(under.0 as isize, window.0 as isize, &own);
+    let program = |w: HWND| {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(w, Some(&mut pid));
+        pid
+    };
+    let covered = |name: String| {
+        let mut class = [0u16; 64];
+        let n = GetClassNameW(under, &mut class).max(0) as usize;
+        let style = GetWindowLongW(under, GWL_EXSTYLE) as u32;
+        let kind = cover::cover_of(&cover::Facts {
+            exe: &crate::window_app(under.0 as isize).0,
+            class: &String::from_utf16_lossy(&class[..n]),
+            passive: style & WS_EX_TOPMOST.0 != 0 && style & WS_EX_NOACTIVATE.0 != 0,
+            own: under.0.is_null() || under == window || popups_of(window).contains(&under),
+        });
+        Some(Covered { name, window: under, kind })
+    };
+    let whose = cover::whose(under.0 as isize, window.0 as isize, program(under) == program(window));
     if whose == cover::Under::Foreign {
         let mut title = [0u16; 256];
         let length = GetWindowTextW(under, &mut title).max(0) as usize;
         let name = String::from_utf16_lossy(&title[..length]);
-        return Some(if name.trim().is_empty() { "another window".to_string() } else { name });
+        return covered(if name.trim().is_empty() { "another window".to_string() } else { name });
     }
     let walker = automation.ControlViewWalker().ok()?;
     let mut top = automation.ElementFromPoint(point).ok()?;
@@ -306,7 +329,9 @@ unsafe fn covered_by(automation: &IUIAutomation, element: &IUIAutomationElement,
         false
     };
     let hit_of = |top: &IUIAutomationElement| {
-        if related(top, element) {
+        if exact {
+            if same(top, element) { Hit::Inside } else { Hit::Unrelated }
+        } else if related(top, element) {
             Hit::Inside
         } else if related(element, top) {
             Hit::Holder
@@ -327,7 +352,73 @@ unsafe fn covered_by(automation: &IUIAutomation, element: &IUIAutomationElement,
         return None;
     }
     let name = top.CurrentName().map(|n| n.to_string()).unwrap_or_default();
-    Some(if name.is_empty() { "another control in that window".to_string() } else { name })
+    covered(if name.is_empty() { "another control in that window".to_string() } else { name })
+}
+
+/// Gets to a covered control without a click: the ways of `cover::next`, looking again after each. Gives the spot to
+/// click, or what is still in the way.
+unsafe fn clear_way(automation: &IUIAutomation, element: &IUIAutomationElement, window: HWND, first: Covered) -> Result<(i32, i32), Covered> {
+    let pause = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
+    let middle = || {
+        // A window brought forward may have been restored to another place, so where the control is is read again.
+        let rect = element.CurrentBoundingRectangle().unwrap_or_default();
+        let (x, y) = centre(&rect);
+        (rect, POINT { x: x as i32, y: y as i32 })
+    };
+    let mut by = first;
+    let mut tried: Vec<Way> = Vec::new();
+    while let Some(way) = cover::next(by.kind, &tried) {
+        tried.push(way);
+        match way {
+            Way::Front => {
+                let _ = crate::capture::focus_window(window.0 as isize);
+                pause(150);
+            }
+            Way::Around => {
+                let (r, _) = middle();
+                let (w, h) = (r.right - r.left, r.bottom - r.top);
+                for (fx, fy) in [(15, 50), (85, 50), (50, 20), (50, 80), (15, 20), (85, 20), (15, 80), (85, 80)] {
+                    let spot = POINT { x: r.left + w * fx / 100, y: r.top + h * fy / 100 };
+                    if w >= MIN_SIDE && h >= MIN_SIDE && covered_at(automation, element, spot, window, true).is_none() {
+                        return Ok((spot.x, spot.y));
+                    }
+                }
+            }
+            Way::Wait => {
+                for _ in 0..5 {
+                    pause(300);
+                    if covered_at(automation, element, middle().1, window, false).is_none() {
+                        break;
+                    }
+                }
+            }
+            Way::Close => {
+                close_notice(automation, by.window);
+                pause(300);
+            }
+        }
+        let (_, at) = middle();
+        match covered_at(automation, element, at, window, false) {
+            None => return Ok((at.x, at.y)),
+            Some(still) => by = still,
+        }
+    }
+    Err(by)
+}
+
+/// A notice's own close button, by the id Windows gives it in every language, pressed by its pattern.
+unsafe fn close_notice(automation: &IUIAutomation, notice: HWND) {
+    let Ok(root) = automation.ElementFromHandle(notice) else { return };
+    for id in ["DismissButton", "CloseButton", "Close"] {
+        let pressed = automation
+            .CreatePropertyCondition(UIA_AutomationIdPropertyId, &VARIANT::from(BSTR::from(id)))
+            .and_then(|c| root.FindFirst(TreeScope_Descendants, &c))
+            .and_then(|b| b.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId))
+            .and_then(|p| p.Invoke());
+        if pressed.is_ok() {
+            return;
+        }
+    }
 }
 
 /// The first visible top-level window whose title contains `title` (case-insensitive): a window to work on without
@@ -411,16 +502,17 @@ unsafe fn press_at(automation: &IUIAutomation, x: i32, y: i32) -> windows::core:
 
 /// Physical pixels in and out. `found: false` means the tree has no such element. `foreground`
 /// searches the window with the keyboard, wherever the pointer is; otherwise the window under (x, y). `reference` is a
-/// line number of the last tree instead of a label: found only while that control still has its name and place.
-pub fn locate(label: &str, x: i32, y: i32, foreground: bool, window: Option<&str>, invoke: bool, reference: Option<(u64, usize)>) -> Result<Value, String> {
+/// line number of the last tree instead of a label: found only while that control still has its name and place. `clear`:
+/// a click follows, so what covers the control is got out of the way first (never together with `invoke`).
+pub fn locate(label: &str, x: i32, y: i32, foreground: bool, window: Option<&str>, invoke: bool, clear: bool, reference: Option<(u64, usize)>) -> Result<Value, String> {
     if !invoke {
-        return locate_here(label, x, y, foreground, window, false, reference);
+        return locate_here(label, x, y, foreground, window, false, clear, reference);
     }
     // Invoke can block while a modal dialog it opens is up, so it runs apart and is reported pending after two seconds.
     let (tx, rx) = std::sync::mpsc::channel();
     let (label_owned, window_owned) = (label.to_string(), window.map(str::to_string));
     std::thread::spawn(move || {
-        let _ = tx.send(locate_here(&label_owned, x, y, foreground, window_owned.as_deref(), true, reference));
+        let _ = tx.send(locate_here(&label_owned, x, y, foreground, window_owned.as_deref(), true, false, reference));
     });
     match rx.recv_timeout(std::time::Duration::from_millis(2000)) {
         Ok(done) => done,
@@ -444,7 +536,13 @@ fn same_place(listed: &RECT, found: &RECT) -> bool {
     x >= listed.left as f32 - 4.0 && x <= listed.right as f32 + 4.0 && y >= listed.top as f32 - 4.0 && y <= listed.bottom as f32 + 4.0
 }
 
-fn locate_here(label: &str, x: i32, y: i32, foreground: bool, window: Option<&str>, invoke: bool, reference: Option<(u64, usize)>) -> Result<Value, String> {
+/// The window of the last numbered tree, while it is still open.
+fn last_read() -> Option<HWND> {
+    let window = HWND(LISTED.lock().ok()?.1.first()?.window as *mut _);
+    unsafe { IsWindowVisible(window).as_bool() }.then_some(window)
+}
+
+fn locate_here(label: &str, x: i32, y: i32, foreground: bool, window: Option<&str>, invoke: bool, clear: bool, reference: Option<(u64, usize)>) -> Result<Value, String> {
     let err = |e: windows::core::Error| e.to_string();
     let cached = cache_on();
     let line = match reference {
@@ -471,7 +569,7 @@ fn locate_here(label: &str, x: i32, y: i32, foreground: bool, window: Option<&st
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let automation: IUIAutomation =
             CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).map_err(err)?;
-        let top = if let Some((_, _, listed_in)) = &line {
+        let mut top = if let Some((_, _, listed_in)) = &line {
             let hwnd = HWND(*listed_in as *mut _);
             if !IsWindow(Some(hwnd)).as_bool() {
                 return Ok(json!({"found": false, "stale": true}));
@@ -486,12 +584,22 @@ fn locate_here(label: &str, x: i32, y: i32, foreground: bool, window: Option<&st
         };
         // 0x80040201 can come from the window or any one provider in it, and fails the whole
         // search, so ask for the element at the point instead.
-        let searched = automation.ElementFromHandle(top).and_then(|root| {
+        let search = |top: HWND| automation.ElementFromHandle(top).and_then(|root| {
             if let Ok((Some(found), count)) = named(&automation, &root, label, cached).and_then(|all| best_of(&all, label, x, y, cached)) {
                 return Ok((Some(found), count));
             }
             descendants(&automation, &root, cached).and_then(|all| best_of(&all, label, x, y, cached))
         });
+        let mut searched = search(top);
+        // A window that came up in between took the keyboard: the control is in the one the model last read.
+        if foreground && window.is_none() && line.is_none() && (invoke || clear) && !matches!(searched, Ok((Some(_), _))) {
+            if let Some(read) = last_read().filter(|w| *w != top) {
+                let there = search(read);
+                if matches!(there, Ok((Some(_), _))) {
+                    (searched, top) = (there, read);
+                }
+            }
+        }
         let (found, count) = match searched {
             Ok(done) => done,
             Err(whole) => (
@@ -521,8 +629,18 @@ fn locate_here(label: &str, x: i32, y: i32, foreground: bool, window: Option<&st
                         return Ok(out);
                     }
                 }
-                if let Some(by) = covered_by(&automation, &f.element, &f.rect, top) {
-                    out["covered_by"] = json!(by);
+                let (cx, cy) = centre(&f.rect);
+                if let Some(by) = covered_at(&automation, &f.element, POINT { x: cx as i32, y: cy as i32 }, top, false) {
+                    match if clear { clear_way(&automation, &f.element, top, by) } else { Err(by) } {
+                        Ok((x, y)) => {
+                            out["x"] = json!(x);
+                            out["y"] = json!(y);
+                        }
+                        Err(by) => {
+                            out["covered_by"] = json!(by.name);
+                            out["guarded"] = json!(by.kind == Cover::Guarded);
+                        }
+                    }
                 }
                 out
             }
@@ -620,7 +738,7 @@ fn popups_of(top: HWND) -> Vec<HWND> {
 /// left out.
 fn open_windows(max: usize) -> Vec<Value> {
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GetWindowRect, IsIconic, GWL_EXSTYLE, WS_EX_TOOLWINDOW};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic, WS_EX_TOOLWINDOW};
     unsafe extern "system" fn each(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let found = &mut *(lparam.0 as *mut Vec<HWND>);
         found.push(hwnd);

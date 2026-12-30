@@ -48,8 +48,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # base: the hands as they were. guard: refuse a click on a covered control.
-        variant: [base, guard]
+        # base: the hands as they were. guard: what covers a control is cleared first, never clicked. clutter: the same
+        # with a stranger's window or a notice thrown over the target before each click by name.
+        variant: [base, guard, clutter]
         rep: [1, 2, 3]
     steps:
       - uses: actions/checkout@v6
@@ -67,7 +68,8 @@ jobs:
         env:
           SIDECAR: ${{ github.workspace }}/sidecar/tessaya-voice.exe
           HANDS_OUT: ${{ github.workspace }}/hands-${{ matrix.variant }}-${{ matrix.rep }}
-          HANDS_GUARD: ${{ matrix.variant == 'guard' && '1' || '0' }}
+          HANDS_GUARD: ${{ matrix.variant != 'base' && '1' || '0' }}
+          HANDS_CLUTTER: ${{ matrix.variant == 'clutter' && '1' || '0' }}
         run: |
           mkdir -p "$HANDS_OUT"
           node scripts/tessaya/hands-ci/run.ts 2>&1 | tee "$HANDS_OUT/run.log"

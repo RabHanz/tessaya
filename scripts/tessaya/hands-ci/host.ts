@@ -4,6 +4,7 @@
 // (native/baton-dictation) behind it. Used by the hands-loop CI run (scripts/tessaya/hands-ci/run.ts).
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 
@@ -128,6 +129,36 @@ export const setClipboardText = (text: string) => clipboard.writeText(text);
 /** What the bake-off counts besides time: the size of what the tree calls returned. */
 export const stats = { treeBytes: 0, clicks: 0, misclicks: 0 };
 const GUARD = process.env["HANDS_GUARD"] === "1";
+/** Before each click by name, a stranger's window that takes the keyboard, or a notice on top, lands on the target. */
+const CLUTTER = process.env["HANDS_CLUTTER"] === "1";
+/** `stayed`: thrown in, yet the target was still clear, so that click proves nothing. */
+export const clutter = { shown: 0, stayed: 0 };
+const throwIn = async (at: { readonly x: number; readonly y: number }, notice: boolean) => {
+  const file = NodePath.join(NodeOS.tmpdir(), `clutter-${++clutter.shown}`);
+  const child = NodeChildProcess.spawn(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Add-Type -AssemblyName System.Windows.Forms
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'public class Notice : System.Windows.Forms.Form {
+  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override System.Windows.Forms.CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000008; return p; } } }'
+$f = New-Object ${notice ? "Notice" : "System.Windows.Forms.Form"}
+$f.Text = '${notice ? "A notice" : "A stranger"}'; $f.StartPosition = 'Manual'
+$f.SetBounds(${Math.round(at.x) - 150}, ${Math.round(at.y) - 60}, 300, 120)
+$b = New-Object System.Windows.Forms.Button; $b.Name = 'CloseButton'; $b.Text = 'x'; $b.SetBounds(250, 5, 25, 25)
+$b.Add_Click({ $f.Close() }); $f.Controls.Add($b)
+$f.Add_Shown({ $f.Hide(); $f.Show(); ${notice ? "" : "$f.TopMost = $true; $f.TopMost = $false; $f.Activate(); "}Set-Content '${file}' 'up' })
+$t = New-Object System.Windows.Forms.Timer; $t.Interval = 15000; $t.Add_Tick({ $f.Close() }); $t.Start()
+[System.Windows.Forms.Application]::Run($f)`,
+    ],
+    { stdio: "ignore", windowsHide: true },
+  );
+  for (let i = 0; i < 100 && !NodeFS.existsSync(file); i++) await sleep(100);
+  await sleep(300);
+  return () => void child.kill();
+};
 
 export interface Host {
   readonly call: (name: string, args: Record<string, unknown>) => Promise<string>;
@@ -141,12 +172,13 @@ export const makeHost = (outDir: string): Host => {
   let shots = 0;
   const here = { x: 512, y: 384 };
   let lastTree = 0;
-  const located = async (target: string | number) => {
+  const located = async (target: string | number, clear = false) => {
     const found = await side({
       cmd: "locate",
       label: typeof target === "number" ? "" : target,
       ...here,
       foreground: true,
+      ...(clear ? { clear: true } : {}),
       ...(typeof target === "number" ? { ref: target, tree: lastTree } : {}),
     });
     if (found["stale"] === true)
@@ -199,7 +231,11 @@ export const makeHost = (outDir: string): Host => {
           };
     },
     clickElement: async (label, double) => {
-      const found = await located(label);
+      // As the app does: what is in the way is cleared by the helper before the click.
+      const before = CLUTTER ? await located(label) : null;
+      const takeAway = before === null ? null : await throwIn(before, clutter.shown % 2 === 1);
+      if (before !== null && (await located(label))?.coveredBy === null) clutter.stayed += 1;
+      const found = await located(label, GUARD);
       if (found === null)
         throw new Error(
           `No control is named "${label}" in the window with the keyboard. Take a screenshot and click by position.`,
@@ -211,7 +247,9 @@ export const makeHost = (outDir: string): Host => {
       stats.clicks += 1;
       // A click that goes ahead onto something else is a misclick, whatever the variant.
       if (found.coveredBy !== null) stats.misclicks += 1;
+      // The thrown-in window stays until the click has landed, wherever that is.
       await driver.clickAt(found, "left", double ? 2 : 1);
+      takeAway?.();
       return `Clicked ${found.name}.`;
     },
     waitFor: async (label, seconds) => {

@@ -9,6 +9,7 @@ import * as NodePath from "node:path";
 
 import {
   changedPixels,
+  clutter,
   clipboardText,
   makeHost,
   ps,
@@ -708,4 +709,6 @@ $f.Controls.Add($b)
 host.dispose();
 const passed = results.filter((r) => r.result === "pass").length;
 console.log(`hands-loop: ${passed}/${results.length} passed`);
+if (clutter.shown > 0)
+  console.log(`thrown in: ${clutter.shown}, of which not on the target: ${clutter.stayed}`);
 if (passed < results.length) process.exitCode = 1;
