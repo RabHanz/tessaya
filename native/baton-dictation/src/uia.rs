@@ -28,8 +28,8 @@ use windows::core::{BOOL, BSTR};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowTextW, GetWindowThreadProcessId,
-    GetWindowLongW, IsWindow, IsWindowVisible, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GW_OWNER, WS_EX_NOACTIVATE,
-    WS_EX_TOPMOST,
+    GetWindowLongW, IsWindow, IsWindowVisible, SetWindowPos, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GW_OWNER,
+    HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOPMOST,
 };
 
 const MAX_ELEMENTS: i32 = 4000;
@@ -372,6 +372,7 @@ unsafe fn clear_way(automation: &IUIAutomation, element: &IUIAutomationElement, 
         match way {
             Way::Front => {
                 let _ = crate::capture::focus_window(window.0 as isize);
+                raise(window);
                 pause(150);
             }
             Way::Around => {
@@ -404,6 +405,17 @@ unsafe fn clear_way(automation: &IUIAutomation, element: &IUIAutomationElement, 
         }
     }
     Err(by)
+}
+
+/// Puts a window above the others. Having the keyboard is not enough: Windows leaves a window that already has it where it
+/// lies, also under one that was put on top without taking the keyboard. A window that stays on top by itself keeps that.
+unsafe fn raise(window: HWND) {
+    let always = GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
+    let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    let _ = SetWindowPos(window, Some(HWND_TOPMOST), 0, 0, 0, 0, keep);
+    if !always {
+        let _ = SetWindowPos(window, Some(HWND_NOTOPMOST), 0, 0, 0, 0, keep);
+    }
 }
 
 /// A notice's own close button, by the id Windows gives it in every language, pressed by its pattern.
