@@ -112,7 +112,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
-          name: sidecar
+          name: sidecar-release
           path: sidecar
       - name: Run the task set
         shell: bash
@@ -146,7 +146,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
-          name: sidecar
+          name: sidecar-release
           path: sidecar
       - name: Where the words land
         shell: bash
@@ -204,7 +204,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
-          name: sidecar
+          name: sidecar-release
           path: sidecar
       - name: Remote hands latency
         shell: bash
