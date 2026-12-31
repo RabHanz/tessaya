@@ -995,6 +995,33 @@ pub fn text_area() -> Result<(Value, String), String> {
     }
 }
 
+/// The very box with the keyboard: its window and the id UI Automation gives that one element, never its text. None when
+/// it takes no text or will not say. Two boxes never share it, and a page loaded anew has new ones.
+pub fn field_key() -> Option<String> {
+    if focused_takes_no_text() {
+        return None;
+    }
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+        let top = GetForegroundWindow();
+        let array = automation.GetFocusedElement().ok()?.GetRuntimeId().ok()?;
+        if array.is_null() {
+            return None;
+        }
+        let a = &*array;
+        let ids = if a.rgsabound[0].cElements > 0 && !a.pvData.is_null() {
+            Some(std::slice::from_raw_parts(a.pvData as *const i32, a.rgsabound[0].cElements as usize).to_vec())
+        } else {
+            None
+        };
+        let _ = SafeArrayDestroy(array);
+        let ids = ids?.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".");
+        // Read again: one taken from another window in between is nobody's.
+        (GetForegroundWindow() == top).then(|| format!("{}/{ids}", top.0 as isize))
+    }
+}
+
 /// The focused field is a password box or named like a secret: the rule `detail` keeps. A field that will not say
 /// whether it is a password box counts as one. Runs on its own thread, with its own STA, never on the helper's loop.
 pub fn focused_is_secret() -> bool {

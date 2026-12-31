@@ -166,7 +166,7 @@ await step("window_capture of Notepad (a PNG comes back)", async () => {
   };
 });
 await step("Enter is refused while away (the gate would ask)", async () => {
-  const r = await remote("press_keys", { keys: ["enter"], why: "e2e" });
+  const r = await remote("press_keys", { keys: ["enter"], window: "About Notepad", why: "e2e" });
   return {
     pass: r.json["ok"] === false && /Refused/.test(String(r.json["error"])),
     note: String(r.json["error"]),

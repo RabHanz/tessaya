@@ -1270,7 +1270,29 @@ fn recorder_config(device: Option<&str>, channel: Option<u16>, fresh: bool) -> R
     Ok(config)
 }
 
-fn paste_text(enigo: &mut Option<Enigo>, text: &str, method: PasteMethod) -> Result<(), String> {
+const FIELD_CHANGED: &str = "The box with the keyboard is not the one it was asked for, so nothing was typed.";
+
+/// Whether the keyboard is still in that very box. Read on a worker: a window that hangs is a no after half a second.
+#[cfg(windows)]
+fn still_in(field: &str) -> bool {
+    let (tx, rx) = channel();
+    thread::spawn(move || {
+        let _ = tx.send(uia::field_key());
+    });
+    let now = rx.recv_timeout(Duration::from_millis(500)).ok().flatten();
+    same_field(field, now.as_deref(), foreground_window())
+}
+
+/// The box is the one asked for, and its window is still in front now that it has been read.
+fn same_field(asked: &str, now: Option<&str>, front: isize) -> bool {
+    now == Some(asked) && asked.split_once('/').is_some_and(|(window, id)| !id.is_empty() && window == front.to_string())
+}
+
+fn paste_text(enigo: &mut Option<Enigo>, text: &str, method: PasteMethod, only_into: Option<&str>) -> Result<(), String> {
+    #[cfg(not(windows))]
+    if only_into.is_some() {
+        return Err(FIELD_CHANGED.to_string());
+    }
     // Linux sends its chord through external tools: enigo there is X11 only.
     #[cfg(target_os = "linux")]
     {
@@ -1284,7 +1306,7 @@ fn paste_text(enigo: &mut Option<Enigo>, text: &str, method: PasteMethod) -> Res
         }
         let enigo = enigo.as_mut().expect("set above");
         #[cfg(windows)]
-        return paste_windows::run(text, method, enigo);
+        return paste_windows::run(text, method, enigo, only_into);
         #[cfg(not(windows))]
         return desktop_unix::paste(text, method, enigo);
     }
@@ -2562,6 +2584,12 @@ fn serve() {
                     "last_input" => {
                         emit(json!({"ev": "last_input", "id": value["id"].as_u64(), "tick": last_input_tick(), "idle_ms": input_idle_ms()}));
                     }
+                    // The very box with the keyboard, so a secret can be held to it (`paste` with `field`).
+                    #[cfg(windows)]
+                    "field" => {
+                        let id = value["id"].as_u64();
+                        thread::spawn(move || emit(json!({"ev": "field", "id": id, "field": uia::field_key()})));
+                    }
                     "focus_state" => {
                         let id = value["id"].as_u64();
                         let window = value["window"].as_str().map(str::to_string);
@@ -2675,7 +2703,7 @@ fn serve() {
                             emit(json!({"ev": "pasted", "id": id, "moved": true}));
                         } else {
                             let started = Instant::now();
-                            let result = paste_text(&mut enigo, text, config.paste);
+                            let result = paste_text(&mut enigo, text, config.paste, value["field"].as_str());
                             let paste_ms = started.elapsed().as_millis() as u64;
                             emit(json!({"ev": "pasted", "id": id, "error": result.err(), "pasteMs": paste_ms}));
                         }
@@ -2786,7 +2814,7 @@ fn serve() {
                 let why = if why == "ok" && started.elapsed() >= PASTE_DEADLINE { "late" } else { why };
                 let mut line = json!({"ev": "paste_checked", "id": id, "why": why});
                 if why == "ok" {
-                    if let Err(e) = paste_text(&mut enigo, &text, config.paste) {
+                    if let Err(e) = paste_text(&mut enigo, &text, config.paste, None) {
                         line = json!({"ev": "paste_checked", "id": id, "why": "refused", "error": e});
                     }
                 }
@@ -2820,7 +2848,7 @@ fn serve() {
                     let paste = dictated && !config.cleanup && should_paste(target, foreground_window());
                     if paste && !done.text.is_empty() {
                         let started = Instant::now();
-                        pasted_error = paste_text(&mut enigo, &done.text, config.paste).err();
+                        pasted_error = paste_text(&mut enigo, &done.text, config.paste, None).err();
                         paste_ms = Some(started.elapsed().as_millis() as u64);
                     }
                     emit(json!({
@@ -3334,6 +3362,17 @@ mod tests {
         // While "Tessaya, dictate" runs, the press goes to the desktop as ✓, never a second recording.
         assert_eq!(dictation_press(false, true), Press::ToDesktop);
         assert_eq!(dictation_press(true, true), Press::Finish);
+    }
+
+    #[test]
+    fn a_secret_goes_only_into_the_box_it_was_asked_for() {
+        assert!(super::same_field("7/42.1", Some("7/42.1"), 7));
+        // Another box of the same window, another window, one that will not say, and one thrown in after the read.
+        assert!(!super::same_field("7/42.1", Some("7/42.2"), 7));
+        assert!(!super::same_field("7/42.1", Some("8/42.1"), 8));
+        assert!(!super::same_field("7/42.1", None, 7));
+        assert!(!super::same_field("7/42.1", Some("7/42.1"), 8));
+        assert!(!super::same_field("", Some(""), 0));
     }
 
     #[test]

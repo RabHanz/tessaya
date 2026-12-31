@@ -134,7 +134,7 @@ jobs:
     needs: sidecar
     name: another window takes the keyboard
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -142,6 +142,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: package.json
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
           name: sidecar
@@ -152,6 +154,13 @@ jobs:
           SIDECAR: ${{ github.workspace }}/sidecar/tessaya-voice.exe
           HANDS_OUT: ${{ github.workspace }}/keyboard-out
         run: node scripts/tessaya/hands-ci/keyboard.ts
+      - name: A secret goes into the one box it was asked for
+        if: always()
+        shell: bash
+        env:
+          SIDECAR: ${{ github.workspace }}/sidecar/tessaya-voice.exe
+          HANDS_OUT: ${{ github.workspace }}/keyboard-out/secret
+        run: node scripts/tessaya/hands-ci/secret.ts
       - name: Two windows with the same names in them
         if: always()
         shell: bash

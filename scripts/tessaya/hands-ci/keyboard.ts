@@ -49,12 +49,16 @@ Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] publi
 const notepad = NodeChildProcess.spawn("notepad.exe", [page], { stdio: "ignore" });
 
 const handleOf = async (title: string) => {
+  let seen = "";
   for (let i = 0; i < 40; i++) {
-    const done = await thief.call<{ error?: string }>({ cmd: "focus_window", title });
+    await thief.call({ cmd: "focus_window", title });
     await sleep(400);
-    if (done.error === undefined) return front(thief);
+    // Only when that very window is in front: a window that is still opening says yes before it is there.
+    const at = await thief.call<{ window?: string; handle?: number }>({ cmd: "focus_state" });
+    seen = at.window ?? "";
+    if (seen.toLowerCase().includes(title.toLowerCase())) return Number(at.handle);
   }
-  throw new Error(`${title} never opened`);
+  throw new Error(`${title} never came to the front; "${seen}" has the keyboard`);
 };
 
 type Kind = "taken" | "during" | "hand" | "unclear";
@@ -95,7 +99,7 @@ const type = async (text: string, mend: boolean): Promise<boolean> => {
 let failed = false;
 try {
   const other = await handleOf("A stranger");
-  const mine = await handleOf("page");
+  const mine = await handleOf("page - Notepad");
   if (other === mine) throw new Error("the two windows could not be told apart");
   const mineInFront = async () => {
     for (let i = 0; i < 10 && (await front()) !== mine; i++) {

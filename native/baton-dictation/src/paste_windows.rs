@@ -528,10 +528,12 @@ fn pump_thread(shared: Arc<WinTxShared>, ready: Sender<Result<(), String>>) {
     }
 }
 
+/// `only_into`: the one box (`uia::field_key`) the text may go into, read again as the last thing before the chord.
 pub fn run(
     text: &str,
     paste_method: PasteMethod,
     enigo: &mut enigo::Enigo,
+    only_into: Option<&str>,
 ) -> Result<(), String> {
     let shared = Arc::new(WinTxShared {
         state: Mutex::new(TxState::new(Instant::now())),
@@ -583,6 +585,14 @@ pub fn run(
             st.injection_failed = true;
         }
         return Err("Something else was put on the clipboard before the paste, so nothing was pasted.".to_string());
+    }
+    if let Some(field) = only_into {
+        if !crate::still_in(field) {
+            if let Ok(mut st) = shared.state.lock() {
+                st.injection_failed = true;
+            }
+            return Err(crate::FIELD_CHANGED.to_string());
+        }
     }
 
     // Mark injection *before* sending: enigo holds the chord for ~100ms and a
