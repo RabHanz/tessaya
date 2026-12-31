@@ -18,6 +18,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 NodeFS.mkdirSync(OUT, { recursive: true });
 const WORK = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "keyboard-"));
 const page = NodePath.join(WORK, "page.txt");
+/** While this file is there, the stranger's window throws itself in front, by its own doing: no key, no mouse. */
+const flag = NodePath.join(WORK, "throw");
 const theirs = NodePath.join(WORK, "theirs.txt");
 NodeFS.writeFileSync(page, "");
 NodeFS.writeFileSync(theirs, "");
@@ -38,6 +40,12 @@ $f = New-Object System.Windows.Forms.Form; $f.Text = 'A stranger'; $f.StartPosit
 $b = New-Object System.Windows.Forms.TextBox; $b.Multiline = $true; $b.Dock = 'Fill'; $f.Controls.Add($b)
 $b.Add_TextChanged({ [IO.File]::WriteAllText('${theirs}', $b.Text) })
 $f.Add_Activated({ $b.Focus() })
+Add-Type -Namespace T -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr w, System.IntPtr p); [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId(); [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool on); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr w);'
+$t = New-Object System.Windows.Forms.Timer; $t.Interval = 10
+$t.Add_Tick({ if ([IO.File]::Exists('${flag}')) { [IO.File]::Delete('${flag}')
+  $at = [T.U]::GetWindowThreadProcessId([T.U]::GetForegroundWindow(), [IntPtr]::Zero); $me = [T.U]::GetCurrentThreadId()
+  [void][T.U]::AttachThreadInput($me, $at, $true); [void][T.U]::SetForegroundWindow($f.Handle); [void][T.U]::AttachThreadInput($me, $at, $false) } })
+$t.Start()
 [System.Windows.Forms.Application]::Run($f)`,
   ],
   { stdio: "ignore", windowsHide: false },
@@ -108,8 +116,14 @@ try {
     }
     if ((await front()) !== mine) throw new Error("Notepad could not be brought back between two tries");
   };
-  const throwIn = async () =>
-    (await thief.call<{ how?: string }>({ cmd: "focus_window", window: other })).how === "direct";
+  const throwIn = async () => {
+    NodeFS.writeFileSync(flag, "");
+    for (let n = 0; n < 40; n++) {
+      if ((await front(thief)) === other) return true;
+      await sleep(10);
+    }
+    return false;
+  };
   const move = (x: number) => thief.call({ cmd: "input", op: "at", x, y: 700, buttons: [] });
   const one = async (kind: Kind, mend: boolean, i: number) => {
     await mineInFront();

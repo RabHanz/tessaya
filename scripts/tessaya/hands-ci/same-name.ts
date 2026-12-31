@@ -80,7 +80,7 @@ const acts: ReadonlyArray<{
   { name: "type into a title", tool: "type_text", args: { text: "added;", window: "Desk" }, at: BOX },
   { name: "keys", tool: "press_keys", args: { keys: ["x"] }, at: BOX },
   { name: "scroll", tool: "scroll", args: { amount: -5 }, at: LIST },
-  { name: "drag", tool: "drag", args: { x: 580, y: 410, toX: 700, toY: 410 }, at: BOX },
+  { name: "drag", tool: "drag", args: { x: 580, y: 410, to_x: 700, to_y: 410, why: "test" }, at: BOX },
   { name: "wait for a name", tool: "wait_for", args: { label: "Only two", seconds: 1 }, at: BOX },
   { name: "bring a window forward", tool: "window_focus", args: { title: "Desk one" }, at: BOX },
   {
