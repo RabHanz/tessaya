@@ -907,6 +907,94 @@ pub fn focus_state(window: Option<&str>) -> Result<Value, String> {
     }
 }
 
+/// A text longer than this is not counted, so Enter in it asks.
+const COUNTED: i32 = 200_000;
+
+/// The store package a window's process runs from, and whether it came from the store or with Windows. The system
+/// answers this from the running process, so a file merely called notepad.exe has none.
+fn package_of(window: HWND) -> Option<(String, bool)> {
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS};
+    use windows::Win32::Storage::Packaging::Appx::{
+        GetPackageFamilyName, GetPackageFullName, GetStagedPackageOrigin, PackageOrigin, PackageOrigin_Inbox,
+        PackageOrigin_Store,
+    };
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    unsafe {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let (mut family, mut family_len) = ([0u16; 256], 256u32);
+        let (mut full, mut full_len) = ([0u16; 256], 256u32);
+        let read = GetPackageFamilyName(process, &mut family_len, Some(PWSTR(family.as_mut_ptr()))) == ERROR_SUCCESS
+            && GetPackageFullName(process, &mut full_len, Some(PWSTR(full.as_mut_ptr()))) == ERROR_SUCCESS;
+        let _ = CloseHandle(process);
+        if !read {
+            return None;
+        }
+        let mut origin = PackageOrigin::default();
+        let known = GetStagedPackageOrigin(PCWSTR(full.as_ptr()), &mut origin) == ERROR_SUCCESS;
+        let end = family.iter().position(|&c| c == 0).unwrap_or(family.len());
+        Some((
+            String::from_utf16_lossy(&family[..end]),
+            known && (origin == PackageOrigin_Store || origin == PackageOrigin_Inbox),
+        ))
+    }
+}
+
+/// Whether that window, as `text_area` names it, has the keyboard right now.
+pub fn in_front(window: &Value) -> bool {
+    window.as_i64().is_some_and(|w| w != 0 && w == unsafe { GetForegroundWindow() }.0 as i64)
+}
+
+/// The text field with the keyboard: whose it is, whether anything is selected, how many lines, and its text (which
+/// never leaves this process). What cannot be read is null, and null is never good enough for a key without a card.
+pub fn text_area() -> Result<(Value, String), String> {
+    let err = |e: windows::core::Error| e.to_string();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let automation: IUIAutomation =
+            CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).map_err(err)?;
+        let top = GetForegroundWindow();
+        let element = automation.GetFocusedElement().map_err(err)?;
+        let name = element.CurrentName().map(|n| n.to_string()).unwrap_or_default();
+        if element.CurrentIsPassword().map(|p| p.as_bool()).unwrap_or(true) || secret_name(&name) {
+            return Err("a secret field".to_string());
+        }
+        let own = element.CurrentNativeWindowHandle().unwrap_or_default();
+        // A dialog or a menu over the text has a window of its own in front.
+        let inside = !own.is_invalid() && GetAncestor(own, GA_ROOT) == top && popups_of(top).is_empty();
+        let many_lines = element.CurrentControlType().is_ok_and(|kind| kind == UIA_DocumentControlTypeId);
+        let field = if inside && many_lines { element.CurrentClassName().ok().map(|c| c.to_string()) } else { None };
+        let pattern: IUIAutomationTextPattern = element.GetCurrentPatternAs(UIA_TextPatternId).map_err(err)?;
+        let selected = (|| -> windows::core::Result<Option<bool>> {
+            let selection = pattern.GetSelection()?;
+            if selection.Length()? != 1 {
+                return Ok(None);
+            }
+            let range = selection.GetElement(0)?;
+            let width = range.CompareEndpoints(TextPatternRangeEndpoint_Start, &range, TextPatternRangeEndpoint_End)?;
+            Ok(Some(width != 0))
+        })()
+        .ok()
+        .flatten();
+        let text = pattern.DocumentRange().and_then(|all| all.GetText(COUNTED)).map_err(err)?.to_string();
+        let counted = (text.encode_utf16().count() as i32) < COUNTED;
+        let (package, store) = package_of(top).map_or((None, false), |(name, store)| (Some(name), store));
+        Ok((
+            json!({
+                "window": top.0 as isize,
+                "package": package,
+                "store": store,
+                "field": field,
+                "selected": selected,
+                "lines": if counted { Some(crate::new_line::lines(&text)) } else { None },
+            }),
+            text,
+        ))
+    }
+}
+
 /// The focused field is a password box or named like a secret: the rule `detail` keeps. A field that will not say
 /// whether it is a password box counts as one. Runs on its own thread, with its own STA, never on the helper's loop.
 pub fn focused_is_secret() -> bool {

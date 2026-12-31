@@ -20,25 +20,58 @@ permissions:
 jobs:
   sidecar:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
+      # Read rights only, no secrets, nothing signed or released; no cache, so the file comes from this source alone.
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/cache@v4
         with:
-          path: native/baton-dictation/target
-          key: sidecar-${{ runner.os }}-${{ hashFiles('native/baton-dictation/Cargo.lock', 'native/baton-dictation/src/**') }}
-          restore-keys: sidecar-${{ runner.os }}-
-      - name: Build the UI Automation sidecar
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      # The graphics-card build (gpu.rs) needs the Vulkan SDK's headers and shader compiler.
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.363.1
+          install_runtime: false
+          cache: false
+      - name: Build and test the helper as the app ships it
         shell: bash
         env:
-          TRANSCRIBE_CMAKE_ARGS: -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked --manifest-path native/baton-dictation/Cargo.toml
+          TRANSCRIBE_CMAKE_ARGS: -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_CPU_ALL_VARIANTS=OFF
+        run: |
+          sdk="$(cygpath -m "$VULKAN_SDK")"
+          export TRANSCRIBE_CMAKE_ARGS="$TRANSCRIBE_CMAKE_ARGS -DCMAKE_PREFIX_PATH=$sdk"
+          export RUSTFLAGS="-C target-feature=+crt-static -L native=$sdk/Lib"
+          cargo build --release --locked --features gpu --manifest-path native/baton-dictation/Cargo.toml
+          cd native/baton-dictation/target/release
+          for f in build/*.dll; do [ -e "$f" ] && cp -f "$f" .; done
+          export PATH="$PWD:$PATH"
+          cargo test --release --locked --features gpu --manifest-path ../../Cargo.toml
+          for f in tessaya-voice.exe transcribe.dll ggml.dll ggml-base.dll ggml-cpu.dll ggml-vulkan.dll; do
+            test -f "$f" || { echo "$f missing" >&2; exit 1; }
+            if grep -aqiE 'MSVCP140|VCRUNTIME140' "$f"; then
+              echo "$f imports the VC++ runtime" >&2
+              exit 1
+            fi
+          done
+          {
+            echo "source $(git rev-parse HEAD:native/baton-dictation)"
+            sha256sum tessaya-voice.exe transcribe.dll ggml.dll ggml-base.dll ggml-cpu.dll ggml-vulkan.dll
+          } | tee SUMS.txt
+      - name: Starts on a PC with no Vulkan driver (this runner)
+        shell: pwsh
+        run: |
+          if (Test-Path C:\Windows\System32\vulkan-1.dll) { Rename-Item C:\Windows\System32\vulkan-1.dll vulkan-1.dll.off }
+          $exe = "native/baton-dictation/target/release/tessaya-voice.exe"
+          $out = '{"cmd":"quit"}' | & $exe serve --gpu auto
+          if ($LASTEXITCODE -ne 0 -or -not ($out -match '"ev":"ready"')) { "the helper did not start"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: sidecar
-          path: native/baton-dictation/target/release/tessaya-voice.exe
+          if-no-files-found: error
+          path: |
+            native/baton-dictation/target/release/tessaya-voice.exe
+            native/baton-dictation/target/release/*.dll
+            native/baton-dictation/target/release/SUMS.txt
 
   run:
     needs: sidecar

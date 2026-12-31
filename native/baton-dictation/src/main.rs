@@ -29,6 +29,7 @@ mod input_windows;
 mod gpu;
 mod live;
 mod micprobe;
+mod new_line;
 #[cfg(windows)]
 mod paste_windows;
 mod remote;
@@ -1981,6 +1982,60 @@ fn focus_state_event(id: Option<u64>, window: Option<&str>) -> Value {
     out
 }
 
+/// The field with the keyboard, for a new line without a card. The touch is read first: one during the read shows.
+#[cfg(windows)]
+fn text_area_event(id: Option<u64>) -> Value {
+    let touch = last_input_tick();
+    let mut out = match uia::text_area() {
+        Ok((facts, _)) => facts,
+        Err(e) => json!({"error": e}),
+    };
+    out["touch"] = json!(touch);
+    out["ev"] = json!("text_area");
+    out["id"] = json!(id);
+    out
+}
+
+/// Enter, only into the field as it was judged, and whether exactly one line more shows afterwards.
+#[cfg(windows)]
+fn new_line_event(id: Option<u64>, at: &Value) -> Value {
+    let done = |pressed: bool, shown: bool| json!({"ev": "new_line", "id": id, "pressed": pressed, "shown": shown});
+    let touch = last_input_tick();
+    let Ok((mut now, before)) = uia::text_area() else { return done(false, false) };
+    now["touch"] = json!(touch);
+    // Read again last: a key of the owner's during the read above is a change too.
+    if touch == 0 || !new_line::unchanged(at, &now) || last_input_tick() != touch {
+        return done(false, false);
+    }
+    // And the window: one a program threw in front during the read would get the Enter on its own button.
+    if !uia::in_front(&now["window"]) {
+        return done(false, false);
+    }
+    if input_windows::keys(&[0x0D]).is_err() {
+        // A refused key may have gone down halfway.
+        return done(true, false);
+    }
+    for _ in 0..12 {
+        thread::sleep(Duration::from_millis(50));
+        let shown = uia::text_area()
+            .is_ok_and(|(after, text)| after["window"] == now["window"] && new_line::one_line_more(&before, &text));
+        if shown {
+            return done(true, true);
+        }
+    }
+    done(true, false)
+}
+
+#[cfg(not(windows))]
+fn text_area_event(id: Option<u64>) -> Value {
+    json!({"ev": "text_area", "id": id, "error": "not on this platform yet"})
+}
+
+#[cfg(not(windows))]
+fn new_line_event(id: Option<u64>, _at: &Value) -> Value {
+    json!({"ev": "new_line", "id": id, "pressed": false, "shown": false})
+}
+
 #[cfg(windows)]
 fn caret_event(id: Option<u64>) -> Value {
     let mut out = uia::caret_context(120).unwrap_or_else(|e| json!({"error": e}));
@@ -2511,6 +2566,15 @@ fn serve() {
                         let id = value["id"].as_u64();
                         let window = value["window"].as_str().map(str::to_string);
                         thread::spawn(move || emit(focus_state_event(id, window.as_deref())));
+                    }
+                    "text_area" => {
+                        let id = value["id"].as_u64();
+                        thread::spawn(move || emit(text_area_event(id)));
+                    }
+                    "new_line" => {
+                        let id = value["id"].as_u64();
+                        let at = value["at"].clone();
+                        thread::spawn(move || emit(new_line_event(id, &at)));
                     }
                     "input" => {
                         let id = value["id"].as_u64();
