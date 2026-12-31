@@ -1,3 +1,5 @@
+import type { ToolHost } from "../agent/tessayaTools.ts";
+
 export interface KeyboardAt {
   readonly window: number;
   readonly label: string;
@@ -97,8 +99,14 @@ export const createWorkWindow = (input: {
       quietFrom = null;
       marks += 1;
     },
-    /** Why she must leave the keyboard where it is; null when it is hers to take. */
-    theirs: async (): Promise<string | null> => ((await theirs(await input.now())) ? HELD : null),
+    /** Why she must leave the owner's window alone; null when there is none in front. `titled`: only one a title finds. */
+    theirs: async (titled?: string): Promise<string | null> => {
+      const seen = await input.now();
+      if (!(await theirs(seen))) return null;
+      return titled === undefined || seen?.label.toLowerCase().includes(titled.toLowerCase()) !== false
+        ? HELD
+        : null;
+    },
     /** Where the keyboard is, after hers was brought back if another window threw itself in front. */
     back: async (): Promise<KeyboardAt | null> => {
       const seen = await input.now();
@@ -125,5 +133,45 @@ export const createWorkWindow = (input: {
         ? null
         : "Another window came to the front, and it may be the owner's own doing. Read ui_tree first, then type if it is the right one.";
     },
+  };
+};
+
+type Hands = Pick<
+  ToolHost,
+  "click" | "clickElement" | "type" | "press" | "scroll" | "drag" | "waitFor" | "focusWindow"
+>;
+
+/** Every act of hers that goes by a name or a place, each only while the window it would reach is not the owner's. */
+export const keepToOwnWindow = <H extends Hands>(
+  host: H,
+  work: ReturnType<typeof createWorkWindow>,
+): H => {
+  const must = (why: string | null) => {
+    if (why !== null) throw new Error(why);
+  };
+  /** For what lands under the pointer or wherever a title matches: nothing is brought forward for it. */
+  const notTheirs = async () => must(await work.theirs());
+  /** For what goes by the window with the keyboard: hers comes back first. */
+  const inHers = async (enters: boolean) => must(await work.refusal(await work.back(), enters));
+  const focusWindow = host.focusWindow;
+  return {
+    ...host,
+    click: async (a) => (await notTheirs(), host.click(a)),
+    drag: async (a) => (await notTheirs(), host.drag(a)),
+    scroll: async (n) => (await notTheirs(), host.scroll(n)),
+    // Reads only, yet "it is there" said of the owner's window would send the next key on its way.
+    waitFor: async (...a) => (await notTheirs(), host.waitFor(...a)),
+    clickElement: async (...a) => (await inHers(false), host.clickElement(...a)),
+    press: async (keys, window) => (
+      await inHers(keys.some((k) => /^(enter|return)$/i.test(k))), host.press(keys, window)
+    ),
+    type: async (text, window) => {
+      if (window === undefined) await inHers(/[\r\n]/.test(text));
+      else must(await work.theirs(window));
+      return host.type(text, window);
+    },
+    ...(focusWindow === undefined
+      ? {}
+      : { focusWindow: async (title: string) => (await notTheirs(), focusWindow(title)) }),
   };
 };

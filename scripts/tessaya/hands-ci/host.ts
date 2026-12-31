@@ -167,7 +167,11 @@ export interface Host {
   readonly dispose: () => void;
 }
 
-export const makeHost = (outDir: string): Host => {
+export const makeHost = (
+  outDir: string,
+  /** What the app puts around the same table (keepToOwnWindow). */
+  around: (host: ToolHost) => ToolHost = (host) => host,
+): Host => {
   NodeFS.mkdirSync(outDir, { recursive: true });
   let shots = 0;
   const here = { x: 512, y: 384 };
@@ -272,7 +276,17 @@ export const makeHost = (outDir: string): Host => {
       await driver.releaseAt({ x: a.toX, y: a.toY });
       return "Dragged.";
     },
-    type: async (text) => (await driver.type(text), "Typed."),
+    type: async (text, window) => {
+      if (window === undefined) return (await driver.type(text), "Typed.");
+      const done = await side({ cmd: "set_value", window, text });
+      if (done["set"] !== true) throw new Error(String(done["error"] ?? "no text box there"));
+      return "Added.";
+    },
+    focusWindow: async (title) => {
+      const done = await side({ cmd: "focus_window", title });
+      if (typeof done["error"] === "string") throw new Error(done["error"]);
+      return "In front.";
+    },
     press: async (keys) => (await driver.press(keys), "Pressed."),
     sessions: async () => "none",
     session: async () => "none",
@@ -287,7 +301,7 @@ export const makeHost = (outDir: string): Host => {
     jobs: async () => "none",
     target: async () => "noted",
   };
-  const tools = new Map(withFailureGuard(buildTessayaTools(host)).map((t) => [t.name, t]));
+  const tools = new Map(withFailureGuard(buildTessayaTools(around(host))).map((t) => [t.name, t]));
   return {
     outDir,
     shot,

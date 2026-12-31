@@ -172,6 +172,13 @@ jobs:
           SIDECAR: ${{ github.workspace }}/sidecar/tessaya-voice.exe
           HANDS_OUT: ${{ github.workspace }}/keyboard-out
         run: node scripts/tessaya/hands-ci/keyboard.ts
+      - name: Two windows with the same names in them
+        if: always()
+        shell: bash
+        env:
+          SIDECAR: ${{ github.workspace }}/sidecar/tessaya-voice.exe
+          HANDS_OUT: ${{ github.workspace }}/keyboard-out/same-name
+        run: node scripts/tessaya/hands-ci/same-name.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
