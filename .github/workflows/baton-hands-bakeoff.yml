@@ -19,7 +19,8 @@ permissions:
 
 jobs:
   sidecar:
-    runs-on: windows-2022
+    # The image the app's release is built on, so the compiler is the same.
+    runs-on: windows-latest
     timeout-minutes: 50
     steps:
       # Read rights only, no secrets, nothing signed or released; no cache, so the file comes from this source alone.
@@ -111,6 +112,34 @@ jobs:
         with:
           name: hands-${{ matrix.variant }}-${{ matrix.rep }}
           path: hands-${{ matrix.variant }}-${{ matrix.rep }}
+
+  keyboard:
+    needs: sidecar
+    name: another window takes the keyboard
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: sidecar
+          path: sidecar
+      - name: Where the words land
+        shell: bash
+        env:
+          SIDECAR: ${{ github.workspace }}/sidecar/tessaya-voice.exe
+          HANDS_OUT: ${{ github.workspace }}/keyboard-out
+        run: node scripts/tessaya/hands-ci/keyboard.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: keyboard
+          path: keyboard-out
 
   report:
     needs: run
