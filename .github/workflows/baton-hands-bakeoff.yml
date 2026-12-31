@@ -19,8 +19,14 @@ permissions:
 
 jobs:
   sidecar:
-    # The image the app's release is built on, so the compiler is the same.
-    runs-on: windows-latest
+    # The hands tests use the first; the second is the image the app's release is built on, so its compiler is the same.
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022, windows-latest]
+    runs-on: ${{ matrix.image }}
+    # Red there must not keep the hands tests from running; its own job still shows red.
+    continue-on-error: ${{ matrix.image == 'windows-latest' }}
     timeout-minutes: 50
     steps:
       # Read rights only, no secrets, nothing signed or released; no cache, so the file comes from this source alone.
@@ -59,20 +65,51 @@ jobs:
             sha256sum tessaya-voice.exe transcribe.dll ggml.dll ggml-base.dll ggml-cpu.dll ggml-vulkan.dll
           } | tee SUMS.txt
       - name: Starts on a PC with no Vulkan driver (this runner)
+        id: starts
         shell: pwsh
         run: |
           if (Test-Path C:\Windows\System32\vulkan-1.dll) { Rename-Item C:\Windows\System32\vulkan-1.dll vulkan-1.dll.off }
+          $PSNativeCommandUseErrorActionPreference = $false
+          function Start-Helper($name, $exe, $gpu) {
+            $lines = @('{"cmd":"quit"}' | & $exe serve --gpu $gpu 2>&1 | ForEach-Object { "$_" })
+            $code = $LASTEXITCODE
+            $ok = $code -eq 0 -and ($lines -match '"ev":"ready"').Count -gt 0
+            Write-Host "$name, gpu ${gpu}: exit $code (0x$('{0:X8}' -f $code)), ready $ok, $($lines.Count) lines"
+            $lines | Select-Object -First 12 | ForEach-Object { Write-Host "  $($_.Substring(0, [Math]::Min(300, $_.Length)))" }
+            return $ok
+          }
           $exe = "native/baton-dictation/target/release/tessaya-voice.exe"
-          $out = '{"cmd":"quit"}' | & $exe serve --gpu auto
-          if ($LASTEXITCODE -ne 0 -or -not ($out -match '"ev":"ready"')) { "the helper did not start"; exit 1 }
+          $good = Start-Helper "this build" $exe "auto"
+          $again = Start-Helper "this build, again" $exe "auto"
+          [void](Start-Helper "this build" $exe "off")
+          "start=$($good -and $again)" >> $env:GITHUB_OUTPUT
+          exit 0
+      - name: The released helper on the same machine, to compare
+        if: matrix.image == 'windows-latest'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          curl.exe -sSfL -o app.exe https://github.com/RabHanz/tessaya-releases/releases/download/baton-v0.1.219/Tessaya-0.1.219-x64.exe
+          7z x app.exe -oapp -y | Out-Null
+          $inner = Get-ChildItem app -Recurse -Filter *.7z | Select-Object -First 1
+          if ($inner) { 7z x $inner.FullName -oapp -y | Out-Null }
+          $old = Get-ChildItem app -Recurse -Filter tessaya-voice.exe | Select-Object -First 1
+          $lines = @('{"cmd":"quit"}' | & $old.FullName serve --gpu auto 2>&1 | ForEach-Object { "$_" })
+          Write-Host "0.1.219: exit $LASTEXITCODE, $($lines.Count) lines"
+          $lines | Select-Object -First 12 | ForEach-Object { Write-Host "  $($_.Substring(0, [Math]::Min(300, $_.Length)))" }
       - uses: actions/upload-artifact@v4
         with:
-          name: sidecar
+          name: ${{ matrix.image == 'windows-2022' && 'sidecar' || 'sidecar-release' }}
           if-no-files-found: error
           path: |
             native/baton-dictation/target/release/tessaya-voice.exe
             native/baton-dictation/target/release/*.dll
             native/baton-dictation/target/release/SUMS.txt
+      - name: It must have started both times
+        if: steps.starts.outputs.start != 'True'
+        shell: bash
+        run: exit 1
 
   run:
     needs: sidecar
