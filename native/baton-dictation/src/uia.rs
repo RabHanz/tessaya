@@ -995,30 +995,58 @@ pub fn text_area() -> Result<(Value, String), String> {
     }
 }
 
-/// The very box with the keyboard: its window and the id UI Automation gives that one element, never its text. None when
-/// it takes no text or will not say. Two boxes never share it, and a page loaded anew has new ones.
-pub fn field_key() -> Option<String> {
-    if focused_takes_no_text() {
+/// The very box with the keyboard, and its key: its window and the id UI Automation gives that one element, never its
+/// text. None when it is no single text box or will not say. Two boxes never share a key.
+unsafe fn focused_box() -> Option<(IUIAutomationElement, String)> {
+    let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+    let top = GetForegroundWindow();
+    let element = automation.GetFocusedElement().ok()?;
+    if element.CurrentControlType().ok()? != UIA_EditControlTypeId {
         return None;
     }
+    let array = element.GetRuntimeId().ok()?;
+    if array.is_null() {
+        return None;
+    }
+    let a = &*array;
+    let ids = if a.rgsabound[0].cElements > 0 && !a.pvData.is_null() {
+        std::slice::from_raw_parts(a.pvData as *const i32, a.rgsabound[0].cElements as usize)
+            .iter()
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(".")
+    } else {
+        String::new()
+    };
+    let _ = SafeArrayDestroy(array);
+    // Read again: one taken from another window in between is nobody's.
+    (!ids.is_empty() && GetForegroundWindow() == top).then(|| (element, format!("{}/{ids}", top.0 as isize)))
+}
+
+pub fn field_key() -> Option<String> {
+    unsafe { focused_box().map(|(_, key)| key) }
+}
+
+/// Writes a secret into the box `asked` names, while the keyboard is still in it: into that element itself, with no
+/// clipboard and no key, so whatever comes in front meanwhile gets nothing of it.
+pub fn fill(asked: &str, text: &str) -> Result<(), String> {
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
-        let top = GetForegroundWindow();
-        let array = automation.GetFocusedElement().ok()?.GetRuntimeId().ok()?;
-        if array.is_null() {
-            return None;
+        let (element, _) = focused_box()
+            .filter(|(_, key)| key == asked)
+            .ok_or("The box with the keyboard is not the one it was asked for, so nothing was typed.")?;
+        let value: IUIAutomationValuePattern = element
+            .GetCurrentPatternAs(UIA_ValuePatternId)
+            .map_err(|_| "This box can only be filled by hand, so nothing was typed.")?;
+        if value.CurrentIsReadOnly().map(|r| r.as_bool()).unwrap_or(true) {
+            return Err("This box can only be filled by hand, so nothing was typed.".to_string());
         }
-        let a = &*array;
-        let ids = if a.rgsabound[0].cElements > 0 && !a.pvData.is_null() {
-            Some(std::slice::from_raw_parts(a.pvData as *const i32, a.rgsabound[0].cElements as usize).to_vec())
-        } else {
-            None
-        };
-        let _ = SafeArrayDestroy(array);
-        let ids = ids?.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".");
-        // Read again: one taken from another window in between is nobody's.
-        (GetForegroundWindow() == top).then(|| format!("{}/{ids}", top.0 as isize))
+        // Writing replaces what the box holds: only a password box may lose it, everything else must be empty.
+        let hidden = element.CurrentIsPassword().map(|p| p.as_bool()).unwrap_or(false);
+        if !hidden && !value.CurrentValue().map(|v| v.is_empty()).unwrap_or(false) {
+            return Err("There is already something in that box, so nothing was typed.".to_string());
+        }
+        value.SetValue(&BSTR::from(text)).map_err(|_| "The box did not take it, so nothing was typed.".to_string())
     }
 }
 

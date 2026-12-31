@@ -31,6 +31,8 @@ export const startSidecar = (exe: string) => {
   return {
     call,
     kill: () => void proc.kill(),
+    /** Ends as it does when the app closes. */
+    end: () => void proc.stdin.end(),
     sidecar: {
       locate: (i: Record<string, unknown>) => call<never>({ cmd: "locate", ...i }),
       uiTree: (window?: string) =>

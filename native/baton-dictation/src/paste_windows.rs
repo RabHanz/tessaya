@@ -7,6 +7,7 @@
 //! read from the field instead (WM_GETTEXT for classic edits, else UI Automation; `paste_tx::compare`). Full notice:
 //! docs/baton/THIRD_PARTY_NOTICES.md.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc::Sender, Arc, Mutex, Once};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -245,6 +246,40 @@ unsafe fn mark_private() {
             } else {
                 let _ = GlobalFree(Some(hg));
             }
+        }
+    }
+}
+
+/// The clipboard as it was when a secret was last copied by `copy_secret`; 0 when none is there.
+static SECRET_AT: AtomicU32 = AtomicU32::new(0);
+
+/// A secret its owner copies, to paste by hand: out of clipboard history and cloud sync from the first moment.
+pub fn copy_secret(text: &str) -> Result<(), String> {
+    let shared = WinTxShared {
+        state: Mutex::new(TxState::new(Instant::now())),
+        text: text.to_string(),
+        snapshot: Mutex::new(Vec::new()),
+        saved_bitmap: Mutex::new(None),
+        sequence: Mutex::new(0),
+        owner: Mutex::new(0),
+    };
+    unsafe {
+        open_clipboard(HWND::default())?;
+        let put = publish_formats(&shared);
+        let _ = CloseClipboard();
+        put?;
+        SECRET_AT.store(GetClipboardSequenceNumber(), Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+/// Empties the clipboard if that secret is still what is on it: after its ten seconds, and whenever the helper ends.
+pub fn clear_secret() {
+    let at = SECRET_AT.swap(0, Ordering::SeqCst);
+    unsafe {
+        if at != 0 && GetClipboardSequenceNumber() == at && open_clipboard(HWND::default()).is_ok() {
+            let _ = EmptyClipboard();
+            let _ = CloseClipboard();
         }
     }
 }
@@ -528,12 +563,10 @@ fn pump_thread(shared: Arc<WinTxShared>, ready: Sender<Result<(), String>>) {
     }
 }
 
-/// `only_into`: the one box (`uia::field_key`) the text may go into, read again as the last thing before the chord.
 pub fn run(
     text: &str,
     paste_method: PasteMethod,
     enigo: &mut enigo::Enigo,
-    only_into: Option<&str>,
 ) -> Result<(), String> {
     let shared = Arc::new(WinTxShared {
         state: Mutex::new(TxState::new(Instant::now())),
@@ -585,14 +618,6 @@ pub fn run(
             st.injection_failed = true;
         }
         return Err("Something else was put on the clipboard before the paste, so nothing was pasted.".to_string());
-    }
-    if let Some(field) = only_into {
-        if !crate::still_in(field) {
-            if let Ok(mut st) = shared.state.lock() {
-                st.injection_failed = true;
-            }
-            return Err(crate::FIELD_CHANGED.to_string());
-        }
     }
 
     // Mark injection *before* sending: enigo holds the chord for ~100ms and a
