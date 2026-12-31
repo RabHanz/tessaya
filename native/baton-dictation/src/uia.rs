@@ -1192,8 +1192,17 @@ pub fn caret_geometry() -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{clip, covers, listed, name_score, secret_name, Hit, Listed, LISTED};
+    use super::{clip, in_front, listed, name_score, secret_name, Listed, LISTED};
     use windows::Win32::Foundation::RECT;
+
+    #[test]
+    fn only_the_window_in_front_is_in_front() {
+        let now = unsafe { super::GetForegroundWindow() }.0 as i64;
+        for wrong in [serde_json::json!(null), serde_json::json!(0), serde_json::json!(now + 1)] {
+            assert!(!in_front(&wrong), "{wrong}");
+        }
+        assert_eq!(in_front(&serde_json::json!(now)), now != 0);
+    }
 
     #[test]
     fn a_line_number_holds_only_for_the_tree_that_gave_it() {
